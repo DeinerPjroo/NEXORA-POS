@@ -41,5 +41,20 @@ class InventoryConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $destination, 'quantity' => '0.5000', 'revision' => 1]);
         $this->assertDatabaseCount('inventory_transfers', 1);
         $this->assertDatabaseCount('inventory_movements', 4);
+        $job = ['operation' => 'inventory.count', 'actor_id' => $actor->id, 'resource_id' => $item, 'data' => ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 3, 'expected_quantity' => '0.5', 'counted_quantity' => '2', 'confirmed_count' => true, 'reason' => 'Conteo concurrente']];
+        $this->assertSame([true, true], array_column($this->race([$job, $job]), 'accepted'));
+        $this->assertDatabaseCount('inventory_counts', 1);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => '2.0000', 'revision' => 4]);
+        $count = $job;
+        $count['data']['idempotency_key'] = (string) Str::uuid();
+        $count['data']['revision'] = 4;
+        $count['data']['expected_quantity'] = '2';
+        $count['data']['counted_quantity'] = '1';
+        $move = ['operation' => 'inventory.move', 'actor_id' => $actor->id, 'resource_id' => $item, 'data' => ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 4, 'expected_quantity' => '2', 'quantity' => '1', 'direction' => 'out', 'reason' => 'Salida mientras se cuenta']];
+        $accepted = array_column($this->race([$count, $move]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => '1.0000', 'revision' => 5]);
+        $this->assertDatabaseCount('inventory_movements', 6);
     }
 }

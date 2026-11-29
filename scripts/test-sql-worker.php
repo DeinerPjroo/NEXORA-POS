@@ -83,6 +83,7 @@ try {
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
                 'inventory.move' => app(InventoryOperations::class)->move($actor, InventoryItem::findOrFail($resource), $data),
                 'inventory.transfer' => app(InventoryOperations::class)->transfer($actor, InventoryItem::findOrFail($resource), $data),
+                'inventory.count' => app(InventoryOperations::class)->count($actor, InventoryItem::findOrFail($resource), $data),
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),

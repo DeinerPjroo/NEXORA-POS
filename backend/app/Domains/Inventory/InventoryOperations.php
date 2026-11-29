@@ -6,6 +6,7 @@ use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
 use App\Models\InventoryBalance;
+use App\Models\InventoryCount;
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
 use App\Models\InventoryTransfer;
@@ -58,7 +59,37 @@ final class InventoryOperations
         });
     }
 
-    private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null): InventoryMovement
+    public function count(User $actor, InventoryItem $item, array $data): InventoryCount
+    {
+        Gate::authorize('inventory.manage');
+        Branch::findOrFail($data['branch_id']);
+
+        return app(IdempotentOperation::class)->run($actor, 'inventory.count.'.$item->id, $data, InventoryCount::class, function ($data) use ($actor, $item) {
+            $branch = Branch::findOrFail($data['branch_id']);
+            abort_unless($branch->is_active, 409, 'La sucursal esta inactiva.');
+            $item = InventoryItem::findOrFail($item->id);
+            $balance = InventoryBalance::where('branch_id', $branch->id)->where('inventory_item_id', $item->id)->lockForUpdate()->first();
+            $before = $balance?->quantity ?? '0.0000';
+            $revision = $balance?->revision ?? 0;
+            abort_unless($revision === (int) $data['revision'] && bccomp($before, $data['expected_quantity'], 4) === 0, 409, 'Las existencias cambiaron. Vuelve a consultar antes de confirmar el conteo.');
+            abort_unless(filter_var($data['confirmed_count'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma el conteo fisico.');
+            abort_if($item->unit === 'unit' && bccomp($data['counted_quantity'], bcadd($data['counted_quantity'], '0', 0), 4) !== 0, 422, 'Las unidades se cuentan sin fracciones.');
+            $difference = bcsub($data['counted_quantity'], $before, 4);
+            $count = InventoryCount::create(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'before_quantity' => $before, 'counted_quantity' => $data['counted_quantity'], 'difference' => $difference, 'balance_revision' => $revision, 'item_name' => $item->name, 'unit' => $item->unit, 'confirmed_count' => true, 'reason' => $data['reason'], 'created_at' => now()]);
+            if (bccomp($difference, '0', 4) !== 0) {
+                $this->record($actor, $item, ['branch_id' => $branch->id, 'revision' => $revision, 'expected_quantity' => $before, 'quantity' => ltrim($difference, '-'), 'direction' => bccomp($difference, '0', 4) > 0 ? 'in' : 'out', 'reason' => $data['reason']], null, $count->id);
+            } else {
+                $balance ??= new InventoryBalance(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'quantity' => '0', 'revision' => 0]);
+                $balance->revision++;
+                $balance->save();
+            }
+            Audit::record('inventory.count.recorded', 'Se registro un conteo fisico y su diferencia calculada.', $actor, ['count_id' => $count->id, 'difference' => $difference, 'reason' => $data['reason']]);
+
+            return $count;
+        });
+    }
+
+    private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null, ?int $countId = null): InventoryMovement
     {
         $branch = Branch::findOrFail($data['branch_id']);
         abort_unless($branch->is_active, 409, 'La sucursal esta inactiva.');
@@ -74,7 +105,7 @@ final class InventoryOperations
         $balance->quantity = $after;
         $balance->revision++;
         $balance->save();
-        $movement = InventoryMovement::create(['inventory_transfer_id' => $transferId, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
+        $movement = InventoryMovement::create(['inventory_count_id' => $countId, 'inventory_transfer_id' => $transferId, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
         Audit::record('inventory.movement.recorded', 'Se registro un movimiento manual de existencias.', $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
 
         return $movement;

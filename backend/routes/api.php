@@ -86,6 +86,8 @@ Route::prefix('v1')->group(function () {
         Route::post('inventory/items/{inventoryItem}/movements', [\App\Http\Controllers\InventoryController::class, 'move']);
         Route::get('inventory/items/{inventoryItem}/balance', [\App\Http\Controllers\InventoryController::class, 'balance']);
         Route::post('inventory/items/{inventoryItem}/transfers', [\App\Http\Controllers\InventoryController::class, 'transfer']);
+        Route::post('inventory/items/{inventoryItem}/counts', [\App\Http\Controllers\InventoryController::class, 'count']);
+        Route::get('inventory/items/{inventoryItem}/counts', [\App\Http\Controllers\InventoryController::class, 'counts']);
         Route::get('inventory/items/{inventoryItem}/movements', [\App\Http\Controllers\InventoryController::class, 'history']);
         Route::get('deliveries/deadline-settings', [DeliveryController::class, 'deadlineSettings']);
         Route::put('deliveries/deadline-settings', [DeliveryController::class, 'saveDeadline']);

@@ -165,6 +165,69 @@ class InventoryTest extends TestCase
         $this->assertDatabaseCount('inventory_transfers', 1);
     }
 
+    private function countBody(array $overrides = []): array
+    {
+        return [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'expected_quantity' => '0', 'counted_quantity' => '5.5', 'confirmed_count' => true, 'reason' => 'Conteo fisico confirmado', ...$overrides];
+    }
+
+    public function test_counts_compute_differences_replay_and_keep_zero_difference_history(): void
+    {
+        $url = '/api/v1/inventory/items/'.$this->item.'/counts';
+        $body = $this->countBody();
+        $first = $this->postJson($url, $body)->assertOk()->assertJsonPath('data.difference', '5.5000')->json('data.id');
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.id', $first);
+        $this->postJson($url, $this->countBody(['revision' => 1, 'expected_quantity' => '5.5']))->assertOk()->assertJsonPath('data.difference', '0.0000');
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->postJson($url, $this->countBody(['revision' => 2, 'expected_quantity' => '5.5', 'counted_quantity' => '0']))->assertOk()->assertJsonPath('data.difference', '-5.5000');
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '0.0000')->assertJsonPath('data.revision', 3);
+        $this->getJson($url.'?branch_id='.$this->branch)->assertOk()->assertJsonPath('meta.total', 3)->assertJsonPath('data.1.difference', '0.0000');
+        $this->getJson($this->url().'?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.1.inventory_count_id', $first);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_count_conflicts_validation_and_audit_failure_preserve_stock(): void
+    {
+        $url = '/api/v1/inventory/items/'.$this->item.'/counts';
+        $this->postJson($url, $this->countBody(['difference' => '10']))->assertUnprocessable();
+        $this->postJson($url, $this->countBody(['confirmed_count' => false]))->assertUnprocessable();
+        $this->postJson($url, $this->countBody(['revision' => 1]))->assertConflict();
+        $this->postJson($url, $this->countBody(['counted_quantity' => '-1']))->assertUnprocessable();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.count.recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $body = $this->countBody();
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_balances', 0);
+        $this->assertDatabaseCount('inventory_counts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $fail = false;
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, $this->countBody())->assertConflict();
+        $unit = $this->postJson('/api/v1/inventory/items', [...$this->key(), 'name' => 'Vasos', 'code' => 'VASOS', 'unit' => 'unit'])->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/inventory/items/'.$unit.'/counts', $this->countBody(['counted_quantity' => '1.5']))->assertUnprocessable();
+    }
+
+    public function test_count_isolation_permissions_and_revoked_branch_replay(): void
+    {
+        $url = '/api/v1/inventory/items/'.$this->item.'/counts';
+        $body = $this->countBody();
+        $this->postJson($url, $body)->assertOk();
+        $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'count-other@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($foreign)->postJson($url, $body)->assertNotFound();
+        $this->getJson($url.'?branch_id='.$this->branch)->assertNotFound();
+        $user = app(TenantContext::class)->run($this->owner->tenant_id, fn () => User::factory()->create(['role_id' => Role::where('name', 'Repartidor')->firstOrFail()->id, 'all_branches' => true]));
+        $this->actingAs($user)->postJson($url, $body)->assertForbidden();
+        $this->getJson($url.'?branch_id='.$this->branch)->assertForbidden();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->postJson($url, $body)->assertNotFound();
+        $this->assertDatabaseCount('inventory_counts', 1);
+    }
+
     public function test_inventory_without_permissions_is_denied_and_movements_are_append_only(): void
     {
         $this->postJson($this->url(), $this->move())->assertOk();

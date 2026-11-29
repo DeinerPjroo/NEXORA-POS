@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Domains\Catalog\CatalogSearch;
 use App\Domains\Inventory\InventoryOperations;
 use App\Http\Requests\InventoryCommandRequest;
+use App\Http\Requests\InventoryCountRequest;
 use App\Http\Requests\InventoryTransferRequest;
 use App\Models\Branch;
 use App\Models\InventoryBalance;
+use App\Models\InventoryCount;
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
 use Illuminate\Http\Request;
@@ -16,6 +18,20 @@ use Illuminate\Support\Facades\Gate;
 
 final class InventoryController extends Controller
 {
+    public function count(InventoryCountRequest $r, InventoryItem $inventoryItem, InventoryOperations $s)
+    {
+        return ['data' => $s->count($r->user(), $inventoryItem, $r->validated())];
+    }
+
+    public function counts(Request $r, InventoryItem $inventoryItem)
+    {
+        Gate::authorize('inventory.view');
+        $data = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        Branch::findOrFail($data['branch_id']);
+
+        return JsonResource::collection(InventoryCount::where('branch_id', $data['branch_id'])->where('inventory_item_id', $inventoryItem->id)->latest('id')->paginate(20));
+    }
+
     public function balance(Request $r, InventoryItem $inventoryItem)
     {
         Gate::authorize('inventory.view');

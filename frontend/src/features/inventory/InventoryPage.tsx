@@ -9,6 +9,7 @@ import { Pagination, useDebounce } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { InventoryTransfer } from './InventoryTransfer'
+import { InventoryCount } from './InventoryCount'
 
 type Item = {
   id: number
@@ -19,6 +20,7 @@ type Item = {
   revision: number
 }
 type Movement = {
+  inventory_count_id?: number | null
   inventory_transfer_id?: number | null
   id: number
   direction: string
@@ -40,6 +42,7 @@ export function InventoryPage() {
   const term = useDebounce(search)
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [history, setHistory] = useState<Item | null>(null)
+  const [counting, setCounting] = useState<{ item: Item; branchId: number } | null>(null)
   const [transfer, setTransfer] = useState<{ item: Item; fromBranch: number } | null>(null)
   const query = useQuery({
     queryKey: ['inventory', selected, page, term],
@@ -117,6 +120,17 @@ export function InventoryPage() {
                   </button>
                   {can('inventory.manage') && (
                     <button
+                      disabled={!selected || query.isFetching}
+                      onClick={() => {
+                        if (selected)
+                          setCounting({ item: structuredClone(item), branchId: selected })
+                      }}
+                    >
+                      Contar {item.name}
+                    </button>
+                  )}
+                  {can('inventory.manage') && (
+                    <button
                       disabled={!selected}
                       onClick={() => {
                         if (selected)
@@ -144,6 +158,7 @@ export function InventoryPage() {
       {editing && selected && (
         <InventoryEditor item={editing} branchId={selected} onClose={() => setEditing(null)} />
       )}
+      {counting && <InventoryCount {...counting} onClose={() => setCounting(null)} />}
       {transfer && (
         <InventoryTransfer
           {...transfer}
@@ -300,6 +315,22 @@ function History({
   onClose: () => void
 }) {
   const { session } = useSession()
+  const [countPage, setCountPage] = useState(1)
+  const counts = useQuery({
+    queryKey: ['inventory-counts', item.id, branchId, countPage],
+    queryFn: () =>
+      api<
+        CatalogPage<{
+          id: number
+          before_quantity: string
+          counted_quantity: string
+          difference: string
+          reason: string
+          actor_id: number
+          created_at: string
+        }>
+      >(`inventory/items/${item.id}/counts?branch_id=${branchId}&page=${countPage}`),
+  })
   const [page, setPage] = useState(1)
   const query = useQuery({
     queryKey: ['inventory-history', item.id, branchId, page],
@@ -311,7 +342,7 @@ function History({
   return (
     <Modal title={`Kardex: ${item.name}`} onClose={onClose}>
       <p>{units[item.unit]} · Movimientos registrados, sin borrar historia.</p>
-      <ErrorNotice error={query.error} />
+      <ErrorNotice error={query.error || counts.error} />
       {query.isPending && <Loading />}
       <table className="data-table">
         <thead>
@@ -332,6 +363,7 @@ function History({
               <td>{row.after_quantity}</td>
               <td>
                 {row.reason} · Empleado #{row.actor_id}
+                {row.inventory_count_id ? ` · Conteo #${row.inventory_count_id}` : ''}
                 {row.inventory_transfer_id ? ` · Traslado #${row.inventory_transfer_id}` : ''}
                 <br />
                 {new Date(row.created_at).toLocaleString('es-CO', {
@@ -345,6 +377,22 @@ function History({
       {query.data?.data.length === 0 && <p>Sin movimientos registrados.</p>}
       {query.data && (
         <Pagination meta={query.data.meta} pending={query.isFetching} onPage={setPage} />
+      )}
+      <h3>Conteos físicos</h3>
+      {counts.isPending && <Loading />}
+      {counts.data?.data.map((count) => (
+        <p key={count.id}>
+          Conteo #{count.id} · Antes: {count.before_quantity} · Contado: {count.counted_quantity} ·
+          Diferencia: {count.difference} · {count.reason} · Empleado #{count.actor_id}
+          {' · '}
+          {new Date(count.created_at).toLocaleString('es-CO', {
+            timeZone: session!.company.timezone,
+          })}
+        </p>
+      ))}
+      {counts.data?.data.length === 0 && <p>Sin conteos registrados.</p>}
+      {counts.data && (
+        <Pagination meta={counts.data.meta} pending={counts.isFetching} onPage={setCountPage} />
       )}
     </Modal>
   )
