@@ -99,7 +99,9 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-A | COMPLETED | Insumos propios unit/kg/l, saldos por sucursal y movimientos manuales append-only/revision/UUID/auditoria/FK. SQL5/45 con carrera y Chromium1/22.2s; build/TS/Pint. Migracion47 aplicada | Sucursales/permisos |
 | 3.2-B | COMPLETED | Traslado fisico completado, dos piernas enlazadas y mismo kernel; revisiones/saldos/UUID/confirmacion/auditoria. SQL8/86 con carreras, Chromium1/37.4s, build/TS/Pint. Migracion48 aplicada | 3.2-A |
 | 3.2-C | COMPLETED | Conteo append-only y diferencia de servidor sobre mismo kardex, revision/UUID/confirmacion/auditoria; cero conserva conteo sin movimiento. SQL11/137 con carreras, Chromium1/44.7s, build/TS/Pint. Migracion49 aplicada | 3.2-B |
-| 3.2-D | PENDING | Lotes/vencimientos trazables sin inventar fechas ni lotes anteriores | 3.2-C |
+| 3.2-D | IN_PROGRESS | D1 recepciones con lote/fecha completas; D2 saldo/asignacion por lote pendientes. No inferir disponible desde cantidades recibidas | 3.2-C |
+| 3.2-D1 | COMPLETED | Entrada fisica por kernel existente, lote/fecha/timezone snapshot y kardex, sin backfill. SQL14/190 con carrera y Chromium1/59.3s; build/TS/Pint. Migracion50 aplicada | 3.2-C |
+| 3.2-D2 | PENDING | Saldos/asignaciones explicitas de lotes, sin inferir remanentes historicos | 3.2-D1 |
 | 3.3 | PENDING | Recetas/subrecetas/costos y consumos idempotentes compensables | 3.2 y ventas |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |

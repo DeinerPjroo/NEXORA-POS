@@ -10,6 +10,7 @@ import type { CatalogPage } from '../catalog/types'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { InventoryTransfer } from './InventoryTransfer'
 import { InventoryCount } from './InventoryCount'
+import { InventoryLots } from './InventoryLots'
 
 type Item = {
   id: number
@@ -20,6 +21,7 @@ type Item = {
   revision: number
 }
 type Movement = {
+  lot_receipt?: { lot_code: string; expires_on: string | null } | null
   inventory_count_id?: number | null
   inventory_transfer_id?: number | null
   id: number
@@ -42,6 +44,7 @@ export function InventoryPage() {
   const term = useDebounce(search)
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [history, setHistory] = useState<Item | null>(null)
+  const [lots, setLots] = useState<{ item: Item; branchId: number } | null>(null)
   const [counting, setCounting] = useState<{ item: Item; branchId: number } | null>(null)
   const [transfer, setTransfer] = useState<{ item: Item; fromBranch: number } | null>(null)
   const query = useQuery({
@@ -118,6 +121,14 @@ export function InventoryPage() {
                   <button onClick={() => setHistory(structuredClone(item))}>
                     Kardex de {item.name}
                   </button>
+                  <button
+                    disabled={!selected}
+                    onClick={() => {
+                      if (selected) setLots({ item: structuredClone(item), branchId: selected })
+                    }}
+                  >
+                    Lotes de {item.name}
+                  </button>
                   {can('inventory.manage') && (
                     <button
                       disabled={!selected || query.isFetching}
@@ -158,6 +169,7 @@ export function InventoryPage() {
       {editing && selected && (
         <InventoryEditor item={editing} branchId={selected} onClose={() => setEditing(null)} />
       )}
+      {lots && <InventoryLots {...lots} onClose={() => setLots(null)} />}
       {counting && <InventoryCount {...counting} onClose={() => setCounting(null)} />}
       {transfer && (
         <InventoryTransfer
@@ -363,6 +375,7 @@ function History({
               <td>{row.after_quantity}</td>
               <td>
                 {row.reason} · Empleado #{row.actor_id}
+                {row.lot_receipt ? ` · Lote ${row.lot_receipt.lot_code}` : ''}
                 {row.inventory_count_id ? ` · Conteo #${row.inventory_count_id}` : ''}
                 {row.inventory_transfer_id ? ` · Traslado #${row.inventory_transfer_id}` : ''}
                 <br />

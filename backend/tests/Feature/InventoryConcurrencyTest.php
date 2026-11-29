@@ -6,7 +6,9 @@ use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
+use App\Models\InventoryBalance;
 use App\Models\InventoryItem;
+use App\Models\InventoryLotReceipt;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
 
@@ -56,5 +58,16 @@ class InventoryConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertSame([false, true], $accepted);
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => '1.0000', 'revision' => 5]);
         $this->assertDatabaseCount('inventory_movements', 6);
+        $receipt = ['operation' => 'inventory.lot.receive', 'actor_id' => $actor->id, 'resource_id' => $item, 'data' => ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 5, 'expected_quantity' => '1', 'quantity' => '0.25', 'lot_code' => 'SQL-LOT', 'expires_on' => null, 'expected_timezone' => 'America/Bogota', 'confirmed_received' => true, 'reason' => 'Recepcion concurrente']];
+        $move['data']['idempotency_key'] = (string) Str::uuid();
+        $move['data']['revision'] = 5;
+        $move['data']['expected_quantity'] = '1';
+        $move['data']['quantity'] = '0.25';
+        $accepted = array_column($this->race([$receipt, $move]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseCount('inventory_movements', 7);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'revision' => 6]);
+        $this->assertSame(InventoryLotReceipt::withoutGlobalScopes()->count() === 1 ? '1.2500' : '0.7500', (string) InventoryBalance::withoutGlobalScopes()->where('branch_id', $branch)->value('quantity'));
     }
 }

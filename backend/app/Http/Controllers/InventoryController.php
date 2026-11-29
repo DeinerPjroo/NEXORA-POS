@@ -6,18 +6,42 @@ use App\Domains\Catalog\CatalogSearch;
 use App\Domains\Inventory\InventoryOperations;
 use App\Http\Requests\InventoryCommandRequest;
 use App\Http\Requests\InventoryCountRequest;
+use App\Http\Requests\InventoryLotReceiptRequest;
 use App\Http\Requests\InventoryTransferRequest;
 use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
 use App\Models\InventoryItem;
+use App\Models\InventoryLotReceipt;
 use App\Models\InventoryMovement;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 
 final class InventoryController extends Controller
 {
+    public function receiveLot(InventoryLotReceiptRequest $r, InventoryItem $inventoryItem, InventoryOperations $s)
+    {
+        return ['data' => $s->receiveLot($r->user(), $inventoryItem, $r->validated())];
+    }
+
+    public function lotReceipts(Request $r, InventoryItem $inventoryItem)
+    {
+        Gate::authorize('inventory.view');
+        $data = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        Branch::findOrFail($data['branch_id']);
+
+        return JsonResource::collection(InventoryLotReceipt::where('branch_id', $data['branch_id'])->where('inventory_item_id', $inventoryItem->id)->latest('id')->paginate(20)->through(function ($receipt) {
+            $today = CarbonImmutable::today($receipt->timezone)->format('Y-m-d');
+            $date = $receipt->expires_on?->format('Y-m-d');
+            $soon = CarbonImmutable::today($receipt->timezone)->addDays(7)->format('Y-m-d');
+            $status = $date === null ? 'unknown' : ($date < $today ? 'expired' : ($date === $today ? 'today' : ($date <= $soon ? 'soon' : 'dated')));
+
+            return [...$receipt->toArray(), 'expiry_status' => $status];
+        }));
+    }
+
     public function count(InventoryCountRequest $r, InventoryItem $inventoryItem, InventoryOperations $s)
     {
         return ['data' => $s->count($r->user(), $inventoryItem, $r->validated())];
@@ -72,6 +96,6 @@ final class InventoryController extends Controller
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
         Branch::findOrFail($d['branch_id']);
 
-        return JsonResource::collection(InventoryMovement::where('inventory_item_id', $inventoryItem->id)->where('branch_id', $d['branch_id'])->latest('id')->paginate(20));
+        return JsonResource::collection(InventoryMovement::with('lotReceipt')->where('inventory_item_id', $inventoryItem->id)->where('branch_id', $d['branch_id'])->latest('id')->paginate(20));
     }
 }

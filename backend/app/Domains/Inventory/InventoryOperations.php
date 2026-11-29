@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
 use App\Models\InventoryItem;
+use App\Models\InventoryLotReceipt;
 use App\Models\InventoryMovement;
 use App\Models\InventoryTransfer;
 use App\Models\User;
@@ -56,6 +57,23 @@ final class InventoryOperations
             Audit::record('inventory.transfer.recorded', 'Se registro un traslado fisico completado entre sucursales.', $actor, ['transfer_id' => $transfer->id, 'reason' => $data['reason']]);
 
             return $transfer;
+        });
+    }
+
+    public function receiveLot(User $actor, InventoryItem $item, array $data): InventoryLotReceipt
+    {
+        Gate::authorize('inventory.manage');
+        Branch::findOrFail($data['branch_id']);
+
+        return app(IdempotentOperation::class)->run($actor, 'inventory.lot.receive.'.$item->id, $data, InventoryLotReceipt::class, function ($data) use ($actor, $item) {
+            $timezone = $actor->tenant()->value('timezone');
+            abort_unless($timezone === $data['expected_timezone'], 409, 'La zona horaria cambio. Actualiza antes de registrar.');
+            abort_unless(filter_var($data['confirmed_received'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma la recepcion fisica.');
+            $movement = $this->record($actor, $item, [...$data, 'direction' => 'in']);
+            $receipt = InventoryLotReceipt::create(['branch_id' => $movement->branch_id, 'inventory_item_id' => $movement->inventory_item_id, 'inventory_movement_id' => $movement->id, 'actor_id' => $actor->id, 'lot_code' => $data['lot_code'], 'expires_on' => $data['expires_on'], 'timezone' => $timezone, 'quantity' => $movement->quantity, 'item_name' => $movement->item_name, 'unit' => $movement->unit, 'reason' => $data['reason'], 'confirmed_received' => true, 'created_at' => now()]);
+            Audit::record('inventory.lot.received', 'Se registro una entrada fisica con lote y fecha declarados.', $actor, ['receipt_id' => $receipt->id, 'movement_id' => $movement->id, 'reason' => $data['reason']]);
+
+            return $receipt;
         });
     }
 

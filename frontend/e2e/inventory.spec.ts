@@ -116,6 +116,42 @@ test('Inventario: insumo, entrada con respuesta perdida, salida y kardex real', 
   await row.getByRole('button', { name: 'Kardex de Harina panadera', exact: true }).click()
   await expect(history).toContainText('Diferencia: -0.3500')
   await expect(history).toContainText('Diferencia: 0.0000')
+  await history.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await row.getByRole('button', { name: 'Lotes de Harina panadera', exact: true }).click()
+  const lots = page.getByRole('dialog', {
+    name: 'Recepciones por lote: Harina panadera',
+    exact: true,
+  })
+  await expect(lots).toContainText('Sin recepciones con lote')
+  await lots.getByRole('button', { name: 'Registrar entrada con lote', exact: true }).click()
+  await lots.getByLabel('Código del lote').fill('LOTE-E2E')
+  await lots.getByLabel('Cantidad recibida del lote').fill('1.2')
+  await lots.getByLabel('Fecha de vencimiento', { exact: true }).fill('2099-01-01')
+  await lots.getByLabel('Motivo de la recepción').fill('Recepcion fisica del lote comprobada')
+  await lots.getByRole('checkbox').check()
+  const receipts: string[] = []
+  await page.route('**/api/v1/inventory/items/*/lot-receipts', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    receipts.push(route.request().postData()!)
+    const response = await route.fetch()
+    if (receipts.length === 1) await route.abort('failed')
+    else await route.fulfill({ response })
+  })
+  await lots.getByRole('button', { name: 'Confirmar entrada con lote', exact: true }).click()
+  await expect(lots.getByRole('button', { name: 'Reintentar misma recepción' })).toBeVisible()
+  await expect(
+    lots.getByRole('button', { name: 'Volver a recepciones', exact: true }),
+  ).toBeDisabled()
+  await lots.getByRole('button', { name: 'Reintentar misma recepción' }).click()
+  await expect(lots).toContainText('LOTE-E2E')
+  await expect(lots).toContainText('1.2000')
+  await expect(lots).toContainText('Vence después de 7 días')
+  expect(receipts).toHaveLength(2)
+  expect(receipts[0]).toBe(receipts[1])
+  await lots.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(row).toContainText('2.1000')
+  await row.getByRole('button', { name: 'Kardex de Harina panadera', exact: true }).click()
+  await expect(history).toContainText('Lote LOTE-E2E')
   expect((await readApi<{ data: unknown[] }>(page, 'sales')).data).toEqual([])
   expect(errors).toEqual([])
 })

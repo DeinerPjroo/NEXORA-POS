@@ -1067,3 +1067,13 @@ alter table `inventory_movements` add constraint `inventory_movement_count_fk` f
 
 alter table `inventory_movements` add unique `inventory_count_movement_unique`(`tenant_id`, `inventory_count_id`);
 
+alter table `inventory_movements` add unique `inventory_movement_lot_identity`(`tenant_id`, `branch_id`, `inventory_item_id`, `id`);
+
+create table `inventory_lot_receipts` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `inventory_movement_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `lot_code` varchar(80) not null, `expires_on` date null, `timezone` varchar(64) not null, `quantity` decimal(19, 4) not null, `item_name` varchar(120) not null, `unit` varchar(10) not null, `reason` varchar(250) not null, `confirmed_received` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_lot_receipts` add unique `inventory_lot_receipt_movement_unique`(`tenant_id`, `inventory_movement_id`);
+
+alter table `inventory_lot_receipts` add constraint `inventory_lot_receipt_movement_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`) references `inventory_movements` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_lot_receipts` add constraint `inventory_lot_receipts_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

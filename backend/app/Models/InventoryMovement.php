@@ -14,6 +14,11 @@ final class InventoryMovement extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    public function lotReceipt()
+    {
+        return $this->hasOne(InventoryLotReceipt::class);
+    }
+
     protected function casts(): array
     {
         return ['quantity' => 'decimal:4', 'before_quantity' => 'decimal:4', 'after_quantity' => 'decimal:4', 'created_at' => 'datetime'];
