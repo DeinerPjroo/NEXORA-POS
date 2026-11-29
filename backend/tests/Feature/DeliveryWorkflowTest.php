@@ -18,6 +18,7 @@ use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -262,6 +263,25 @@ class DeliveryWorkflowTest extends TestCase
         $this->getJson('/api/v1/deliveries?branch_id='.$this->branch.'&preparation_status=invalid')->assertUnprocessable();
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_delivery_period_uses_company_days_dst_and_exclusive_next_day(): void
+    {
+        $this->owner->tenant()->update(['timezone' => 'America/New_York']);
+        $start = CarbonImmutable::parse('2026-11-01 00:00:00', 'America/New_York');
+        $end = $start->addDay();
+        foreach ([$start->subSecond(), $start, $end->subSecond(), $end] as $instant) {
+            $order = $this->postJson('/api/v1/orders', $this->payload())->assertCreated()->json('data');
+            $this->scope(fn () => OrderDelivery::where('order_id', $order['id'])->update(['created_at' => $instant->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s')]));
+        }
+        $url = '/api/v1/deliveries?branch_id='.$this->branch;
+        $this->getJson($url.'&from=2026-11-01&to=2026-11-01')->assertOk()->assertJsonPath('summary.total', 2)->assertJsonPath('period.timezone', 'America/New_York')->assertJsonPath('period.basis', 'delivery_created_at_current_status')->assertJsonCount(2, 'data');
+        $this->getJson($url)->assertOk()->assertJsonPath('summary.total', 4);
+        $this->getJson($url.'&from=2026-11-01')->assertUnprocessable();
+        $this->getJson($url.'&to=2026-11-01')->assertUnprocessable();
+        $this->getJson($url.'&from=2026-11-02&to=2026-11-01')->assertUnprocessable();
+        $this->getJson($url.'&from=2025-01-01&to=2026-11-01')->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
     }
 
     private function company(string $email): User

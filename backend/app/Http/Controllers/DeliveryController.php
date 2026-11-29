@@ -13,6 +13,7 @@ use App\Models\CourierAvailability;
 use App\Models\OrderDelivery;
 use App\Models\PaymentMethod;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,10 +22,17 @@ final class DeliveryController extends Controller
     public function index(Request $request)
     {
         abort_unless($request->user()->can('orders.view') && ($request->user()->can('orders.manage') || $request->user()->can('deliveries.operate')), 403);
-        $d = $request->validate(['branch_id' => ['required', 'integer'], 'page' => ['sometimes', 'integer', 'min:1'], 'status' => ['nullable', 'in:pending,assigned,out_for_delivery,delivered,cancelled,failed,returned'], 'preparation_status' => ['nullable', 'in:open,preparing,ready,delivered,cancelled'], 'search' => ['nullable', 'string', 'max:100']]);
+        $d = $request->validate(['branch_id' => ['required', 'integer'], 'page' => ['sometimes', 'integer', 'min:1'], 'status' => ['nullable', 'in:pending,assigned,out_for_delivery,delivered,cancelled,failed,returned'], 'preparation_status' => ['nullable', 'in:open,preparing,ready,delivered,cancelled'], 'search' => ['nullable', 'string', 'max:100'], 'from' => ['nullable', 'required_with:to', 'date_format:Y-m-d'], 'to' => ['nullable', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from']]);
         Branch::findOrFail($d['branch_id']);
 
         $query = OrderDelivery::where('branch_id', $d['branch_id'])->when(! $request->user()->can('orders.manage'), fn ($q) => $q->where('courier_id', $request->user()->id))->when($d['status'] ?? null, fn ($q, $s) => $q->where('status', $s))->when($d['preparation_status'] ?? null, fn ($q, $s) => $q->whereHas('order', fn ($q) => $q->where('status', $s)));
+        $timezone = $request->user()->tenant()->firstOrFail()->timezone;
+        if (! empty($d['from'])) {
+            $from = CarbonImmutable::createFromFormat('!Y-m-d', $d['from'], $timezone);
+            $until = CarbonImmutable::createFromFormat('!Y-m-d', $d['to'], $timezone)->addDay();
+            abort_if($from->diffInDays($until) > 366, 422, 'Consulta un periodo de hasta 366 dias.');
+            $query->where('created_at', '>=', $from->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'))->where('created_at', '<', $until->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'));
+        }
         if (($term = trim($d['search'] ?? '')) !== '') {
             $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
             $query->where(function ($q) use ($term, $pattern) {
@@ -39,7 +47,7 @@ final class DeliveryController extends Controller
         }
         $counts = (clone $query)->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status')->map(fn ($count) => (int) $count);
 
-        return JsonResource::collection($query->with('order', 'courier', 'events.actor', 'events.courier')->latest('id')->paginate(20)->through(fn ($row) => $this->present($row)))->additional(['summary' => ['scope' => 'filtered_results', 'by_status' => $counts, 'total' => $counts->sum()], 'generated_at' => now()->toIso8601String()]);
+        return JsonResource::collection($query->with('order', 'courier', 'events.actor', 'events.courier')->latest('id')->paginate(20)->through(fn ($row) => $this->present($row)))->additional(['summary' => ['scope' => 'filtered_results', 'by_status' => $counts, 'total' => $counts->sum()], 'period' => ['from' => $d['from'] ?? null, 'to' => $d['to'] ?? null, 'timezone' => $timezone, 'basis' => 'delivery_created_at_current_status'], 'generated_at' => now()->toIso8601String()]);
     }
 
     public function couriers(Request $request)

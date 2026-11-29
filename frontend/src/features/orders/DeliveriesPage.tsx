@@ -72,6 +72,8 @@ export function DeliveriesPage({
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
+  const [periodDraft, setPeriodDraft] = useState({ from: '', to: '' })
+  const [period, setPeriod] = useState({ from: '', to: '' })
   const [preparationStatus, setPreparationStatus] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [checkout, setCheckout] = useState<number | null>(null)
@@ -121,16 +123,17 @@ export function DeliveriesPage({
   }, [busy])
   const selected = branch ?? context.data?.branches.find((b) => b.is_active)?.id ?? null
   const query = useQuery({
-    queryKey: ['deliveries', selected, status, page, appliedSearch, preparationStatus],
+    queryKey: ['deliveries', selected, status, page, appliedSearch, preparationStatus, period],
     enabled: !!selected && !busy && !adding,
     queryFn: ({ signal }) =>
       api<
         CatalogPage<Delivery> & {
           summary: { total: number; by_status: Partial<Record<Delivery['status'], number>> }
           generated_at: string
+          period: { from: string | null; to: string | null; timezone: string }
         }
       >(
-        `deliveries?branch_id=${selected}&page=${page}${status ? '&status=' + status : ''}&search=${encodeURIComponent(appliedSearch)}&preparation_status=${preparationStatus}`,
+        `deliveries?branch_id=${selected}&page=${page}${status ? '&status=' + status : ''}&search=${encodeURIComponent(appliedSearch)}&preparation_status=${preparationStatus}&from=${period.from}&to=${period.to}`,
         { signal },
       ),
     refetchInterval: studioPreview || busy || adding ? false : 10000,
@@ -297,6 +300,9 @@ export function DeliveriesPage({
                 <strong>{query.data.summary.by_status.out_for_delivery ?? 0}</strong> En reparto
               </span>
               <span>
+                <strong>{query.data.summary.by_status.delivered ?? 0}</strong> Entregados
+              </span>
+              <span>
                 <strong>
                   {(query.data.summary.by_status.failed ?? 0) +
                     (query.data.summary.by_status.returned ?? 0)}
@@ -306,6 +312,14 @@ export function DeliveriesPage({
               <small>Sucursal y filtros actuales · todas las páginas</small>
             </div>
           )}
+          {query.data?.period && (
+            <small className="delivery-period-caption">
+              {query.data.period.from
+                ? `Registrados del ${query.data.period.from} al ${query.data.period.to}`
+                : 'Todos los registros'}{' '}
+              · {query.data.period.timezone} · Estados actuales, no movimientos del período
+            </small>
+          )}
           <ErrorNotice error={query.error || context.error} />
           <div className="delivery-workspace" data-selected={!!delivery}>
             <section className="delivery-board" aria-label="Pedidos a domicilio">
@@ -314,6 +328,7 @@ export function DeliveriesPage({
                   onSubmit={(event) => {
                     event.preventDefault()
                     setAppliedSearch(search.trim())
+                    setPeriod({ ...periodDraft })
                     setPage(1)
                     setSelectedId(null)
                   }}
@@ -332,6 +347,48 @@ export function DeliveriesPage({
                     />
                   </label>
                   <button type="submit">Buscar</button>
+                  <details className="delivery-period-filter">
+                    <summary>Período</summary>
+                    <div>
+                      <label>
+                        Desde
+                        <input
+                          aria-label="Domicilios desde"
+                          type="date"
+                          value={periodDraft.from}
+                          required={!!periodDraft.to}
+                          onChange={(e) => setPeriodDraft({ ...periodDraft, from: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Hasta
+                        <input
+                          aria-label="Domicilios hasta"
+                          type="date"
+                          value={periodDraft.to}
+                          required={!!periodDraft.from}
+                          min={periodDraft.from || undefined}
+                          onChange={(e) => setPeriodDraft({ ...periodDraft, to: e.target.value })}
+                        />
+                      </label>
+                      <button type="submit">Consultar período</button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPeriodDraft({ from: '', to: '' })
+                          setPeriod({ from: '', to: '' })
+                          setPage(1)
+                          setSelectedId(null)
+                        }}
+                      >
+                        Quitar período
+                      </button>
+                      <small>
+                        Hasta 366 días, según la zona de la empresa. Incluye todos los resultados de
+                        los filtros actuales.
+                      </small>
+                    </div>
+                  </details>
                 </form>
                 <select
                   aria-label="Filtrar por cocina"

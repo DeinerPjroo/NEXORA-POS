@@ -143,6 +143,40 @@
   flex: 1;
   min-width: 120px;
 }
+.delivery-period-filter {
+  position: relative;
+  font-size: 12px;
+}
+.delivery-period-filter summary {
+  cursor: pointer;
+  padding: 10px 6px;
+}
+.delivery-period-filter > div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  width: min(300px, 80vw);
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0002;
+}
+.delivery-period-filter label {
+  display: grid;
+  gap: 4px;
+}
+.delivery-period-filter input {
+  border: 1px solid var(--line);
+}
+.delivery-period-caption {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
 .delivery-board-tools select {
   max-width: 170px;
   min-height: 38px;

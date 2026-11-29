@@ -46,6 +46,17 @@ test('Central busca pedidos anteriores a la pagina y conserva filtros de cocina 
   await page.goto('/terminal/domicilios')
   const summary = page.getByLabel('Resumen de domicilios filtrados')
   await expect(summary).toContainText('22')
+  await page.getByText('Período', { exact: true }).click()
+  await page.getByLabel('Domicilios desde', { exact: true }).fill('2000-01-01')
+  await page.getByLabel('Domicilios hasta', { exact: true }).fill('2000-01-02')
+  await page.getByRole('button', { name: 'Consultar período', exact: true }).click()
+  await expect(summary).toContainText('0 Coincidencias')
+  await expect(page.getByText(/Registrados del 2000-01-01 al 2000-01-02/)).toContainText(
+    'America/Bogota',
+  )
+  await page.getByRole('button', { name: 'Quitar período', exact: true }).click()
+  await expect(summary).toContainText('22')
+  await page.getByText('Período', { exact: true }).click()
   await expect(
     page.getByRole('button', {
       name: `Ver domicilio de Ana anterior, pedido #${first}`,
