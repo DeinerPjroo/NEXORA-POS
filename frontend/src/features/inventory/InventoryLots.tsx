@@ -7,8 +7,11 @@ import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import { Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
-type Balance = { quantity: string; revision: number }
+import { InventoryLotAction, InventoryLotEvents, type LotSnapshot } from './InventoryLotAction'
+type Balance = { quantity: string; revision: number; unassigned_quantity?: string }
 type Receipt = {
+  assigned_quantity: string | null
+  lot_revision: number
   id: number
   lot_code: string
   expires_on: string | null
@@ -39,6 +42,12 @@ export function InventoryLots({
   const [timezone] = useState(session!.company.timezone)
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<Balance | null>(null)
+  const [action, setAction] = useState<{
+    receipt: LotSnapshot
+    balance: Balance
+    mode: 'allocate' | 'withdraw'
+  } | null>(null)
+  const [history, setHistory] = useState<LotSnapshot | null>(null)
   const [code, setCode] = useState('')
   const [date, setDate] = useState('')
   const [quantity, setQuantity] = useState('')
@@ -67,10 +76,15 @@ export function InventoryLots({
     )
   })
   return (
-    <Modal title={`Recepciones por lote: ${item.name}`} locked={operation.locked} onClose={onClose}>
+    <Modal
+      title={`Recepciones por lote: ${item.name}`}
+      locked={operation.locked || !!action || !!history}
+      onClose={onClose}
+    >
       <p>
-        Las cantidades son las recibidas, no el saldo disponible por lote. Las salidas, traslados y
-        conteos todavía no se asignan a lotes.
+        Recibido conserva la entrada original. La existencia asignada requiere verificación física
+        explícita; no se deduce del historial. Los traslados de stock asignado aún no están
+        disponibles.
       </p>
       <ErrorNotice error={operation.error || receipts.error || balance.error} />
       <OperationNotice uncertain={operation.uncertain} />
@@ -94,12 +108,19 @@ export function InventoryLots({
             </button>
           )}
           {receipts.isPending && <Loading />}
+          {balance.data && (
+            <p>
+              Existencia global sin asignar: {balance.data.data.unassigned_quantity ?? '—'}{' '}
+              {item.unit}
+            </p>
+          )}
           <table className="data-table">
             <thead>
               <tr>
                 <th>Lote / recepción</th>
                 <th>Cantidad recibida</th>
                 <th>Vencimiento declarado</th>
+                <th>Existencia asignada / acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -115,6 +136,48 @@ export function InventoryLots({
                     {row.expires_on ?? '—'} · {labels[row.expiry_status]}
                     <br />
                     {row.timezone}
+                  </td>
+                  <td>
+                    {row.assigned_quantity ?? 'Sin verificar'}
+                    <br />
+                    {can('inventory.manage') && (
+                      <>
+                        <button
+                          disabled={!balance.data || balance.isFetching}
+                          onClick={() => {
+                            if (balance.data)
+                              setAction({
+                                receipt: structuredClone(row),
+                                balance: structuredClone(balance.data.data),
+                                mode: 'allocate',
+                              })
+                          }}
+                        >
+                          Asignar {row.lot_code}
+                        </button>
+                        <button
+                          disabled={
+                            !balance.data ||
+                            balance.isFetching ||
+                            row.assigned_quantity === null ||
+                            row.assigned_quantity === '0.0000'
+                          }
+                          onClick={() => {
+                            if (balance.data)
+                              setAction({
+                                receipt: structuredClone(row),
+                                balance: structuredClone(balance.data.data),
+                                mode: 'withdraw',
+                              })
+                          }}
+                        >
+                          Retirar {row.lot_code}
+                        </button>
+                      </>
+                    )}
+                    <button onClick={() => setHistory(structuredClone(row))}>
+                      Historial de {row.lot_code}
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -201,6 +264,8 @@ export function InventoryLots({
           </div>
         </>
       )}
+      {action && <InventoryLotAction {...action} onClose={() => setAction(null)} />}
+      {history && <InventoryLotEvents receipt={history} onClose={() => setHistory(null)} />}
     </Modal>
   )
 }

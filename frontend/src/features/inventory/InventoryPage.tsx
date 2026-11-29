@@ -21,6 +21,7 @@ type Item = {
   revision: number
 }
 type Movement = {
+  lot_event?: { inventory_lot_receipt_id: number; purpose: string | null } | null
   lot_receipt?: { lot_code: string; expires_on: string | null } | null
   inventory_count_id?: number | null
   inventory_transfer_id?: number | null
@@ -376,6 +377,9 @@ function History({
               <td>
                 {row.reason} · Empleado #{row.actor_id}
                 {row.lot_receipt ? ` · Lote ${row.lot_receipt.lot_code}` : ''}
+                {row.lot_event
+                  ? ` · Salida de lote #${row.lot_event.inventory_lot_receipt_id}${row.lot_event.purpose === 'discard' ? ' (baja)' : ''}`
+                  : ''}
                 {row.inventory_count_id ? ` · Conteo #${row.inventory_count_id}` : ''}
                 {row.inventory_transfer_id ? ` · Traslado #${row.inventory_transfer_id}` : ''}
                 <br />

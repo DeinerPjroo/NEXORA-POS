@@ -14,6 +14,11 @@ final class InventoryMovement extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    public function lotEvent()
+    {
+        return $this->hasOne(InventoryLotEvent::class);
+    }
+
     public function lotReceipt()
     {
         return $this->hasOne(InventoryLotReceipt::class);

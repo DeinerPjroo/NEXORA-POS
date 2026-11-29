@@ -92,6 +92,88 @@ class InventoryLotReceiptTest extends TestCase
         $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '3.2500')->assertJsonPath('data.revision', 2);
     }
 
+    private function actionBody(array $overrides = []): array
+    {
+        return [...$this->key(), 'revision' => 2, 'expected_quantity' => '3.25', 'lot_revision' => 0, 'expected_lot_quantity' => '0', 'quantity' => '1', 'confirmed_quantity' => true, 'reason' => 'Existencia fisica verificada', ...$overrides];
+    }
+
+    public function test_assignment_preserves_global_stock_and_withdrawal_debits_exact_lot(): void
+    {
+        $receipt = $this->postJson($this->url(), $this->body(['expires_on' => '2099-01-01']))->assertOk()->json('data.id');
+        $base = '/api/v1/inventory/lot-receipts/'.$receipt;
+        $body = $this->actionBody();
+        $event = $this->postJson($base.'/allocations', $body)->assertOk()->assertJsonPath('data.inventory_movement_id', null)->json('data.id');
+        $this->postJson($base.'/allocations', $body)->assertOk()->assertJsonPath('data.id', $event);
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '3.2500')->assertJsonPath('data.assigned_quantity', '1.0000')->assertJsonPath('data.unassigned_quantity', '2.2500')->assertJsonPath('data.revision', 3);
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 3, 'expected_quantity' => '3.25', 'quantity' => '3', 'direction' => 'out', 'reason' => 'No consumir lote asignado'])->assertUnprocessable();
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/counts', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 3, 'expected_quantity' => '3.25', 'counted_quantity' => '0.5', 'confirmed_count' => true, 'reason' => 'No sobrescribir lotes'])->assertUnprocessable();
+        $destination = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Branch::create(['name' => 'Destino', 'code' => 'DEST', 'is_active' => true])->id);
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/transfers', [...$this->key(), 'from_branch_id' => $this->branch, 'to_branch_id' => $destination, 'from_revision' => 3, 'to_revision' => 0, 'from_quantity' => '3.25', 'to_quantity' => '0', 'quantity' => '3', 'reason' => 'No trasladar lotes como anonimos', 'confirmed_handover' => true])->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_transfers', 0);
+        $withdraw = $this->actionBody(['revision' => 3, 'lot_revision' => 1, 'expected_lot_quantity' => '1', 'quantity' => '0.25', 'purpose' => 'usage']);
+        $this->postJson($base.'/withdrawals', $withdraw)->assertOk()->assertJsonPath('data.after_quantity', '0.7500');
+        $this->postJson($base.'/withdrawals', $withdraw)->assertOk();
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '3.0000')->assertJsonPath('data.assigned_quantity', '0.7500')->assertJsonPath('data.revision', 4);
+        $this->postJson($base.'/allocations', $this->actionBody(['revision' => 4, 'expected_quantity' => '3', 'lot_revision' => 2, 'expected_lot_quantity' => '0.75', 'quantity' => '0']))->assertOk();
+        $this->getJson($base.'/events')->assertOk()->assertJsonPath('meta.total', 3);
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_expiry_and_audit_failure_do_not_silently_change_lot_or_global_stock(): void
+    {
+        $receipt = $this->postJson($this->url(), $this->body(['expires_on' => '2000-01-01']))->assertOk()->json('data.id');
+        $base = '/api/v1/inventory/lot-receipts/'.$receipt;
+        $this->postJson($base.'/allocations', $this->actionBody(['quantity' => '1.3']))->assertUnprocessable();
+        $this->postJson($base.'/allocations', $this->actionBody(['confirmed_quantity' => false]))->assertUnprocessable();
+        $this->postJson($base.'/allocations', $this->actionBody())->assertOk();
+        $body = $this->actionBody(['revision' => 3, 'expected_lot_quantity' => '1', 'lot_revision' => 1, 'quantity' => '0.5', 'purpose' => 'usage']);
+        $this->postJson($base.'/withdrawals', $body)->assertUnprocessable();
+        $body['purpose'] = 'discard';
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.lot.stock_recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($base.'/withdrawals', $body)->assertServerError();
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '3.2500')->assertJsonPath('data.assigned_quantity', '1.0000')->assertJsonPath('data.revision', 3);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('inventory_lot_events', 1);
+        $fail = false;
+        $this->postJson($base.'/withdrawals', $body)->assertOk()->assertJsonPath('data.purpose', 'discard');
+        $this->postJson($base.'/allocations', $this->actionBody())->assertConflict();
+    }
+
+    public function test_assignments_cannot_exceed_the_unassigned_global_pool(): void
+    {
+        $one = $this->postJson($this->url(), $this->body(['expires_on' => null]))->assertOk()->json('data.id');
+        $two = $this->postJson($this->url(), $this->body(['revision' => 2, 'expected_quantity' => '3.25', 'expires_on' => null]))->assertOk()->json('data.id');
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$one.'/allocations', $this->actionBody(['revision' => 3, 'expected_quantity' => '4.5', 'quantity' => '1.25']))->assertOk();
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$two.'/allocations', $this->actionBody(['revision' => 4, 'expected_quantity' => '4.5', 'quantity' => '1.25']))->assertOk();
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 5, 'expected_quantity' => '4.5', 'quantity' => '2', 'direction' => 'out', 'reason' => 'Salida de stock sin asignar'])->assertOk();
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$one.'/allocations', $this->actionBody(['revision' => 6, 'expected_quantity' => '2.5', 'lot_revision' => 1, 'expected_lot_quantity' => '1.25', 'quantity' => '0.5']))->assertOk();
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 7, 'expected_quantity' => '2.5', 'quantity' => '0.75', 'direction' => 'out', 'reason' => 'Salida de stock liberado'])->assertOk();
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$one.'/allocations', $this->actionBody(['revision' => 8, 'expected_quantity' => '1.75', 'lot_revision' => 2, 'expected_lot_quantity' => '0.5', 'quantity' => '0.75']))->assertUnprocessable();
+    }
+
+    public function test_lot_actions_reject_foreign_actors_and_revoked_branch_replay(): void
+    {
+        $receipt = $this->postJson($this->url(), $this->body())->assertOk()->json('data.id');
+        $url = '/api/v1/inventory/lot-receipts/'.$receipt.'/allocations';
+        $body = $this->actionBody();
+        $this->postJson($url, $body)->assertOk();
+        $courier = app(TenantContext::class)->run($this->owner->tenant_id, fn () => User::factory()->create(['role_id' => Role::where('name', 'Repartidor')->firstOrFail()->id, 'all_branches' => true]));
+        $this->actingAs($courier)->postJson($url, $body)->assertForbidden();
+        $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'lot-action-other@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($foreign)->postJson($url, $body)->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->postJson($url, $body)->assertNotFound();
+        $this->getJson('/api/v1/inventory/lot-receipts/'.$receipt.'/events')->assertNotFound();
+        $this->assertDatabaseCount('inventory_lot_events', 1);
+    }
+
     public function test_receipt_permissions_tenant_and_revoked_branch_apply_to_replay_and_read(): void
     {
         $body = $this->body();

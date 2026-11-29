@@ -90,6 +90,9 @@ Route::prefix('v1')->group(function () {
         Route::get('inventory/items/{inventoryItem}/counts', [\App\Http\Controllers\InventoryController::class, 'counts']);
         Route::post('inventory/items/{inventoryItem}/lot-receipts', [\App\Http\Controllers\InventoryController::class, 'receiveLot']);
         Route::get('inventory/items/{inventoryItem}/lot-receipts', [\App\Http\Controllers\InventoryController::class, 'lotReceipts']);
+        Route::post('inventory/lot-receipts/{inventoryLotReceipt}/allocations', [\App\Http\Controllers\InventoryController::class, 'allocateLot'])->name('inventory.lot.allocate');
+        Route::post('inventory/lot-receipts/{inventoryLotReceipt}/withdrawals', [\App\Http\Controllers\InventoryController::class, 'withdrawLot'])->name('inventory.lot.withdraw');
+        Route::get('inventory/lot-receipts/{inventoryLotReceipt}/events', [\App\Http\Controllers\InventoryController::class, 'lotEvents']);
         Route::get('inventory/items/{inventoryItem}/movements', [\App\Http\Controllers\InventoryController::class, 'history']);
         Route::get('deliveries/deadline-settings', [DeliveryController::class, 'deadlineSettings']);
         Route::put('deliveries/deadline-settings', [DeliveryController::class, 'saveDeadline']);

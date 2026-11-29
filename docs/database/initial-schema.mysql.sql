@@ -1077,3 +1077,21 @@ alter table `inventory_lot_receipts` add constraint `inventory_lot_receipt_movem
 
 alter table `inventory_lot_receipts` add constraint `inventory_lot_receipts_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `inventory_lot_receipts` add unique `inventory_lot_stock_identity`(`tenant_id`, `branch_id`, `inventory_item_id`, `id`);
+
+create table `inventory_lot_balances` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `inventory_lot_receipt_id` bigint unsigned not null, `quantity` decimal(19, 4) not null, `revision` int unsigned not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_lot_balances` add unique `inventory_lot_balance_unique`(`tenant_id`, `inventory_lot_receipt_id`);
+
+alter table `inventory_lot_balances` add constraint `inventory_lot_balance_receipt_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+create table `inventory_lot_events` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `inventory_lot_receipt_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `inventory_movement_id` bigint unsigned null, `kind` varchar(20) not null, `purpose` varchar(20) null, `before_quantity` decimal(19, 4) not null, `after_quantity` decimal(19, 4) not null, `difference` decimal(19, 4) not null, `balance_revision` int unsigned not null, `confirmed_quantity` tinyint(1) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_lot_events` add unique `inventory_lot_event_movement_unique`(`tenant_id`, `inventory_movement_id`);
+
+alter table `inventory_lot_events` add constraint `inventory_lot_event_receipt_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_lot_events` add constraint `inventory_lot_event_movement_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`) references `inventory_movements` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_lot_events` add constraint `inventory_lot_events_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

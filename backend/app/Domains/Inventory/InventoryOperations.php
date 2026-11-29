@@ -8,10 +8,13 @@ use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryCount;
 use App\Models\InventoryItem;
+use App\Models\InventoryLotBalance;
+use App\Models\InventoryLotEvent;
 use App\Models\InventoryLotReceipt;
 use App\Models\InventoryMovement;
 use App\Models\InventoryTransfer;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 
 final class InventoryOperations
@@ -77,6 +80,53 @@ final class InventoryOperations
         });
     }
 
+    public function lotStock(User $actor, InventoryLotReceipt $receipt, array $data, bool $withdraw = false): InventoryLotEvent
+    {
+        Gate::authorize('inventory.manage');
+        Branch::findOrFail($receipt->branch_id);
+
+        return app(IdempotentOperation::class)->run($actor, 'inventory.lot.'.($withdraw ? 'withdraw.' : 'allocate.').$receipt->id, $data, InventoryLotEvent::class, function ($data) use ($actor, $receipt, $withdraw) {
+            $receipt = InventoryLotReceipt::findOrFail($receipt->id);
+            $branch = Branch::findOrFail($receipt->branch_id);
+            abort_unless($branch->is_active, 409, 'La sucursal esta inactiva.');
+            $balance = InventoryBalance::where('branch_id', $branch->id)->where('inventory_item_id', $receipt->inventory_item_id)->lockForUpdate()->firstOrFail();
+            $lot = InventoryLotBalance::where('inventory_lot_receipt_id', $receipt->id)->lockForUpdate()->first();
+            $before = $lot?->quantity ?? '0.0000';
+            $lotRevision = $lot?->revision ?? 0;
+            abort_unless($balance->revision === (int) $data['revision'] && bccomp($balance->quantity, $data['expected_quantity'], 4) === 0 && $lotRevision === (int) $data['lot_revision'] && bccomp($before, $data['expected_lot_quantity'], 4) === 0, 409, 'Los saldos cambiaron. Actualiza la consulta de lotes.');
+            abort_unless(filter_var($data['confirmed_quantity'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma la cantidad fisica.');
+            $item = InventoryItem::findOrFail($receipt->inventory_item_id);
+            abort_if($item->unit === 'unit' && bccomp($data['quantity'], bcadd($data['quantity'], '0', 0), 4) !== 0, 422, 'Las unidades no admiten fracciones.');
+            if ($withdraw) {
+                abort_unless($lot && bccomp($data['quantity'], '0', 4) > 0 && bccomp($data['quantity'], $before, 4) <= 0, 422, 'Cantidad superior al saldo asignado del lote.');
+                abort_unless(in_array($data['purpose'], ['usage', 'discard'], true), 422, 'Indica el tipo de salida.');
+                abort_if($data['purpose'] === 'usage' && $receipt->expires_on && $receipt->expires_on->format('Y-m-d') < CarbonImmutable::today($receipt->timezone)->format('Y-m-d'), 422, 'Fecha vencida: registra una baja explicita, no una salida para uso.');
+                $after = bcsub($before, $data['quantity'], 4);
+            } else {
+                $after = bcadd($data['quantity'], '0', 4);
+                abort_if(bccomp($after, $receipt->quantity, 4) > 0, 422, 'La asignacion no puede superar lo recibido en esta recepcion.');
+                $tracked = InventoryLotBalance::total($branch->id, $item->id);
+                abort_if(bccomp(bcadd(bcsub($tracked, $before, 4), $after, 4), $balance->quantity, 4) > 0, 422, 'No hay suficiente existencia sin asignar.');
+            }
+            $revision = $balance->revision;
+            $lot ??= new InventoryLotBalance(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $receipt->id, 'revision' => 0]);
+            $lot->quantity = $after;
+            $lot->revision++;
+            $lot->save();
+            $movement = null;
+            if ($withdraw) {
+                $movement = $this->record($actor, $item, ['branch_id' => $branch->id, 'revision' => $revision, 'expected_quantity' => $balance->quantity, 'quantity' => $data['quantity'], 'direction' => 'out', 'reason' => $data['reason']]);
+            } else {
+                $balance->revision++;
+                $balance->save();
+            }
+            $event = InventoryLotEvent::create(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $receipt->id, 'actor_id' => $actor->id, 'inventory_movement_id' => $movement?->id, 'kind' => $withdraw ? 'withdraw' : 'allocate', 'purpose' => $withdraw ? $data['purpose'] : null, 'before_quantity' => $before, 'after_quantity' => $after, 'difference' => bcsub($after, $before, 4), 'balance_revision' => $revision, 'confirmed_quantity' => true, 'reason' => $data['reason'], 'created_at' => now()]);
+            Audit::record('inventory.lot.stock_recorded', 'Se registro una asignacion o salida explicita de lote.', $actor, ['event_id' => $event->id, 'receipt_id' => $receipt->id, 'reason' => $data['reason']]);
+
+            return $event;
+        });
+    }
+
     public function count(User $actor, InventoryItem $item, array $data): InventoryCount
     {
         Gate::authorize('inventory.manage');
@@ -118,6 +168,7 @@ final class InventoryOperations
         abort_unless(bccomp($data['quantity'], '0', 4) > 0, 422, 'La cantidad debe ser positiva.');
         abort_if($item->unit === 'unit' && bccomp($data['quantity'], bcadd($data['quantity'], '0', 0), 4) !== 0, 422, 'Las unidades se registran sin fracciones.');
         $after = $data['direction'] === 'in' ? bcadd($before, $data['quantity'], 4) : bcsub($before, $data['quantity'], 4);
+        abort_if(bccomp($after, InventoryLotBalance::total($branch->id, $item->id), 4) < 0, 422, 'Esta operacion afectaria existencias asignadas. Selecciona el lote o corrige su asignacion primero.');
         abort_unless(bccomp($after, '0', 4) >= 0 && bccomp($after, '999999999999999.9999', 4) <= 0, 422, 'Existencias insuficientes o cantidad fuera de rango.');
         $balance ??= new InventoryBalance(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'revision' => 0]);
         $balance->quantity = $after;

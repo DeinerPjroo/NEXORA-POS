@@ -8,6 +8,7 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryItem;
+use App\Models\InventoryLotBalance;
 use App\Models\InventoryLotReceipt;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
@@ -69,5 +70,17 @@ class InventoryConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('inventory_movements', 7);
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'revision' => 6]);
         $this->assertSame(InventoryLotReceipt::withoutGlobalScopes()->count() === 1 ? '1.2500' : '0.7500', (string) InventoryBalance::withoutGlobalScopes()->where('branch_id', $branch)->value('quantity'));
+        $current = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$branch)->assertOk()->json('data');
+        $receiptId = $this->postJson('/api/v1/inventory/items/'.$item.'/lot-receipts', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'quantity' => '1', 'lot_code' => 'ASSIGN-SQL', 'expires_on' => null, 'expected_timezone' => 'America/Bogota', 'confirmed_received' => true, 'reason' => 'Recepcion para asignacion concurrente'])->assertOk()->json('data.id');
+        $current = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$branch)->assertOk()->json('data');
+        $allocate = ['operation' => 'inventory.lot.allocate', 'actor_id' => $actor->id, 'resource_id' => $receiptId, 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'lot_revision' => 0, 'expected_lot_quantity' => '0', 'quantity' => '0.5', 'reason' => 'Asignacion concurrente', 'confirmed_quantity' => true]];
+        $move['data'] = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'quantity' => $current['quantity'], 'direction' => 'out', 'reason' => 'Salida concurrente completa'];
+        $results = $this->race([$allocate, $move]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'revision' => $current['revision'] + 1]);
+        $this->assertDatabaseCount('inventory_lot_events', $results[0]['accepted'] ? 1 : 0);
+        $this->assertSame($results[0]['accepted'] ? '0.5000' : '0.0000', app(TenantContext::class)->run($actor->tenant_id, fn () => InventoryLotBalance::total($branch, $item)));
     }
 }
