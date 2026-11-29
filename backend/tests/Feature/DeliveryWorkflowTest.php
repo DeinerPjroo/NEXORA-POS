@@ -284,6 +284,49 @@ class DeliveryWorkflowTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
+    public function test_delivery_deadlines_preserve_snapshots_permissions_revisions_and_audit(): void
+    {
+        $this->travelTo(now()->startOfMinute());
+        $legacy = $this->postJson('/api/v1/orders', $this->payload())->assertCreated()->json('data.id');
+        $url = '/api/v1/deliveries/deadline-settings';
+        $body = [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'minutes' => 10, 'reason' => 'Plazo operativo confirmado'];
+        $this->putJson($url, $body)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->putJson($url, $body)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->putJson($url, [...$body, ...$this->key()])->assertConflict();
+        $order = $this->postJson('/api/v1/orders', $this->payload())->assertCreated()->json('data.id');
+        $snapshot = $this->scope(fn () => OrderDelivery::where('order_id', $order)->firstOrFail());
+        $this->assertSame(10, $snapshot->deadline_snapshot['minutes']);
+        $this->assertNull($this->scope(fn () => OrderDelivery::where('order_id', $legacy)->firstOrFail()->deadline_at));
+        $this->travel(11)->minutes();
+        $row = $this->getJson('/api/v1/deliveries?branch_id='.$this->branch.'&search='.$order)->assertOk()->json('data.0');
+        $this->assertTrue($row['timing']['late']);
+        $this->assertSame(1, $row['timing']['late_minutes']);
+        $this->putJson($url, [...$body, ...$this->key(), 'revision' => 1, 'minutes' => 20])->assertOk();
+        $this->assertEquals($snapshot->deadline_at, $this->scope(fn () => OrderDelivery::findOrFail($snapshot->id)->deadline_at));
+        $this->scope(fn () => OrderDelivery::whereKey($snapshot->id)->update(['status' => 'delivered', 'delivered_at' => now()]));
+        $this->travel(30)->minutes();
+        $this->getJson('/api/v1/deliveries?branch_id='.$this->branch.'&search='.$order)->assertOk()->assertJsonPath('data.0.timing.late_minutes', 1);
+        $this->putJson($url, [...$body, ...$this->key(), 'revision' => 2, 'minutes' => null])->assertOk();
+        $new = $this->postJson('/api/v1/orders', $this->payload())->assertCreated()->json('data.id');
+        $this->assertNull($this->scope(fn () => OrderDelivery::where('order_id', $new)->firstOrFail()->deadline_snapshot));
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'delivery.deadline.saved') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->putJson($url, [...$body, ...$this->key(), 'revision' => 3])->assertServerError();
+        $fail = false;
+        $this->getJson($url.'?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.revision', 3)->assertJsonPath('data.minutes', null);
+        $courier = $this->courier();
+        $this->actingAs($courier)->putJson($url, $body)->assertForbidden();
+        $foreign = $this->company('foreign-deadline@example.test');
+        $this->actingAs($foreign)->putJson($url, $body)->assertNotFound();
+        $this->actingAs($this->owner)->putJson($url, [...$body, 'minutes' => 0])->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     private function company(string $email): User
     {
         return app(RegisterCompany::class)->execute(['company_name' => 'Entregas', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Operador', 'email' => $email, 'password' => 'SeguraNexora123']);

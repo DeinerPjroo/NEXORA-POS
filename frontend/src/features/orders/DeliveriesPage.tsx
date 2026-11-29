@@ -29,6 +29,7 @@ import { CourierCash } from './CourierCash'
 import { DeliveryPaymentPlan } from './DeliveryPaymentPlan'
 import { CourierCheckout } from './CourierCheckout'
 import { CourierRemittances } from './CourierRemittances'
+import { DeliveryDeadline } from './DeliveryDeadline'
 import { TerminalCheckout } from '../pos/TerminalCheckout'
 import { useTerminalGuard } from '../pos/TerminalEnvironment'
 import { KitchenSend } from '../kitchen/KitchenSend'
@@ -90,6 +91,7 @@ export function DeliveriesPage({
     order: Order
   } | null>(null)
   const [remittancesOpen, setRemittancesOpen] = useState(false)
+  const [deadlineOpen, setDeadlineOpen] = useState(false)
   const [action, setAction] = useState<{ delivery: Delivery; status: string } | null>(null)
   const busy =
     !!checkout ||
@@ -101,7 +103,8 @@ export function DeliveriesPage({
     cashCustodyOpen ||
     !!planningPayment ||
     !!courierCheckout ||
-    remittancesOpen
+    remittancesOpen ||
+    deadlineOpen
   const layout = usePublishedOperationalLayout(
     'deliveries',
     'orders.view',
@@ -215,6 +218,11 @@ export function DeliveriesPage({
               }}
             />
             <div className="delivery-toolbar-actions">
+              {can('deliveries.configure') && (
+                <button disabled={!selected || busy} onClick={() => setDeadlineOpen(true)}>
+                  Plazos
+                </button>
+              )}
               {can('orders.manage') && can('cash.view') && can('cash.movements') && (
                 <button
                   type="button"
@@ -472,6 +480,15 @@ export function DeliveriesPage({
                       </time>
                     </div>
                     {row.timing && (
+                      <span className="delivery-deadline" data-late={row.timing.late}>
+                        {row.timing.deadline_at
+                          ? row.timing.late
+                            ? `${row.status === 'delivered' ? 'Entregado fuera de plazo' : 'Plazo superado'} · ${row.timing.late_minutes} min`
+                            : `Plazo: ${new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: session!.company.timezone }).format(new Date(row.timing.deadline_at))}`
+                          : 'Sin plazo registrado'}
+                      </span>
+                    )}
+                    {row.timing && (
                       <span className="delivery-elapsed">
                         <Clock3 size={14} /> {row.timing.total_minutes} min desde registro
                         {row.timing.route_minutes !== null
@@ -539,6 +556,9 @@ export function DeliveriesPage({
       {action && <DeliveryAction value={action} onClose={() => setAction(null)} />}
       {remittancesOpen && selected && (
         <CourierRemittances branchId={selected} onClose={() => setRemittancesOpen(false)} />
+      )}
+      {deadlineOpen && selected && (
+        <DeliveryDeadline branchId={selected} onClose={() => setDeadlineOpen(false)} />
       )}
       {planningPayment && (
         <DeliveryPaymentPlan delivery={planningPayment} onClose={() => setPlanningPayment(null)} />

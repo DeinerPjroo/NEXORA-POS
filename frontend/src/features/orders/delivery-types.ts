@@ -21,7 +21,13 @@ export type Delivery = {
     'pending' | 'assigned' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'failed' | 'returned'
   preparation_status: 'open' | 'preparing' | 'ready' | 'delivered' | 'cancelled'
   created_at: string
-  timing?: { total_minutes: number; route_minutes: number | null }
+  timing?: {
+    total_minutes: number
+    route_minutes: number | null
+    deadline_at?: string | null
+    late?: boolean
+    late_minutes?: number
+  }
   events: {
     id: number
     status: string

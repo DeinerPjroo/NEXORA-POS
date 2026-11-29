@@ -1003,3 +1003,11 @@ alter table `sale_refunds` add constraint `sale_refunds_movement_fk` foreign key
 
 alter table `sale_refunds` add constraint `refund_courier_collection_fk` foreign key (`tenant_id`, `sale_id`, `payment_id`, `courier_collection_id`) references `courier_collections` (`tenant_id`, `sale_id`, `payment_id`, `id`) on delete restrict;
 
+alter table `delivery_policies` add `deadline_revision` int unsigned not null default '0';
+
+alter table `delivery_policies` add `deadline_minutes` int unsigned null;
+
+alter table `order_deliveries` add `deadline_at` datetime null;
+
+alter table `order_deliveries` add `deadline_snapshot` json null;
+

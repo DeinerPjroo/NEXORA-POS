@@ -14,7 +14,7 @@ final class DeliveryPolicy extends Model
 
     protected function casts(): array
     {
-        return ['revision' => 'integer', 'is_enabled' => 'boolean', 'default_fee' => 'decimal:4', 'free_from' => 'decimal:4'];
+        return ['revision' => 'integer', 'deadline_revision' => 'integer', 'deadline_minutes' => 'integer', 'is_enabled' => 'boolean', 'default_fee' => 'decimal:4', 'free_from' => 'decimal:4'];
     }
 
     public function zones(): HasMany

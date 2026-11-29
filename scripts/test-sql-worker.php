@@ -5,6 +5,7 @@ use App\Domains\Identity\MultiFactor;
 use App\Domains\Orders\ChangeDeliveryItem;
 use App\Domains\Orders\CourierCollections;
 use App\Domains\Orders\CreateOrder;
+use App\Domains\Orders\SaveDeliveryDeadline;
 use App\Domains\Orders\TransferCourierCash;
 use App\Domains\Sales\AddPayments;
 use App\Domains\Sales\CollectCash;
@@ -77,6 +78,7 @@ try {
                 'sale.refunds' => app(PartialRefund::class)->execute($actor, Sale::findOrFail($resource), $data),
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
+                'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),

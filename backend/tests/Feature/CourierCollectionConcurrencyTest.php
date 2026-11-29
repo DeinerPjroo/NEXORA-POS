@@ -19,6 +19,22 @@ use Tests\SqlConcurrencyTestCase;
 
 class CourierCollectionConcurrencyTest extends SqlConcurrencyTestCase
 {
+    public function test_delivery_deadline_competing_revisions_accept_only_one_update(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $actor = app(RegisterCompany::class)->execute(['company_name' => 'Plazos SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Operador', 'email' => 'deadline-sql@example.test', 'password' => 'SeguraNexora123']);
+        $branch = app(TenantContext::class)->run($actor->tenant_id, fn () => Branch::firstOrFail()->id);
+        $job = ['operation' => 'delivery.deadline', 'actor_id' => $actor->id, 'resource_id' => $branch, 'data' => ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 0, 'minutes' => 20, 'reason' => 'Plazo concurrente']];
+        $other = $job;
+        $other['data']['idempotency_key'] = (string) Str::uuid();
+        $other['data']['minutes'] = 40;
+        $accepted = array_column($this->race([$job, $other]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseHas('delivery_policies', ['branch_id' => $branch, 'deadline_revision' => 1, 'is_enabled' => false]);
+    }
+
     public function test_parallel_collection_and_remittance_do_not_duplicate_sales_payments_or_cash(): void
     {
         $this->requireSql();

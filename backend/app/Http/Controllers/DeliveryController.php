@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Domains\Orders\DeliveryWorkflow;
 use App\Domains\Orders\PlanDeliveryPayment;
 use App\Domains\Orders\SaveCourierAvailability;
+use App\Domains\Orders\SaveDeliveryDeadline;
 use App\Http\Requests\CourierAvailabilityRequest;
+use App\Http\Requests\DeliveryDeadlineRequest;
 use App\Http\Requests\DeliveryPaymentPlanRequest;
 use App\Http\Requests\DeliveryStateRequest;
 use App\Models\Branch;
 use App\Models\CourierAvailability;
+use App\Models\DeliveryPolicy;
 use App\Models\OrderDelivery;
 use App\Models\PaymentMethod;
 use App\Models\User;
@@ -19,6 +22,23 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 final class DeliveryController extends Controller
 {
+    public function deadlineSettings(Request $request)
+    {
+        abort_unless($request->user()->can('deliveries.configure'), 403);
+        $data = $request->validate(['branch_id' => ['required', 'integer', 'min:1']]);
+        Branch::findOrFail($data['branch_id']);
+        $policy = DeliveryPolicy::where('branch_id', $data['branch_id'])->first();
+
+        return ['data' => ['revision' => $policy?->deadline_revision ?? 0, 'minutes' => $policy?->deadline_minutes]];
+    }
+
+    public function saveDeadline(DeliveryDeadlineRequest $request, SaveDeliveryDeadline $service)
+    {
+        $policy = $service->execute($request->user(), $request->validated());
+
+        return ['data' => ['revision' => $policy->deadline_revision, 'minutes' => $policy->deadline_minutes]];
+    }
+
     public function index(Request $request)
     {
         abort_unless($request->user()->can('orders.view') && ($request->user()->can('orders.manage') || $request->user()->can('deliveries.operate')), 403);
@@ -80,6 +100,9 @@ final class DeliveryController extends Controller
         }
         $end ??= now();
         $timing = ['total_minutes' => max(0, (int) $d->created_at->diffInMinutes($end)), 'route_minutes' => $d->out_at ? max(0, (int) $d->out_at->diffInMinutes($end)) : null];
+        $timing['deadline_at'] = $d->deadline_at?->toIso8601String();
+        $timing['late'] = $d->deadline_at && ! in_array($d->status, ['cancelled', 'failed', 'returned'], true) && $end->greaterThan($d->deadline_at);
+        $timing['late_minutes'] = $timing['late'] ? max(0, (int) $d->deadline_at->diffInMinutes($end)) : 0;
 
         return [...$d->only('payment_expectation', 'id', 'order_id', 'branch_id', 'recipient_name', 'phone', 'address', 'instructions', 'neighborhood', 'location_reference', 'customer_id', 'customer_address_id', 'courier_id', 'status', 'revision', 'out_at', 'delivered_at', 'created_at'), 'timing' => $timing, 'courier_name' => $d->courier?->name, 'preparation_status' => $d->order->status, 'events' => $d->events->map(fn ($e) => [...$e->only('id', 'status', 'reason', 'created_at'), 'actor' => $e->actor?->only('id', 'name'), 'courier' => $e->courier?->only('id', 'name')])];
     }

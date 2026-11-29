@@ -7,6 +7,7 @@ use App\Domains\Kitchen\KitchenWorkflow;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\CourierAvailability;
 use App\Models\DeliveryEvent;
+use App\Models\DeliveryPolicy;
 use App\Models\Order;
 use App\Models\OrderDelivery;
 use App\Models\User;
@@ -23,7 +24,9 @@ final class DeliveryWorkflow
             $order->customer_name = $data['customer_snapshot']['customer']['name'] ?? $data['recipient_name'];
             $order->save();
         }
-        $delivery = OrderDelivery::create([...$data, ...$fee, 'order_id' => $order->id, 'branch_id' => $order->branch_id, 'status' => 'pending', 'revision' => 1]);
+        $policy = DeliveryPolicy::where('branch_id', $order->branch_id)->first();
+        $minutes = $policy?->deadline_minutes;
+        $delivery = OrderDelivery::create([...$data, ...$fee, 'deadline_at' => $minutes ? now()->addMinutes($minutes) : null, 'deadline_snapshot' => $minutes ? ['version' => 1, 'policy_id' => $policy->id, 'revision' => $policy->deadline_revision, 'minutes' => $minutes, 'basis' => 'registered_at'] : null, 'order_id' => $order->id, 'branch_id' => $order->branch_id, 'status' => 'pending', 'revision' => 1]);
         if ($fee['fee_snapshot']) {
             Audit::record('delivery.fee.confirmed', 'Se confirmó la tarifa de domicilio.', $actor, ['order_id' => $order->id, 'fee_total' => $fee['fee_total'], 'source' => $fee['fee_snapshot']['source'], 'reason' => $fee['fee_snapshot']['reason']]);
         }
