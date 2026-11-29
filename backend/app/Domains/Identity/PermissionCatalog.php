@@ -7,6 +7,8 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'inventory.view' => ['Consultar inventario y kardex', 'Inventario'],
+        'inventory.manage' => ['Registrar insumos y movimientos de inventario', 'Inventario'],
         'deliveries.configure' => ['Configurar tarifas y zonas de domicilio', 'Domicilios'],
         'deliveries.override_fee' => ['Ajustar tarifa de domicilio con motivo', 'Domicilios'],
         'customers.view' => ['Consultar clientes y direcciones', 'Clientes'],

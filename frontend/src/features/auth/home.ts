@@ -4,6 +4,7 @@ import { posPermissions } from '../pos/pos-permissions'
 export function adminPath(session: Session): string | null {
   const entries = [
     ['dashboard.view', '/inicio'],
+    ['inventory.view', '/inventario'],
     ['settings.view', '/configuracion'],
     ['team.view', '/equipo'],
     ['roles.view', '/roles'],
@@ -31,6 +32,7 @@ export function homePath(session: Session): string {
   if (can('dining.view') && can('dining.operate')) return '/terminal/mesas'
   const sections = [
     ['orders.view', '/pedidos'],
+    ['inventory.view', '/inventario'],
     ['dining.view', '/terminal/mesas'],
     ['dining.reserve', '/salones/reservas'],
     ['kitchen.view', '/terminal/cocina'],

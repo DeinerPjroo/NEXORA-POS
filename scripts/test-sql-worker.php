@@ -2,6 +2,7 @@
 
 use App\Domains\Cash\CashOperations;
 use App\Domains\Identity\MultiFactor;
+use App\Domains\Inventory\InventoryOperations;
 use App\Domains\Orders\ChangeDeliveryItem;
 use App\Domains\Orders\CourierCollections;
 use App\Domains\Orders\CreateOrder;
@@ -15,6 +16,7 @@ use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\CashRegister;
 use App\Models\CourierCollection;
+use App\Models\InventoryItem;
 use App\Models\Order;
 use App\Models\OrderDelivery;
 use App\Models\Sale;
@@ -79,6 +81,7 @@ try {
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
+                'inventory.move' => app(InventoryOperations::class)->move($actor, InventoryItem::findOrFail($resource), $data),
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),

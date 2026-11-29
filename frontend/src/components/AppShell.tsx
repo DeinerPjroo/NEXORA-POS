@@ -59,6 +59,7 @@ const navigation = [
   { to: '/caja', label: 'Caja', icon: Wallet, permission: 'cash.view' },
   { to: '/productos', label: 'Productos', icon: Package, permission: 'catalog.view' },
   { to: '/categorias', label: 'Categorías', icon: Tags, permission: 'catalog.view' },
+  { to: '/inventario', label: 'Inventario y kardex', icon: Package, permission: 'inventory.view' },
   { to: '/sucursales', label: 'Sucursales', icon: Building2, permission: 'branches.view' },
   { to: '/equipo', label: 'Empleados y usuarios', icon: Users, permission: 'team.view' },
   { to: '/roles', label: 'Roles y permisos', icon: ShieldCheck, permission: 'roles.view' },

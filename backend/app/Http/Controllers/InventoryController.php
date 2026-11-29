@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domains\Catalog\CatalogSearch;
+use App\Domains\Inventory\InventoryOperations;
+use App\Http\Requests\InventoryCommandRequest;
+use App\Models\Branch;
+use App\Models\InventoryItem;
+use App\Models\InventoryMovement;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+
+final class InventoryController extends Controller
+{
+    public function index(Request $r)
+    {
+        Gate::authorize('inventory.view');
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:100']]);
+        Branch::findOrFail($d['branch_id']);
+
+        return JsonResource::collection(InventoryItem::when($d['search'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->whereRaw("name LIKE ? ESCAPE '!'", [CatalogSearch::pattern($s)])->orWhereRaw("code LIKE ? ESCAPE '!'", [CatalogSearch::pattern($s)])))->with(['balances' => fn ($q) => $q->where('branch_id', $d['branch_id'])])->orderBy('name')->orderBy('id')->paginate(20)->through(fn ($i) => [...$i->only('id', 'name', 'code', 'unit'), 'quantity' => $i->balances->first()?->quantity ?? '0.0000', 'revision' => $i->balances->first()?->revision ?? 0]));
+    }
+
+    public function store(InventoryCommandRequest $r, InventoryOperations $s)
+    {
+        return response()->json(['data' => $s->create($r->user(), $r->validated())], 201);
+    }
+
+    public function move(InventoryCommandRequest $r, InventoryItem $inventoryItem, InventoryOperations $s)
+    {
+        return ['data' => $s->move($r->user(), $inventoryItem, $r->validated())];
+    }
+
+    public function history(Request $r, InventoryItem $inventoryItem)
+    {
+        Gate::authorize('inventory.view');
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        Branch::findOrFail($d['branch_id']);
+
+        return JsonResource::collection(InventoryMovement::where('inventory_item_id', $inventoryItem->id)->where('branch_id', $d['branch_id'])->latest('id')->paginate(20));
+    }
+}

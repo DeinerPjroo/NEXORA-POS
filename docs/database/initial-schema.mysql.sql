@@ -1011,3 +1011,25 @@ alter table `order_deliveries` add `deadline_at` datetime null;
 
 alter table `order_deliveries` add `deadline_snapshot` json null;
 
+create table `inventory_items` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `name` varchar(120) not null, `code` varchar(40) not null, `unit` varchar(10) not null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_items` add constraint `inventory_items_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `inventory_items` add unique `inventory_items_tenant_id_code_unique`(`tenant_id`, `code`);
+
+alter table `inventory_items` add unique `inventory_items_tenant_id_id_unique`(`tenant_id`, `id`);
+
+create table `inventory_balances` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `quantity` decimal(19, 4) not null default '0', `revision` int unsigned not null default '0') default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_balances` add unique `inventory_balance_unique`(`tenant_id`, `branch_id`, `inventory_item_id`);
+
+alter table `inventory_balances` add constraint `inventory_balances_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_balances` add constraint `inventory_balances_tenant_id_inventory_item_id_foreign` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
+
+create table `inventory_movements` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `direction` varchar(10) not null, `quantity` decimal(19, 4) not null, `before_quantity` decimal(19, 4) not null, `after_quantity` decimal(19, 4) not null, `item_name` varchar(120) not null, `unit` varchar(10) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_movements` add constraint `inventory_movement_balance_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`) references `inventory_balances` (`tenant_id`, `branch_id`, `inventory_item_id`) on delete restrict;
+
+alter table `inventory_movements` add constraint `inventory_movements_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

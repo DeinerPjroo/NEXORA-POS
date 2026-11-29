@@ -12,6 +12,7 @@ import { SettingsPage } from './features/workspace/SettingsPage'
 import { AboutPage, NotFoundPage } from './features/workspace/AboutPage'
 import { ProductsPage } from './features/catalog/ProductsPage'
 import { CategoriesPage } from './features/catalog/CategoriesPage'
+import { InventoryPage } from './features/inventory/InventoryPage'
 import { ProductDetailPage } from './features/catalog/ProductDetailPage'
 import { CashPage } from './features/cash/CashPage'
 import { CashSessionPage } from './features/cash/CashSessionPage'
@@ -401,6 +402,14 @@ export default function App() {
           element={
             <PermissionBoundary permission="catalog.view">
               <ProductsPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/inventario"
+          element={
+            <PermissionBoundary permission="inventory.view">
+              <InventoryPage />
             </PermissionBoundary>
           }
         />
