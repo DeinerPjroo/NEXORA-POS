@@ -1033,3 +1033,21 @@ alter table `inventory_movements` add constraint `inventory_movement_balance_fk`
 
 alter table `inventory_movements` add constraint `inventory_movements_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `inventory_transfers` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `from_branch_id` bigint unsigned not null, `to_branch_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `quantity` decimal(19, 4) not null, `confirmed_handover` tinyint(1) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_transfers` add unique `inventory_transfer_identity`(`tenant_id`, `inventory_item_id`, `id`);
+
+alter table `inventory_transfers` add constraint `inventory_transfers_tenant_id_inventory_item_id_foreign` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_transfers` add constraint `inventory_transfers_tenant_id_from_branch_id_foreign` foreign key (`tenant_id`, `from_branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_transfers` add constraint `inventory_transfers_tenant_id_to_branch_id_foreign` foreign key (`tenant_id`, `to_branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_transfers` add constraint `inventory_transfers_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_movements` add `inventory_transfer_id` bigint unsigned null;
+
+alter table `inventory_movements` add constraint `inventory_movement_transfer_fk` foreign key (`tenant_id`, `inventory_item_id`, `inventory_transfer_id`) references `inventory_transfers` (`tenant_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_movements` add unique `inventory_transfer_leg_unique`(`tenant_id`, `inventory_transfer_id`, `direction`);
+

@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
+use App\Models\InventoryTransfer;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -32,24 +33,50 @@ final class InventoryOperations
         Branch::findOrFail($data['branch_id']);
 
         return app(IdempotentOperation::class)->run($actor, 'inventory.move.'.$item->id, $data, InventoryMovement::class, function ($data) use ($actor, $item) {
-            $branch = Branch::findOrFail($data['branch_id']);
-            abort_unless($branch->is_active, 409, 'La sucursal esta inactiva.');
-            $item = InventoryItem::findOrFail($item->id);
-            $balance = InventoryBalance::where('branch_id', $branch->id)->where('inventory_item_id', $item->id)->lockForUpdate()->first();
-            $before = $balance?->quantity ?? '0.0000';
-            abort_unless(($balance?->revision ?? 0) === (int) $data['revision'] && bccomp($before, $data['expected_quantity'], 4) === 0, 409, 'Las existencias cambiaron. Actualiza antes de registrar.');
-            abort_unless(bccomp($data['quantity'], '0', 4) > 0, 422, 'La cantidad debe ser positiva.');
-            abort_if($item->unit === 'unit' && bccomp($data['quantity'], bcadd($data['quantity'], '0', 0), 4) !== 0, 422, 'Las unidades se registran sin fracciones.');
-            $after = $data['direction'] === 'in' ? bcadd($before, $data['quantity'], 4) : bcsub($before, $data['quantity'], 4);
-            abort_unless(bccomp($after, '0', 4) >= 0 && bccomp($after, '999999999999999.9999', 4) <= 0, 422, 'Existencias insuficientes o cantidad fuera de rango.');
-            $balance ??= new InventoryBalance(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'revision' => 0]);
-            $balance->quantity = $after;
-            $balance->revision++;
-            $balance->save();
-            $movement = InventoryMovement::create(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
-            Audit::record('inventory.movement.recorded', 'Se registro un movimiento manual de existencias.', $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
-
-            return $movement;
+            return $this->record($actor, $item, $data);
         });
+    }
+
+    public function transfer(User $actor, InventoryItem $item, array $data): InventoryTransfer
+    {
+        Gate::authorize('inventory.manage');
+        Branch::findOrFail($data['from_branch_id']);
+        Branch::findOrFail($data['to_branch_id']);
+
+        return app(IdempotentOperation::class)->run($actor, 'inventory.transfer.'.$item->id, $data, InventoryTransfer::class, function ($data) use ($actor, $item) {
+            Branch::findOrFail($data['from_branch_id']);
+            Branch::findOrFail($data['to_branch_id']);
+            abort_if((int) $data['from_branch_id'] === (int) $data['to_branch_id'], 422, 'Selecciona sucursales distintas.');
+            abort_unless(filter_var($data['confirmed_handover'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma el traslado fisico.');
+            $transfer = InventoryTransfer::create(collect($data)->only(['from_branch_id', 'to_branch_id', 'quantity', 'reason'])->all() + ['confirmed_handover' => true, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'created_at' => now()]);
+            foreach (['from' => 'out', 'to' => 'in'] as $side => $direction) {
+                $this->record($actor, $item, ['branch_id' => $data[$side.'_branch_id'], 'revision' => $data[$side.'_revision'], 'expected_quantity' => $data[$side.'_quantity'], 'quantity' => $data['quantity'], 'direction' => $direction, 'reason' => $data['reason']], $transfer->id);
+            }
+            Audit::record('inventory.transfer.recorded', 'Se registro un traslado fisico completado entre sucursales.', $actor, ['transfer_id' => $transfer->id, 'reason' => $data['reason']]);
+
+            return $transfer;
+        });
+    }
+
+    private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null): InventoryMovement
+    {
+        $branch = Branch::findOrFail($data['branch_id']);
+        abort_unless($branch->is_active, 409, 'La sucursal esta inactiva.');
+        $item = InventoryItem::findOrFail($item->id);
+        $balance = InventoryBalance::where('branch_id', $branch->id)->where('inventory_item_id', $item->id)->lockForUpdate()->first();
+        $before = $balance?->quantity ?? '0.0000';
+        abort_unless(($balance?->revision ?? 0) === (int) $data['revision'] && bccomp($before, $data['expected_quantity'], 4) === 0, 409, 'Las existencias cambiaron. Actualiza antes de registrar.');
+        abort_unless(bccomp($data['quantity'], '0', 4) > 0, 422, 'La cantidad debe ser positiva.');
+        abort_if($item->unit === 'unit' && bccomp($data['quantity'], bcadd($data['quantity'], '0', 0), 4) !== 0, 422, 'Las unidades se registran sin fracciones.');
+        $after = $data['direction'] === 'in' ? bcadd($before, $data['quantity'], 4) : bcsub($before, $data['quantity'], 4);
+        abort_unless(bccomp($after, '0', 4) >= 0 && bccomp($after, '999999999999999.9999', 4) <= 0, 422, 'Existencias insuficientes o cantidad fuera de rango.');
+        $balance ??= new InventoryBalance(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'revision' => 0]);
+        $balance->quantity = $after;
+        $balance->revision++;
+        $balance->save();
+        $movement = InventoryMovement::create(['inventory_transfer_id' => $transferId, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
+        Audit::record('inventory.movement.recorded', 'Se registro un movimiento manual de existencias.', $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
+
+        return $movement;
     }
 }

@@ -30,5 +30,16 @@ class InventoryConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'inventory_item_id' => $item, 'quantity' => '1.0000', 'revision' => 2]);
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertDatabaseCount('sales', 0);
+        $destination = app(TenantContext::class)->run($actor->tenant_id, fn () => Branch::create(['name' => 'Destino', 'code' => 'DEST', 'is_active' => true])->id);
+        $job = ['operation' => 'inventory.transfer', 'actor_id' => $actor->id, 'resource_id' => $item, 'data' => ['idempotency_key' => (string) Str::uuid(), 'from_branch_id' => $branch, 'to_branch_id' => $destination, 'from_revision' => 2, 'to_revision' => 0, 'from_quantity' => '1', 'to_quantity' => '0', 'quantity' => '0.5', 'reason' => 'Traslado concurrente', 'confirmed_handover' => true]];
+        $other = $job;
+        $other['data']['idempotency_key'] = (string) Str::uuid();
+        $accepted = array_column($this->race([$job, $other]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => '0.5000', 'revision' => 3]);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $destination, 'quantity' => '0.5000', 'revision' => 1]);
+        $this->assertDatabaseCount('inventory_transfers', 1);
+        $this->assertDatabaseCount('inventory_movements', 4);
     }
 }

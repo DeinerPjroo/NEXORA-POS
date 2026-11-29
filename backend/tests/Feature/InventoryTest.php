@@ -98,6 +98,73 @@ class InventoryTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 1);
     }
 
+    private function destination(): int
+    {
+        return app(TenantContext::class)->run($this->owner->tenant_id, fn () => Branch::create(['name' => 'Destino', 'code' => 'DEST', 'is_active' => true])->id);
+    }
+
+    private function transferBody(int $destination): array
+    {
+        return [...$this->key(), 'from_branch_id' => $this->branch, 'to_branch_id' => $destination, 'from_revision' => 1, 'to_revision' => 0, 'from_quantity' => '5', 'to_quantity' => '0', 'quantity' => '2.125', 'reason' => 'Traslado fisico completado', 'confirmed_handover' => true];
+    }
+
+    public function test_transfer_conserves_stock_links_legs_and_replays_once(): void
+    {
+        $this->postJson($this->url(), $this->move(['quantity' => '5']))->assertOk();
+        $destination = $this->destination();
+        $body = $this->transferBody($destination);
+        $url = '/api/v1/inventory/items/'.$this->item.'/transfers';
+        $transfer = $this->postJson($url, $body)->assertOk()->json('data.id');
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.id', $transfer);
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '2.8750')->assertJsonPath('data.revision', 2);
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$destination)->assertOk()->assertJsonPath('data.quantity', '2.1250')->assertJsonPath('data.revision', 1);
+        $this->getJson($this->url().'?branch_id='.$destination)->assertOk()->assertJsonPath('data.0.inventory_transfer_id', $transfer)->assertJsonPath('data.0.direction', 'in');
+        $this->assertDatabaseCount('inventory_transfers', 1);
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_transfer_conflicts_and_audit_failure_roll_back_both_branches(): void
+    {
+        $this->postJson($this->url(), $this->move(['quantity' => '5']))->assertOk();
+        $destination = $this->destination();
+        $body = $this->transferBody($destination);
+        $url = '/api/v1/inventory/items/'.$this->item.'/transfers';
+        $this->postJson($url, [...$body, 'to_revision' => 1])->assertConflict();
+        $this->postJson($url, [...$body, 'quantity' => '6'])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'confirmed_handover' => false])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'to_branch_id' => $this->branch])->assertUnprocessable();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.transfer.recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_transfers', 0);
+        $this->assertDatabaseCount('inventory_balances', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $fail = false;
+        $this->postJson($url, $body)->assertOk();
+    }
+
+    public function test_transfer_replay_requires_both_branches_and_rejects_foreign_destination(): void
+    {
+        $this->postJson($this->url(), $this->move(['quantity' => '5']))->assertOk();
+        $destination = $this->destination();
+        $body = $this->transferBody($destination);
+        $url = '/api/v1/inventory/items/'.$this->item.'/transfers';
+        $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'transfer-other@example.test', 'password' => 'SeguraNexora123']);
+        $foreignBranch = app(TenantContext::class)->run($foreign->tenant_id, fn () => Branch::firstOrFail()->id);
+        $this->postJson($url, [...$body, 'to_branch_id' => $foreignBranch])->assertNotFound();
+        $this->postJson($url, $body)->assertOk();
+        $this->owner->branches()->attach($this->branch, ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->postJson($url, $body)->assertNotFound();
+        $this->assertDatabaseCount('inventory_transfers', 1);
+    }
+
     public function test_inventory_without_permissions_is_denied_and_movements_are_append_only(): void
     {
         $this->postJson($this->url(), $this->move())->assertOk();

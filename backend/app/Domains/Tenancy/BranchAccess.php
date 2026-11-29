@@ -33,6 +33,11 @@ final class BranchAccess
         }
         $model = $query->getModel();
         $table = $model->getTable();
+        if ($table === 'inventory_transfers') {
+            $query->whereIn('from_branch_id', $this->ids)->whereIn('to_branch_id', $this->ids);
+
+            return;
+        }
         if ($table === 'branches' || in_array($table, self::DIRECT, true)) {
             $query->whereIn($model->qualifyColumn($table === 'branches' ? 'id' : 'branch_id'), $this->ids);
         } elseif (isset(self::PARENTS[$table])) {
@@ -47,6 +52,11 @@ final class BranchAccess
             return;
         }
         $table = $model->getTable();
+        if ($table === 'inventory_transfers') {
+            abort_unless(in_array((int) $model->from_branch_id, $this->ids, true) && in_array((int) $model->to_branch_id, $this->ids, true), 403, 'Sucursales no autorizadas.');
+
+            return;
+        }
         if ($table === 'branches' || in_array($table, self::DIRECT, true)) {
             abort_unless(in_array((int) ($table === 'branches' ? $model->id : $model->branch_id), $this->ids, true), 403, 'Sucursal no autorizada.');
         } elseif (isset(self::PARENTS[$table])) {

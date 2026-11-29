@@ -8,6 +8,7 @@ import { OperationNotice } from '../operations/OperationNotice'
 import { Pagination, useDebounce } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { useCan, useSession } from '../auth/SessionProvider'
+import { InventoryTransfer } from './InventoryTransfer'
 
 type Item = {
   id: number
@@ -18,6 +19,7 @@ type Item = {
   revision: number
 }
 type Movement = {
+  inventory_transfer_id?: number | null
   id: number
   direction: string
   quantity: string
@@ -38,6 +40,7 @@ export function InventoryPage() {
   const term = useDebounce(search)
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [history, setHistory] = useState<Item | null>(null)
+  const [transfer, setTransfer] = useState<{ item: Item; fromBranch: number } | null>(null)
   const query = useQuery({
     queryKey: ['inventory', selected, page, term],
     enabled: !!selected,
@@ -61,6 +64,14 @@ export function InventoryPage() {
         }
       />
       <div className="catalog-toolbar">
+        <button
+          disabled={query.isFetching || !!editing || !!transfer}
+          onClick={() => {
+            void query.refetch()
+          }}
+        >
+          Actualizar existencias
+        </button>
         <OperationalBranchPicker
           branches={context.data?.branches ?? []}
           value={selected}
@@ -105,6 +116,17 @@ export function InventoryPage() {
                     Kardex de {item.name}
                   </button>
                   {can('inventory.manage') && (
+                    <button
+                      disabled={!selected}
+                      onClick={() => {
+                        if (selected)
+                          setTransfer({ item: structuredClone(item), fromBranch: selected })
+                      }}
+                    >
+                      Trasladar {item.name}
+                    </button>
+                  )}
+                  {can('inventory.manage') && (
                     <button onClick={() => setEditing(structuredClone(item))}>
                       Movimiento de {item.name}
                     </button>
@@ -121,6 +143,13 @@ export function InventoryPage() {
       </section>
       {editing && selected && (
         <InventoryEditor item={editing} branchId={selected} onClose={() => setEditing(null)} />
+      )}
+      {transfer && (
+        <InventoryTransfer
+          {...transfer}
+          branches={context.data?.branches ?? []}
+          onClose={() => setTransfer(null)}
+        />
       )}
       {history && selected && (
         <History
@@ -303,6 +332,7 @@ function History({
               <td>{row.after_quantity}</td>
               <td>
                 {row.reason} · Empleado #{row.actor_id}
+                {row.inventory_transfer_id ? ` · Traslado #${row.inventory_transfer_id}` : ''}
                 <br />
                 {new Date(row.created_at).toLocaleString('es-CO', {
                   timeZone: session!.company.timezone,

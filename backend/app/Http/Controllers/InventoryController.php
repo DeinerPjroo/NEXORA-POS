@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Domains\Catalog\CatalogSearch;
 use App\Domains\Inventory\InventoryOperations;
 use App\Http\Requests\InventoryCommandRequest;
+use App\Http\Requests\InventoryTransferRequest;
 use App\Models\Branch;
+use App\Models\InventoryBalance;
 use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
 use Illuminate\Http\Request;
@@ -14,6 +16,21 @@ use Illuminate\Support\Facades\Gate;
 
 final class InventoryController extends Controller
 {
+    public function balance(Request $r, InventoryItem $inventoryItem)
+    {
+        Gate::authorize('inventory.view');
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1']]);
+        Branch::findOrFail($d['branch_id']);
+        $balance = InventoryBalance::where('branch_id', $d['branch_id'])->where('inventory_item_id', $inventoryItem->id)->first();
+
+        return ['data' => ['quantity' => $balance?->quantity ?? '0.0000', 'revision' => $balance?->revision ?? 0]];
+    }
+
+    public function transfer(InventoryTransferRequest $r, InventoryItem $inventoryItem, InventoryOperations $s)
+    {
+        return ['data' => $s->transfer($r->user(), $inventoryItem, $r->validated())];
+    }
+
     public function index(Request $r)
     {
         Gate::authorize('inventory.view');

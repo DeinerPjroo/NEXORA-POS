@@ -95,9 +95,10 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.1-D | COMPLETED | Alcance D1/D2: prioridad, tiempos/historial con actor, nombres de estados base y avisos por estacion; snapshot inmutable por envio. Flujo fijo preservado, sin etapas arbitrarias | 3.1-B/C |
 | 3.1-D1 | COMPLETED | Prioridad revisada/idempotente con motivo/auditoria, cola urgente/FIFO, demora y responsable. Backend16/241 y Chromium1/46.3s; migracion39 aplicada/DDL. Reverb local8085 activado y salud200 | 3.1-C |
 | 3.1-D2 | COMPLETED | Esquema cerrado por estacion, aviso previo/demora y nombres visibles; snapshots conservados. Backend7/76 y Chromium1/54.9s aprobados; migracion40 aplicada/DDL | 3.1-D1 |
-| 3.2 | IN_PROGRESS | 3.2-A insumos/unidades fijas/existencias/kardex manual completos; traslados, conteos fisicos y lotes/vencimientos pendientes | Catalogo/sucursales |
+| 3.2 | IN_PROGRESS | A insumos/unidades/existencias/kardex y B traslados atomicos completos; conteos fisicos/ajustes y lotes/vencimientos pendientes | Catalogo/sucursales |
 | 3.2-A | COMPLETED | Insumos propios unit/kg/l, saldos por sucursal y movimientos manuales append-only/revision/UUID/auditoria/FK. SQL5/45 con carrera y Chromium1/22.2s; build/TS/Pint. Migracion47 aplicada | Sucursales/permisos |
-| 3.2-B | PENDING | Traslados atomicos entre sucursales con movimientos enlazados | 3.2-A |
+| 3.2-B | COMPLETED | Traslado fisico completado, dos piernas enlazadas y mismo kernel; revisiones/saldos/UUID/confirmacion/auditoria. SQL8/86 con carreras, Chromium1/37.4s, build/TS/Pint. Migracion48 aplicada | 3.2-A |
+| 3.2-C | PENDING | Conteos fisicos y ajustes con diferencias calculadas en servidor | 3.2-B |
 | 3.3 | PENDING | Recetas/subrecetas/costos y consumos idempotentes compensables | 3.2 y ventas |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |
