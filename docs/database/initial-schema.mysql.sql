@@ -1095,3 +1095,19 @@ alter table `inventory_lot_events` add constraint `inventory_lot_event_movement_
 
 alter table `inventory_lot_events` add constraint `inventory_lot_events_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `inventory_lot_receipts` add unique `inventory_lot_lineage_identity`(`tenant_id`, `inventory_item_id`, `id`);
+
+alter table `inventory_transfers` add `source_lot_receipt_id` bigint unsigned null;
+
+alter table `inventory_transfers` add constraint `inventory_transfer_source_lot_fk` foreign key (`tenant_id`, `from_branch_id`, `inventory_item_id`, `source_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_lot_receipts` add `source_lot_receipt_id` bigint unsigned null;
+
+alter table `inventory_lot_receipts` add `inventory_transfer_id` bigint unsigned null;
+
+alter table `inventory_lot_receipts` add constraint `inventory_lot_source_receipt_fk` foreign key (`tenant_id`, `inventory_item_id`, `source_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_lot_receipts` add constraint `inventory_lot_transfer_fk` foreign key (`tenant_id`, `inventory_item_id`, `inventory_transfer_id`) references `inventory_transfers` (`tenant_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_lot_receipts` add unique `inventory_lot_transfer_receipt_unique`(`tenant_id`, `inventory_transfer_id`);
+

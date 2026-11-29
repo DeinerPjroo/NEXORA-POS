@@ -8,8 +8,11 @@ import { OperationNotice } from '../operations/OperationNotice'
 import { Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { InventoryLotAction, InventoryLotEvents, type LotSnapshot } from './InventoryLotAction'
+import { InventoryTransfer } from './InventoryTransfer'
+import { useOperationContext } from '../operations/OperationalBranchPicker'
 type Balance = { quantity: string; revision: number; unassigned_quantity?: string }
 type Receipt = {
+  inventory_transfer_id?: number | null
   assigned_quantity: string | null
   lot_revision: number
   id: number
@@ -39,6 +42,7 @@ export function InventoryLots({
   const { session } = useSession()
   const can = useCan()
   const client = useQueryClient()
+  const context = useOperationContext()
   const [timezone] = useState(session!.company.timezone)
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<Balance | null>(null)
@@ -48,6 +52,7 @@ export function InventoryLots({
     mode: 'allocate' | 'withdraw'
   } | null>(null)
   const [history, setHistory] = useState<LotSnapshot | null>(null)
+  const [transfer, setTransfer] = useState<{ receipt: Receipt; balance: Balance } | null>(null)
   const [code, setCode] = useState('')
   const [date, setDate] = useState('')
   const [quantity, setQuantity] = useState('')
@@ -78,13 +83,13 @@ export function InventoryLots({
   return (
     <Modal
       title={`Recepciones por lote: ${item.name}`}
-      locked={operation.locked || !!action || !!history}
+      locked={operation.locked || !!action || !!history || !!transfer}
       onClose={onClose}
     >
       <p>
         Recibido conserva la entrada original. La existencia asignada requiere verificación física
-        explícita; no se deduce del historial. Los traslados de stock asignado aún no están
-        disponibles.
+        explícita; no se deduce del historial. Los traslados por lote conservan código, vencimiento
+        y zona de registro.
       </p>
       <ErrorNotice error={operation.error || receipts.error || balance.error} />
       <OperationNotice uncertain={operation.uncertain} />
@@ -128,6 +133,9 @@ export function InventoryLots({
                 <tr key={row.id}>
                   <td>
                     {row.lot_code} · #{row.id}
+                    {row.inventory_transfer_id
+                      ? ` · Desde traslado #${row.inventory_transfer_id}`
+                      : ''}
                   </td>
                   <td>
                     {row.quantity} {row.unit === 'unit' ? 'unidades' : row.unit}
@@ -172,6 +180,23 @@ export function InventoryLots({
                           }}
                         >
                           Retirar {row.lot_code}
+                        </button>
+                        <button
+                          disabled={
+                            !balance.data ||
+                            balance.isFetching ||
+                            row.assigned_quantity === null ||
+                            row.assigned_quantity === '0.0000'
+                          }
+                          onClick={() => {
+                            if (balance.data)
+                              setTransfer({
+                                receipt: structuredClone(row),
+                                balance: structuredClone(balance.data.data),
+                              })
+                          }}
+                        >
+                          Trasladar lote {row.lot_code}
                         </button>
                       </>
                     )}
@@ -266,6 +291,19 @@ export function InventoryLots({
       )}
       {action && <InventoryLotAction {...action} onClose={() => setAction(null)} />}
       {history && <InventoryLotEvents receipt={history} onClose={() => setHistory(null)} />}
+      {transfer && (
+        <InventoryTransfer
+          item={{
+            ...item,
+            quantity: transfer.balance.quantity,
+            revision: transfer.balance.revision,
+          }}
+          fromBranch={branchId}
+          lot={transfer.receipt}
+          branches={context.data?.branches ?? []}
+          onClose={() => setTransfer(null)}
+        />
+      )}
     </Modal>
   )
 }

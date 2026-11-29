@@ -82,5 +82,21 @@ class InventoryConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'revision' => $current['revision'] + 1]);
         $this->assertDatabaseCount('inventory_lot_events', $results[0]['accepted'] ? 1 : 0);
         $this->assertSame($results[0]['accepted'] ? '0.5000' : '0.0000', app(TenantContext::class)->run($actor->tenant_id, fn () => InventoryLotBalance::total($branch, $item)));
+        $current = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$branch)->assertOk()->json('data');
+        $receiptId = $this->postJson('/api/v1/inventory/items/'.$item.'/lot-receipts', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'quantity' => '1', 'lot_code' => 'TRANSFER-SQL', 'expires_on' => null, 'expected_timezone' => 'America/Bogota', 'confirmed_received' => true, 'reason' => 'Recepcion para traslado SQL'])->assertOk()->json('data.id');
+        $current = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$branch)->assertOk()->json('data');
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$receiptId.'/allocations', ['idempotency_key' => (string) Str::uuid(), 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'lot_revision' => 0, 'expected_lot_quantity' => '0', 'quantity' => '0.5', 'reason' => 'Lote verificado SQL', 'confirmed_quantity' => true])->assertOk();
+        $current = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$branch)->assertOk()->json('data');
+        $target = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$destination)->assertOk()->json('data');
+        $job = ['operation' => 'inventory.lot.transfer', 'actor_id' => $actor->id, 'resource_id' => $receiptId, 'data' => ['idempotency_key' => (string) Str::uuid(), 'from_branch_id' => $branch, 'from_revision' => $current['revision'], 'from_quantity' => $current['quantity'], 'to_branch_id' => $destination, 'to_revision' => $target['revision'], 'to_quantity' => $target['quantity'], 'lot_revision' => 1, 'expected_lot_quantity' => '0.5', 'quantity' => '0.4', 'reason' => 'Traslado de lote concurrente', 'confirmed_handover' => true]];
+        $other = $job;
+        $other['data']['idempotency_key'] = (string) Str::uuid();
+        $accepted = array_column($this->race([$job, $other]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $receiptId, 'quantity' => '0.1000', 'revision' => 2]);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => bcsub($current['quantity'], '0.4', 4), 'revision' => $current['revision'] + 1]);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $destination, 'quantity' => bcadd($target['quantity'], '0.4', 4), 'revision' => $target['revision'] + 1]);
+        $this->assertSame(1, InventoryLotReceipt::withoutGlobalScopes()->where('source_lot_receipt_id', $receiptId)->count());
     }
 }

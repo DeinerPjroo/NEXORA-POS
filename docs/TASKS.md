@@ -99,11 +99,11 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-A | COMPLETED | Insumos propios unit/kg/l, saldos por sucursal y movimientos manuales append-only/revision/UUID/auditoria/FK. SQL5/45 con carrera y Chromium1/22.2s; build/TS/Pint. Migracion47 aplicada | Sucursales/permisos |
 | 3.2-B | COMPLETED | Traslado fisico completado, dos piernas enlazadas y mismo kernel; revisiones/saldos/UUID/confirmacion/auditoria. SQL8/86 con carreras, Chromium1/37.4s, build/TS/Pint. Migracion48 aplicada | 3.2-A |
 | 3.2-C | COMPLETED | Conteo append-only y diferencia de servidor sobre mismo kardex, revision/UUID/confirmacion/auditoria; cero conserva conteo sin movimiento. SQL11/137 con carreras, Chromium1/44.7s, build/TS/Pint. Migracion49 aplicada | 3.2-B |
-| 3.2-D | IN_PROGRESS | D1 recepciones y D2A asignaciones/salidas completas; traslados y conteos por lote pendientes | 3.2-C |
+| 3.2-D | IN_PROGRESS | Recepciones, asignaciones/salidas y traslados por lote completos; conteos por lote pendientes | 3.2-C |
 | 3.2-D1 | COMPLETED | Entrada fisica por kernel existente, lote/fecha/timezone snapshot y kardex, sin backfill. SQL14/190 con carrera y Chromium1/59.3s; build/TS/Pint. Migracion50 aplicada | 3.2-C |
-| 3.2-D2 | IN_PROGRESS | A asignaciones/salidas por lote completas; B traslados asignados y C conteos por lote pendientes | 3.2-D1 |
+| 3.2-D2 | IN_PROGRESS | A saldos/salidas y B traslados por lote completos; C conteos por lote pendientes | 3.2-D1 |
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
-| 3.2-D2B | PENDING | Traslados explicitos de stock asignado con lote/fecha conservados | 3.2-D2A |
+| 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
 | 3.2-D2C | PENDING | Conteos fisicos por lote con ajuste global trazable | 3.2-D2A |
 | 3.3 | PENDING | Recetas/subrecetas/costos y consumos idempotentes compensables | 3.2 y ventas |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |

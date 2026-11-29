@@ -42,20 +42,50 @@ final class InventoryOperations
         });
     }
 
-    public function transfer(User $actor, InventoryItem $item, array $data): InventoryTransfer
+    public function transfer(User $actor, InventoryItem $item, array $data, ?InventoryLotReceipt $sourceReceipt = null): InventoryTransfer
     {
         Gate::authorize('inventory.manage');
         Branch::findOrFail($data['from_branch_id']);
         Branch::findOrFail($data['to_branch_id']);
+        if ($sourceReceipt !== null) {
+            $data['source_lot_receipt_id'] = $sourceReceipt->id;
+        } else {
+            unset($data['source_lot_receipt_id']);
+        }
 
         return app(IdempotentOperation::class)->run($actor, 'inventory.transfer.'.$item->id, $data, InventoryTransfer::class, function ($data) use ($actor, $item) {
             Branch::findOrFail($data['from_branch_id']);
             Branch::findOrFail($data['to_branch_id']);
             abort_if((int) $data['from_branch_id'] === (int) $data['to_branch_id'], 422, 'Selecciona sucursales distintas.');
             abort_unless(filter_var($data['confirmed_handover'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma el traslado fisico.');
-            $transfer = InventoryTransfer::create(collect($data)->only(['from_branch_id', 'to_branch_id', 'quantity', 'reason'])->all() + ['confirmed_handover' => true, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'created_at' => now()]);
+            $receipt = null;
+            $lot = null;
+            $lotBefore = null;
+            if (isset($data['source_lot_receipt_id'])) {
+                $receipt = InventoryLotReceipt::whereKey($data['source_lot_receipt_id'])->where('branch_id', $data['from_branch_id'])->where('inventory_item_id', $item->id)->firstOrFail();
+                $lot = InventoryLotBalance::where('inventory_lot_receipt_id', $receipt->id)->lockForUpdate()->firstOrFail();
+                abort_unless($lot->revision === (int) $data['lot_revision'] && bccomp($lot->quantity, $data['expected_lot_quantity'], 4) === 0, 409, 'El saldo del lote cambio. Actualiza la consulta.');
+                abort_unless(bccomp($data['quantity'], '0', 4) > 0 && bccomp($data['quantity'], $lot->quantity, 4) <= 0, 422, 'Cantidad superior al saldo asignado del lote.');
+                $lotBefore = $lot->quantity;
+                $lot->quantity = bcsub($lotBefore, $data['quantity'], 4);
+                $lot->revision++;
+                $lot->save();
+            }
+            $transfer = InventoryTransfer::create(collect($data)->only(['from_branch_id', 'to_branch_id', 'quantity', 'reason'])->all() + ['source_lot_receipt_id' => $receipt?->id, 'confirmed_handover' => true, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'created_at' => now()]);
+            $movements = [];
             foreach (['from' => 'out', 'to' => 'in'] as $side => $direction) {
-                $this->record($actor, $item, ['branch_id' => $data[$side.'_branch_id'], 'revision' => $data[$side.'_revision'], 'expected_quantity' => $data[$side.'_quantity'], 'quantity' => $data['quantity'], 'direction' => $direction, 'reason' => $data['reason']], $transfer->id);
+                $movements[$side] = $this->record($actor, $item, ['branch_id' => $data[$side.'_branch_id'], 'revision' => $data[$side.'_revision'], 'expected_quantity' => $data[$side.'_quantity'], 'quantity' => $data['quantity'], 'direction' => $direction, 'reason' => $data['reason']], $transfer->id);
+            }
+            if ($receipt) {
+                $in = $movements['to'];
+                $destination = InventoryLotReceipt::create(['branch_id' => $in->branch_id, 'inventory_item_id' => $item->id, 'inventory_movement_id' => $in->id, 'source_lot_receipt_id' => $receipt->id, 'inventory_transfer_id' => $transfer->id, 'actor_id' => $actor->id, 'lot_code' => $receipt->lot_code, 'expires_on' => $receipt->expires_on?->format('Y-m-d'), 'timezone' => $receipt->timezone, 'quantity' => $in->quantity, 'item_name' => $in->item_name, 'unit' => $in->unit, 'reason' => $data['reason'], 'confirmed_received' => true, 'created_at' => now()]);
+                InventoryLotBalance::create(['branch_id' => $in->branch_id, 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $destination->id, 'quantity' => $in->quantity, 'revision' => 1]);
+                foreach (['from', 'to'] as $side) {
+                    $before = $side === 'from' ? $lotBefore : '0.0000';
+                    $after = $side === 'from' ? $lot->quantity : $in->quantity;
+                    InventoryLotEvent::create(['branch_id' => $data[$side.'_branch_id'], 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $side === 'from' ? $receipt->id : $destination->id, 'actor_id' => $actor->id, 'inventory_movement_id' => $movements[$side]->id, 'kind' => $side === 'from' ? 'transfer_out' : 'transfer_in', 'purpose' => null, 'before_quantity' => $before, 'after_quantity' => $after, 'difference' => bcsub($after, $before, 4), 'balance_revision' => $data[$side.'_revision'], 'confirmed_quantity' => true, 'reason' => $data['reason'], 'created_at' => now()]);
+                }
+                Audit::record('inventory.lot.transferred', 'Se traslado stock asignado conservando lote, fecha y zona.', $actor, ['transfer_id' => $transfer->id, 'source_receipt_id' => $receipt->id, 'destination_receipt_id' => $destination->id]);
             }
             Audit::record('inventory.transfer.recorded', 'Se registro un traslado fisico completado entre sucursales.', $actor, ['transfer_id' => $transfer->id, 'reason' => $data['reason']]);
 

@@ -9,11 +9,20 @@ export function InventoryTransfer({
   fromBranch,
   branches,
   onClose,
+  lot,
 }: {
   item: { id: number; name: string; quantity: string; revision: number }
   fromBranch: number
   branches: { id: number; name: string; is_active: boolean }[]
   onClose: () => void
+  lot?: {
+    id: number
+    lot_code: string
+    assigned_quantity: string | null
+    lot_revision: number
+    expires_on?: string | null
+    timezone?: string
+  }
 }) {
   const client = useQueryClient()
   const [destination, setDestination] = useState('')
@@ -31,14 +40,26 @@ export function InventoryTransfer({
     staleTime: Infinity,
     refetchOnMount: 'always',
   })
-  const operation = useOperation(`inventory/items/${item.id}/transfers`, async () => {
-    onClose()
-    await client.invalidateQueries({ queryKey: ['inventory'] })
-    await client.invalidateQueries({ queryKey: ['inventory-history'] })
-    await client.invalidateQueries({ queryKey: ['inventory-destination'] })
-  })
+  const operation = useOperation(
+    lot ? `inventory/lot-receipts/${lot.id}/transfers` : `inventory/items/${item.id}/transfers`,
+    async () => {
+      onClose()
+      await client.invalidateQueries({ queryKey: ['inventory'] })
+      await client.invalidateQueries({ queryKey: ['inventory-history'] })
+      await client.invalidateQueries({ queryKey: ['inventory-destination'] })
+      await Promise.all(
+        ['inventory-lot-receipts', 'inventory-lot-balance', 'inventory-lot-events'].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      )
+    },
+  )
   return (
-    <Modal title={`Traslado: ${item.name}`} locked={operation.locked} onClose={onClose}>
+    <Modal
+      title={lot ? `Traslado de lote: ${lot.lot_code}` : `Traslado: ${item.name}`}
+      locked={operation.locked}
+      onClose={onClose}
+    >
       <p>
         Registra un traslado físico ya completado. Descuenta en origen y suma en destino en una sola
         operación; no gestiona mercancía en tránsito.
@@ -48,6 +69,13 @@ export function InventoryTransfer({
         {item.quantity}
       </p>
       <ErrorNotice error={operation.error || balance.error} />
+      {lot && (
+        <p>
+          Lote: {lot.lot_code} · Asignado: {lot.assigned_quantity} · Vencimiento:{' '}
+          {lot.expires_on ?? 'sin fecha registrada'} · {lot.timezone}. Estos datos se conservan en
+          destino.
+        </p>
+      )}
       <OperationNotice uncertain={operation.uncertain} />
       <fieldset disabled={operation.locked} className="form-stack">
         <Field label="Sucursal de destino">
@@ -109,11 +137,20 @@ export function InventoryTransfer({
           }
           onClick={() =>
             operation.send({
-              from_branch_id: fromBranch,
+              ...(lot
+                ? {
+                    revision: item.revision,
+                    expected_quantity: item.quantity,
+                    lot_revision: lot.lot_revision,
+                    expected_lot_quantity: lot.assigned_quantity ?? '0.0000',
+                  }
+                : {
+                    from_branch_id: fromBranch,
+                    from_revision: item.revision,
+                    from_quantity: item.quantity,
+                  }),
               to_branch_id: Number(destination),
-              from_revision: item.revision,
               to_revision: balance.data?.data.revision,
-              from_quantity: item.quantity,
               to_quantity: balance.data?.data.quantity,
               quantity: quantity.replace(',', '.'),
               reason: reason.trim(),

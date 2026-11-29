@@ -191,8 +191,56 @@ test('Inventario: insumo, entrada con respuesta perdida, salida y kardex real', 
   await expect(lotHistory).toContainText('Asignación verificada')
   await expect(lotHistory).toContainText('Salida para uso')
   await lotHistory.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await lots.getByRole('button', { name: 'Trasladar lote LOTE-E2E', exact: true }).click()
+  const lotTransfer = page.getByRole('dialog', { name: 'Traslado de lote: LOTE-E2E', exact: true })
+  await expect(lotTransfer).toContainText('2099-01-01')
+  await lotTransfer.getByLabel('Sucursal de destino').selectOption(String(destination.id))
+  await lotTransfer.getByLabel('Cantidad a trasladar').fill('0.3')
+  await lotTransfer.getByLabel('Motivo del traslado').fill('Traslado fisico de lote confirmado')
+  await lotTransfer.getByRole('checkbox').check()
+  const lotTransfers: string[] = []
+  await page.route('**/api/v1/inventory/lot-receipts/*/transfers', async (route) => {
+    lotTransfers.push(route.request().postData()!)
+    const response = await route.fetch()
+    if (lotTransfers.length === 1) await route.abort('failed')
+    else await route.fulfill({ response })
+  })
+  await lotTransfer.getByRole('button', { name: 'Confirmar traslado', exact: true }).click()
+  await expect(lotTransfer.getByRole('button', { name: 'Reintentar mismo traslado' })).toBeVisible()
+  await expect(lotTransfer.getByRole('button', { name: 'Volver', exact: true })).toBeDisabled()
+  await lotTransfer.getByRole('button', { name: 'Reintentar mismo traslado' }).click()
+  await expect(lotTransfer).toHaveCount(0)
+  expect(lotTransfers).toHaveLength(2)
+  expect(lotTransfers[0]).toBe(lotTransfers[1])
+  await expect(lots).toContainText('0.3000')
+  const destinationStock = await readApi<{ data: { id: number; quantity: string }[] }>(
+    page,
+    `inventory?branch_id=${destination.id}`,
+  )
+  expect(destinationStock.data[0].quantity).toBe('1.0500')
+  const destinationLots = await readApi<{
+    data: {
+      lot_code: string
+      expires_on: string
+      timezone: string
+      assigned_quantity: string
+      source_lot_receipt_id: number
+      inventory_transfer_id: number
+    }[]
+  }>(
+    page,
+    `inventory/items/${destinationStock.data[0].id}/lot-receipts?branch_id=${destination.id}`,
+  )
+  expect(destinationLots.data[0]).toMatchObject({
+    lot_code: 'LOTE-E2E',
+    expires_on: '2099-01-01',
+    timezone: 'America/Bogota',
+    assigned_quantity: '0.3000',
+  })
+  expect(destinationLots.data[0].source_lot_receipt_id).toBeGreaterThan(0)
+  expect(destinationLots.data[0].inventory_transfer_id).toBeGreaterThan(0)
   await lots.getByRole('button', { name: 'Cerrar', exact: true }).click()
-  await expect(row).toContainText('1.9000')
+  await expect(row).toContainText('1.6000')
   await row.getByRole('button', { name: 'Kardex de Harina panadera', exact: true }).click()
   await expect(history).toContainText('Lote LOTE-E2E')
   await expect(history).toContainText('Salida de lote #')

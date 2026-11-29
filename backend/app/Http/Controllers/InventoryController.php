@@ -8,6 +8,7 @@ use App\Http\Requests\InventoryCommandRequest;
 use App\Http\Requests\InventoryCountRequest;
 use App\Http\Requests\InventoryLotActionRequest;
 use App\Http\Requests\InventoryLotReceiptRequest;
+use App\Http\Requests\InventoryLotTransferRequest;
 use App\Http\Requests\InventoryTransferRequest;
 use App\Models\Branch;
 use App\Models\InventoryBalance;
@@ -24,6 +25,16 @@ use Illuminate\Support\Facades\Gate;
 
 final class InventoryController extends Controller
 {
+    public function transferLot(InventoryLotTransferRequest $r, InventoryLotReceipt $inventoryLotReceipt, InventoryOperations $s)
+    {
+        $data = $r->validated();
+        $data['from_branch_id'] = $inventoryLotReceipt->branch_id;
+        $data['from_revision'] = $data['revision'];
+        $data['from_quantity'] = $data['expected_quantity'];
+
+        return ['data' => $s->transfer($r->user(), InventoryItem::findOrFail($inventoryLotReceipt->inventory_item_id), $data, $inventoryLotReceipt)];
+    }
+
     public function allocateLot(InventoryLotActionRequest $r, InventoryLotReceipt $inventoryLotReceipt, InventoryOperations $s)
     {
         return ['data' => $s->lotStock($r->user(), $inventoryLotReceipt, $r->validated())];

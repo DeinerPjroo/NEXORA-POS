@@ -168,11 +168,15 @@ export function InventoryLotEvents({
       {query.isPending && <Loading />}
       {query.data?.data.map((event) => (
         <p key={event.id}>
-          {event.kind === 'allocate'
-            ? 'Asignación verificada'
-            : event.purpose === 'discard'
-              ? 'Baja'
-              : 'Salida para uso'}{' '}
+          {event.kind === 'transfer_in'
+            ? 'Traslado recibido'
+            : event.kind === 'transfer_out'
+              ? 'Traslado enviado'
+              : event.kind === 'allocate'
+                ? 'Asignación verificada'
+                : event.purpose === 'discard'
+                  ? 'Baja'
+                  : 'Salida para uso'}{' '}
           · {event.before_quantity} → {event.after_quantity} · {event.reason} · Empleado #
           {event.actor_id} ·{' '}
           {new Date(event.created_at).toLocaleString('es-CO', {

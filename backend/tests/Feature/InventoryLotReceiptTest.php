@@ -174,6 +174,75 @@ class InventoryLotReceiptTest extends TestCase
         $this->assertDatabaseCount('inventory_lot_events', 1);
     }
 
+    private function lotTransferSetup(): array
+    {
+        $receipt = $this->postJson($this->url(), $this->body(['expires_on' => '2000-01-01']))->assertOk()->json('data.id');
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$receipt.'/allocations', $this->actionBody())->assertOk();
+        $destination = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Branch::create(['name' => 'Lote destino', 'code' => 'LOT-DST', 'is_active' => true])->id);
+
+        return [$receipt, $destination, [...$this->key(), 'revision' => 3, 'expected_quantity' => '3.25', 'lot_revision' => 1, 'expected_lot_quantity' => '1', 'to_branch_id' => $destination, 'to_revision' => 0, 'to_quantity' => '0', 'quantity' => '0.4', 'reason' => 'Traslado fisico de lote completado', 'confirmed_handover' => true]];
+    }
+
+    public function test_lot_transfer_conserves_metadata_balances_lineage_and_expiry_guards(): void
+    {
+        [$receipt,$destination,$body] = $this->lotTransferSetup();
+        $url = '/api/v1/inventory/lot-receipts/'.$receipt.'/transfers';
+        $this->owner->tenant()->update(['timezone' => 'UTC']);
+        $transfer = $this->postJson($url, $body)->assertOk()->assertJsonPath('data.source_lot_receipt_id', $receipt)->json('data.id');
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.id', $transfer);
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '2.8500')->assertJsonPath('data.assigned_quantity', '0.6000');
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$destination)->assertOk()->assertJsonPath('data.quantity', '0.4000')->assertJsonPath('data.assigned_quantity', '0.4000')->assertJsonPath('data.unassigned_quantity', '0.0000');
+        $copy = $this->getJson($this->url().'?branch_id='.$destination)->assertOk()->assertJsonPath('data.0.lot_code', 'LOTE-01')->assertJsonPath('data.0.expires_on', '2000-01-01')->assertJsonPath('data.0.timezone', 'America/Bogota')->assertJsonPath('data.0.expiry_status', 'expired')->assertJsonPath('data.0.source_lot_receipt_id', $receipt)->assertJsonPath('data.0.inventory_transfer_id', $transfer)->json('data.0.id');
+        $this->getJson('/api/v1/inventory/lot-receipts/'.$copy.'/events')->assertOk()->assertJsonPath('data.0.kind', 'transfer_in');
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$copy.'/withdrawals', $this->actionBody(['revision' => 1, 'expected_quantity' => '0.4', 'lot_revision' => 1, 'expected_lot_quantity' => '0.4', 'quantity' => '0.1', 'purpose' => 'usage']))->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_transfers', 1);
+        $this->assertDatabaseCount('inventory_lot_receipts', 2);
+        $this->assertDatabaseCount('inventory_movements', 4);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_lot_transfer_conflicts_and_failed_audit_roll_back_every_leg(): void
+    {
+        [$receipt,$destination,$body] = $this->lotTransferSetup();
+        $url = '/api/v1/inventory/lot-receipts/'.$receipt.'/transfers';
+        $this->postJson($url, [...$body, 'to_revision' => 1])->assertConflict();
+        $this->postJson($url, [...$body, 'lot_revision' => 2])->assertConflict();
+        $this->postJson($url, [...$body, 'quantity' => '1.1'])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'confirmed_handover' => false])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'expires_on' => '2099-01-01'])->assertUnprocessable();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.lot.transferred') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_transfers', 0);
+        $this->assertDatabaseCount('inventory_lot_receipts', 1);
+        $this->assertDatabaseCount('inventory_lot_events', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '3.2500')->assertJsonPath('data.assigned_quantity', '1.0000')->assertJsonPath('data.revision', 3);
+        $fail = false;
+        $this->postJson($url, $body)->assertOk();
+    }
+
+    public function test_lot_transfer_replay_requires_destination_access_and_rejects_foreign_branch(): void
+    {
+        [$receipt,$destination,$body] = $this->lotTransferSetup();
+        $url = '/api/v1/inventory/lot-receipts/'.$receipt.'/transfers';
+        $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'lot-transfer-other@example.test', 'password' => 'SeguraNexora123']);
+        $foreignBranch = app(TenantContext::class)->run($foreign->tenant_id, fn () => Branch::firstOrFail()->id);
+        $this->postJson($url, [...$body, 'to_branch_id' => $foreignBranch])->assertNotFound();
+        $courier = app(TenantContext::class)->run($this->owner->tenant_id, fn () => User::factory()->create(['role_id' => Role::where('name', 'Repartidor')->firstOrFail()->id, 'all_branches' => true]));
+        $this->actingAs($courier)->postJson($url, $body)->assertForbidden();
+        $this->actingAs($this->owner)->postJson($url, $body)->assertOk();
+        $this->owner->branches()->attach($this->branch, ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->postJson($url, $body)->assertNotFound();
+        $this->assertDatabaseCount('inventory_transfers', 1);
+    }
+
     public function test_receipt_permissions_tenant_and_revoked_branch_apply_to_replay_and_read(): void
     {
         $body = $this->body();
