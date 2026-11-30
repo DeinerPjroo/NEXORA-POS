@@ -1,5 +1,7 @@
 # Decisiones técnicas y operativas
 
+3.3-B2 COMPLETED: cantidades base por porcion = rendimiento completo / porciones; reglas comerciales declaran cantidades adicionales o retiradas por porcion. Variantes exigen receta exacta; ninguna herencia implicita. Opcion none explicita se diferencia de regla ausente/incompleta. Sustituciones combinan retirada y adicion, sin permitir negativos ni doble retirada. Combos reutilizan exclusivamente las hojas persistidas del pedido. La consulta usa recetas actuales y snapshots de opciones, es teorica; no afirmar consumo ni costo historico, y no reescribir pedidos existentes.
+
 3.3-A COMPLETED: receta empresarial por producto, versiones e ingredientes inmutables. Cantidades brutas del rendimiento final; merma declarada informativa para evitar duplicarla. Conversiones solo misma dimension, exactas a unidad base4; no truncar silenciosamente. A no descuenta existencias ni calcula costos desconocidos. Subrecetas inicialmente virtuales en B; produccion fisica queda para incremento posterior. Consumo futuro autoritativo en preparacion/entrega con kernel actual, nunca por borrador o reintento; cancelar una venta no implica recuperar ingredientes.
 
 ## DEC-025 · COMPLETED · Interfaz operativa de Domicilios

@@ -20,4 +20,9 @@ final class Recipe extends Model
     {
         return $this->hasOne(RecipeVersion::class)->ofMany('version', 'max');
     }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class);
+    }
 }

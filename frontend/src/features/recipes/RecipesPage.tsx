@@ -9,6 +9,8 @@ import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import { ChefHat, Search, Check, Plus, Layers, UtensilsCrossed } from 'lucide-react'
 import './recipes.css'
+import { ModifierRulesEditor, type RecipeRule, type ModifierOption } from './ModifierRulesEditor'
+import { OrderRecipeRequirements } from './OrderRecipeRequirements'
 
 type Option = { id: number; name: string; revision?: number; unit?: string; version?: number }
 type Component = {
@@ -40,6 +42,7 @@ type Version = {
   created_at: string
   actor?: { name: string }
   ingredients: Ingredient[]
+  modifier_rules: RecipeRule[]
   components: Component[]
 }
 type Recipe = {
@@ -47,6 +50,8 @@ type Recipe = {
   kind: 'product' | 'virtual'
   revision: number
   product: Option | null
+  variant_id: number | null
+  variant?: { id: number; name: string } | null
   current: Version
 }
 const labels: Record<string, string> = {
@@ -65,6 +70,7 @@ export function RecipesPage() {
   const term = useDebounce(search)
   const [editing, setEditing] = useState<{ recipe?: Recipe; copy?: boolean } | null>(null)
   const [history, setHistory] = useState<Recipe | null>(null)
+  const [requirements, setRequirements] = useState(false)
   const q = useQuery({
     queryKey: ['recipes', kind, page, term],
     queryFn: () =>
@@ -87,6 +93,9 @@ export function RecipesPage() {
         }
       />
       <div className="catalog-toolbar">
+        {can('orders.view') && (
+          <button onClick={() => setRequirements(true)}>Ingredientes de un pedido</button>
+        )}
         <button
           aria-pressed={kind === 'product'}
           onClick={() => {
@@ -137,6 +146,7 @@ export function RecipesPage() {
                   <strong>{r.current.name}</strong>
                   <br />
                   {r.product?.name ?? 'Preparación virtual · sin stock propio'}
+                  {r.variant && <small> · {r.variant.name}</small>}
                 </td>
                 <td>
                   {r.current.yield_quantity} {labels[r.current.yield_unit]}
@@ -170,6 +180,7 @@ export function RecipesPage() {
         />
       )}
       {history && <History recipe={history} onClose={() => setHistory(null)} />}
+      {requirements && <OrderRecipeRequirements onClose={() => setRequirements(false)} />}
     </>
   )
 }
@@ -254,6 +265,18 @@ function Editor({
 }) {
   const initial = recipe?.current
   const [product, setProduct] = useState<Option | null>(copy ? null : (recipe?.product ?? null))
+  const [variant, setVariant] = useState<string>(
+    !copy && recipe?.variant_id ? String(recipe.variant_id) : '',
+  )
+  const [rules, setRules] = useState<RecipeRule[]>(initial?.modifier_rules ?? [])
+  const commercial = useQuery({
+    queryKey: ['recipe-product-options', product?.id],
+    enabled: kind === 'product' && !!product,
+    queryFn: () =>
+      api<{ data: { variants: { id: number; name: string }[]; options: ModifierOption[] } }>(
+        `recipes/product-options/${product!.id}`,
+      ),
+  })
   const [choosingProduct, setChoosingProduct] = useState(!recipe || !!copy)
   const [name, setName] = useState(initial ? `${initial.name}${copy ? ' (copia)' : ''}` : '')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -302,7 +325,11 @@ function Editor({
             revision: updating ? recipe.revision : 0,
             kind,
             ...(product && kind === 'product'
-              ? { product_id: product.id, product_revision: product.revision }
+              ? {
+                  product_id: product.id,
+                  product_revision: product.revision,
+                  variant_id: variant ? Number(variant) : null,
+                }
               : {}),
             name,
             description,
@@ -321,6 +348,16 @@ function Editor({
               subrecipe_version_id: l.subrecipe_version_id,
               quantity: l.quantity.replace(',', '.'),
               unit: l.unit,
+            })),
+            modifier_rules: rules.map((r) => ({
+              modifier_option_id: r.modifier_option_id,
+              mode: r.mode,
+              effects: r.effects.map((e) => ({
+                inventory_item_id: e.inventory_item_id,
+                direction: e.direction,
+                quantity: e.quantity.replace(',', '.'),
+                unit: e.unit,
+              })),
             })),
           })
         }}
@@ -365,6 +402,8 @@ function Editor({
                     kind="products"
                     onSelect={(o) => {
                       setProduct(o)
+                      setVariant('')
+                      setRules([])
                       setChoosingProduct(false)
                     }}
                   />
@@ -376,6 +415,33 @@ function Editor({
                 Preparación virtual: sus ingredientes se desglosan proporcionalmente. No crea
                 existencias de producto preparado.
               </p>
+            )}
+            {kind === 'product' && product && (
+              <>
+                <ErrorNotice error={commercial.error} />
+                <Field label="Tamaño o variante">
+                  <select
+                    disabled={updating || commercial.isPending}
+                    value={variant}
+                    onChange={(e) => setVariant(e.target.value)}
+                  >
+                    <option value="">Producto sin variante</option>
+                    {recipe?.variant &&
+                      !commercial.data?.data.variants.some((v) => v.id === recipe.variant!.id) && (
+                        <option value={recipe.variant.id}>{recipe.variant.name} (archivada)</option>
+                      )}
+                    {commercial.data?.data.variants.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <small>
+                  Cada variante tiene su propia receta. Una variante sin receta no hereda cantidades
+                  del producto base.
+                </small>
+              </>
             )}
             <Field label="Nombre de la receta">
               <input
@@ -592,6 +658,14 @@ function Editor({
                 </button>
               </div>
             ))}
+            {kind === 'product' && product && (
+              <ModifierRulesEditor
+                options={commercial.data?.data.options ?? []}
+                rules={rules}
+                onChange={setRules}
+                renderIngredients={(onSelect) => <Picker kind="ingredients" onSelect={onSelect} />}
+              />
+            )}
           </section>
         </fieldset>
         <footer className="recipe-editor-footer">
@@ -604,6 +678,7 @@ function Editor({
             className="button primary"
             disabled={
               operation.isPending ||
+              rules.some((r) => r.mode === 'effects' && r.effects.length === 0) ||
               (kind === 'product' && !product) ||
               (!lines.length && !components.length)
             }
@@ -664,6 +739,20 @@ function History({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
             <p key={c.subrecipe_version_id}>
               Subreceta: {c.name} · versión #{c.subrecipe_version_id} · {c.quantity} {c.unit}
             </p>
+          ))}
+          {v.modifier_rules.map((r) => (
+            <div className="recipe-rule-card" key={r.modifier_option_id}>
+              <strong>
+                {r.option_name} ·{' '}
+                {r.mode === 'none' ? 'Sin efecto de inventario' : 'Efectos por porción'}
+              </strong>
+              {r.effects.map((e, i) => (
+                <p key={i}>
+                  {e.direction === 'add' ? 'Agregar' : 'Retirar'} {e.quantity} {e.unit} ·{' '}
+                  {e.item_name}
+                </p>
+              ))}
+            </div>
           ))}
           <Expansion recipeId={recipe.id} versionId={v.id} />
         </details>

@@ -28,6 +28,11 @@ final class RecipeVersion extends Model
         return $this->hasMany(RecipeComponent::class);
     }
 
+    public function modifierRules()
+    {
+        return $this->hasMany(RecipeModifierRule::class);
+    }
+
     public function actor()
     {
         return $this->belongsTo(User::class, 'actor_id');

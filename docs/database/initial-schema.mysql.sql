@@ -1165,3 +1165,39 @@ alter table `recipe_components` add constraint `recipe_components_tenant_id_reci
 
 alter table `recipe_components` add constraint `recipe_components_tenant_id_subrecipe_version_id_foreign` foreign key (`tenant_id`, `subrecipe_version_id`) references `recipe_versions` (`tenant_id`, `id`) on delete restrict;
 
+alter table `recipes` add `variant_id` bigint unsigned null;
+
+alter table `recipes` add `variant_scope` bigint unsigned as (coalesce(variant_id, 0)) stored;
+
+alter table `recipes` add unique `recipes_commercial_unique`(`tenant_id`, `product_id`, `variant_scope`);
+
+alter table `recipes` add unique `recipes_product_identity`(`tenant_id`, `product_id`, `id`);
+
+alter table `recipes` add constraint `recipes_variant_fk` foreign key (`tenant_id`, `product_id`, `variant_id`) references `product_variants` (`tenant_id`, `product_id`, `id`) on delete restrict;
+
+alter table `recipes` drop index `recipes_tenant_id_product_id_unique`;
+
+alter table `recipe_versions` add unique `recipe_versions_root_identity`(`tenant_id`, `recipe_id`, `id`);
+
+alter table `product_modifier_options` add unique `modifier_options_product_identity`(`tenant_id`, `product_id`, `id`);
+
+create table `recipe_modifier_rules` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `recipe_id` bigint unsigned not null, `recipe_version_id` bigint unsigned not null, `product_id` bigint unsigned not null, `modifier_option_id` bigint unsigned not null, `option_name` varchar(80) not null, `mode` varchar(10) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `recipe_modifier_rules` add unique `recipe_modifier_rules_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `recipe_modifier_rules` add unique `recipe_option_rule_unique`(`tenant_id`, `recipe_version_id`, `modifier_option_id`);
+
+alter table `recipe_modifier_rules` add constraint `recipe_rule_version_fk` foreign key (`tenant_id`, `recipe_id`, `recipe_version_id`) references `recipe_versions` (`tenant_id`, `recipe_id`, `id`) on delete restrict;
+
+alter table `recipe_modifier_rules` add constraint `recipe_rule_product_fk` foreign key (`tenant_id`, `product_id`, `recipe_id`) references `recipes` (`tenant_id`, `product_id`, `id`) on delete restrict;
+
+alter table `recipe_modifier_rules` add constraint `recipe_rule_option_fk` foreign key (`tenant_id`, `product_id`, `modifier_option_id`) references `product_modifier_options` (`tenant_id`, `product_id`, `id`) on delete restrict;
+
+create table `recipe_modifier_effects` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `recipe_modifier_rule_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `item_name` varchar(120) not null, `direction` varchar(10) not null, `quantity` decimal(15, 4) not null, `unit` varchar(10) not null, `base_quantity` decimal(15, 4) not null, `base_unit` varchar(10) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `recipe_modifier_effects` add unique `recipe_modifier_effect_unique`(`tenant_id`, `recipe_modifier_rule_id`, `inventory_item_id`, `direction`);
+
+alter table `recipe_modifier_effects` add constraint `recipe_effect_rule_fk` foreign key (`tenant_id`, `recipe_modifier_rule_id`) references `recipe_modifier_rules` (`tenant_id`, `id`) on delete restrict;
+
+alter table `recipe_modifier_effects` add constraint `recipe_effect_item_fk` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
+
