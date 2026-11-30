@@ -107,7 +107,9 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
 | 3.3 | IN_PROGRESS | Recetas base A completadas; B-F pendientes. Sin consumo automatico ni costos ficticios | 3.2 y ventas |
 | 3.3-A | COMPLETED | Recetas por producto, insumos reales, g/kg y ml/l exactos, rendimiento/porciones/merma informativa, versiones append-only, UUID/revision/permisos/auditoria y Admin. Nativas4/68; SQL5/73 con carreras; Chromium1/23s; build/TS/Pint. Migracion54 aplicada | 3.2 |
-| 3.3-B | PENDING | Subrecetas virtuales y reglas explicitas de variantes/modificadores/combos, sin ciclos ni doble consumo | 3.3-A |
+| 3.3-B | IN_PROGRESS | B1 subrecetas virtuales completado; B2 reglas comerciales pendientes | 3.3-A |
+| 3.3-B1 | COMPLETED | Subrecetas virtuales con versiones fijas, rendimiento y desglose teorico consolidado, ciclos/profundidad5/dimensiones/tenant protegidos. Nativas3/37 y regresionA4/68; SQL4/48 con carreras; Chromium2/50.8s; build/TS/Pint. Migracion55 aplicada | 3.3-A |
+| 3.3-B2 | PENDING | Reglas explicitas de variantes y modificadores; composicion por componentes reales de combos, sin doble consumo | 3.3-B1 |
 | 3.3-C | PENDING | Costos manuales historicos, calculos incompletos explicitos, food cost y margenes sobre ingredientes | 3.3-B |
 | 3.3-D | PENDING | Consumo autoritativo cocina/entrega con snapshots, kernel existente, lotes/FEFO e idempotencia | 3.3-C |
 | 3.3-E | PENDING | Mermas y recuperaciones fisicas explicitas acotadas al consumo, historia compensatoria | 3.3-D |

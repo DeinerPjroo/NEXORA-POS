@@ -8,7 +8,14 @@ import { useCan } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 
-type Option = { id: number; name: string; revision?: number; unit?: string }
+type Option = { id: number; name: string; revision?: number; unit?: string; version?: number }
+type Component = {
+  subrecipe_version_id: number
+  name: string
+  quantity: string
+  unit: string
+  base_unit: string
+}
 type Ingredient = {
   inventory_item_id: number
   item_name: string
@@ -31,8 +38,15 @@ type Version = {
   created_at: string
   actor?: { name: string }
   ingredients: Ingredient[]
+  components: Component[]
 }
-type Recipe = { id: number; revision: number; product: Option; current: Version }
+type Recipe = {
+  id: number
+  kind: 'product' | 'virtual'
+  revision: number
+  product: Option | null
+  current: Version
+}
 const labels: Record<string, string> = {
   unit: 'Unidades',
   kg: 'Kilogramos',
@@ -43,15 +57,18 @@ const labels: Record<string, string> = {
 
 export function RecipesPage() {
   const can = useCan()
+  const [kind, setKind] = useState<'product' | 'virtual'>('product')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const term = useDebounce(search)
   const [editing, setEditing] = useState<{ recipe?: Recipe; copy?: boolean } | null>(null)
   const [history, setHistory] = useState<Recipe | null>(null)
   const q = useQuery({
-    queryKey: ['recipes', page, term],
+    queryKey: ['recipes', kind, page, term],
     queryFn: () =>
-      api<CatalogPage<Recipe>>(`recipes?page=${page}&search=${encodeURIComponent(term)}`),
+      api<CatalogPage<Recipe>>(
+        `recipes?kind=${kind}&page=${page}&search=${encodeURIComponent(term)}`,
+      ),
   })
   return (
     <>
@@ -62,12 +79,30 @@ export function RecipesPage() {
         action={
           can('recipes.manage') && (
             <button className="button primary" onClick={() => setEditing({})}>
-              Nueva receta
+              {kind === 'virtual' ? 'Nueva subreceta' : 'Nueva receta'}
             </button>
           )
         }
       />
       <div className="catalog-toolbar">
+        <button
+          aria-pressed={kind === 'product'}
+          onClick={() => {
+            setKind('product')
+            setPage(1)
+          }}
+        >
+          Recetas de productos
+        </button>
+        <button
+          aria-pressed={kind === 'virtual'}
+          onClick={() => {
+            setKind('virtual')
+            setPage(1)
+          }}
+        >
+          Subrecetas virtuales
+        </button>
         <input
           aria-label="Buscar recetas"
           placeholder="Buscar receta"
@@ -99,7 +134,7 @@ export function RecipesPage() {
                 <td>
                   <strong>{r.current.name}</strong>
                   <br />
-                  {r.product.name}
+                  {r.product?.name ?? 'Preparación virtual · sin stock propio'}
                 </td>
                 <td>
                   {r.current.yield_quantity} {labels[r.current.yield_unit]}
@@ -125,7 +160,12 @@ export function RecipesPage() {
       </div>
       {q.data && <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />}
       {editing && (
-        <Editor recipe={editing.recipe} copy={editing.copy} onClose={() => setEditing(null)} />
+        <Editor
+          kind={kind}
+          recipe={editing.recipe}
+          copy={editing.copy}
+          onClose={() => setEditing(null)}
+        />
       )}
       {history && <History recipe={history} onClose={() => setHistory(null)} />}
     </>
@@ -136,7 +176,7 @@ function Picker({
   kind,
   onSelect,
 }: {
-  kind: 'products' | 'ingredients'
+  kind: 'products' | 'ingredients' | 'subrecipes'
   onSelect: (o: Option) => void
 }) {
   const [search, setSearch] = useState('')
@@ -151,7 +191,15 @@ function Picker({
   })
   return (
     <section>
-      <Field label={kind === 'products' ? 'Buscar producto' : 'Buscar insumo'}>
+      <Field
+        label={
+          kind === 'products'
+            ? 'Buscar producto'
+            : kind === 'subrecipes'
+              ? 'Buscar subreceta'
+              : 'Buscar insumo'
+        }
+      >
         <input
           value={search}
           onChange={(e) => {
@@ -165,6 +213,7 @@ function Picker({
         {q.data?.data.map((o) => (
           <button type="button" key={o.id} onClick={() => onSelect(o)}>
             {o.name}
+            {o.version && ` · v${o.version}`}
             {o.unit && ` · ${labels[o.unit]}`}
           </button>
         ))}
@@ -175,10 +224,12 @@ function Picker({
 }
 
 function Editor({
+  kind,
   recipe,
   copy,
   onClose,
 }: {
+  kind: 'product' | 'virtual'
   recipe?: Recipe
   copy?: boolean
   onClose: () => void
@@ -193,6 +244,7 @@ function Editor({
   const [waste, setWaste] = useState(initial?.waste_percent ?? '0')
   const [active, setActive] = useState(initial?.is_active ?? true)
   const [lines, setLines] = useState<Ingredient[]>(initial?.ingredients ?? [])
+  const [components, setComponents] = useState<Component[]>(initial?.components ?? [])
   const [reason, setReason] = useState('')
   const client = useQueryClient()
   const updating = !!recipe && !copy
@@ -201,12 +253,21 @@ function Editor({
     async () => {
       onClose()
       await client.invalidateQueries({ queryKey: ['recipes'] })
+      await client.invalidateQueries({ queryKey: ['recipe-options', 'subrecipes'] })
     },
     updating ? 'PUT' : 'POST',
   )
   return (
     <Modal
-      title={updating ? 'Editar receta' : copy ? 'Duplicar para otro producto' : 'Nueva receta'}
+      title={
+        updating
+          ? 'Editar receta'
+          : copy
+            ? 'Duplicar receta'
+            : kind === 'virtual'
+              ? 'Nueva subreceta'
+              : 'Nueva receta'
+      }
       locked={operation.locked}
       onClose={onClose}
     >
@@ -215,11 +276,13 @@ function Editor({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (!product) return
+          if (kind === 'product' && !product) return
           operation.send({
             revision: updating ? recipe.revision : 0,
-            product_id: product.id,
-            product_revision: product.revision,
+            kind,
+            ...(product && kind === 'product'
+              ? { product_id: product.id, product_revision: product.revision }
+              : {}),
             name,
             description,
             yield_quantity: yieldQuantity.replace(',', '.'),
@@ -233,12 +296,27 @@ function Editor({
               quantity: l.quantity.replace(',', '.'),
               unit: l.unit,
             })),
+            components: components.map((l) => ({
+              subrecipe_version_id: l.subrecipe_version_id,
+              quantity: l.quantity.replace(',', '.'),
+              unit: l.unit,
+            })),
           })
         }}
       >
         <fieldset className="form-stack" disabled={operation.locked}>
-          <strong>Producto: {product?.name ?? 'Selecciona un producto'}</strong>
-          {!updating && <Picker kind="products" onSelect={setProduct} />}
+          {kind === 'product' && (
+            <>
+              <strong>Producto: {product?.name ?? 'Selecciona un producto'}</strong>
+              {!updating && <Picker kind="products" onSelect={setProduct} />}
+            </>
+          )}
+          {kind === 'virtual' && (
+            <p>
+              Preparación virtual: sus ingredientes se desglosan proporcionalmente. No crea
+              existencias de producto preparado.
+            </p>
+          )}
           <Field label="Nombre de la receta">
             <input
               required
@@ -354,6 +432,80 @@ function Editor({
               </button>
             </div>
           ))}
+          <h3>Subrecetas del rendimiento completo</h3>
+          <Picker
+            kind="subrecipes"
+            onSelect={(o) =>
+              setComponents((previous) =>
+                previous.some((c) => c.subrecipe_version_id === o.id) || previous.length >= 20
+                  ? previous
+                  : [
+                      ...previous,
+                      {
+                        subrecipe_version_id: o.id,
+                        name: `${o.name} · v${o.version}`,
+                        quantity: '1',
+                        unit: o.unit!,
+                        base_unit: ['g', 'kg'].includes(o.unit!)
+                          ? 'kg'
+                          : ['ml', 'l'].includes(o.unit!)
+                            ? 'l'
+                            : 'unit',
+                      },
+                    ],
+              )
+            }
+          />
+          <small>
+            Cada selección fija una versión. Editar la subreceta después no cambia esta receta; para
+            actualizarla, quita la referencia y selecciona la nueva versión.
+          </small>
+          {components.map((c, i) => (
+            <div className="catalog-toolbar" key={c.subrecipe_version_id}>
+              <strong>
+                {c.name} · versión #{c.subrecipe_version_id}
+              </strong>
+              <Field label={`Cantidad de subreceta ${i + 1}`}>
+                <input
+                  required
+                  inputMode="decimal"
+                  value={c.quantity}
+                  onChange={(e) =>
+                    setComponents(
+                      components.map((x, n) => (n === i ? { ...x, quantity: e.target.value } : x)),
+                    )
+                  }
+                />
+              </Field>
+              <Field label={`Unidad de subreceta ${i + 1}`}>
+                <select
+                  value={c.unit}
+                  onChange={(e) =>
+                    setComponents(
+                      components.map((x, n) => (n === i ? { ...x, unit: e.target.value } : x)),
+                    )
+                  }
+                >
+                  {(c.base_unit === 'kg'
+                    ? ['kg', 'g']
+                    : c.base_unit === 'l'
+                      ? ['l', 'ml']
+                      : ['unit']
+                  ).map((u) => (
+                    <option key={u} value={u}>
+                      {labels[u]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <button
+                type="button"
+                onClick={() => setComponents(components.filter((_, n) => n !== i))}
+              >
+                Quitar subreceta {i + 1}
+              </button>
+            </div>
+          ))}
           <label>
             <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{' '}
             Receta activa
@@ -371,7 +523,11 @@ function Editor({
         <button
           type="submit"
           className="button primary"
-          disabled={operation.isPending || !product || !lines.length}
+          disabled={
+            operation.isPending ||
+            (kind === 'product' && !product) ||
+            (!lines.length && !components.length)
+          }
         >
           {operation.uncertain ? 'Reintentar exactamente' : 'Guardar versión'}
         </button>
@@ -387,7 +543,7 @@ function History({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
     queryFn: () => api<CatalogPage<Version>>(`recipes/${recipe.id}/versions?page=${page}`),
   })
   return (
-    <Modal title={`Versiones · ${recipe.product.name}`} onClose={onClose}>
+    <Modal title={`Versiones · ${recipe.product?.name ?? recipe.current.name}`} onClose={onClose}>
       <ErrorNotice error={q.error} />
       {q.data?.data.map((v) => (
         <details key={v.id}>
@@ -424,9 +580,46 @@ function History({ recipe, onClose }: { recipe: Recipe; onClose: () => void }) {
               ))}
             </tbody>
           </table>
+          {v.components.map((c) => (
+            <p key={c.subrecipe_version_id}>
+              Subreceta: {c.name} · versión #{c.subrecipe_version_id} · {c.quantity} {c.unit}
+            </p>
+          ))}
+          <Expansion recipeId={recipe.id} versionId={v.id} />
         </details>
       ))}
       {q.data && <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />}
     </Modal>
+  )
+}
+
+function Expansion({ recipeId, versionId }: { recipeId: number; versionId: number }) {
+  const [visible, setVisible] = useState(false)
+  const q = useQuery({
+    queryKey: ['recipe-expansion', recipeId, versionId],
+    enabled: visible,
+    queryFn: () =>
+      api<{
+        data: { inventory_item_id: number; name: string; unit: string; quantity: string }[]
+        basis: string
+      }>(`recipes/${recipeId}/versions/${versionId}/expansion`),
+  })
+  return (
+    <>
+      <button type="button" onClick={() => setVisible((v) => !v)}>
+        {visible ? 'Ocultar desglose' : 'Desglosar ingredientes'}
+      </button>
+      {visible && (
+        <>
+          <ErrorNotice error={q.error} />
+          <p>{q.data?.basis}</p>
+          {q.data?.data.map((l) => (
+            <p key={l.inventory_item_id}>
+              {l.name}: {l.quantity} {l.unit}
+            </p>
+          ))}
+        </>
+      )}
+    </>
   )
 }

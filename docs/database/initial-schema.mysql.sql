@@ -1153,3 +1153,15 @@ alter table `recipe_ingredients` add constraint `recipe_ingredients_tenant_id_re
 
 alter table `recipe_ingredients` add constraint `recipe_ingredients_tenant_id_inventory_item_id_foreign` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
 
+alter table `recipes` modify `product_id` bigint unsigned null;
+
+alter table `recipes` add `kind` varchar(10) not null default 'product';
+
+create table `recipe_components` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `recipe_version_id` bigint unsigned not null, `subrecipe_version_id` bigint unsigned not null, `name` varchar(120) not null, `quantity` decimal(15, 4) not null, `unit` varchar(10) not null, `base_quantity` decimal(15, 4) not null, `base_unit` varchar(10) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `recipe_components` add unique `recipe_component_unique`(`tenant_id`, `recipe_version_id`, `subrecipe_version_id`);
+
+alter table `recipe_components` add constraint `recipe_components_tenant_id_recipe_version_id_foreign` foreign key (`tenant_id`, `recipe_version_id`) references `recipe_versions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `recipe_components` add constraint `recipe_components_tenant_id_subrecipe_version_id_foreign` foreign key (`tenant_id`, `subrecipe_version_id`) references `recipe_versions` (`tenant_id`, `id`) on delete restrict;
+

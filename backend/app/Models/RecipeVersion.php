@@ -23,6 +23,11 @@ final class RecipeVersion extends Model
         return $this->hasMany(RecipeIngredient::class);
     }
 
+    public function components()
+    {
+        return $this->hasMany(RecipeComponent::class);
+    }
+
     public function actor()
     {
         return $this->belongsTo(User::class, 'actor_id');

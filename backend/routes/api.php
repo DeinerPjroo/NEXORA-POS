@@ -89,6 +89,7 @@ Route::prefix('v1')->group(function () {
         Route::post('recipes', [RecipeController::class, 'store']);
         Route::put('recipes/{recipe}', [RecipeController::class, 'update']);
         Route::get('recipes/{recipe}/versions', [RecipeController::class, 'versions']);
+        Route::get('recipes/{recipe}/versions/{recipeVersion}/expansion', [RecipeController::class, 'expansion']);
         Route::post('inventory/items', [InventoryController::class, 'store']);
         Route::post('inventory/items/{inventoryItem}/movements', [InventoryController::class, 'move']);
         Route::get('inventory/items/{inventoryItem}/balance', [InventoryController::class, 'balance']);

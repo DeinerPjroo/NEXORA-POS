@@ -1,6 +1,60 @@
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('Subrecetas: rendimiento virtual y referencia fija desde producto', async ({ page }) => {
+  test.setTimeout(120_000)
+  await fixtureWorkspace(page, 'Subrecetas virtuales')
+  const category = await writeApi<{ id: number }>(page, 'POST', 'categories', {
+    name: 'Pizzas',
+    color: '#7258df',
+    is_active: true,
+  })
+  await writeApi(page, 'POST', 'products', {
+    category_id: category.id,
+    name: 'Pizza salsa',
+    sku: 'PIZZA',
+    sale_price: '18000',
+    currency: 'COP',
+    is_active: true,
+    is_available: true,
+  })
+  await writeApi(page, 'POST', 'inventory/items', {
+    idempotency_key: crypto.randomUUID(),
+    name: 'Tomate',
+    code: 'TOMATE',
+    unit: 'kg',
+  })
+  await page.goto('/admin/recetas')
+  await page.getByRole('button', { name: 'Subrecetas virtuales', exact: true }).click()
+  await page.getByRole('button', { name: 'Nueva subreceta', exact: true }).click()
+  const sub = page.getByRole('dialog', { name: 'Nueva subreceta', exact: true })
+  await expect(sub.getByLabel('Buscar producto', { exact: true })).toHaveCount(0)
+  await sub.getByLabel('Nombre de la receta', { exact: true }).fill('Salsa virtual')
+  await sub.getByLabel('Rendimiento final', { exact: true }).fill('5')
+  await sub.getByLabel('Unidad de rendimiento', { exact: true }).selectOption('kg')
+  await sub.getByRole('button', { name: 'Tomate · Kilogramos', exact: true }).click()
+  await sub.getByLabel('Cantidad de Tomate', { exact: true }).fill('10')
+  await sub.getByLabel('Motivo del cambio', { exact: true }).fill('Preparacion base documentada')
+  await sub.getByRole('button', { name: 'Guardar versión', exact: true }).click()
+  await expect(sub).not.toBeVisible()
+  await page.getByRole('button', { name: 'Recetas de productos', exact: true }).click()
+  await page.getByRole('button', { name: 'Nueva receta', exact: true }).click()
+  const recipe = page.getByRole('dialog', { name: 'Nueva receta', exact: true })
+  await recipe.getByRole('button', { name: 'Pizza salsa', exact: true }).click()
+  await recipe.getByLabel('Nombre de la receta', { exact: true }).fill('Pizza con salsa')
+  await recipe.getByRole('button', { name: 'Salsa virtual · v1 · Kilogramos', exact: true }).click()
+  await recipe.getByLabel('Cantidad de subreceta 1', { exact: true }).fill('80')
+  await recipe.getByLabel('Unidad de subreceta 1', { exact: true }).selectOption('g')
+  await recipe.getByLabel('Motivo del cambio', { exact: true }).fill('Ochenta gramos por pizza')
+  await recipe.getByRole('button', { name: 'Guardar versión', exact: true }).click()
+  await expect(recipe).not.toBeVisible()
+  await page.getByRole('button', { name: 'Ver versiones', exact: true }).click()
+  const history = page.getByRole('dialog', { name: 'Versiones · Pizza salsa', exact: true })
+  await history.getByText(/Versión 1 · Pizza con salsa/).click()
+  await history.getByRole('button', { name: 'Desglosar ingredientes', exact: true }).click()
+  await expect(history.getByText('Tomate: 0.160000000000 kg', { exact: true })).toBeVisible()
+})
+
 test('Recetas: crear, reintentar sin duplicar, editar e historial real', async ({ page }) => {
   test.setTimeout(120_000)
   await fixtureWorkspace(page, 'Recetas base')
