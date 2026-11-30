@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { Modal, Field, ErrorNotice } from '../../components/ui'
+import { useCan } from '../auth/SessionProvider'
+import { CostSummary, type CostResult } from './RecipeCostEstimate'
 type Requirements = {
+  order_revision: number
   complete: boolean
   basis: string
   ingredients: { inventory_item_id: number; name: string; quantity: string; unit: string }[]
@@ -16,14 +19,22 @@ type Requirements = {
   }[]
 }
 export function OrderRecipeRequirements({ onClose }: { onClose: () => void }) {
+  const can = useCan()
   const [order, setOrder] = useState('')
   const q = useMutation({
     mutationFn: async () => {
       const { data } = await api<{ data: { revision: number } }>(`orders/${order}`)
-      return api<{ data: Requirements }>(
+      const requirements = await api<{ data: Requirements }>(
         `recipes/orders/${order}/requirements?revision=${data.revision}`,
       )
+      return requirements
     },
+  })
+  const costQuery = useMutation({
+    mutationFn: () =>
+      api<{ data: CostResult }>(
+        `recipe-costs/orders/${order}?revision=${q.data!.data.order_revision}`,
+      ),
   })
   return (
     <Modal title="Ingredientes de un pedido" onClose={onClose}>
@@ -35,6 +46,7 @@ export function OrderRecipeRequirements({ onClose }: { onClose: () => void }) {
         className="form-stack"
         onSubmit={(e) => {
           e.preventDefault()
+          costQuery.reset()
           q.mutate()
         }}
       >
@@ -44,14 +56,15 @@ export function OrderRecipeRequirements({ onClose }: { onClose: () => void }) {
             type="number"
             min={1}
             value={order}
-            disabled={q.isPending}
+            disabled={q.isPending || costQuery.isPending}
             onChange={(e) => {
               setOrder(e.target.value)
               q.reset()
+              costQuery.reset()
             }}
           />
         </Field>
-        <button className="button primary" disabled={q.isPending}>
+        <button className="button primary" disabled={q.isPending || costQuery.isPending}>
           Consultar ingredientes
         </button>
       </form>
@@ -93,6 +106,17 @@ export function OrderRecipeRequirements({ onClose }: { onClose: () => void }) {
           </div>
         </>
       )}
+      {q.data && can('catalog.costs') && (
+        <button
+          className="button"
+          disabled={costQuery.isPending}
+          onClick={() => costQuery.mutate()}
+        >
+          Calcular costo del pedido
+        </button>
+      )}
+      <ErrorNotice error={costQuery.error} />
+      {costQuery.data && <CostSummary result={costQuery.data.data} />}
     </Modal>
   )
 }

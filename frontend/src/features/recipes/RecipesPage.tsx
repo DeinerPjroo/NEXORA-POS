@@ -11,6 +11,8 @@ import { ChefHat, Search, Check, Plus, Layers, UtensilsCrossed } from 'lucide-re
 import './recipes.css'
 import { ModifierRulesEditor, type RecipeRule, type ModifierOption } from './ModifierRulesEditor'
 import { OrderRecipeRequirements } from './OrderRecipeRequirements'
+import { Link } from 'react-router-dom'
+import { RecipeCostEstimate } from './RecipeCostEstimate'
 
 type Option = { id: number; name: string; revision?: number; unit?: string; version?: number }
 type Component = {
@@ -71,6 +73,7 @@ export function RecipesPage() {
   const [editing, setEditing] = useState<{ recipe?: Recipe; copy?: boolean } | null>(null)
   const [history, setHistory] = useState<Recipe | null>(null)
   const [requirements, setRequirements] = useState(false)
+  const [costing, setCosting] = useState<{ recipeId: number; versionId: number } | null>(null)
   const q = useQuery({
     queryKey: ['recipes', kind, page, term],
     queryFn: () =>
@@ -93,6 +96,11 @@ export function RecipesPage() {
         }
       />
       <div className="catalog-toolbar">
+        {can('catalog.costs') && (
+          <Link className="button" to="/admin/recetas/costos">
+            Costos de insumos
+          </Link>
+        )}
         {can('orders.view') && (
           <button onClick={() => setRequirements(true)}>Ingredientes de un pedido</button>
         )}
@@ -156,6 +164,11 @@ export function RecipesPage() {
                 <td>{r.revision}</td>
                 <td>
                   <button onClick={() => setHistory(r)}>Ver versiones</button>
+                  {can('catalog.costs') && (
+                    <button onClick={() => setCosting({ recipeId: r.id, versionId: r.current.id })}>
+                      Calcular costo
+                    </button>
+                  )}
                   {can('recipes.manage') && (
                     <>
                       <button onClick={() => setEditing({ recipe: r })}>Editar</button>
@@ -181,6 +194,7 @@ export function RecipesPage() {
       )}
       {history && <History recipe={history} onClose={() => setHistory(null)} />}
       {requirements && <OrderRecipeRequirements onClose={() => setRequirements(false)} />}
+      {costing && <RecipeCostEstimate {...costing} onClose={() => setCosting(null)} />}
     </>
   )
 }

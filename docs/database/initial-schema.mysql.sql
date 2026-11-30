@@ -1201,3 +1201,15 @@ alter table `recipe_modifier_effects` add constraint `recipe_effect_rule_fk` for
 
 alter table `recipe_modifier_effects` add constraint `recipe_effect_item_fk` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
 
+create table `inventory_item_costs` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `unit_cost` decimal(19, 4) null, `currency` varchar(3) not null, `unit` varchar(10) not null, `item_name` varchar(120) not null, `effective_on` varchar(10) not null, `effective_at` datetime not null, `timezone` varchar(64) not null, `source` varchar(160) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_item_costs` add unique `inventory_cost_revision_unique`(`tenant_id`, `branch_id`, `inventory_item_id`, `revision`);
+
+alter table `inventory_item_costs` add index `inventory_cost_effective_idx`(`tenant_id`, `branch_id`, `inventory_item_id`, `effective_at`, `revision`);
+
+alter table `inventory_item_costs` add constraint `inventory_cost_branch_fk` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_item_costs` add constraint `inventory_cost_item_fk` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
+
+alter table `inventory_item_costs` add constraint `inventory_cost_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

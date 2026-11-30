@@ -299,6 +299,29 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
+.recipe-cost-total {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  margin: 18px 0;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.recipe-cost-total strong {
+  font-size: 26px;
+}
+.recipe-cost-total small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+.recipe-cost-total span,
+.recipe-cost-note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
 @media (max-width: 760px) {
   .modal.recipe-editor {
     width: calc(100vw - 16px);

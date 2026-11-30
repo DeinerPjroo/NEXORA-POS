@@ -1,0 +1,163 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Identity\PermissionCatalog;
+use App\Domains\Identity\RegisterCompany;
+use App\Domains\Inventory\RecipeCosting;
+use App\Domains\Tenancy\TenantContext;
+use App\Models\AuditLog;
+use App\Models\Branch;
+use App\Models\InventoryItem;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class InventoryCostTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private int $item;
+
+    private int $oil;
+
+    private int $branch;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PermissionCatalog::seed();
+        $this->owner = app(RegisterCompany::class)->execute(['company_name' => 'Costos', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => 'cost@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($this->owner)->withHeader('Origin', 'http://127.0.0.1:5173');
+        [$this->item,$this->oil,$this->branch] = app(TenantContext::class)->run($this->owner->tenant_id, fn () => [InventoryItem::create(['name' => 'Harina', 'code' => 'HARINA', 'unit' => 'kg'])->id, InventoryItem::create(['name' => 'Aceite', 'code' => 'ACEITE', 'unit' => 'l'])->id, Branch::firstOrFail()->id]);
+    }
+
+    private function body(array $extra = []): array
+    {
+        return ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $this->branch, 'revision' => 0, 'unit_cost' => '10000', 'currency' => 'COP', 'expected_timezone' => $this->owner->tenant()->firstOrFail()->timezone, 'effective_on' => '2000-01-01', 'source' => 'Compra documentada', 'reason' => 'Costo de referencia autorizado', ...$extra];
+    }
+
+    private function url(int $item = 0): string
+    {
+        return '/api/v1/recipe-costs/items/'.($item ?: $this->item);
+    }
+
+    public function test_effective_cost_zero_unknown_future_backdated_and_history_are_distinct(): void
+    {
+        $body = $this->body();
+        $id = $this->postJson($this->url(), $body)->assertCreated()->assertJsonPath('data.unit_cost', '10000.0000')->json('data.id');
+        $this->postJson($this->url(), $body)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->postJson($this->url(), [...$body, 'unit_cost' => '1'])->assertConflict();
+        $this->postJson($this->url(), $this->body(['revision' => 1, 'effective_on' => '2099-01-01', 'unit_cost' => '20000']))->assertCreated();
+        $this->postJson($this->url(), $this->body(['revision' => 2, 'effective_on' => '1999-01-01', 'unit_cost' => '30000']))->assertCreated();
+        $list = '/api/v1/recipe-costs/items?branch_id='.$this->branch.'&search=Harina&as_of=2026-11-30';
+        $this->getJson($list)->assertOk()->assertJsonPath('data.0.revision', 3)->assertJsonPath('data.0.effective_cost.id', $id);
+        $this->postJson($this->url(), $this->body(['revision' => 3, 'unit_cost' => '0']))->assertCreated();
+        $this->getJson($list)->assertOk()->assertJsonPath('data.0.effective_cost.unit_cost', '0.0000');
+        $this->postJson($this->url(), $this->body(['revision' => 4, 'effective_on' => '2001-01-01', 'unit_cost' => null]))->assertCreated();
+        $this->getJson($list)->assertOk()->assertJsonPath('data.0.effective_cost.unit_cost', null)->assertJsonPath('data.0.effective_cost.revision', 5);
+        $this->getJson('/api/v1/recipe-costs/items?branch_id='.$this->branch.'&search=Harina&as_of=2099-01-02')->assertOk()->assertJsonPath('data.0.effective_cost.unit_cost', '20000.0000');
+        $this->getJson($this->url().'/history?branch_id='.$this->branch)->assertOk()->assertJsonCount(5, 'data')->assertJsonPath('data.4.unit_cost', '10000.0000');
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    private function recipe(): array
+    {
+        $category = $this->postJson('/api/v1/categories', ['name' => 'Carta', 'color' => '#7258df', 'is_active' => true])->assertCreated()->json('id');
+        $product = $this->postJson('/api/v1/products', ['category_id' => $category, 'name' => 'Pizza', 'sku' => 'PIZZA', 'sale_price' => '18000', 'currency' => 'COP', 'is_active' => true, 'is_available' => true])->assertCreated()->json('data.id');
+        $common = ['idempotency_key' => (string) Str::uuid(), 'kind' => 'virtual', 'revision' => 0, 'name' => 'Masa', 'yield_quantity' => '5', 'yield_unit' => 'kg', 'portions' => 1, 'waste_percent' => '10', 'is_active' => true, 'reason' => 'Receta validada', 'ingredients' => [['inventory_item_id' => $this->item, 'quantity' => '10', 'unit' => 'kg']]];
+        $sub = $this->postJson('/api/v1/recipes', $common)->assertCreated()->json('data');
+        $v = $this->postJson('/api/v1/recipes', [...$common, 'idempotency_key' => (string) Str::uuid(), 'kind' => 'product', 'product_id' => $product, 'product_revision' => 1, 'name' => 'Pizza base', 'yield_quantity' => '2', 'yield_unit' => 'unit', 'portions' => 2, 'ingredients' => [['inventory_item_id' => $this->oil, 'quantity' => '20', 'unit' => 'ml']], 'components' => [['subrecipe_version_id' => $sub['id'], 'quantity' => '80', 'unit' => 'g']]])->assertCreated()->json('data');
+
+        return [$v, $product];
+    }
+
+    public function test_nested_recipe_costs_round_once_and_incomplete_is_not_zero(): void
+    {
+        [$v,$product] = $this->recipe();
+        $url = '/api/v1/recipe-costs/recipes/'.$v['recipe_id'].'/versions/'.$v['id'].'?branch_id='.$this->branch.'&as_of=2026-11-30';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.complete', false)->assertJsonPath('data.total_cost', null)->assertJsonPath('data.known_cost', '0.0000');
+        $this->postJson($this->url(), $this->body())->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.complete', false)->assertJsonPath('data.known_cost', '1600.0000')->assertJsonPath('data.cost_per_portion', null);
+        $this->postJson($this->url($this->oil), $this->body(['unit_cost' => '5000']))->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.complete', true)->assertJsonPath('data.total_cost', '1700.0000')->assertJsonPath('data.cost_per_portion', '850.0000')->assertJsonPath('data.cost_per_yield_unit', '850.0000');
+        $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $this->branch, 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $product, 'product_revision' => 1, 'expected_unit_price' => '18000', 'quantity' => 2]]])->assertCreated()->json('data');
+        $this->getJson('/api/v1/recipe-costs/orders/'.$order['id'].'?revision=1&as_of=2026-11-30')->assertOk()->assertJsonPath('data.total_cost', '1700.0000');
+        $this->getJson('/api/v1/recipe-costs/orders/'.$order['id'].'?revision=9')->assertConflict();
+        $this->postJson($this->url($this->oil), $this->body(['revision' => 1, 'unit_cost' => '0']))->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.complete', true)->assertJsonPath('data.total_cost', '1600.0000');
+        $this->postJson($this->url($this->oil), $this->body(['revision' => 2, 'unit_cost' => null]))->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.complete', false)->assertJsonPath('data.total_cost', null);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_stale_context_revision_and_audit_failure_do_not_create_cost_or_uuid(): void
+    {
+        $this->postJson($this->url(), $this->body(['currency' => 'USD']))->assertConflict();
+        $this->postJson($this->url(), $this->body(['expected_timezone' => 'UTC']))->assertConflict();
+        $this->postJson($this->url(), $this->body(['unit_cost' => '1.12345']))->assertUnprocessable();
+        $this->postJson($this->url(), $this->body(['unit_cost' => '-1']))->assertUnprocessable();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.cost.recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $body = $this->body();
+        $this->postJson($this->url(), $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_item_costs', 0);
+        $fail = false;
+        $this->postJson($this->url(), $body)->assertCreated()->assertJsonPath('data.revision', 1);
+        $this->postJson($this->url(), $this->body())->assertConflict();
+        $this->assertDatabaseCount('inventory_item_costs', 1);
+    }
+
+    public function test_cost_permission_tenant_and_branch_scopes_apply_to_reads_writes_and_replay(): void
+    {
+        $body = $this->body();
+        $this->postJson($this->url(), $body)->assertCreated();
+        $other = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'cost-other@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($other)->postJson($this->url(), $body)->assertNotFound();
+        $this->getJson($this->url().'/history?branch_id='.$this->branch)->assertNotFound();
+        $this->getJson('/api/v1/recipe-costs/items?branch_id='.$this->branch)->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->postJson($this->url(), $body)->assertNotFound();
+        $this->getJson('/api/v1/recipe-costs/items?branch_id='.$this->branch)->assertNotFound();
+        $this->owner->all_branches = true;
+        $this->owner->save();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Recetas sin costos', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'recipes.manage'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson('/api/v1/recipe-costs/context')->assertForbidden();
+        $this->postJson($this->url(), $body)->assertForbidden();
+        $role->permissions()->detach();
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->actingAs($this->owner->fresh())->getJson('/api/v1/recipe-costs/items?branch_id='.$this->branch)->assertOk();
+        $this->postJson($this->url(), $body)->assertForbidden();
+    }
+
+    public function test_cost_aggregation_rounds_once_and_never_falls_back_to_another_branch(): void
+    {
+        $this->postJson($this->url(), $this->body(['unit_cost' => '50']))->assertCreated();
+        $this->postJson($this->url($this->oil), $this->body(['unit_cost' => '50']))->assertCreated();
+        $rows = [['inventory_item_id' => $this->item, 'name' => 'Harina', 'quantity' => '0.0001', 'unit' => 'kg'], ['inventory_item_id' => $this->oil, 'name' => 'Aceite', 'quantity' => '0.0001', 'unit' => 'l']];
+        $result = app(TenantContext::class)->run($this->owner->tenant_id, fn () => app(RecipeCosting::class)->ingredients($rows, $this->branch, CarbonImmutable::parse('2026-11-30', 'America/Bogota'), 'COP'));
+        $this->assertSame('0.0100', $result['total_cost']);
+        $this->assertSame('0.0100', $result['ingredients'][0]['cost']);
+        $branch = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Branch::create(['name' => 'Otra sede', 'code' => 'OTRA'])->id);
+        $result = app(TenantContext::class)->run($this->owner->tenant_id, fn () => app(RecipeCosting::class)->ingredients($rows,$branch,CarbonImmutable::parse('2026-11-30','America/Bogota'),'COP'));
+        $this->assertFalse($result['complete']);
+        $this->assertNull($result['total_cost']);
+        $this->getJson('/api/v1/recipe-costs/items?branch_id='.$branch)->assertOk()->assertJsonPath('data.0.effective_cost',null);
+    }
+}
