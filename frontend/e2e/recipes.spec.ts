@@ -81,7 +81,28 @@ test('Recetas: crear, reintentar sin duplicar, editar e historial real', async (
   await page.goto('/admin/recetas')
   await page.getByRole('button', { name: 'Nueva receta', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Nueva receta', exact: true })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(dialog.locator('.recipe-option-grid button').first()).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: 'Harina · Kilogramos', exact: true }),
+  ).toBeVisible()
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect((await dialog.boundingBox())!.width).toBeGreaterThan(1000)
+  await page.screenshot({ path: 'test-results/recipe-editor-desktop.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(await dialog.locator('fieldset').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
+  const saveBox = await dialog
+    .getByRole('button', { name: 'Guardar versión', exact: true })
+    .boundingBox()
+  expect(saveBox!.y + saveBox!.height).toBeLessThanOrEqual(844)
+  await page.screenshot({ path: 'test-results/recipe-editor-mobile.png' })
+  await page.setViewportSize({ width: 1440, height: 900 })
   await dialog.getByRole('button', { name: 'Pizza de prueba', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Cambiar producto', exact: true })).toBeVisible()
+  await expect(dialog.getByLabel('Buscar producto', { exact: true })).toHaveCount(0)
   await dialog.getByLabel('Nombre de la receta', { exact: true }).fill('Base de pizza')
   await dialog.getByRole('button', { name: 'Harina · Kilogramos', exact: true }).click()
   await dialog.getByLabel('Cantidad de Harina', { exact: true }).fill('250')

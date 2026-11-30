@@ -7,6 +7,8 @@ import type { CatalogPage } from '../catalog/types'
 import { useCan } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
+import { ChefHat, Search, Check, Plus, Layers, UtensilsCrossed } from 'lucide-react'
+import './recipes.css'
 
 type Option = { id: number; name: string; revision?: number; unit?: string; version?: number }
 type Component = {
@@ -190,7 +192,7 @@ function Picker({
       ),
   })
   return (
-    <section>
+    <section className="recipe-picker">
       <Field
         label={
           kind === 'products'
@@ -201,6 +203,9 @@ function Picker({
         }
       >
         <input
+          placeholder={
+            kind === 'products' ? 'Escribe el nombre de la comida…' : 'Busca por nombre…'
+          }
           value={search}
           onChange={(e) => {
             setSearch(e.target.value)
@@ -209,15 +214,28 @@ function Picker({
         />
       </Field>
       <ErrorNotice error={q.error} />
-      <div className="catalog-toolbar">
+      <div className="recipe-option-grid">
         {q.data?.data.map((o) => (
           <button type="button" key={o.id} onClick={() => onSelect(o)}>
-            {o.name}
-            {o.version && ` · v${o.version}`}
-            {o.unit && ` · ${labels[o.unit]}`}
+            <span className="recipe-option-icon" aria-hidden="true">
+              {kind === 'products' ? <UtensilsCrossed size={17} /> : <Plus size={17} />}
+            </span>
+            <span>
+              {o.name}
+              {o.version && ` · v${o.version}`}
+              {o.unit && ` · ${labels[o.unit]}`}
+            </span>
           </button>
         ))}
       </div>
+      {q.isPending && (
+        <p className="recipe-empty" role="status">
+          Buscando opciones…
+        </p>
+      )}
+      {q.data?.data.length === 0 && (
+        <p className="recipe-empty">Sin resultados. Prueba con otro nombre.</p>
+      )}
       {q.data && <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />}
     </section>
   )
@@ -236,6 +254,7 @@ function Editor({
 }) {
   const initial = recipe?.current
   const [product, setProduct] = useState<Option | null>(copy ? null : (recipe?.product ?? null))
+  const [choosingProduct, setChoosingProduct] = useState(!recipe || !!copy)
   const [name, setName] = useState(initial ? `${initial.name}${copy ? ' (copia)' : ''}` : '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [yieldQuantity, setYield] = useState(initial?.yield_quantity ?? '1')
@@ -259,6 +278,7 @@ function Editor({
   )
   return (
     <Modal
+      className="modal recipe-editor"
       title={
         updating
           ? 'Editar receta'
@@ -274,6 +294,7 @@ function Editor({
       <ErrorNotice error={operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
       <form
+        className="recipe-editor-form"
         onSubmit={(e) => {
           e.preventDefault()
           if (kind === 'product' && !product) return
@@ -304,233 +325,292 @@ function Editor({
           })
         }}
       >
-        <fieldset className="form-stack" disabled={operation.locked}>
-          {kind === 'product' && (
-            <>
-              <strong>Producto: {product?.name ?? 'Selecciona un producto'}</strong>
-              {!updating && <Picker kind="products" onSelect={setProduct} />}
-            </>
-          )}
-          {kind === 'virtual' && (
-            <p>
-              Preparación virtual: sus ingredientes se desglosan proporcionalmente. No crea
-              existencias de producto preparado.
-            </p>
-          )}
-          <Field label="Nombre de la receta">
-            <input
-              required
-              maxLength={120}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field label="Descripción">
-            <textarea
-              maxLength={2000}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </Field>
-          <div className="catalog-toolbar">
-            <Field label="Rendimiento final">
+        <div className="recipe-status-strip">
+          <span>
+            <ChefHat size={18} />{' '}
+            {kind === 'virtual' ? 'Preparación virtual' : 'Ficha de producción'}
+          </span>
+          <span>
+            <Layers size={16} /> {lines.length} insumos · {components.length} subrecetas
+          </span>
+        </div>
+        <fieldset className="recipe-editor-body" disabled={operation.locked}>
+          <section className="recipe-section recipe-definition">
+            <div className="recipe-section-title">
+              <span>01</span>
+              <h3>Define tu receta</h3>
+            </div>
+            {kind === 'product' && (
+              <div className="recipe-product-selection">
+                <div className="recipe-selected-product">
+                  <UtensilsCrossed size={22} />
+                  <div>
+                    <small>PRODUCTO ASOCIADO</small>
+                    <strong>{product?.name ?? 'Selecciona una comida'}</strong>
+                  </div>
+                  {product && <Check size={20} />}
+                </div>
+                {!updating && product && (
+                  <button
+                    type="button"
+                    className="recipe-change-product"
+                    onClick={() => setChoosingProduct((v) => !v)}
+                  >
+                    <Search size={15} />
+                    {choosingProduct ? 'Cerrar selección' : 'Cambiar producto'}
+                  </button>
+                )}
+                {!updating && choosingProduct && (
+                  <Picker
+                    kind="products"
+                    onSelect={(o) => {
+                      setProduct(o)
+                      setChoosingProduct(false)
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {kind === 'virtual' && (
+              <p>
+                Preparación virtual: sus ingredientes se desglosan proporcionalmente. No crea
+                existencias de producto preparado.
+              </p>
+            )}
+            <Field label="Nombre de la receta">
+              <input
+                required
+                maxLength={120}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Field label="Descripción">
+              <textarea
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </Field>
+            <div className="recipe-yield-grid">
+              <Field label="Rendimiento final">
+                <input
+                  required
+                  inputMode="decimal"
+                  value={yieldQuantity}
+                  onChange={(e) => setYield(e.target.value)}
+                />
+              </Field>
+              <Field label="Unidad de rendimiento">
+                <select value={yieldUnit} onChange={(e) => setYieldUnit(e.target.value)}>
+                  {Object.entries(labels).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Porciones por rendimiento">
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={100000}
+                  value={portions}
+                  onChange={(e) => setPortions(e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Merma prevista (%)">
               <input
                 required
                 inputMode="decimal"
-                value={yieldQuantity}
-                onChange={(e) => setYield(e.target.value)}
+                value={waste}
+                onChange={(e) => setWaste(e.target.value)}
               />
             </Field>
-            <Field label="Unidad de rendimiento">
-              <select value={yieldUnit} onChange={(e) => setYieldUnit(e.target.value)}>
-                {Object.entries(labels).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Porciones por rendimiento">
+            <small>
+              Declara ingredientes brutos para el rendimiento final indicado. La merma es
+              informativa; no se suma otra vez a las cantidades.
+            </small>
+            <label className="recipe-active">
+              <input
+                type="checkbox"
+                checked={active}
+                onChange={(e) => setActive(e.target.checked)}
+              />
+              Receta activa
+            </label>
+            <Field label="Motivo del cambio">
               <input
                 required
-                type="number"
-                min={1}
-                max={100000}
-                value={portions}
-                onChange={(e) => setPortions(e.target.value)}
+                minLength={3}
+                maxLength={250}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="Ej. Creación o ajuste de cantidades"
               />
             </Field>
-          </div>
-          <Field label="Merma prevista (%)">
-            <input
-              required
-              inputMode="decimal"
-              value={waste}
-              onChange={(e) => setWaste(e.target.value)}
-            />
-          </Field>
-          <small>
-            Declara ingredientes brutos para el rendimiento final indicado. La merma es informativa;
-            no se suma otra vez a las cantidades.
-          </small>
-          <h3>Ingredientes del rendimiento completo</h3>
-          <Picker
-            kind="ingredients"
-            onSelect={(o) =>
-              setLines((previous) =>
-                previous.some((l) => l.inventory_item_id === o.id) || previous.length >= 100
-                  ? previous
-                  : [
-                      ...previous,
-                      {
-                        inventory_item_id: o.id,
-                        item_name: o.name,
-                        quantity: '1',
-                        unit: o.unit!,
-                        base_unit: o.unit!,
-                      },
-                    ],
-              )
-            }
-          />
-          {lines.map((l, i) => (
-            <div className="catalog-toolbar" key={l.inventory_item_id}>
-              <strong>{l.item_name}</strong>
-              <Field label={`Cantidad de ${l.item_name}`}>
-                <input
-                  required
-                  inputMode="decimal"
-                  value={l.quantity}
-                  onChange={(e) =>
-                    setLines(
-                      lines.map((x, n) => (n === i ? { ...x, quantity: e.target.value } : x)),
-                    )
-                  }
-                />
-              </Field>
-              <Field label={`Unidad de ${l.item_name}`}>
-                <select
-                  value={l.unit}
-                  onChange={(e) =>
-                    setLines(lines.map((x, n) => (n === i ? { ...x, unit: e.target.value } : x)))
-                  }
-                >
-                  {(l.base_unit === 'kg'
-                    ? ['kg', 'g']
-                    : l.base_unit === 'l'
-                      ? ['l', 'ml']
-                      : ['unit']
-                  ).map((u) => (
-                    <option key={u} value={u}>
-                      {labels[u]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <button type="button" onClick={() => setLines(lines.filter((_, n) => n !== i))}>
-                Quitar {l.item_name}
-              </button>
+          </section>
+          <section className="recipe-section recipe-composition">
+            <div className="recipe-section-title">
+              <span>02</span>
+              <h3>Construye la preparación</h3>
             </div>
-          ))}
-          <h3>Subrecetas del rendimiento completo</h3>
-          <Picker
-            kind="subrecipes"
-            onSelect={(o) =>
-              setComponents((previous) =>
-                previous.some((c) => c.subrecipe_version_id === o.id) || previous.length >= 20
-                  ? previous
-                  : [
-                      ...previous,
-                      {
-                        subrecipe_version_id: o.id,
-                        name: `${o.name} · v${o.version}`,
-                        quantity: '1',
-                        unit: o.unit!,
-                        base_unit: ['g', 'kg'].includes(o.unit!)
-                          ? 'kg'
-                          : ['ml', 'l'].includes(o.unit!)
-                            ? 'l'
-                            : 'unit',
-                      },
-                    ],
-              )
-            }
-          />
-          <small>
-            Cada selección fija una versión. Editar la subreceta después no cambia esta receta; para
-            actualizarla, quita la referencia y selecciona la nueva versión.
-          </small>
-          {components.map((c, i) => (
-            <div className="catalog-toolbar" key={c.subrecipe_version_id}>
-              <strong>
-                {c.name} · versión #{c.subrecipe_version_id}
-              </strong>
-              <Field label={`Cantidad de subreceta ${i + 1}`}>
-                <input
-                  required
-                  inputMode="decimal"
-                  value={c.quantity}
-                  onChange={(e) =>
-                    setComponents(
-                      components.map((x, n) => (n === i ? { ...x, quantity: e.target.value } : x)),
-                    )
-                  }
-                />
-              </Field>
-              <Field label={`Unidad de subreceta ${i + 1}`}>
-                <select
-                  value={c.unit}
-                  onChange={(e) =>
-                    setComponents(
-                      components.map((x, n) => (n === i ? { ...x, unit: e.target.value } : x)),
-                    )
-                  }
-                >
-                  {(c.base_unit === 'kg'
-                    ? ['kg', 'g']
-                    : c.base_unit === 'l'
-                      ? ['l', 'ml']
-                      : ['unit']
-                  ).map((u) => (
-                    <option key={u} value={u}>
-                      {labels[u]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <button
-                type="button"
-                onClick={() => setComponents(components.filter((_, n) => n !== i))}
-              >
-                Quitar subreceta {i + 1}
-              </button>
-            </div>
-          ))}
-          <label>
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{' '}
-            Receta activa
-          </label>
-          <Field label="Motivo del cambio">
-            <input
-              required
-              minLength={3}
-              maxLength={250}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+            <h3>Ingredientes del rendimiento completo</h3>
+            <Picker
+              kind="ingredients"
+              onSelect={(o) =>
+                setLines((previous) =>
+                  previous.some((l) => l.inventory_item_id === o.id) || previous.length >= 100
+                    ? previous
+                    : [
+                        ...previous,
+                        {
+                          inventory_item_id: o.id,
+                          item_name: o.name,
+                          quantity: '1',
+                          unit: o.unit!,
+                          base_unit: o.unit!,
+                        },
+                      ],
+                )
+              }
             />
-          </Field>
+            {lines.map((l, i) => (
+              <div className="recipe-ingredient-row" key={l.inventory_item_id}>
+                <strong>{l.item_name}</strong>
+                <Field label={`Cantidad de ${l.item_name}`}>
+                  <input
+                    required
+                    inputMode="decimal"
+                    value={l.quantity}
+                    onChange={(e) =>
+                      setLines(
+                        lines.map((x, n) => (n === i ? { ...x, quantity: e.target.value } : x)),
+                      )
+                    }
+                  />
+                </Field>
+                <Field label={`Unidad de ${l.item_name}`}>
+                  <select
+                    value={l.unit}
+                    onChange={(e) =>
+                      setLines(lines.map((x, n) => (n === i ? { ...x, unit: e.target.value } : x)))
+                    }
+                  >
+                    {(l.base_unit === 'kg'
+                      ? ['kg', 'g']
+                      : l.base_unit === 'l'
+                        ? ['l', 'ml']
+                        : ['unit']
+                    ).map((u) => (
+                      <option key={u} value={u}>
+                        {labels[u]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button type="button" onClick={() => setLines(lines.filter((_, n) => n !== i))}>
+                  Quitar {l.item_name}
+                </button>
+              </div>
+            ))}
+            <h3>Subrecetas del rendimiento completo</h3>
+            <Picker
+              kind="subrecipes"
+              onSelect={(o) =>
+                setComponents((previous) =>
+                  previous.some((c) => c.subrecipe_version_id === o.id) || previous.length >= 20
+                    ? previous
+                    : [
+                        ...previous,
+                        {
+                          subrecipe_version_id: o.id,
+                          name: `${o.name} · v${o.version}`,
+                          quantity: '1',
+                          unit: o.unit!,
+                          base_unit: ['g', 'kg'].includes(o.unit!)
+                            ? 'kg'
+                            : ['ml', 'l'].includes(o.unit!)
+                              ? 'l'
+                              : 'unit',
+                        },
+                      ],
+                )
+              }
+            />
+            <small>
+              Cada selección fija una versión. Editar la subreceta después no cambia esta receta;
+              para actualizarla, quita la referencia y selecciona la nueva versión.
+            </small>
+            {components.map((c, i) => (
+              <div className="recipe-ingredient-row" key={c.subrecipe_version_id}>
+                <strong>
+                  {c.name} · versión #{c.subrecipe_version_id}
+                </strong>
+                <Field label={`Cantidad de subreceta ${i + 1}`}>
+                  <input
+                    required
+                    inputMode="decimal"
+                    value={c.quantity}
+                    onChange={(e) =>
+                      setComponents(
+                        components.map((x, n) =>
+                          n === i ? { ...x, quantity: e.target.value } : x,
+                        ),
+                      )
+                    }
+                  />
+                </Field>
+                <Field label={`Unidad de subreceta ${i + 1}`}>
+                  <select
+                    value={c.unit}
+                    onChange={(e) =>
+                      setComponents(
+                        components.map((x, n) => (n === i ? { ...x, unit: e.target.value } : x)),
+                      )
+                    }
+                  >
+                    {(c.base_unit === 'kg'
+                      ? ['kg', 'g']
+                      : c.base_unit === 'l'
+                        ? ['l', 'ml']
+                        : ['unit']
+                    ).map((u) => (
+                      <option key={u} value={u}>
+                        {labels[u]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <button
+                  type="button"
+                  onClick={() => setComponents(components.filter((_, n) => n !== i))}
+                >
+                  Quitar subreceta {i + 1}
+                </button>
+              </div>
+            ))}
+          </section>
         </fieldset>
-        <button
-          type="submit"
-          className="button primary"
-          disabled={
-            operation.isPending ||
-            (kind === 'product' && !product) ||
-            (!lines.length && !components.length)
-          }
-        >
-          {operation.uncertain ? 'Reintentar exactamente' : 'Guardar versión'}
-        </button>
+        <footer className="recipe-editor-footer">
+          <span>
+            <Check size={17} />
+            Cada guardado conserva una nueva versión.
+          </span>
+          <button
+            type="submit"
+            className="button primary"
+            disabled={
+              operation.isPending ||
+              (kind === 'product' && !product) ||
+              (!lines.length && !components.length)
+            }
+          >
+            {operation.uncertain ? 'Reintentar exactamente' : 'Guardar versión'}
+          </button>
+        </footer>
       </form>
     </Modal>
   )
