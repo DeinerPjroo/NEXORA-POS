@@ -9,15 +9,15 @@ use Carbon\CarbonImmutable;
 
 final class RecipeCosting
 {
-    public function ingredients(array $ingredients, int $branch, CarbonImmutable $at, string $currency, bool $configurationComplete = true): array
+    public function ingredients(array $ingredients, int $branch, CarbonImmutable $at, string $currency, bool $configurationComplete = true, ?array $resolvedCosts = null): array
     {
-        $costs = app(InventoryCosts::class)->effective($branch, array_column($ingredients, 'inventory_item_id'), $at);
+        $costs = $resolvedCosts ?? app(InventoryCosts::class)->effective($branch, array_column($ingredients, 'inventory_item_id'), $at);
         $lines = [];
         $known = '0';
         $complete = $configurationComplete;
         foreach ($ingredients as $ingredient) {
             $cost = $costs[$ingredient['inventory_item_id']] ?? null;
-            $available = $cost && $cost->unit_cost !== null && $cost->currency === $currency && $cost->unit === $ingredient['unit'];
+            $available = $cost && (int) $cost->branch_id === $branch && $cost->unit_cost !== null && $cost->currency === $currency && $cost->unit === $ingredient['unit'];
             $raw = $available ? bcmul($ingredient['quantity'], $cost->unit_cost, 16) : null;
             if ($raw !== null) {
                 $known = bcadd($known, $raw, 16);

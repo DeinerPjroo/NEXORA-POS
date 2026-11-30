@@ -311,6 +311,63 @@
 .recipe-cost-total strong {
   font-size: 26px;
 }
+.recipe-profit-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) repeat(3, minmax(140px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.recipe-profit-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.recipe-profit-metrics section {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  min-width: 0;
+}
+.recipe-profit-metrics small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.recipe-profit-metrics strong {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.recipe-profit-metrics [data-negative='true'] {
+  border-color: #df6b73;
+}
+.recipe-profit-scope {
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  padding: 15px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.recipe-profit-scope p,
+.recipe-profit-scope small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+@media (max-width: 850px) {
+  .recipe-profit-filters,
+  .recipe-profit-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .recipe-profit-filters,
+  .recipe-profit-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .recipe-cost-total small {
   font-size: 10px;
   letter-spacing: 0.08em;

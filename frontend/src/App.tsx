@@ -15,6 +15,7 @@ import { CategoriesPage } from './features/catalog/CategoriesPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { IngredientCostsPage } from './features/recipes/IngredientCostsPage'
+import { IngredientProfitabilityPage } from './features/recipes/IngredientProfitabilityPage'
 import { ProductDetailPage } from './features/catalog/ProductDetailPage'
 import { CashPage } from './features/cash/CashPage'
 import { CashSessionPage } from './features/cash/CashSessionPage'
@@ -429,6 +430,20 @@ export default function App() {
             <PermissionBoundary permission="recipes.view">
               <PermissionBoundary permission="catalog.costs">
                 <IngredientCostsPage />
+              </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/recetas/rentabilidad"
+          element={
+            <PermissionBoundary permission="recipes.view">
+              <PermissionBoundary permission="catalog.costs">
+                <PermissionBoundary permission="sales.view">
+                  <PermissionBoundary permission="orders.view">
+                    <IngredientProfitabilityPage />
+                  </PermissionBoundary>
+                </PermissionBoundary>
               </PermissionBoundary>
             </PermissionBoundary>
           }

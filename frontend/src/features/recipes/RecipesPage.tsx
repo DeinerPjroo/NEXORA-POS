@@ -96,6 +96,11 @@ export function RecipesPage() {
         }
       />
       <div className="catalog-toolbar">
+        {can('catalog.costs') && can('sales.view') && can('orders.view') && (
+          <Link className="button" to="/admin/recetas/rentabilidad">
+            Márgenes y Food Cost
+          </Link>
+        )}
         {can('catalog.costs') && (
           <Link className="button" to="/admin/recetas/costos">
             Costos de insumos

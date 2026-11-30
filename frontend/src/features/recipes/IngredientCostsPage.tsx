@@ -67,6 +67,11 @@ export function IngredientCostsPage() {
         }
       />
       <div className="catalog-toolbar">
+        {can('sales.view') && can('orders.view') && (
+          <Link className="button" to="/admin/recetas/rentabilidad">
+            Márgenes y Food Cost
+          </Link>
+        )}
         <OperationalBranchPicker
           branches={context.data?.branches ?? []}
           value={selected}
