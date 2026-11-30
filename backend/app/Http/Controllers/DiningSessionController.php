@@ -86,7 +86,9 @@ final class DiningSessionController extends Controller
             $active = $session->orders->where('status', '!=', 'cancelled');
             $clear = $active->every(fn ($order) => $order->sale && bccomp(app(SaleBalance::class)->amounts($order->sale)['balance_due'], '0', 4) === 0);
 
-            return [$session->id => ['can_release' => $clear, 'paid_occupied' => $clear && $active->isNotEmpty()]];
+            $blocked = $clear ? null : ($active->contains(fn ($order) => ! $order->sale) ? 'Esta mesa tiene pedidos sin cobrar o cancelar.' : 'Esta mesa tiene una cuenta con saldo pendiente.');
+
+            return [$session->id => ['can_release' => $clear, 'paid_occupied' => $clear && $active->isNotEmpty(), 'release_block_reason' => $blocked]];
         });
 
         return ['data' => $tables->map(function ($table) use ($members, $states) {

@@ -29,7 +29,7 @@ test('Liberar mesa: confirmación centrada y amplia, No conserva y Sí libera', 
       is_active: true,
     },
   )
-  const { data: session } = await writeApi<{ data: { id: number } }>(
+  const { data: session } = await writeApi<{ data: { id: number; revision: number } }>(
     page,
     'POST',
     'dining-sessions',
@@ -42,7 +42,52 @@ test('Liberar mesa: confirmación centrada y amplia, No conserva y Sí libera', 
       tables: [{ id: table.id, revision: table.revision }],
     },
   )
+  const category = await writeApi<{ id: number }>(page, 'POST', 'categories', {
+    name: 'Carta',
+    color: '#7258df',
+    is_active: true,
+  })
+  const { data: product } = await writeApi<{ data: { id: number } }>(page, 'POST', 'products', {
+    name: 'Pizza de prueba',
+    sku: 'RELEASE',
+    category_id: category.id,
+    sale_price: '18000',
+    currency: 'COP',
+    is_active: true,
+    is_available: true,
+  })
+  const { data: order } = await writeApi<{ data: { id: number; revision: number } }>(
+    page,
+    'POST',
+    'orders',
+    {
+      idempotency_key: crypto.randomUUID(),
+      branch_id: branch,
+      channel: 'dine_in',
+      currency: 'COP',
+      dining_session_id: session.id,
+      dining_session_revision: session.revision,
+      items: [
+        { product_id: product.id, product_revision: 1, quantity: 1, expected_unit_price: '18000' },
+      ],
+    },
+  )
   await page.goto('/pos')
+  await page.getByRole('button', { name: 'Mesas', exact: true }).click()
+  await page.getByRole('button', { name: 'Liberar Mesa 1', exact: true }).click()
+  const blocked = page.getByRole('dialog', { name: 'Liberar mesa', exact: true })
+  await expect(blocked).toContainText('Esta mesa tiene pedidos sin cobrar o cancelar.')
+  await expect(
+    blocked.getByRole('button', { name: 'Sí, liberar mesa', exact: true }),
+  ).toBeDisabled()
+  await blocked.getByRole('button', { name: 'No, volver', exact: true }).click()
+  await writeApi(page, 'POST', `orders/${order.id}/status`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: order.revision,
+    status: 'cancelled',
+    reason: 'Cliente cancelo el pedido de prueba',
+  })
+  await page.reload()
   await page.getByRole('button', { name: 'Mesas', exact: true }).click()
   await page.getByRole('button', { name: 'Liberar Mesa 1', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Liberar mesa', exact: true })

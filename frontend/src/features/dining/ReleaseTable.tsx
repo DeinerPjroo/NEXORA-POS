@@ -9,10 +9,12 @@ export function ReleaseTable({
   session,
   label,
   onClose,
+  blockedReason,
 }: {
   session: { id: number; revision: number }
   label: string
   onClose: () => void
+  blockedReason?: string | null
 }) {
   const [snapshot] = useState(session)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -50,6 +52,11 @@ export function ReleaseTable({
     >
       <span className="release-table-label">{label}</span>
       <h3>¿La mesa ya quedó desocupada?</h3>
+      {blockedReason && (
+        <p id="release-block-reason" role="status">
+          {blockedReason} Revisa la cuenta antes de liberar la mesa.
+        </p>
+      )}
       <p>Las mesas unidas también quedarán libres.</p>
       <ErrorNotice error={operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
@@ -65,7 +72,8 @@ export function ReleaseTable({
         <button
           type="button"
           className="button primary"
-          disabled={operation.isPending}
+          disabled={operation.isPending || (!!blockedReason && !operation.uncertain)}
+          aria-describedby={blockedReason ? 'release-block-reason' : undefined}
           onClick={() => operation.send({ revision: snapshot.revision })}
         >
           {operation.uncertain ? 'Reintentar liberación' : 'Sí, liberar mesa'}

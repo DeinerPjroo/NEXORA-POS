@@ -23,6 +23,7 @@ type Occupancy = {
     waiter_name: string | null
     opened_at: string
     can_release: boolean
+    release_block_reason?: string | null
     paid_occupied: boolean
   } | null
 }
@@ -134,7 +135,7 @@ export function OccupancyPanel({
                 entry={{ table, session }}
                 selectable={Boolean(onSelect)}
                 onRelease={
-                  session?.can_release && can('dining.operate')
+                  session && can('dining.operate')
                     ? () => setReleasing({ session, label: table.name })
                     : undefined
                 }
@@ -229,6 +230,12 @@ export function OccupancyPanel({
           key={releasing.session.id}
           session={releasing.session}
           label={releasing.label}
+          blockedReason={
+            releasing.session.can_release
+              ? null
+              : (releasing.session.release_block_reason ??
+                'Hay pedidos sin cobrar o saldo pendiente. Cobra o cancela los pedidos antes de liberar la mesa.')
+          }
           onClose={() => setReleasing(null)}
         />
       )}

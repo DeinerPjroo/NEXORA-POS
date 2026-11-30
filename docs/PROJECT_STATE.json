@@ -2,6 +2,7 @@
   "schema_version": 1,
   "project": "Nexora POS",
   "reference_date": "2026-11-30",
+  "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
   "version": "0.33.0",
   "phase": 3,
   "module": "Recetas y consumos pendientes; inventario manual A-D completado",
