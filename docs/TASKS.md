@@ -105,7 +105,13 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
 | 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
 | 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
-| 3.3 | PENDING | Recetas/subrecetas/costos y consumos idempotentes compensables | 3.2 y ventas |
+| 3.3 | IN_PROGRESS | Recetas base A completadas; B-F pendientes. Sin consumo automatico ni costos ficticios | 3.2 y ventas |
+| 3.3-A | COMPLETED | Recetas por producto, insumos reales, g/kg y ml/l exactos, rendimiento/porciones/merma informativa, versiones append-only, UUID/revision/permisos/auditoria y Admin. Nativas4/68; SQL5/73 con carreras; Chromium1/23s; build/TS/Pint. Migracion54 aplicada | 3.2 |
+| 3.3-B | PENDING | Subrecetas virtuales y reglas explicitas de variantes/modificadores/combos, sin ciclos ni doble consumo | 3.3-A |
+| 3.3-C | PENDING | Costos manuales historicos, calculos incompletos explicitos, food cost y margenes sobre ingredientes | 3.3-B |
+| 3.3-D | PENDING | Consumo autoritativo cocina/entrega con snapshots, kernel existente, lotes/FEFO e idempotencia | 3.3-C |
+| 3.3-E | PENDING | Mermas y recuperaciones fisicas explicitas acotadas al consumo, historia compensatoria | 3.3-D |
+| 3.3-F | PENDING | Disponibilidad, politicas y estabilizacion dirigida | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |
 | 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |

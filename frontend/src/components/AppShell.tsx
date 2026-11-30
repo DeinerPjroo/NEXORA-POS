@@ -60,6 +60,7 @@ const navigation = [
   { to: '/productos', label: 'Productos', icon: Package, permission: 'catalog.view' },
   { to: '/categorias', label: 'Categorías', icon: Tags, permission: 'catalog.view' },
   { to: '/inventario', label: 'Inventario y kardex', icon: Package, permission: 'inventory.view' },
+  { to: '/admin/recetas', label: 'Recetas y Costos', icon: Package, permission: 'recipes.view' },
   { to: '/sucursales', label: 'Sucursales', icon: Building2, permission: 'branches.view' },
   { to: '/equipo', label: 'Empleados y usuarios', icon: Users, permission: 'team.view' },
   { to: '/roles', label: 'Roles y permisos', icon: ShieldCheck, permission: 'roles.view' },

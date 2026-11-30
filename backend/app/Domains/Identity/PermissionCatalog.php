@@ -7,6 +7,8 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'recipes.view' => ['Consultar recetas y versiones', 'Recetas y costos'],
+        'recipes.manage' => ['Crear y versionar recetas', 'Recetas y costos'],
         'inventory.view' => ['Consultar inventario y kardex', 'Inventario'],
         'inventory.manage' => ['Registrar insumos y movimientos de inventario', 'Inventario'],
         'deliveries.configure' => ['Configurar tarifas y zonas de domicilio', 'Domicilios'],

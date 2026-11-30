@@ -5,6 +5,7 @@ export function adminPath(session: Session): string | null {
   const entries = [
     ['dashboard.view', '/inicio'],
     ['inventory.view', '/inventario'],
+    ['recipes.view', '/admin/recetas'],
     ['settings.view', '/configuracion'],
     ['team.view', '/equipo'],
     ['roles.view', '/roles'],
@@ -31,6 +32,7 @@ export function homePath(session: Session): string {
   if (can('kitchen.view') && !can('orders.manage')) return '/terminal/cocina'
   if (can('dining.view') && can('dining.operate')) return '/terminal/mesas'
   const sections = [
+    ['recipes.view', '/admin/recetas'],
     ['orders.view', '/pedidos'],
     ['inventory.view', '/inventario'],
     ['dining.view', '/terminal/mesas'],

@@ -110,6 +110,8 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 ## Protocolo de continuidad autónoma
 
+- Recetas3.3-A: Recipe raiz por producto regular, RecipeVersion/RecipeIngredient append-only con FK tenant/autor/insumo. recipes.view/manage, revision producto/receta, Tenant lock/UUID/auditoria mediante IdempotentOperation; reintento conserva version/payload exactos. Ingredientes brutos por rendimiento final; porciones declaradas y merma informativa sin sumar otra vez. g/kg y ml/l BCMath exactos, rechazar dimension incompatible o perdida a base4. Catalogo empresarial sin saldos/operaciones por sucursal. Sin costos ficticios ni consumo automatico en A; seguir B subrecetas virtuales/reglas comerciales, C costos, D consumo cocina/entrega con kernel InventoryOperations/lotes/FEFO, E compensaciones explicitas y F disponibilidad. No pasar3.4 ni cerrar3.3 antes de verificar B-F; conservar pendientes Domicilios/Studio.
+
 - Domicilios3.DEL-4B1: payment_expectation es solo instruccion prevista, nunca pago/confirmacion bancaria. Snapshot de PaymentMethod activo/revisado con FK tenant/method; cambiar/limpiar exige orders.view/manage, revision/UUID/motivo, Tenant lock y auditoria/evento atomicos antes de salida y de cualquier venta. Conservar precios, pedido, fondos, ventas/pagos/caja; metodos futuros no reescriben snapshot. UI Solo instruccion y modal con payload congelado/guardas; refrescar detalle tras cambiar revision de entrega. Cobro real4B2 y devoluciones4C reutilizan servicios financieros: no usar esta instruccion ni fondo de cambio como sustituto de RecordPayments.
 
 

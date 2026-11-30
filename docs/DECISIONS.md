@@ -1,5 +1,7 @@
 # Decisiones técnicas y operativas
 
+3.3-A COMPLETED: receta empresarial por producto, versiones e ingredientes inmutables. Cantidades brutas del rendimiento final; merma declarada informativa para evitar duplicarla. Conversiones solo misma dimension, exactas a unidad base4; no truncar silenciosamente. A no descuenta existencias ni calcula costos desconocidos. Subrecetas inicialmente virtuales en B; produccion fisica queda para incremento posterior. Consumo futuro autoritativo en preparacion/entrega con kernel actual, nunca por borrador o reintento; cancelar una venta no implica recuperar ingredientes.
+
 ## DEC-025 · COMPLETED · Interfaz operativa de Domicilios
 
 Detalle ampliado420–640px; el modal de cliente tiene distribución propia, hasta960px y altura de viewport. Anular posición absoluta del editor embebido al usarlo dentro de dialog; campos2 columnas/1 móvil y scroll de fieldset con guardado fijo, conservando revisiones/UUID existentes.

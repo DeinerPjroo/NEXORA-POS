@@ -1127,3 +1127,29 @@ alter table `inventory_lot_events` add unique `inventory_lot_count_event_unique`
 
 alter table `inventory_lot_events` add constraint `inventory_lot_event_count_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`, `inventory_count_id`) references `inventory_counts` (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`, `id`) on delete restrict;
 
+create table `recipes` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `product_id` bigint unsigned not null, `revision` int unsigned not null default '0', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `recipes` add unique `recipes_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `recipes` add unique `recipes_tenant_id_product_id_unique`(`tenant_id`, `product_id`);
+
+alter table `recipes` add constraint `recipes_tenant_id_product_id_foreign` foreign key (`tenant_id`, `product_id`) references `products` (`tenant_id`, `id`) on delete restrict;
+
+create table `recipe_versions` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `recipe_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `version` int unsigned not null, `name` varchar(120) not null, `description` text null, `yield_quantity` decimal(15, 4) not null, `yield_unit` varchar(10) not null, `portions` int unsigned not null, `waste_percent` decimal(5, 2) not null, `is_active` tinyint(1) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `recipe_versions` add unique `recipe_versions_tenant_id_recipe_id_version_unique`(`tenant_id`, `recipe_id`, `version`);
+
+alter table `recipe_versions` add unique `recipe_versions_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `recipe_versions` add constraint `recipe_versions_tenant_id_recipe_id_foreign` foreign key (`tenant_id`, `recipe_id`) references `recipes` (`tenant_id`, `id`) on delete restrict;
+
+alter table `recipe_versions` add constraint `recipe_versions_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `recipe_ingredients` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `recipe_version_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `item_name` varchar(120) not null, `quantity` decimal(15, 4) not null, `unit` varchar(10) not null, `base_quantity` decimal(15, 4) not null, `base_unit` varchar(10) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `recipe_ingredients` add unique `recipe_ingredient_unique`(`tenant_id`, `recipe_version_id`, `inventory_item_id`);
+
+alter table `recipe_ingredients` add constraint `recipe_ingredients_tenant_id_recipe_version_id_foreign` foreign key (`tenant_id`, `recipe_version_id`) references `recipe_versions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `recipe_ingredients` add constraint `recipe_ingredients_tenant_id_inventory_item_id_foreign` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
+
