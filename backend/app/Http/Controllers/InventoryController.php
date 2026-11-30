@@ -25,6 +25,16 @@ use Illuminate\Support\Facades\Gate;
 
 final class InventoryController extends Controller
 {
+    public function countLot(InventoryLotActionRequest $r, InventoryLotReceipt $inventoryLotReceipt, InventoryOperations $s)
+    {
+        $data = $r->validated();
+        $data['branch_id'] = $inventoryLotReceipt->branch_id;
+        $data['counted_quantity'] = $data['quantity'];
+        $data['confirmed_count'] = $data['confirmed_quantity'];
+
+        return ['data' => $s->count($r->user(), InventoryItem::findOrFail($inventoryLotReceipt->inventory_item_id), $data, $inventoryLotReceipt)];
+    }
+
     public function transferLot(InventoryLotTransferRequest $r, InventoryLotReceipt $inventoryLotReceipt, InventoryOperations $s)
     {
         $data = $r->validated();

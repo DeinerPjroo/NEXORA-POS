@@ -95,16 +95,16 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.1-D | COMPLETED | Alcance D1/D2: prioridad, tiempos/historial con actor, nombres de estados base y avisos por estacion; snapshot inmutable por envio. Flujo fijo preservado, sin etapas arbitrarias | 3.1-B/C |
 | 3.1-D1 | COMPLETED | Prioridad revisada/idempotente con motivo/auditoria, cola urgente/FIFO, demora y responsable. Backend16/241 y Chromium1/46.3s; migracion39 aplicada/DDL. Reverb local8085 activado y salud200 | 3.1-C |
 | 3.1-D2 | COMPLETED | Esquema cerrado por estacion, aviso previo/demora y nombres visibles; snapshots conservados. Backend7/76 y Chromium1/54.9s aprobados; migracion40 aplicada/DDL | 3.1-D1 |
-| 3.2 | IN_PROGRESS | A insumos/existencias/kardex, B traslados y C conteos/ajustes completos; lotes/vencimientos pendientes | Catalogo/sucursales |
+| 3.2 | COMPLETED | Alcance manual A-D: insumos/unit-kg-l, existencias/kardex, movimientos/traslados/conteos y lotes/vencimientos verificados. No incluye FEFO automatico, conversiones/valuacion ni consumos por ventas; seguir3.3 | Catalogo/sucursales |
 | 3.2-A | COMPLETED | Insumos propios unit/kg/l, saldos por sucursal y movimientos manuales append-only/revision/UUID/auditoria/FK. SQL5/45 con carrera y Chromium1/22.2s; build/TS/Pint. Migracion47 aplicada | Sucursales/permisos |
 | 3.2-B | COMPLETED | Traslado fisico completado, dos piernas enlazadas y mismo kernel; revisiones/saldos/UUID/confirmacion/auditoria. SQL8/86 con carreras, Chromium1/37.4s, build/TS/Pint. Migracion48 aplicada | 3.2-A |
 | 3.2-C | COMPLETED | Conteo append-only y diferencia de servidor sobre mismo kardex, revision/UUID/confirmacion/auditoria; cero conserva conteo sin movimiento. SQL11/137 con carreras, Chromium1/44.7s, build/TS/Pint. Migracion49 aplicada | 3.2-B |
-| 3.2-D | IN_PROGRESS | Recepciones, asignaciones/salidas y traslados por lote completos; conteos por lote pendientes | 3.2-C |
+| 3.2-D | COMPLETED | Recepciones, asignaciones/salidas, traslados y conteos por lote; fecha/zona e historia conservadas, sin backfill ficticio ni FEFO automatico | 3.2-C |
 | 3.2-D1 | COMPLETED | Entrada fisica por kernel existente, lote/fecha/timezone snapshot y kardex, sin backfill. SQL14/190 con carrera y Chromium1/59.3s; build/TS/Pint. Migracion50 aplicada | 3.2-C |
-| 3.2-D2 | IN_PROGRESS | A saldos/salidas y B traslados por lote completos; C conteos por lote pendientes | 3.2-D1 |
+| 3.2-D2 | COMPLETED | A saldos/salidas, B traslados y C conteos por lote, con kernel y guardas compartidos | 3.2-D1 |
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
 | 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
-| 3.2-D2C | PENDING | Conteos fisicos por lote con ajuste global trazable | 3.2-D2A |
+| 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
 | 3.3 | PENDING | Recetas/subrecetas/costos y consumos idempotentes compensables | 3.2 y ventas |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |

@@ -21,7 +21,7 @@ export function InventoryLotAction({
 }: {
   receipt: LotSnapshot
   balance: { quantity: string; revision: number }
-  mode: 'allocate' | 'withdraw'
+  mode: 'allocate' | 'withdraw' | 'count'
   onClose: () => void
 }) {
   const client = useQueryClient()
@@ -30,13 +30,14 @@ export function InventoryLotAction({
   const [confirmed, setConfirmed] = useState(false)
   const [purpose, setPurpose] = useState('usage')
   const operation = useOperation(
-    `inventory/lot-receipts/${receipt.id}/${mode === 'allocate' ? 'allocations' : 'withdrawals'}`,
+    `inventory/lot-receipts/${receipt.id}/${mode === 'count' ? 'counts' : mode === 'allocate' ? 'allocations' : 'withdrawals'}`,
     async () => {
       onClose()
       await Promise.all(
         [
           'inventory',
           'inventory-history',
+          'inventory-counts',
           'inventory-lot-balance',
           'inventory-lot-receipts',
           'inventory-lot-events',
@@ -46,7 +47,7 @@ export function InventoryLotAction({
   )
   return (
     <Modal
-      title={`${mode === 'allocate' ? 'Asignar existencias' : 'Salida de lote'}: ${receipt.lot_code}`}
+      title={`${mode === 'count' ? 'Conteo de lote' : mode === 'allocate' ? 'Asignar existencias' : 'Salida de lote'}: ${receipt.lot_code}`}
       locked={operation.locked}
       onClose={onClose}
     >
@@ -55,18 +56,22 @@ export function InventoryLotAction({
         {receipt.assigned_quantity ?? 'sin verificar'}.
       </p>
       <p>
-        {mode === 'allocate'
-          ? 'Indica la cantidad física total que pertenece a esta recepción. Reclasifica stock existente; no suma existencias ni modifica la recepción original.'
-          : 'Retira una cantidad del lote y del saldo global en una sola operación. Una fecha vencida solo permite registrar una baja explícita.'}
+        {mode === 'count'
+          ? 'Registra la cantidad física total del lote. El servidor ajusta el lote y el saldo global por la diferencia, sin modificar otros lotes ni su vencimiento.'
+          : mode === 'allocate'
+            ? 'Indica la cantidad física total que pertenece a esta recepción. Reclasifica stock existente; no suma existencias ni modifica la recepción original.'
+            : 'Retira una cantidad del lote y del saldo global en una sola operación. Una fecha vencida solo permite registrar una baja explícita.'}
       </p>
       <ErrorNotice error={operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
       <fieldset className="form-stack" disabled={operation.locked}>
         <Field
           label={
-            mode === 'allocate'
-              ? 'Cantidad física asignada al lote'
-              : 'Cantidad que retiras del lote'
+            mode === 'count'
+              ? 'Cantidad física contada del lote'
+              : mode === 'allocate'
+                ? 'Cantidad física asignada al lote'
+                : 'Cantidad que retiras del lote'
           }
         >
           <input
@@ -129,9 +134,11 @@ export function InventoryLotAction({
         >
           {operation.uncertain
             ? 'Reintentar misma operación'
-            : mode === 'allocate'
-              ? 'Confirmar asignación'
-              : 'Confirmar salida de lote'}
+            : mode === 'count'
+              ? 'Confirmar conteo de lote'
+              : mode === 'allocate'
+                ? 'Confirmar asignación'
+                : 'Confirmar salida de lote'}
         </button>
       </div>
     </Modal>
@@ -168,15 +175,17 @@ export function InventoryLotEvents({
       {query.isPending && <Loading />}
       {query.data?.data.map((event) => (
         <p key={event.id}>
-          {event.kind === 'transfer_in'
-            ? 'Traslado recibido'
-            : event.kind === 'transfer_out'
-              ? 'Traslado enviado'
-              : event.kind === 'allocate'
-                ? 'Asignación verificada'
-                : event.purpose === 'discard'
-                  ? 'Baja'
-                  : 'Salida para uso'}{' '}
+          {event.kind === 'count'
+            ? 'Conteo físico de lote'
+            : event.kind === 'transfer_in'
+              ? 'Traslado recibido'
+              : event.kind === 'transfer_out'
+                ? 'Traslado enviado'
+                : event.kind === 'allocate'
+                  ? 'Asignación verificada'
+                  : event.purpose === 'discard'
+                    ? 'Baja'
+                    : 'Salida para uso'}{' '}
           · {event.before_quantity} → {event.after_quantity} · {event.reason} · Empleado #
           {event.actor_id} ·{' '}
           {new Date(event.created_at).toLocaleString('es-CO', {

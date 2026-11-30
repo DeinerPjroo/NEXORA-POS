@@ -1111,3 +1111,19 @@ alter table `inventory_lot_receipts` add constraint `inventory_lot_transfer_fk` 
 
 alter table `inventory_lot_receipts` add unique `inventory_lot_transfer_receipt_unique`(`tenant_id`, `inventory_transfer_id`);
 
+alter table `inventory_counts` add `inventory_lot_receipt_id` bigint unsigned null;
+
+alter table `inventory_counts` add `lot_before_quantity` decimal(19, 4) null;
+
+alter table `inventory_counts` add `lot_counted_quantity` decimal(19, 4) null;
+
+alter table `inventory_counts` add constraint `inventory_count_lot_receipt_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_counts` add unique `inventory_count_lot_event_identity`(`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`, `id`);
+
+alter table `inventory_lot_events` add `inventory_count_id` bigint unsigned null;
+
+alter table `inventory_lot_events` add unique `inventory_lot_count_event_unique`(`tenant_id`, `inventory_count_id`);
+
+alter table `inventory_lot_events` add constraint `inventory_lot_event_count_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`, `inventory_count_id`) references `inventory_counts` (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_lot_receipt_id`, `id`) on delete restrict;
+

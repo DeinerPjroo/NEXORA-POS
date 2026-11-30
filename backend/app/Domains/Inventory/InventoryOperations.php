@@ -157,10 +157,16 @@ final class InventoryOperations
         });
     }
 
-    public function count(User $actor, InventoryItem $item, array $data): InventoryCount
+    public function count(User $actor, InventoryItem $item, array $data, ?InventoryLotReceipt $lotReceipt = null): InventoryCount
     {
         Gate::authorize('inventory.manage');
         Branch::findOrFail($data['branch_id']);
+
+        if ($lotReceipt) {
+            $data['count_lot_receipt_id'] = $lotReceipt->id;
+        } else {
+            unset($data['count_lot_receipt_id']);
+        }
 
         return app(IdempotentOperation::class)->run($actor, 'inventory.count.'.$item->id, $data, InventoryCount::class, function ($data) use ($actor, $item) {
             $branch = Branch::findOrFail($data['branch_id']);
@@ -172,14 +178,36 @@ final class InventoryOperations
             abort_unless($revision === (int) $data['revision'] && bccomp($before, $data['expected_quantity'], 4) === 0, 409, 'Las existencias cambiaron. Vuelve a consultar antes de confirmar el conteo.');
             abort_unless(filter_var($data['confirmed_count'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma el conteo fisico.');
             abort_if($item->unit === 'unit' && bccomp($data['counted_quantity'], bcadd($data['counted_quantity'], '0', 0), 4) !== 0, 422, 'Las unidades se cuentan sin fracciones.');
+            $receipt = null;
+            $lot = null;
+            $lotBefore = null;
+            $lotCounted = null;
+            if (isset($data['count_lot_receipt_id'])) {
+                $receipt = InventoryLotReceipt::whereKey($data['count_lot_receipt_id'])->where('branch_id', $branch->id)->where('inventory_item_id', $item->id)->firstOrFail();
+                $lot = InventoryLotBalance::where('inventory_lot_receipt_id', $receipt->id)->lockForUpdate()->first();
+                abort_unless($lot, 409, 'Verifica y asigna el lote antes de contar su saldo.');
+                abort_unless($lot->revision === (int) $data['lot_revision'] && bccomp($lot->quantity, $data['expected_lot_quantity'], 4) === 0, 409, 'El saldo del lote cambio. Actualiza antes de contar.');
+                abort_if(bccomp($data['counted_quantity'], $receipt->quantity, 4) > 0, 422, 'El conteo no puede superar lo recibido en esta recepcion.');
+                $lotBefore = $lot->quantity;
+                $lotCounted = bcadd($data['counted_quantity'], '0', 4);
+                $data['counted_quantity'] = bcadd($before, bcsub($lotCounted, $lotBefore, 4), 4);
+                abort_unless(bccomp($data['counted_quantity'], '0', 4) >= 0 && bccomp($data['counted_quantity'], '999999999999999.9999', 4) <= 0, 422, 'El ajuste global esta fuera de rango.');
+                $lot->quantity = $lotCounted;
+                $lot->revision++;
+                $lot->save();
+            }
             $difference = bcsub($data['counted_quantity'], $before, 4);
-            $count = InventoryCount::create(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'before_quantity' => $before, 'counted_quantity' => $data['counted_quantity'], 'difference' => $difference, 'balance_revision' => $revision, 'item_name' => $item->name, 'unit' => $item->unit, 'confirmed_count' => true, 'reason' => $data['reason'], 'created_at' => now()]);
+            $count = InventoryCount::create(['inventory_lot_receipt_id' => $receipt?->id, 'lot_before_quantity' => $lotBefore, 'lot_counted_quantity' => $lotCounted, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'before_quantity' => $before, 'counted_quantity' => $data['counted_quantity'], 'difference' => $difference, 'balance_revision' => $revision, 'item_name' => $item->name, 'unit' => $item->unit, 'confirmed_count' => true, 'reason' => $data['reason'], 'created_at' => now()]);
+            $movement = null;
             if (bccomp($difference, '0', 4) !== 0) {
-                $this->record($actor, $item, ['branch_id' => $branch->id, 'revision' => $revision, 'expected_quantity' => $before, 'quantity' => ltrim($difference, '-'), 'direction' => bccomp($difference, '0', 4) > 0 ? 'in' : 'out', 'reason' => $data['reason']], null, $count->id);
+                $movement = $this->record($actor, $item, ['branch_id' => $branch->id, 'revision' => $revision, 'expected_quantity' => $before, 'quantity' => ltrim($difference, '-'), 'direction' => bccomp($difference, '0', 4) > 0 ? 'in' : 'out', 'reason' => $data['reason']], null, $count->id);
             } else {
                 $balance ??= new InventoryBalance(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'quantity' => '0', 'revision' => 0]);
                 $balance->revision++;
                 $balance->save();
+            }
+            if ($receipt) {
+                InventoryLotEvent::create(['branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $receipt->id, 'inventory_count_id' => $count->id, 'actor_id' => $actor->id, 'inventory_movement_id' => $movement?->id, 'kind' => 'count', 'purpose' => null, 'before_quantity' => $lotBefore, 'after_quantity' => $lotCounted, 'difference' => $difference, 'balance_revision' => $revision, 'confirmed_quantity' => true, 'reason' => $data['reason'], 'created_at' => now()]);
             }
             Audit::record('inventory.count.recorded', 'Se registro un conteo fisico y su diferencia calculada.', $actor, ['count_id' => $count->id, 'difference' => $difference, 'reason' => $data['reason']]);
 

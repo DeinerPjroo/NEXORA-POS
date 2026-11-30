@@ -88,6 +88,8 @@ try {
                 'inventory.lot.receive' => app(InventoryOperations::class)->receiveLot($actor, InventoryItem::findOrFail($resource), $data),
                 'inventory.lot.allocate' => app(InventoryOperations::class)->lotStock($actor, InventoryLotReceipt::findOrFail($resource), $data),
                 'inventory.lot.transfer' => app(InventoryOperations::class)->transfer($actor, InventoryItem::findOrFail(InventoryLotReceipt::findOrFail($resource)->inventory_item_id), $data, InventoryLotReceipt::findOrFail($resource)),
+                'inventory.lot.count' => app(InventoryOperations::class)->count($actor, InventoryItem::findOrFail(InventoryLotReceipt::findOrFail($resource)->inventory_item_id), $data, InventoryLotReceipt::findOrFail($resource)),
+                'inventory.lot.withdraw' => app(InventoryOperations::class)->lotStock($actor, InventoryLotReceipt::findOrFail($resource), $data, true),
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),

@@ -337,6 +337,9 @@ function History({
           id: number
           before_quantity: string
           counted_quantity: string
+          inventory_lot_receipt_id?: number | null
+          lot_before_quantity?: string | null
+          lot_counted_quantity?: string | null
           difference: string
           reason: string
           actor_id: number
@@ -378,7 +381,7 @@ function History({
                 {row.reason} · Empleado #{row.actor_id}
                 {row.lot_receipt ? ` · Lote ${row.lot_receipt.lot_code}` : ''}
                 {row.lot_event
-                  ? ` · ${row.lot_event.kind === 'transfer_in' ? 'Entrada por traslado de lote' : 'Salida de lote'} #${row.lot_event.inventory_lot_receipt_id}${row.lot_event.purpose === 'discard' ? ' (baja)' : ''}`
+                  ? ` · ${row.lot_event.kind === 'count' ? 'Conteo de lote' : row.lot_event.kind === 'transfer_in' ? 'Entrada por traslado de lote' : 'Salida de lote'} #${row.lot_event.inventory_lot_receipt_id}${row.lot_event.purpose === 'discard' ? ' (baja)' : ''}`
                   : ''}
                 {row.inventory_count_id ? ` · Conteo #${row.inventory_count_id}` : ''}
                 {row.inventory_transfer_id ? ` · Traslado #${row.inventory_transfer_id}` : ''}
@@ -399,8 +402,12 @@ function History({
       {counts.isPending && <Loading />}
       {counts.data?.data.map((count) => (
         <p key={count.id}>
-          Conteo #{count.id} · Antes: {count.before_quantity} · Contado: {count.counted_quantity} ·
-          Diferencia: {count.difference} · {count.reason} · Empleado #{count.actor_id}
+          Conteo #{count.id} ·{' '}
+          {count.inventory_lot_receipt_id
+            ? `Lote #${count.inventory_lot_receipt_id}: ${count.lot_before_quantity} → ${count.lot_counted_quantity} · Global calculado`
+            : 'Antes'}
+          : {count.before_quantity} → {count.counted_quantity} · Diferencia: {count.difference} ·{' '}
+          {count.reason} · Empleado #{count.actor_id}
           {' · '}
           {new Date(count.created_at).toLocaleString('es-CO', {
             timeZone: session!.company.timezone,

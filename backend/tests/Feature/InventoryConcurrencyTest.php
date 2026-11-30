@@ -10,6 +10,7 @@ use App\Models\InventoryBalance;
 use App\Models\InventoryItem;
 use App\Models\InventoryLotBalance;
 use App\Models\InventoryLotReceipt;
+use App\Models\InventoryMovement;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
 
@@ -98,5 +99,15 @@ class InventoryConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => bcsub($current['quantity'], '0.4', 4), 'revision' => $current['revision'] + 1]);
         $this->assertDatabaseHas('inventory_balances', ['branch_id' => $destination, 'quantity' => bcadd($target['quantity'], '0.4', 4), 'revision' => $target['revision'] + 1]);
         $this->assertSame(1, InventoryLotReceipt::withoutGlobalScopes()->where('source_lot_receipt_id', $receiptId)->count());
+        $current = $this->getJson('/api/v1/inventory/items/'.$item.'/balance?branch_id='.$branch)->assertOk()->json('data');
+        $lotCount = ['operation' => 'inventory.lot.count', 'actor_id' => $actor->id, 'resource_id' => $receiptId, 'data' => ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'lot_revision' => 2, 'expected_lot_quantity' => '0.1', 'counted_quantity' => '0.05', 'confirmed_count' => true, 'reason' => 'Conteo de lote concurrente']];
+        $withdraw = ['operation' => 'inventory.lot.withdraw', 'actor_id' => $actor->id, 'resource_id' => $receiptId, 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => $current['revision'], 'expected_quantity' => $current['quantity'], 'lot_revision' => 2, 'expected_lot_quantity' => '0.1', 'quantity' => '0.05', 'purpose' => 'usage', 'confirmed_quantity' => true, 'reason' => 'Salida de lote concurrente']];
+        $beforeMovements = InventoryMovement::withoutGlobalScopes()->count();
+        $accepted = array_column($this->race([$lotCount, $withdraw]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $receiptId, 'quantity' => '0.0500', 'revision' => 3]);
+        $this->assertDatabaseHas('inventory_balances', ['branch_id' => $branch, 'quantity' => bcsub($current['quantity'], '0.05', 4), 'revision' => $current['revision'] + 1]);
+        $this->assertDatabaseCount('inventory_movements', $beforeMovements + 1);
     }
 }

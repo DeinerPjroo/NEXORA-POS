@@ -49,7 +49,7 @@ export function InventoryLots({
   const [action, setAction] = useState<{
     receipt: LotSnapshot
     balance: Balance
-    mode: 'allocate' | 'withdraw'
+    mode: 'allocate' | 'withdraw' | 'count'
   } | null>(null)
   const [history, setHistory] = useState<LotSnapshot | null>(null)
   const [transfer, setTransfer] = useState<{ receipt: Receipt; balance: Balance } | null>(null)
@@ -180,6 +180,21 @@ export function InventoryLots({
                           }}
                         >
                           Retirar {row.lot_code}
+                        </button>
+                        <button
+                          disabled={
+                            !balance.data || balance.isFetching || row.assigned_quantity === null
+                          }
+                          onClick={() => {
+                            if (balance.data)
+                              setAction({
+                                receipt: structuredClone(row),
+                                balance: structuredClone(balance.data.data),
+                                mode: 'count',
+                              })
+                          }}
+                        >
+                          Contar lote {row.lot_code}
                         </button>
                         <button
                           disabled={
