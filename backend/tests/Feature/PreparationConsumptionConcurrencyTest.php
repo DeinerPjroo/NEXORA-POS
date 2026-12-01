@@ -6,12 +6,18 @@ use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
+use App\Models\InventoryConsumptionEntry;
 use App\Models\InventoryItem;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
 
 class PreparationConsumptionConcurrencyTest extends SqlConcurrencyTestCase
 {
+    public function test_competing_resolution_and_recovery_share_a_single_consumed_remainder(): void
+    {
+        $this->runCompetition(false, false, true);
+    }
+
     public function test_competing_non_kitchen_deliveries_cannot_overdraw_and_replays_are_unique(): void
     {
         $this->runCompetition(false, true);
@@ -27,7 +33,7 @@ class PreparationConsumptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->runCompetition(false);
     }
 
-    private function runCompetition(bool $fefo, bool $withoutKitchen = false): void
+    private function runCompetition(bool $fefo, bool $withoutKitchen = false, bool $resolve = false): void
     {
         $this->requireSql();
         PermissionCatalog::seed();
@@ -76,5 +82,24 @@ class PreparationConsumptionConcurrencyTest extends SqlConcurrencyTestCase
         }
         $this->assertDatabaseHas('inventory_balances', ['quantity' => $fefo ? '1.0000' : '0.2500']);
         $this->assertDatabaseCount('sales', 0);
+        if ($resolve) {
+            $entry = app(TenantContext::class)->run($actor->tenant_id, fn () => InventoryConsumptionEntry::firstOrFail());
+            $jobs = [];
+            foreach (['recover', 'waste'] as $kind) {
+                $jobs[] = ['operation' => 'inventory.resolve', 'actor_id' => $actor->id, 'resource_id' => $entry->id, 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.3', 'kind' => $kind, 'reason' => 'Destino fisico confirmado', 'confirmed_quantity' => true]];
+            }
+            $results = $this->race($jobs);
+            $accepted = array_column($results, 'accepted');
+            $sorted = $accepted;
+            sort($sorted);
+            $this->assertSame([false, true], $sorted);
+            $winner = array_search(true, $accepted, true);
+            $this->assertSame([true, true], array_column($this->race([$jobs[$winner], $jobs[$winner]]), 'accepted'));
+            $this->assertDatabaseCount('inventory_consumption_resolutions', 1);
+            $this->assertDatabaseHas('inventory_consumption_resolutions', ['after_remaining' => '0.2000', 'revision' => 1]);
+            $this->assertDatabaseHas('inventory_balances', ['quantity' => $jobs[$winner]['data']['kind'] === 'recover' ? '0.5500' : '0.2500']);
+            $this->assertDatabaseCount('inventory_movements', $jobs[$winner]['data']['kind'] === 'recover' ? 3 : 2);
+        }
+
     }
 }

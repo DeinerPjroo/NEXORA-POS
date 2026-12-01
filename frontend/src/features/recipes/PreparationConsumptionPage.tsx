@@ -38,6 +38,17 @@ type Consumption = {
     item_name: string
     quantity: string
     unit: string
+    revision: number
+    remaining_quantity: string
+    waste_quantity: string
+    recovered_quantity: string
+    resolutions: {
+      id: number
+      kind: string
+      quantity: string
+      reason: string
+      inventory_movement_id: number | null
+    }[]
   }[]
   corrections: { order_item_id: number; reason: string }[]
   cost_snapshot?: CostResult
@@ -52,6 +63,7 @@ export function PreparationConsumptionPage() {
   const selected = branch ?? context.data?.branches[0]?.id ?? null
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<{ branch: number; policy: Policy } | null>(null)
+  const [resolving, setResolving] = useState<Consumption['entries'][number] | null>(null)
   const policy = useQuery({
     queryKey: ['consumption-policy', selected],
     enabled: !!selected,
@@ -138,6 +150,7 @@ export function PreparationConsumptionPage() {
                   <th>Insumo</th>
                   <th>Descontado</th>
                   <th>Movimiento</th>
+                  <th>Merma / recuperación</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,8 +161,38 @@ export function PreparationConsumptionPage() {
                       {e.quantity} {e.unit}
                     </td>
                     <td>
-                      #{e.inventory_movement_id} ?{' '}
-                      {e.lot_receipt_id ? `Lote #${e.lot_receipt_id} ? FEFO` : 'Sin lote'}
+                      #{e.inventory_movement_id} ·{' '}
+                      {e.lot_receipt_id ? `Lote #${e.lot_receipt_id} · FEFO` : 'Sin lote'}
+                    </td>
+                    <td>
+                      <small>
+                        Merma: {e.waste_quantity} · Recuperado: {e.recovered_quantity} {e.unit}
+                      </small>
+                      <small>
+                        Sin clasificar: {e.remaining_quantity} {e.unit} (no es existencia
+                        disponible)
+                      </small>
+                      {can('recipes.manage') &&
+                        can('inventory.manage') &&
+                        e.remaining_quantity !== '0.0000' && (
+                          <button className="button" onClick={() => setResolving(e)}>
+                            Registrar destino físico
+                          </button>
+                        )}
+                      {!!e.resolutions.length && (
+                        <details>
+                          <summary>Historial físico</summary>
+                          {e.resolutions.map((r) => (
+                            <p key={r.id}>
+                              {r.kind === 'waste' ? 'Merma' : 'Recuperación'}: {r.quantity} {e.unit}{' '}
+                              · {r.reason}
+                              {r.inventory_movement_id
+                                ? ` · Movimiento #${r.inventory_movement_id}`
+                                : ' · Sin otro descuento'}
+                            </p>
+                          ))}
+                        </details>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -176,7 +219,113 @@ export function PreparationConsumptionPage() {
       {q.data && !q.data.data.length && <p>Sin consumos registrados en esta sucursal.</p>}
       {q.data && <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />}
       {editing && <PolicyEditor {...editing} onClose={() => setEditing(null)} />}
+      {resolving && <ResolutionEditor entry={resolving} onClose={() => setResolving(null)} />}
     </>
+  )
+}
+function ResolutionEditor({
+  entry,
+  onClose,
+}: {
+  entry: Consumption['entries'][number]
+  onClose: () => void
+}) {
+  const [kind, setKind] = useState<'waste' | 'recover'>('waste')
+  const [quantity, setQuantity] = useState('')
+  const [reason, setReason] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const client = useQueryClient()
+  const operation = useOperation(
+    `inventory-consumption/entries/${entry.id}/resolutions`,
+    async () => {
+      onClose()
+      await client.invalidateQueries({ queryKey: ['consumptions'] })
+      await client.invalidateQueries({ queryKey: ['inventory'] })
+      await client.invalidateQueries({ queryKey: ['inventory-history'] })
+      await client.invalidateQueries({ queryKey: ['inventory-lot-balance'] })
+      await client.invalidateQueries({ queryKey: ['inventory-lot-receipts'] })
+    },
+  )
+  return (
+    <Modal title="Destino físico del consumo" locked={operation.locked} onClose={onClose}>
+      <ErrorNotice error={operation.error} />
+      <OperationNotice uncertain={operation.uncertain} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          operation.send({
+            revision: entry.revision,
+            expected_remaining: entry.remaining_quantity,
+            kind,
+            quantity,
+            reason,
+            confirmed_quantity: confirmed,
+          })
+        }}
+      >
+        <fieldset className="form-stack" disabled={operation.locked}>
+          <strong>
+            {entry.item_name} · Hasta {entry.remaining_quantity} {entry.unit}
+          </strong>
+          <Field label="Destino">
+            <select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as 'waste' | 'recover')
+                setConfirmed(false)
+              }}
+            >
+              <option value="waste">Merma · No volver a descontar</option>
+              <option value="recover">Recuperar · Devolver físicamente al inventario</option>
+            </select>
+          </Field>
+          <p>
+            {kind === 'waste'
+              ? 'Identifica una pérdida dentro de ingredientes ya descontados. No genera otra salida de inventario.'
+              : entry.lot_receipt_id
+                ? `Devuelve al lote original #${entry.lot_receipt_id}, conservando su fecha. Se rechaza si venció o supera la recepción original.`
+                : 'Devuelve al stock sin lote de la misma sucursal. Confirma que el ingrediente está físicamente disponible para uso.'}
+          </p>
+          <Field label={`Cantidad (${entry.unit})`}>
+            <input
+              required
+              type="number"
+              min={entry.unit === 'unit' ? '1' : '0.0001'}
+              max={entry.remaining_quantity}
+              step={entry.unit === 'unit' ? '1' : '0.0001'}
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+            />
+          </Field>
+          <Field label="Motivo">
+            <textarea
+              required
+              minLength={3}
+              maxLength={250}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+          <label>
+            <input
+              type="checkbox"
+              required
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            Confirmo la cantidad física y su destino. Este registro quedará en el historial.
+          </label>
+        </fieldset>
+        <div className="form-actions">
+          <button
+            className="button primary"
+            disabled={operation.isPending || (!operation.uncertain && !confirmed)}
+          >
+            {operation.uncertain ? 'Reintentar exactamente' : 'Confirmar registro físico'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 function PolicyEditor({

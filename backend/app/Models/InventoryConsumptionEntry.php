@@ -14,6 +14,11 @@ final class InventoryConsumptionEntry extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    public function resolutions()
+    {
+        return $this->hasMany(InventoryConsumptionResolution::class)->orderBy('revision');
+    }
+
     public function lotEvent()
     {
         return $this->hasOne(InventoryLotEvent::class, 'inventory_movement_id', 'inventory_movement_id');

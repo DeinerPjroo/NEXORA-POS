@@ -1275,3 +1275,17 @@ alter table `inventory_consumptions` add `event` varchar(30) not null default 'k
 
 alter table `inventory_consumptions` add constraint `consumption_item_fk` foreign key (`tenant_id`, `order_id`, `order_item_id`) references `order_items` (`tenant_id`, `order_id`, `id`) on delete restrict;
 
+alter table `inventory_consumption_entries` add unique `entry_resolution_identity`(`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_consumption_id`, `id`);
+
+create table `inventory_consumption_resolutions` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `inventory_consumption_id` bigint unsigned not null, `inventory_consumption_entry_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `inventory_movement_id` bigint unsigned null, `revision` int unsigned not null, `kind` varchar(20) not null, `quantity` decimal(19, 4) not null, `before_remaining` decimal(19, 4) not null, `after_remaining` decimal(19, 4) not null, `confirmed_quantity` tinyint(1) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_consumption_resolutions` add unique `resolution_revision_unique`(`tenant_id`, `inventory_consumption_entry_id`, `revision`);
+
+alter table `inventory_consumption_resolutions` add unique `resolution_movement_unique`(`tenant_id`, `inventory_movement_id`);
+
+alter table `inventory_consumption_resolutions` add constraint `resolution_entry_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_consumption_id`, `inventory_consumption_entry_id`) references `inventory_consumption_entries` (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_consumption_id`, `id`) on delete restrict;
+
+alter table `inventory_consumption_resolutions` add constraint `resolution_movement_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`) references `inventory_movements` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_consumption_resolutions` add constraint `resolution_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

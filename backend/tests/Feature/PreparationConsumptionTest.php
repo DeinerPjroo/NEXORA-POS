@@ -384,6 +384,110 @@ class PreparationConsumptionTest extends TestCase
         $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
     }
 
+    private function consumedEntry(bool $lot = false, ?string $expires = null): array
+    {
+        $this->recipe();
+        if ($lot) {
+            $this->assignedLot('RECUPERABLE', '2', $expires ?? '2099-01-01');
+        } else {
+            $this->stock();
+        }
+        $this->enable(['allow_fefo' => $lot, 'allow_unassigned' => ! $lot])->assertOk();
+        [, $ticket] = $this->work();
+        $this->start($ticket)->assertOk();
+
+        return $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->json('data.0.entries.0');
+    }
+
+    public function test_resolution_waste_does_not_discount_again_and_recovery_is_bounded_and_idempotent(): void
+    {
+        $entry = $this->consumedEntry();
+        $url = '/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions';
+        $base = ['revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.2', 'kind' => 'waste', 'confirmed_quantity' => true, 'reason' => 'Perdida fisica confirmada'];
+        $waste = [...$this->key(), ...$base];
+        $this->postJson($url, $waste)->assertOk()->assertJsonPath('data.inventory_movement_id', null);
+        $this->postJson($url, $waste)->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $recover = [...$this->key(), ...$base, 'revision' => 1, 'expected_remaining' => '0.3', 'quantity' => '0.1', 'kind' => 'recover'];
+        $this->postJson($url, $recover)->assertOk();
+        $this->postJson($url, $recover)->assertOk();
+        $this->postJson($url, [...$recover, 'quantity' => '0.2'])->assertConflict();
+        $this->postJson($url, [...$this->key(), ...$base])->assertConflict();
+        $this->postJson($url, [...$this->key(), ...$base, 'revision' => 2, 'expected_remaining' => '0.2', 'quantity' => '0.3'])->assertUnprocessable();
+        $this->postJson($url, [...$this->key(), ...$base, 'revision' => 2, 'expected_remaining' => '0.2', 'quantity' => '0.2', 'kind' => 'recover'])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.8000']);
+        $this->assertDatabaseCount('inventory_consumption_resolutions', 3);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.0.entries.0.remaining_quantity', '0.0000')->assertJsonPath('data.0.entries.0.waste_quantity', '0.2000')->assertJsonPath('data.0.entries.0.recovered_quantity', '0.3000')->assertJsonPath('data.0.entries.0.revision', 3)->assertJsonPath('data.0.cost_snapshot.total_cost', '1500.0000');
+    }
+
+    public function test_resolution_recovers_to_original_lot_and_rejects_expired_recovery(): void
+    {
+        $entry = $this->consumedEntry(true, now()->addDay()->toDateString());
+        $url = '/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions';
+        $base = ['revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.2', 'kind' => 'recover', 'confirmed_quantity' => true, 'reason' => 'Ingrediente devuelto fisicamente'];
+        $this->postJson($url, [...$this->key(), ...$base])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.7000']);
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $entry['lot_receipt_id'], 'quantity' => '1.7000', 'revision' => 3]);
+        $this->assertDatabaseHas('inventory_lot_events', ['inventory_lot_receipt_id' => $entry['lot_receipt_id'], 'kind' => 'recover', 'difference' => '0.2000']);
+        $this->travelTo(now()->addDays(2));
+        $next = [...$this->key(), ...$base, 'revision' => 1, 'expected_remaining' => '0.3'];
+        $this->postJson($url, $next)->assertUnprocessable();
+        $this->postJson($url, [...$next, 'kind' => 'waste'])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.7000']);
+        $this->assertDatabaseCount('inventory_consumption_resolutions', 2);
+        $this->travelBack();
+    }
+
+    public function test_resolution_recovery_cannot_exceed_original_lot_after_physical_count(): void
+    {
+        $entry = $this->consumedEntry(true);
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$entry['lot_receipt_id'].'/counts', [...$this->key(), 'revision' => 3, 'expected_quantity' => '1.5', 'lot_revision' => 2, 'expected_lot_quantity' => '1.5', 'quantity' => '2', 'confirmed_quantity' => true, 'reason' => 'Conteo fisico verificado'])->assertOk();
+        $url = '/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions';
+        $this->postJson($url, [...$this->key(), 'revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.1', 'kind' => 'recover', 'confirmed_quantity' => true, 'reason' => 'Intento de devolucion fisica'])->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_consumption_resolutions', 0);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.0000']);
+        $this->assertDatabaseHas('inventory_lot_balances', ['quantity' => '2.0000']);
+    }
+
+    public function test_resolution_permissions_scopes_confirmation_and_audit_rollback(): void
+    {
+        $entry = $this->consumedEntry();
+        $url = '/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions';
+        $body = [...$this->key(), 'revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.2', 'kind' => 'recover', 'confirmed_quantity' => false, 'reason' => 'Devolucion fisica confirmada'];
+        $this->postJson($url, $body)->assertUnprocessable();
+        $body['confirmed_quantity'] = true;
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.consumption.resolved') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_consumption_resolutions', 0);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+        $fail = false;
+        $this->postJson($url, $body)->assertOk();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Lectura fisica', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'inventory.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $originalRole = $this->owner->role_id;
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($url, $body)->assertForbidden();
+        $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->assertJsonMissingPath('data.0.cost_snapshot')->assertJsonCount(1, 'data.0.entries.0.resolutions');
+        $other = $this->company('resolution-other@example.test');
+        $this->actingAs($other);
+        $this->postJson($url, $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($url, $body)->assertNotFound();
+    }
+
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void
     {
         $this->expectException(HttpException::class);

@@ -290,6 +290,33 @@ final class InventoryOperations
         return $this->record($actor, $item, ['branch_id' => $branchId, 'revision' => $balance?->revision ?? 0, 'expected_quantity' => $balance?->quantity ?? '0', 'quantity' => $quantity, 'direction' => 'out', 'reason' => $event], null, null, $event === 'kitchen_start' ? 'kitchen' : 'fulfillment');
     }
 
+    // Solo desde ResolveConsumption, que limita la cantidad al consumo original pendiente.
+    public function recoverConsumption(User $actor, InventoryItem $item, int $branchId, string $quantity, string $reason, ?InventoryLotReceipt $receipt): InventoryMovement
+    {
+        Gate::authorize('inventory.manage');
+        abort_unless(DB::transactionLevel() > 0, 500, 'La recuperación exige transacción.');
+        $balance = InventoryBalance::where('branch_id', $branchId)->where('inventory_item_id', $item->id)->lockForUpdate()->firstOrFail();
+        $lot = null;
+        if ($receipt) {
+            $receipt = InventoryLotReceipt::where('branch_id', $branchId)->where('inventory_item_id', $item->id)->findOrFail($receipt->id);
+            abort_unless($receipt->expires_on && $receipt->expires_on->format('Y-m-d') >= CarbonImmutable::today($receipt->timezone)->format('Y-m-d'), 422, 'No se puede recuperar a un lote vencido o sin fecha. Registra la merma si corresponde.');
+            $lot = InventoryLotBalance::where('inventory_lot_receipt_id', $receipt->id)->lockForUpdate()->firstOrFail();
+            abort_if(bccomp(bcadd($lot->quantity, $quantity, 4), $receipt->quantity, 4) > 0, 422, 'La recuperación supera la capacidad de la recepción original. Revisa el conteo físico.');
+        }
+        $revision = $balance->revision;
+        $movement = $this->record($actor, $item, ['branch_id' => $branchId, 'revision' => $revision, 'expected_quantity' => $balance->quantity, 'quantity' => $quantity, 'direction' => 'in', 'reason' => $reason], null, null, 'recovery');
+        if ($lot) {
+            $before = $lot->quantity;
+            $lot->quantity = bcadd($before, $quantity, 4);
+            $lot->revision++;
+            $lot->save();
+            $event = InventoryLotEvent::create(['branch_id' => $branchId, 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $receipt->id, 'actor_id' => $actor->id, 'inventory_movement_id' => $movement->id, 'kind' => 'recover', 'purpose' => 'recovery', 'before_quantity' => $before, 'after_quantity' => $lot->quantity, 'difference' => $quantity, 'balance_revision' => $revision, 'confirmed_quantity' => true, 'reason' => $reason, 'created_at' => now()]);
+            Audit::record('inventory.lot.recovered', 'Se recuperaron ingredientes al lote original.', $actor, ['event_id' => $event->id, 'receipt_id' => $receipt->id]);
+        }
+
+        return $movement;
+    }
+
     private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null, ?int $countId = null, string $origin = 'manual'): InventoryMovement
     {
         $branch = Branch::findOrFail($data['branch_id']);

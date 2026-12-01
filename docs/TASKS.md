@@ -105,7 +105,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
 | 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
 | 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
-| 3.3 | IN_PROGRESS | A-D completos; E mermas/recuperaciones y F pendientes. Consumo cocina opt-in sin lote | 3.2 y ventas |
+| 3.3 | IN_PROGRESS | A-E completos; F disponibilidad/politicas y estabilizacion pendientes. Consumo opt-in FEFO/sin lote | 3.2 y ventas |
 | 3.3-A | COMPLETED | Recetas por producto, insumos reales, g/kg y ml/l exactos, rendimiento/porciones/merma informativa, versiones append-only, UUID/revision/permisos/auditoria y Admin. Nativas4/68; SQL5/73 con carreras; Chromium1/23s; build/TS/Pint. Migracion54 aplicada | 3.2 |
 | 3.3-B | COMPLETED | Subrecetas virtuales y reglas comerciales B1/B2 verificadas; sin produccion fisica ni consumo automatico | 3.3-A |
 | 3.3-B1 | COMPLETED | Subrecetas virtuales con versiones fijas, rendimiento y desglose teorico consolidado, ciclos/profundidad5/dimensiones/tenant protegidos. Nativas3/37 y regresionA4/68; SQL4/48 con carreras; Chromium2/50.8s; build/TS/Pint. Migracion55 aplicada | 3.3-A |
@@ -118,7 +118,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-D2 | COMPLETED | FEFO D2A y entrega sin cocina D2B verificados | 3.3-D1 |
 | 3.3-D2A | COMPLETED | FEFO opt-in sobre lotes verificados vigentes; remanente sin lote solo autorizado. Rollback/UUID, historial por lote; nativas2/48, build/TS/Pint; SQL11/224 con carreras FEFO/sin lote aprobadas en nexora_test_57c1d0c8f82c7101 | 3.3-D1 |
 | 3.3-D2B | COMPLETED | Entrega mesa/recogida y salida a reparto sin tickets, opt-in OFF, kernel/snapshots/FK/UUID/permisos y rollback. SQL18 casos cubiertos entre dirigidas, final3/66 y carreras aprobadas; build/TS/Pint, migracion60/DDL | 3.3-D2A |
-| 3.3-E | PENDING | Mermas y recuperaciones fisicas explicitas acotadas al consumo, historia compensatoria | 3.3-D |
+| 3.3-E | COMPLETED | Merma sin segundo descuento y recuperacion fisica acotada al consumo, mismo lote/sucursal/kernel, revision/UUID/confirmacion/auditoria. SQL6 casos cubiertos entre dirigidas, incluida carrera merma/recuperacion; final1/21 en nexora_test_ae7f24e4d37f8a92 y anteriores aprobados en nexora_test_c15e0eef981e2d2c, build/TS/Pint, migracion61/DDL | 3.3-D |
 | 3.3-F | PENDING | Disponibilidad, politicas y estabilizacion dirigida | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |

@@ -92,6 +92,7 @@ Route::prefix('v1')->group(function () {
         Route::get('inventory-consumption/context', [InventoryConsumptionController::class, 'context']);
         Route::get('inventory-consumption/policy', [InventoryConsumptionController::class, 'policy']);
         Route::put('inventory-consumption/policy', [InventoryConsumptionController::class, 'savePolicy']);
+        Route::post('inventory-consumption/entries/{entry}/resolutions', [InventoryConsumptionController::class, 'resolve']);
         Route::get('inventory-consumption', [InventoryConsumptionController::class, 'index']);
         Route::get('recipe-costs/context', [RecipeCostController::class, 'context']);
         Route::get('recipe-costs/profitability', IngredientProfitabilityController::class);

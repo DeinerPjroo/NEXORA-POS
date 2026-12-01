@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Inventory\ResolveConsumption;
 use App\Domains\Inventory\SaveConsumptionPolicy;
 use App\Models\Branch;
 use App\Models\InventoryConsumption;
+use App\Models\InventoryConsumptionEntry;
 use App\Models\InventoryConsumptionPolicy;
 use App\Models\Order;
 use Illuminate\Http\Request;
@@ -45,6 +47,16 @@ final class InventoryConsumptionController extends Controller
         return ['data' => $s->save($r->user(), $d)];
     }
 
+    public function resolve(Request $r, InventoryConsumptionEntry $entry, ResolveConsumption $service)
+    {
+        $this->authorizeRead();
+        Gate::authorize('recipes.manage');
+        Gate::authorize('inventory.manage');
+        $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'], 'expected_remaining' => ['required', 'string', 'regex:/\A[0-9]{1,15}(?:\.[0-9]{1,4})?\z/'], 'quantity' => ['required', 'string', 'regex:/\A[0-9]{1,15}(?:\.[0-9]{1,4})?\z/'], 'kind' => ['required', 'in:waste,recover'], 'confirmed_quantity' => ['required', 'accepted'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
+
+        return ['data' => $service->execute($r->user(), $entry, $d)];
+    }
+
     public function index(Request $r)
     {
         $this->authorizeRead();
@@ -54,6 +66,6 @@ final class InventoryConsumptionController extends Controller
             Order::where('branch_id', $d['branch_id'])->findOrFail($d['order_id']);
         }
 
-        return JsonResource::collection(InventoryConsumption::where('branch_id', $d['branch_id'])->when($d['order_id'] ?? null, fn ($q, $id) => $q->where('order_id', $id))->with('entries.lotEvent', 'aliases')->latest('id')->paginate(20)->through(fn ($c) => [...$c->only('id', 'order_id', 'order_item_id', 'kitchen_ticket_id', 'event', 'recipe_version_id', 'ordered_quantity', 'recipe_snapshot', 'created_at', 'actor_id'), 'entries' => $c->entries->map(fn ($e) => [...$e->only('id', 'inventory_item_id', 'inventory_movement_id', 'quantity', 'unit', 'item_name', 'stock_pool'), 'lot_receipt_id' => $e->lotEvent?->inventory_lot_receipt_id]), 'corrections' => $c->aliases->map(fn ($a) => $a->only('order_item_id', 'reason', 'created_at')), ...($r->user()->can('catalog.costs') ? ['cost_snapshot' => $c->cost_snapshot] : [])]));
+        return JsonResource::collection(InventoryConsumption::where('branch_id', $d['branch_id'])->when($d['order_id'] ?? null, fn ($q, $id) => $q->where('order_id', $id))->with('entries.lotEvent', 'entries.resolutions', 'aliases')->latest('id')->paginate(20)->through(fn ($c) => [...$c->only('id', 'order_id', 'order_item_id', 'kitchen_ticket_id', 'event', 'recipe_version_id', 'ordered_quantity', 'recipe_snapshot', 'created_at', 'actor_id'), 'entries' => $c->entries->map(fn ($e) => [...$e->only('id', 'inventory_item_id', 'inventory_movement_id', 'quantity', 'unit', 'item_name', 'stock_pool'), 'lot_receipt_id' => $e->lotEvent?->inventory_lot_receipt_id, ...app(ResolveConsumption::class)->summary($e), 'resolutions' => $e->resolutions->map(fn ($row) => $row->only('id', 'revision', 'kind', 'quantity', 'reason', 'actor_id', 'created_at', 'inventory_movement_id'))]), 'corrections' => $c->aliases->map(fn ($a) => $a->only('order_item_id', 'reason', 'created_at')), ...($r->user()->can('catalog.costs') ? ['cost_snapshot' => $c->cost_snapshot] : [])]));
     }
 }
