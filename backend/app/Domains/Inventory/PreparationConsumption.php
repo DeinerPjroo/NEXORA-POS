@@ -32,7 +32,7 @@ final class PreparationConsumption
         if (! $policy?->is_enabled) {
             return;
         }
-        abort_unless($ticket->status === 'new' && $policy->allow_unassigned, 409, 'La politica de consumo requiere confirmacion de stock sin lote.');
+        abort_unless($ticket->status === 'new' && ($policy->allow_unassigned || $policy->allow_fefo), 409, 'La politica de consumo requiere confirmacion de stock sin lote.');
         abort_unless(Branch::findOrFail($ticket->branch_id)->is_active, 409, 'La sucursal esta inactiva.');
         $order = Order::findOrFail($ticket->order_id);
         $now = CarbonImmutable::now();
@@ -57,11 +57,14 @@ final class PreparationConsumption
             $cost = app(RecipeCosting::class)->ingredients($plan['ingredients'], $ticket->branch_id, $now, $order->currency);
             unset($cost['raw_known_cost']);
             $cost['basis'] = 'Costo registrado al iniciar preparacion, sobre cantidades fisicas descontadas. Desconocido no equivale a cero.';
-            $root = InventoryConsumption::create(['branch_id' => $ticket->branch_id, 'order_id' => $order->id, 'order_item_id' => $item->id, 'kitchen_ticket_id' => $ticket->id, 'kitchen_ticket_line_id' => $line->id, 'recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'actor_id' => $actor->id, 'inventory_consumption_policy_id' => $policy->id, 'ordered_quantity' => $item->quantity, 'operation_key' => $key, 'policy_revision' => $policy->revision, 'recipe_snapshot' => ['version' => $version->only('name', 'version', 'yield_quantity', 'yield_unit', 'portions', 'waste_percent'), 'product' => $item->only('product_id', 'variant_id', 'product_name', 'variant_name', 'quantity'), 'requirements' => $plan, 'policy' => ['allow_unassigned' => true, 'stock_pool' => 'unassigned', 'event' => 'kitchen_start', 'rounding' => 'ceil_per_item_base4', 'unit_fractions' => 'reject']], 'cost_snapshot' => $cost, 'created_at' => $now]);
+            $root = InventoryConsumption::create(['branch_id' => $ticket->branch_id, 'order_id' => $order->id, 'order_item_id' => $item->id, 'kitchen_ticket_id' => $ticket->id, 'kitchen_ticket_line_id' => $line->id, 'recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'actor_id' => $actor->id, 'inventory_consumption_policy_id' => $policy->id, 'ordered_quantity' => $item->quantity, 'operation_key' => $key, 'policy_revision' => $policy->revision, 'recipe_snapshot' => ['version' => $version->only('name', 'version', 'yield_quantity', 'yield_unit', 'portions', 'waste_percent'), 'product' => $item->only('product_id', 'variant_id', 'product_name', 'variant_name', 'quantity'), 'requirements' => $plan, 'policy' => ['allow_unassigned' => $policy->allow_unassigned, 'allow_fefo' => $policy->allow_fefo, 'stock_pool' => $policy->allow_fefo ? 'fefo_then_authorized_unassigned' : 'unassigned', 'event' => 'kitchen_start', 'rounding' => 'ceil_per_item_base4', 'unit_fractions' => 'reject']], 'cost_snapshot' => $cost, 'created_at' => $now]);
             $costRows = collect($cost['ingredients'])->keyBy('inventory_item_id');
             foreach ($plan['ingredients'] as $ingredient) {
-                $movement = app(InventoryOperations::class)->consumeUnassigned($actor, InventoryItem::findOrFail($ingredient['inventory_item_id']), $ticket->branch_id, $ingredient['quantity']);
-                $root->entries()->create(['branch_id' => $ticket->branch_id, 'order_id' => $order->id, 'inventory_item_id' => $ingredient['inventory_item_id'], 'inventory_movement_id' => $movement->id, 'inventory_item_cost_id' => $costRows->get($ingredient['inventory_item_id'])['cost_id'] ?? null, 'quantity' => $ingredient['quantity'], 'unit' => $ingredient['unit'], 'item_name' => $ingredient['name'], 'stock_pool' => 'unassigned']);
+                $allocations = app(InventoryOperations::class)->consumePreparation($actor, InventoryItem::findOrFail($ingredient['inventory_item_id']), $ticket->branch_id, $ingredient['quantity'], $policy->allow_fefo, $policy->allow_unassigned);
+                foreach ($allocations as $allocation) {
+                    $movement = $allocation['movement'];
+                    $root->entries()->create(['branch_id' => $ticket->branch_id, 'order_id' => $order->id, 'inventory_item_id' => $ingredient['inventory_item_id'], 'inventory_movement_id' => $movement->id, 'inventory_item_cost_id' => $costRows->get($ingredient['inventory_item_id'])['cost_id'] ?? null, 'quantity' => $movement->quantity, 'unit' => $ingredient['unit'], 'item_name' => $ingredient['name'], 'stock_pool' => $allocation['stock_pool']]);
+                }
             }
             Audit::record('inventory.consumption.recorded', 'Se consumieron ingredientes al iniciar preparacion.', $actor, ['consumption_id' => $root->id, 'ticket_id' => $ticket->id, 'order_item_id' => $item->id, 'recipe_version_id' => $version->id]);
         }

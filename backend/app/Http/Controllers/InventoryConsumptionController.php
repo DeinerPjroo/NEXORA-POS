@@ -32,7 +32,7 @@ final class InventoryConsumptionController extends Controller
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1']]);
         Branch::findOrFail($d['branch_id']);
 
-        return ['data' => InventoryConsumptionPolicy::where('branch_id', $d['branch_id'])->first() ?? ['revision' => 0, 'is_enabled' => false, 'allow_unassigned' => false]];
+        return ['data' => InventoryConsumptionPolicy::where('branch_id', $d['branch_id'])->first() ?? ['revision' => 0, 'is_enabled' => false, 'allow_unassigned' => false, 'allow_fefo' => false]];
     }
 
     public function savePolicy(Request $r, SaveConsumptionPolicy $s)
@@ -40,7 +40,7 @@ final class InventoryConsumptionController extends Controller
         $this->authorizeRead();
         Gate::authorize('recipes.manage');
         Gate::authorize('inventory.manage');
-        $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
+        $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'allow_fefo' => ['sometimes', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
 
         return ['data' => $s->save($r->user(), $d)];
     }
@@ -54,6 +54,6 @@ final class InventoryConsumptionController extends Controller
             Order::where('branch_id', $d['branch_id'])->findOrFail($d['order_id']);
         }
 
-        return JsonResource::collection(InventoryConsumption::where('branch_id', $d['branch_id'])->when($d['order_id'] ?? null, fn ($q, $id) => $q->where('order_id', $id))->with('entries', 'aliases')->latest('id')->paginate(20)->through(fn ($c) => [...$c->only('id', 'order_id', 'order_item_id', 'kitchen_ticket_id', 'recipe_version_id', 'ordered_quantity', 'recipe_snapshot', 'created_at', 'actor_id'), 'entries' => $c->entries->map(fn ($e) => $e->only('id', 'inventory_item_id', 'inventory_movement_id', 'quantity', 'unit', 'item_name', 'stock_pool')), 'corrections' => $c->aliases->map(fn ($a) => $a->only('order_item_id', 'reason', 'created_at')), ...($r->user()->can('catalog.costs') ? ['cost_snapshot' => $c->cost_snapshot] : [])]));
+        return JsonResource::collection(InventoryConsumption::where('branch_id', $d['branch_id'])->when($d['order_id'] ?? null, fn ($q, $id) => $q->where('order_id', $id))->with('entries.lotEvent', 'aliases')->latest('id')->paginate(20)->through(fn ($c) => [...$c->only('id', 'order_id', 'order_item_id', 'kitchen_ticket_id', 'recipe_version_id', 'ordered_quantity', 'recipe_snapshot', 'created_at', 'actor_id'), 'entries' => $c->entries->map(fn ($e) => [...$e->only('id', 'inventory_item_id', 'inventory_movement_id', 'quantity', 'unit', 'item_name', 'stock_pool'), 'lot_receipt_id' => $e->lotEvent?->inventory_lot_receipt_id]), 'corrections' => $c->aliases->map(fn ($a) => $a->only('order_item_id', 'reason', 'created_at')), ...($r->user()->can('catalog.costs') ? ['cost_snapshot' => $c->cost_snapshot] : [])]));
     }
 }

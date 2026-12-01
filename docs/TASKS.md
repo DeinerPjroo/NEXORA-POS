@@ -115,7 +115,9 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-C2 | COMPLETED | Ingreso neto persistido de productos, propina/envio separados, costos actuales y Food Cost/margen estimados. Panel paginado20 ventas saldadas sin devoluciones, orden y totales solo de pagina. Nativas7 dirigidas + regresion5/85, SQL7/210, Chromium1/34s, build/TS/Pint/vista | 3.3-C1 |
 | 3.3-D | IN_PROGRESS | Consumo autoritativo cocina/entrega con snapshots, kernel existente, lotes/FEFO e idempotencia | 3.3-C |
 | 3.3-D1 | COMPLETED | Consumo al recibir cocina opt-in sin lote, snapshots y correcciones trazables, sin repetir al reintentar. SQL8/150 con carreras; regresion10/185; build/TS/Pint, migracion58/DDL. UI sin prueba de navegador | 3.3-C |
-| 3.3-D2 | PENDING | FEFO/lotes asignados y entrega sin cocina, reutilizando consumo/kernel | 3.3-D1 |
+| 3.3-D2 | IN_PROGRESS | FEFO D2A implementado; entrega sin cocina D2B pendiente | 3.3-D1 |
+| 3.3-D2A | COMPLETED | FEFO opt-in sobre lotes verificados vigentes; remanente sin lote solo autorizado. Rollback/UUID, historial por lote; nativas2/48, build/TS/Pint; SQL11/224 con carreras FEFO/sin lote aprobadas en nexora_test_57c1d0c8f82c7101 | 3.3-D1 |
+| 3.3-D2B | PENDING | Evento autoritativo de entrega para productos sin cocina, sin doble consumo | 3.3-D2A |
 | 3.3-E | PENDING | Mermas y recuperaciones fisicas explicitas acotadas al consumo, historia compensatoria | 3.3-D |
 | 3.3-F | PENDING | Disponibilidad, politicas y estabilizacion dirigida | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |

@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Recetas3.3-D2A: allow_fefo default OFF autoriza solo lotes con saldo fisico verificado y fecha vigente por zona congelada de recepcion; orden expires_on/id, hoy utilizable. Excluir vencidos/sin fecha/sin saldo. Reutilizar kernel y eventos append-only: cada asignacion consume lote/global dentro de misma transaccion de cocina; faltante revierte todo. Completar sin lote solo con allow_unassigned explicito. Historial enlaza movimiento/evento/recepcion, costos no son valoracion de lotes. D2B entrega sin cocina y E/F pendientes; esta regla sustituye restriccion D1 de no usar asignados solo cuando FEFO autorizado.
+
+
 - Recetas3.3-D1: consumir solo al recibir comanda y politica de sucursal habilitada explicitamente (default OFF); stock sin lote autorizado, asignados bloqueados hasta FEFO D2. Fracciones exactas consolidadas por linea, redondeo fisico final4 y unit entero. Snapshots append-only receta/costo, mismo kernel/Tenant lock/UUID/revision/auditoria; correcciones conservan consumo original por alias sin retorno ni segundo descuento. No retroactividad, consumo al cobrar ni devolucion automatica. D2 entrega sin cocina/FEFO y E/F pendientes.
 
 

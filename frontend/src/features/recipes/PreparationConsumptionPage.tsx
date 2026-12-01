@@ -12,7 +12,12 @@ import { Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { CostSummary, type CostResult } from './RecipeCostEstimate'
 import './recipes.css'
-type Policy = { revision: number; is_enabled: boolean; allow_unassigned: boolean }
+type Policy = {
+  revision: number
+  is_enabled: boolean
+  allow_unassigned: boolean
+  allow_fefo: boolean
+}
 type Consumption = {
   id: number
   order_id: number
@@ -26,6 +31,8 @@ type Consumption = {
   entries: {
     id: number
     inventory_movement_id: number
+    stock_pool: string
+    lot_receipt_id: number | null
     item_name: string
     quantity: string
     unit: string
@@ -129,7 +136,10 @@ export function PreparationConsumptionPage() {
                     <td>
                       {e.quantity} {e.unit}
                     </td>
-                    <td>#{e.inventory_movement_id}</td>
+                    <td>
+                      #{e.inventory_movement_id} ?{' '}
+                      {e.lot_receipt_id ? `Lote #${e.lot_receipt_id} ? FEFO` : 'Sin lote'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -169,6 +179,7 @@ function PolicyEditor({
 }) {
   const [enabled, setEnabled] = useState(policy.is_enabled)
   const [allow, setAllow] = useState(policy.allow_unassigned)
+  const [fefo, setFefo] = useState(policy.allow_fefo ?? false)
   const [reason, setReason] = useState('')
   const client = useQueryClient()
   const operation = useOperation(
@@ -191,6 +202,7 @@ function PolicyEditor({
             revision: policy.revision,
             is_enabled: enabled,
             allow_unassigned: allow,
+            allow_fefo: fefo,
             reason,
           })
         }}
@@ -203,6 +215,10 @@ function PolicyEditor({
               onChange={(e) => setEnabled(e.target.checked)}
             />
             Activar consumo al recibir comanda
+          </label>
+          <label>
+            <input type="checkbox" checked={fefo} onChange={(e) => setFefo(e.target.checked)} />
+            Usar lotes verificados por vencimiento (FEFO). Excluye vencidos y sin fecha.
           </label>
           <label>
             <input type="checkbox" checked={allow} onChange={(e) => setAllow(e.target.checked)} />
@@ -225,7 +241,7 @@ function PolicyEditor({
         <div className="form-actions">
           <button
             className="button primary"
-            disabled={operation.isPending || (!operation.uncertain && enabled && !allow)}
+            disabled={operation.isPending || (!operation.uncertain && enabled && !allow && !fefo)}
           >
             {operation.uncertain ? 'Reintentar exactamente' : 'Guardar configuración'}
           </button>

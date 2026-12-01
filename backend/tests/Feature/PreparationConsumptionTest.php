@@ -8,12 +8,14 @@ use App\Domains\Inventory\RecipeFraction;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\InventoryBalance;
 use App\Models\InventoryConsumption;
 use App\Models\InventoryItem;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -207,6 +209,59 @@ class PreparationConsumptionTest extends TestCase
         $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.0000']);
         $this->assertDatabaseHas('inventory_lot_balances', ['quantity' => '2.0000']);
         $this->assertDatabaseHas('kitchen_tickets', ['id' => $ticket['id'], 'status' => 'new', 'revision' => 1]);
+    }
+
+    private function assignedLot(string $code, string $quantity, ?string $date): int
+    {
+        // Consultar los saldos persistidos solo como fixture, sin fabricar existencia.
+        $current = app(TenantContext::class)->run($this->owner->tenant_id, fn () => InventoryBalance::where('inventory_item_id', $this->item)->first());
+        $receipt = $this->postJson('/api/v1/inventory/items/'.$this->item.'/lot-receipts', [...$this->key(), 'branch_id' => $this->branch, 'revision' => $current?->revision ?? 0, 'expected_quantity' => $current?->quantity ?? '0', 'quantity' => $quantity, 'lot_code' => $code, 'expires_on' => $date, 'expected_timezone' => $this->owner->tenant()->firstOrFail()->timezone, 'confirmed_received' => true, 'reason' => 'Recepcion fisica confirmada'])->assertOk()->json('data');
+        $current = app(TenantContext::class)->run($this->owner->tenant_id, fn () => InventoryBalance::where('inventory_item_id', $this->item)->firstOrFail());
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$receipt['id'].'/allocations', [...$this->key(), 'revision' => $current->revision, 'expected_quantity' => $current->quantity, 'lot_revision' => 0, 'expected_lot_quantity' => '0', 'quantity' => $quantity, 'confirmed_quantity' => true, 'reason' => 'Asignacion fisica confirmada'])->assertOk();
+
+        return $receipt['id'];
+    }
+
+    public function test_fefo_orders_verified_lots_skips_expired_and_replays_once(): void
+    {
+        $this->recipe();
+        $later = $this->assignedLot('TARDE', '0.3', '2099-12-31');
+        $expired = $this->assignedLot('VENCIDO', '1', '2000-01-01');
+        $earlier = $this->assignedLot('PRIMERO', '0.3', '2099-01-01');
+        $undated = $this->assignedLot('SIN-FECHA', '1', null);
+        $this->enable(['allow_unassigned' => false, 'allow_fefo' => true])->assertOk();
+        [, $ticket] = $this->work();
+        $body = [...$this->key(), 'revision' => 1, 'status' => 'preparing'];
+        $this->start($ticket, $body)->assertOk();
+        $this->start($ticket, $body)->assertOk();
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $earlier, 'quantity' => '0.0000']);
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $later, 'quantity' => '0.1000']);
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $expired, 'quantity' => '1.0000']);
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $undated, 'quantity' => '1.0000']);
+        $this->assertDatabaseCount('inventory_consumption_entries', 2);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.1000']);
+        $events = DB::table('inventory_lot_events')->where('kind', 'withdraw')->orderBy('id')->pluck('inventory_lot_receipt_id')->all();
+        $this->assertSame([$earlier, $later], $events);
+    }
+
+    public function test_fefo_insufficient_rolls_back_partial_lot_and_can_use_only_authorized_remainder(): void
+    {
+        $this->recipe();
+        $lot = $this->assignedLot('POCO', '0.3', '2099-01-01');
+        $this->enable(['allow_unassigned' => false, 'allow_fefo' => true])->assertOk();
+        [, $ticket] = $this->work();
+        $this->start($ticket)->assertUnprocessable();
+        $this->assertDatabaseHas('inventory_lot_balances', ['inventory_lot_receipt_id' => $lot, 'quantity' => '0.3000', 'revision' => 1]);
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseCount('inventory_consumption_entries', 0);
+        $this->assertDatabaseHas('kitchen_tickets', ['id' => $ticket['id'], 'status' => 'new']);
+        $current = app(TenantContext::class)->run($this->owner->tenant_id, fn () => InventoryBalance::firstOrFail());
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => $current->revision, 'expected_quantity' => $current->quantity, 'quantity' => '0.2', 'direction' => 'in', 'reason' => 'Recepcion fisica confirmada'])->assertOk();
+        $this->enable(['revision' => 1, 'allow_fefo' => true])->assertOk();
+        $this->start($ticket)->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '0.0000']);
+        $this->assertDatabaseHas('inventory_consumption_entries', ['quantity' => '0.3000', 'stock_pool' => 'fefo']);
+        $this->assertDatabaseHas('inventory_consumption_entries', ['quantity' => '0.2000', 'stock_pool' => 'unassigned']);
     }
 
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void

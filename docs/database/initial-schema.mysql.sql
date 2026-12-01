@@ -1263,3 +1263,5 @@ alter table `inventory_consumption_aliases` add constraint `consumption_alias_ro
 
 alter table `inventory_consumption_aliases` add constraint `inventory_consumption_aliases_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `inventory_consumption_policies` add `allow_fefo` tinyint(1) not null default '0';
+

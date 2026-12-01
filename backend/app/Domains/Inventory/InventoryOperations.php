@@ -216,6 +216,52 @@ final class InventoryOperations
         });
     }
 
+    // Solo desde KitchenWorkflow bajo Tenant lock; nunca acepta seleccion de lotes del cliente.
+    public function consumePreparation(User $actor, InventoryItem $item, int $branchId, string $quantity, bool $fefo, bool $unassigned): array
+    {
+        Gate::authorize('kitchen.view');
+        Gate::authorize('kitchen.operate');
+        abort_unless(DB::transactionLevel() > 0, 500, 'El consumo exige transaccion.');
+        Branch::findOrFail($branchId);
+        $balance = InventoryBalance::where('branch_id', $branchId)->where('inventory_item_id', $item->id)->lockForUpdate()->first();
+        $remaining = $quantity;
+        $result = [];
+        if ($fefo) {
+            $receipts = InventoryLotReceipt::where('branch_id', $branchId)->where('inventory_item_id', $item->id)->whereNotNull('expires_on')->orderBy('expires_on')->orderBy('id')->get();
+            $now = CarbonImmutable::now();
+            foreach ($receipts as $receipt) {
+                if (bccomp($remaining, '0', 4) <= 0) {
+                    break;
+                }
+                // La fecha de cada recepcion conserva su zona de registro; hoy es utilizable.
+                if ($receipt->expires_on->format('Y-m-d') < $now->setTimezone($receipt->timezone)->format('Y-m-d')) {
+                    continue;
+                }
+                $lot = InventoryLotBalance::where('inventory_lot_receipt_id', $receipt->id)->lockForUpdate()->first();
+                if (! $lot || bccomp($lot->quantity, '0', 4) <= 0) {
+                    continue;
+                }
+                $take = bccomp($remaining, $lot->quantity, 4) < 0 ? $remaining : $lot->quantity;
+                $before = $lot->quantity;
+                $lot->quantity = bcsub($before, $take, 4);
+                $lot->revision++;
+                $lot->save();
+                $balance->refresh();
+                $movement = $this->record($actor, $item, ['branch_id' => $branchId, 'revision' => $balance->revision, 'expected_quantity' => $balance->quantity, 'quantity' => $take, 'direction' => 'out', 'reason' => 'Consumo de cocina FEFO'], null, null, 'kitchen');
+                $event = InventoryLotEvent::create(['branch_id' => $branchId, 'inventory_item_id' => $item->id, 'inventory_lot_receipt_id' => $receipt->id, 'actor_id' => $actor->id, 'inventory_movement_id' => $movement->id, 'kind' => 'withdraw', 'purpose' => 'usage', 'before_quantity' => $before, 'after_quantity' => $lot->quantity, 'difference' => bcsub('0', $take, 4), 'balance_revision' => $balance->revision, 'confirmed_quantity' => false, 'reason' => 'Consumo automatico de cocina FEFO', 'created_at' => $now]);
+                Audit::record('inventory.lot.consumed', 'Se consumio un lote verificado por FEFO.', $actor, ['event_id' => $event->id, 'receipt_id' => $receipt->id]);
+                $result[] = ['movement' => $movement, 'stock_pool' => 'fefo'];
+                $remaining = bcsub($remaining, $take, 4);
+            }
+        }
+        if (bccomp($remaining, '0', 4) > 0) {
+            abort_unless($unassigned, 422, 'Lotes FEFO vigentes y verificados insuficientes para '.$item->name.'. No se usan lotes vencidos o sin fecha.');
+            $result[] = ['movement' => $this->consumeUnassigned($actor, $item, $branchId, $remaining), 'stock_pool' => 'unassigned'];
+        }
+
+        return $result;
+    }
+
     public function consumeUnassigned(User $actor, InventoryItem $item, int $branchId, string $quantity): InventoryMovement
     {
         Gate::authorize('kitchen.view');

@@ -23,12 +23,13 @@ final class SaveConsumptionPolicy
             Branch::findOrFail($data['branch_id']);
             $policy = InventoryConsumptionPolicy::firstOrNew(['branch_id' => $data['branch_id']]);
             abort_unless(($policy->exists ? $policy->revision : 0) === (int) $data['revision'], 409, 'La politica cambio. Actualiza su configuracion.');
-            abort_if($data['is_enabled'] && ! $data['allow_unassigned'], 422, 'Confirma el uso de stock sin trazabilidad de lote. FEFO de lotes asignados sigue pendiente.');
+            abort_if($data['is_enabled'] && ! $data['allow_unassigned'] && ! ($data['allow_fefo'] ?? false), 422, 'Autoriza al menos un origen: lotes FEFO o stock sin lote.');
             $policy->is_enabled = $data['is_enabled'];
             $policy->allow_unassigned = $data['allow_unassigned'];
+            $policy->allow_fefo = $data['allow_fefo'] ?? false;
             $policy->revision = $policy->exists ? $policy->revision + 1 : 1;
             $policy->save();
-            Audit::record('inventory.consumption.policy', 'Se configuro consumo al iniciar preparacion.', $actor, ['policy_id' => $policy->id, 'revision' => $policy->revision, 'reason' => $data['reason'], 'is_enabled' => $policy->is_enabled, 'allow_unassigned' => $policy->allow_unassigned]);
+            Audit::record('inventory.consumption.policy', 'Se configuro consumo al iniciar preparacion.', $actor, ['policy_id' => $policy->id, 'revision' => $policy->revision, 'reason' => $data['reason'], 'is_enabled' => $policy->is_enabled, 'allow_unassigned' => $policy->allow_unassigned, 'allow_fefo' => $policy->allow_fefo]);
 
             return $policy;
         });
