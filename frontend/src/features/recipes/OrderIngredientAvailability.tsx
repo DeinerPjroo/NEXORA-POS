@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { ErrorNotice } from '../../components/ui'
 
@@ -27,23 +27,36 @@ const states = {
 export function OrderIngredientAvailability({
   order,
   revision,
+  autoCheck = false,
 }: {
   order: string
   revision: number
+  autoCheck?: boolean
 }) {
-  const q = useMutation({
-    mutationFn: () =>
+  const q = useQuery({
+    queryKey: ['order-ingredient-availability', order, revision],
+    enabled: autoCheck,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: ({ signal }) =>
       api<{ data: Result }>(
         `inventory-consumption/orders/${order}/availability?revision=${revision}`,
+        { signal },
       ),
   })
   return (
     <section className="recipe-rule-card">
-      <button className="button" disabled={q.isPending} onClick={() => q.mutate()}>
-        Comprobar disponibilidad de ingredientes
+      <button
+        type="button"
+        className="button"
+        disabled={q.isFetching}
+        onClick={() => void q.refetch()}
+      >
+        {q.isFetching ? 'Comprobando ingredientes…' : 'Comprobar disponibilidad de ingredientes'}
       </button>
       <ErrorNotice error={q.error} />
-      {q.data && (
+      {q.data && !q.isFetching && !q.error && (
         <>
           <strong role="status">{states[q.data.data.status]}</strong>
           <p>{q.data.data.basis}</p>

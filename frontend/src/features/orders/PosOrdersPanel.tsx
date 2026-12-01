@@ -1,3 +1,4 @@
+import { OrderAvailabilityAction } from './OrderAvailabilityAction'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -83,6 +84,7 @@ export function PosOrdersPanel({
                   {order.reference && <div>Referencia: {order.reference}</div>}
                 </div>
                 <div className="pos-order-preview-lines">
+                  <OrderAvailabilityAction order={order} disabled={inactive} />
                   <OrderPrintActions order={order} disabled={inactive} />
                   <table>
                     <thead>

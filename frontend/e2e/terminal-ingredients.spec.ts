@@ -1,0 +1,119 @@
+import { test, expect } from '@playwright/test'
+import { fixtureWorkspace, readApi, writeApi } from './helpers'
+
+test('Terminal consulta ingredientes del pedido guardado sin consumir y oculta resultados ante error', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await fixtureWorkspace(page, 'Disponibilidad operativa')
+  const { branches } = await readApi<{ branches: { id: number }[] }>(
+    page,
+    'inventory-consumption/context',
+  )
+  const branch = branches[0].id
+  const category = await writeApi<{ id: number }>(page, 'POST', 'categories', {
+    name: 'Carta',
+    color: '#7258df',
+    is_active: true,
+  })
+  const { data: product } = await writeApi<{ data: { id: number } }>(page, 'POST', 'products', {
+    name: 'Pizza ingredientes',
+    sku: 'PIZZA-ING',
+    category_id: category.id,
+    sale_price: '18000',
+    currency: 'COP',
+    is_active: true,
+    is_available: true,
+  })
+  const { data: item } = await writeApi<{ data: { id: number } }>(page, 'POST', 'inventory/items', {
+    idempotency_key: crypto.randomUUID(),
+    name: 'Harina',
+    code: 'HARINA',
+    unit: 'kg',
+  })
+  await writeApi(page, 'POST', 'recipes', {
+    idempotency_key: crypto.randomUUID(),
+    revision: 0,
+    kind: 'product',
+    product_id: product.id,
+    product_revision: 1,
+    name: 'Pizza base',
+    yield_quantity: '1',
+    yield_unit: 'unit',
+    portions: 1,
+    waste_percent: '0',
+    is_active: true,
+    reason: 'Receta de prueba',
+    ingredients: [{ inventory_item_id: item.id, quantity: '250', unit: 'g' }],
+  })
+  await writeApi(page, 'PUT', 'inventory-consumption/policy', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: branch,
+    revision: 0,
+    is_enabled: true,
+    allow_unassigned: true,
+    reason: 'Stock autorizado de prueba',
+  })
+  const { data: order } = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: branch,
+    channel: 'takeaway',
+    customer_name: 'Cliente ingredientes',
+    currency: 'COP',
+    items: [
+      { product_id: product.id, product_revision: 1, quantity: 2, expected_unit_price: '18000' },
+    ],
+  })
+  await page.goto('/terminal/recogidas')
+  await page.locator('.pos-actions').getByRole('button', { name: 'Recogidas', exact: true }).click()
+  await page.locator('.pos-pickup-card').filter({ hasText: 'Cliente ingredientes' }).click()
+  await page.getByRole('button', { name: 'Ingredientes', exact: true }).click()
+  const dialog = page.getByRole('dialog', {
+    name: `Ingredientes · Pedido #${order.id}`,
+    exact: true,
+  })
+  await expect(
+    dialog.getByText('Faltan ingredientes para las líneas pendientes.', { exact: true }),
+  ).toBeVisible()
+  await expect(dialog.getByRole('cell', { name: 'Harina (kg)', exact: true })).toBeVisible()
+  await writeApi(page, 'POST', `inventory/items/${item.id}/movements`, {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: branch,
+    revision: 0,
+    expected_quantity: '0',
+    quantity: '1',
+    direction: 'in',
+    reason: 'Ingreso fisico confirmado',
+  })
+  const refresh = dialog.getByRole('button', {
+    name: 'Comprobar disponibilidad de ingredientes',
+    exact: true,
+  })
+  await refresh.click()
+  await expect(
+    dialog.getByText('Stock autorizado suficiente en esta consulta.', { exact: true }),
+  ).toBeVisible()
+  await page.route(`**/api/v1/inventory-consumption/orders/${order.id}/availability?*`, (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Consulta temporalmente no disponible' }),
+    }),
+  )
+  await refresh.click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(
+    dialog.getByText('Stock autorizado suficiente en esta consulta.', { exact: true }),
+  ).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  const { data: stock } = await readApi<{ data: { quantity: string } }>(
+    page,
+    `inventory/items/${item.id}/balance?branch_id=${branch}`,
+  )
+  expect(stock.quantity).toBe('1.0000')
+  const { data: consumptions } = await readApi<{ data: unknown[] }>(
+    page,
+    `inventory-consumption?branch_id=${branch}`,
+  )
+  expect(consumptions).toHaveLength(0)
+})

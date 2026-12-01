@@ -1,3 +1,4 @@
+import { OrderAvailabilityAction } from './OrderAvailabilityAction'
 import { useQuery } from '@tanstack/react-query'
 import { Bike, MapPin, Phone, UserRound, ArrowLeft, CookingPot } from 'lucide-react'
 import { api } from '../../lib/api'
@@ -214,6 +215,7 @@ export function DeliveryDetail({
                       : 'Cobro registrado'}
             </p>
             <div className="delivery-secondary-actions">
+              <OrderAvailabilityAction order={order} />
               <OrderPrintActions order={order} />
               {can('orders.manage') &&
                 ['pending', 'assigned'].includes(delivery.status) &&

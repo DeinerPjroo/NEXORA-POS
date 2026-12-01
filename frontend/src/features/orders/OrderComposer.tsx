@@ -1,3 +1,4 @@
+import { OrderAvailabilityAction } from './OrderAvailabilityAction'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -426,6 +427,7 @@ export function OrderComposer({
     if (!terminal || studioPreview || checkoutOpen || customerEditId || deliveryBookBusy) return
     const shortcut = (event: KeyboardEvent) => {
       if (
+        !!document.querySelector('dialog[open]') ||
         event.repeat ||
         event.altKey ||
         event.ctrlKey ||
@@ -993,6 +995,19 @@ export function OrderComposer({
               >
                 Descuento
               </button>
+              <OrderAvailabilityAction
+                order={currentOrder}
+                pendingAdditions={cart.length > 0}
+                disabled={
+                  locked ||
+                  tableOrderUnavailable ||
+                  ordersOpen ||
+                  pickupsOpen ||
+                  tablesOpen ||
+                  !!studioPreview ||
+                  checkoutOpen
+                }
+              />
               <OrderPrintActions
                 order={currentOrder}
                 disabled={
