@@ -17,6 +17,7 @@ use App\Http\Controllers\DiningSessionController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\IngredientProfitabilityController;
+use App\Http\Controllers\InventoryConsumptionController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
@@ -88,6 +89,10 @@ Route::prefix('v1')->group(function () {
         Route::get('inventory', [InventoryController::class, 'index']);
         Route::get('recipes', [RecipeController::class, 'index']);
         Route::get('recipes/options', [RecipeController::class, 'options']);
+        Route::get('inventory-consumption/context', [InventoryConsumptionController::class, 'context']);
+        Route::get('inventory-consumption/policy', [InventoryConsumptionController::class, 'policy']);
+        Route::put('inventory-consumption/policy', [InventoryConsumptionController::class, 'savePolicy']);
+        Route::get('inventory-consumption', [InventoryConsumptionController::class, 'index']);
         Route::get('recipe-costs/context', [RecipeCostController::class, 'context']);
         Route::get('recipe-costs/profitability', IngredientProfitabilityController::class);
         Route::get('recipe-costs/items', [RecipeCostController::class, 'index']);

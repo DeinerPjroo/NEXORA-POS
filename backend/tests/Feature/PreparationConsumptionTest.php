@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Identity\PermissionCatalog;
+use App\Domains\Identity\RegisterCompany;
+use App\Domains\Inventory\RecipeFraction;
+use App\Domains\Tenancy\TenantContext;
+use App\Models\AuditLog;
+use App\Models\Branch;
+use App\Models\InventoryConsumption;
+use App\Models\InventoryItem;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
+
+class PreparationConsumptionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private int $branch;
+
+    private int $item;
+
+    private int $product;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PermissionCatalog::seed();
+        $this->owner = $this->company('prep@example.test');
+        $this->actingAs($this->owner)->withHeader('Origin', 'http://127.0.0.1:5173');
+        [$this->branch,$this->item] = app(TenantContext::class)->run($this->owner->tenant_id, fn () => [Branch::firstOrFail()->id, InventoryItem::create(['name' => 'Harina', 'code' => 'HARINA', 'unit' => 'kg'])->id]);
+        $category = $this->postJson('/api/v1/categories', ['name' => 'Carta', 'color' => '#7258df', 'is_active' => true])->assertCreated()->json('id');
+        $this->product = $this->postJson('/api/v1/products', ['name' => 'Pizza', 'sku' => 'PIZZA', 'sale_price' => '18000', 'currency' => 'COP', 'category_id' => $category, 'is_active' => true, 'is_available' => true])->assertCreated()->json('data.id');
+        $station = $this->postJson('/api/v1/kitchen-stations', [...$this->key(), 'branch_id' => $this->branch, 'name' => 'Pizzas', 'color' => '#7258df', 'target_minutes' => 10, 'is_active' => true])->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/kitchen-routes', [...$this->key(), 'branch_id' => $this->branch, 'product_id' => $this->product, 'product_revision' => 1, 'kitchen_station_id' => $station, 'is_active' => true])->assertOk();
+        $this->postJson('/api/v1/recipe-costs/items/'.$this->item, [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'unit_cost' => '3000', 'currency' => 'COP', 'expected_timezone' => $this->owner->tenant()->firstOrFail()->timezone, 'effective_on' => '2000-01-01', 'source' => 'Compra documentada', 'reason' => 'Costo autorizado'])->assertCreated();
+    }
+
+    private function company(string $email): User
+    {
+        return app(RegisterCompany::class)->execute(['company_name' => 'Preparaciones', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => $email, 'password' => 'SeguraNexora123']);
+    }
+
+    private function key(): array
+    {
+        return ['idempotency_key' => (string) Str::uuid()];
+    }
+
+    private function recipe(string $quantity = '250', int $portions = 1): array
+    {
+        return $this->postJson('/api/v1/recipes', [...$this->key(), 'revision' => 0, 'kind' => 'product', 'product_id' => $this->product, 'product_revision' => 2, 'name' => 'Pizza base', 'yield_quantity' => '1', 'yield_unit' => 'unit', 'portions' => $portions, 'waste_percent' => '10', 'is_active' => true, 'reason' => 'Receta verificada', 'ingredients' => [['inventory_item_id' => $this->item, 'quantity' => $quantity, 'unit' => 'g']]])->assertCreated()->json('data');
+    }
+
+    private function stock(string $quantity = '2'): void
+    {
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'expected_quantity' => '0', 'quantity' => $quantity, 'direction' => 'in', 'reason' => 'Recepcion fisica confirmada'])->assertOk();
+    }
+
+    private function enable(array $extra = [])
+    {
+        return $this->putJson('/api/v1/inventory-consumption/policy', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'is_enabled' => true, 'allow_unassigned' => true, 'reason' => 'Stock apto sin lote autorizado', ...$extra]);
+    }
+
+    private function work(int $quantity = 2, bool $delivery = false): array
+    {
+        $order = $this->postJson('/api/v1/orders', [...$this->key(), 'branch_id' => $this->branch, 'channel' => $delivery ? 'delivery' : 'takeaway', 'currency' => 'COP', ...($delivery ? ['delivery' => ['recipient_name' => 'Cliente', 'phone' => '3001234567', 'address' => 'Calle principal 123']] : []), 'items' => [['product_id' => $this->product, 'product_revision' => 2, 'quantity' => $quantity, 'expected_unit_price' => '18000']]])->assertCreated()->json('data');
+        $ticket = $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', [...$this->key(), 'order_revision' => $order['revision']])->assertCreated()->json('data.tickets.0');
+
+        return [$order, $ticket];
+    }
+
+    private function start(array $ticket, ?array $body = null)
+    {
+        return $this->postJson('/api/v1/kitchen-tickets/'.$ticket['id'].'/status', $body ?? [...$this->key(), 'revision' => $ticket['revision'], 'status' => 'preparing']);
+    }
+
+    public function test_start_is_atomic_idempotent_and_later_states_do_not_consume_again(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable()->assertOk();
+        [$order,$ticket] = $this->work();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $body = [...$this->key(), 'revision' => 1, 'status' => 'preparing'];
+        $started = $this->start($ticket, $body)->assertOk()->assertJsonPath('data.lines.0.inventory_consumption.inherited', false)->json('data');
+        $this->start($ticket, $body)->assertOk();
+        $this->start($ticket)->assertConflict();
+        $this->assertDatabaseHas('inventory_balances', ['inventory_item_id' => $this->item, 'quantity' => '1.5000']);
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseCount('inventory_consumption_entries', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.0.cost_snapshot.total_cost', '1500.0000')->assertJsonPath('data.0.entries.0.quantity', '0.5000');
+        $ready = $this->postJson('/api/v1/kitchen-tickets/'.$ticket['id'].'/status', [...$this->key(), 'revision' => $started['revision'], 'status' => 'ready'])->assertOk()->json('data');
+        $this->postJson('/api/v1/kitchen-tickets/'.$ticket['id'].'/status', [...$this->key(), 'revision' => $ready['revision'], 'status' => 'delivered'])->assertOk();
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_disabled_is_compatible_but_enabled_requires_recipe_stock_and_audit(): void
+    {
+        [$order,$ticket] = $this->work();
+        $this->start($ticket)->assertOk();
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->enable(['allow_unassigned' => false])->assertUnprocessable();
+        $this->enable()->assertOk();
+        [$order,$ticket] = $this->work();
+        $this->start($ticket)->assertUnprocessable();
+        $this->recipe();
+        $this->start($ticket)->assertUnprocessable();
+        $this->stock();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.consumption.recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $body = [...$this->key(), 'revision' => 1, 'status' => 'preparing'];
+        $this->start($ticket, $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseHas('kitchen_tickets', ['id' => $ticket['id'], 'status' => 'new', 'revision' => 1]);
+        $fail = false;
+        $this->start($ticket, $body)->assertOk();
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+    }
+
+    public function test_fractional_recipe_consolidates_exactly_and_rounds_up_only_at_stock_precision(): void
+    {
+        $this->recipe('1000', 3);
+        $this->stock();
+        $this->enable()->assertOk();
+        [, $ticket] = $this->work(1);
+        $this->start($ticket)->assertOk();
+        $this->assertDatabaseHas('inventory_consumption_entries', ['quantity' => '0.3334']);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.6666']);
+        $root = app(TenantContext::class)->run($this->owner->tenant_id, fn () => InventoryConsumption::firstOrFail());
+        $this->assertSame(['1', '3'], $root->recipe_snapshot['requirements']['ingredients'][0]['fraction']);
+        $this->assertSame('1000.2000', $root->cost_snapshot['total_cost']);
+    }
+
+    public function test_corrections_keep_consumed_quantity_without_return_or_second_consumption(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable()->assertOk();
+        [$order,$ticket] = $this->work(2, true);
+        $this->start($ticket)->assertOk();
+        $fresh = $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->json('data');
+        $this->postJson('/api/v1/orders/'.$order['id'].'/item-changes', [...$this->key(), 'order_revision' => $fresh['revision'], 'delivery_revision' => $fresh['delivery_revision'], 'item_id' => $order['items'][0]['id'], 'action' => 'correct', 'quantity' => 1, 'notes' => 'Sin oregano', 'reason' => 'Correccion del cliente'])->assertOk();
+        $this->assertDatabaseCount('inventory_consumption_aliases', 1);
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+        $this->getJson('/api/v1/orders/'.$order['id'].'/kitchen-tickets')->assertOk()->assertJsonPath('data.0.lines.1.inventory_consumption.inherited', true);
+        $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.0.ordered_quantity', 2)->assertJsonCount(1, 'data.0.corrections');
+    }
+
+    public function test_cook_can_start_but_cannot_adjust_stock_configure_policy_or_read_costs(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable()->assertOk();
+        [$order,$ticket] = $this->work();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Cocina', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['kitchen.view', 'kitchen.operate'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $result = $this->start($ticket)->assertOk();
+        $result->assertJsonMissingPath('data.lines.0.inventory_consumption.cost_snapshot');
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key()])->assertForbidden();
+        $this->enable()->assertForbidden();
+        $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertForbidden();
+        $reader = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Consulta consumos', 'is_owner' => false]));
+        $reader->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'inventory.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $reader->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->assertJsonMissingPath('data.0.cost_snapshot');
+        $other = $this->company('other-prep@example.test');
+        $this->actingAs($other);
+        $this->start($ticket)->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->start($ticket)->assertNotFound();
+    }
+
+    public function test_assigned_lots_cannot_be_consumed_as_unassigned_and_ticket_is_preserved(): void
+    {
+        $this->recipe();
+        $this->enable()->assertOk();
+        $receipt = $this->postJson('/api/v1/inventory/items/'.$this->item.'/lot-receipts', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'expected_quantity' => '0', 'quantity' => '2', 'lot_code' => 'SOLO-LOTE', 'expires_on' => '2099-12-31', 'expected_timezone' => $this->owner->tenant()->firstOrFail()->timezone, 'confirmed_received' => true, 'reason' => 'Recepcion fisica confirmada'])->assertOk()->json('data');
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$receipt['id'].'/allocations', [...$this->key(), 'revision' => 1, 'expected_quantity' => '2', 'lot_revision' => 0, 'expected_lot_quantity' => '0', 'quantity' => '2', 'confirmed_quantity' => true, 'reason' => 'Asignacion fisica confirmada'])->assertOk();
+        [, $ticket] = $this->work();
+        $this->start($ticket)->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.0000']);
+        $this->assertDatabaseHas('inventory_lot_balances', ['quantity' => '2.0000']);
+        $this->assertDatabaseHas('kitchen_tickets', ['id' => $ticket['id'], 'status' => 'new', 'revision' => 1]);
+    }
+
+    public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void
+    {
+        $this->expectException(HttpException::class);
+        RecipeFraction::consumption(['1', '2'], 'unit');
+    }
+}

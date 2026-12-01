@@ -16,6 +16,7 @@ import { InventoryPage } from './features/inventory/InventoryPage'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { IngredientCostsPage } from './features/recipes/IngredientCostsPage'
 import { IngredientProfitabilityPage } from './features/recipes/IngredientProfitabilityPage'
+import { PreparationConsumptionPage } from './features/recipes/PreparationConsumptionPage'
 import { ProductDetailPage } from './features/catalog/ProductDetailPage'
 import { CashPage } from './features/cash/CashPage'
 import { CashSessionPage } from './features/cash/CashSessionPage'
@@ -421,6 +422,16 @@ export default function App() {
           element={
             <PermissionBoundary permission="recipes.view">
               <RecipesPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/recetas/consumos"
+          element={
+            <PermissionBoundary permission="recipes.view">
+              <PermissionBoundary permission="inventory.view">
+                <PreparationConsumptionPage />
+              </PermissionBoundary>
             </PermissionBoundary>
           }
         />

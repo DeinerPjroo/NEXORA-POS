@@ -105,7 +105,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
 | 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
 | 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
-| 3.3 | IN_PROGRESS | Recetas base A completadas; B-F pendientes. Sin consumo automatico ni costos ficticios | 3.2 y ventas |
+| 3.3 | IN_PROGRESS | A-C y D1 completos; D2 FEFO/entrega, E/F pendientes. Consumo cocina opt-in sin lote | 3.2 y ventas |
 | 3.3-A | COMPLETED | Recetas por producto, insumos reales, g/kg y ml/l exactos, rendimiento/porciones/merma informativa, versiones append-only, UUID/revision/permisos/auditoria y Admin. Nativas4/68; SQL5/73 con carreras; Chromium1/23s; build/TS/Pint. Migracion54 aplicada | 3.2 |
 | 3.3-B | COMPLETED | Subrecetas virtuales y reglas comerciales B1/B2 verificadas; sin produccion fisica ni consumo automatico | 3.3-A |
 | 3.3-B1 | COMPLETED | Subrecetas virtuales con versiones fijas, rendimiento y desglose teorico consolidado, ciclos/profundidad5/dimensiones/tenant protegidos. Nativas3/37 y regresionA4/68; SQL4/48 con carreras; Chromium2/50.8s; build/TS/Pint. Migracion55 aplicada | 3.3-A |
@@ -113,7 +113,9 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-C | COMPLETED | C1 costos manuales y C2 panel inicial estimado por muestra de ventas completados. Sin valoracion/costo historico preparado ni consumo automatico | 3.3-B |
 | 3.3-C1 | COMPLETED | Costos por unidad base/sucursal, vigencia/fuente/autor e historia append-only; cero/desconocido separados. Recetas/subrecetas/pedidos con costos incompletos explicitos. Nativas5/85, SQL6/96 con carreras, Chromium1/32.3s y build/TS/Pint. Migracion57 aplicada | 3.3-B |
 | 3.3-C2 | COMPLETED | Ingreso neto persistido de productos, propina/envio separados, costos actuales y Food Cost/margen estimados. Panel paginado20 ventas saldadas sin devoluciones, orden y totales solo de pagina. Nativas7 dirigidas + regresion5/85, SQL7/210, Chromium1/34s, build/TS/Pint/vista | 3.3-C1 |
-| 3.3-D | PENDING | Consumo autoritativo cocina/entrega con snapshots, kernel existente, lotes/FEFO e idempotencia | 3.3-C |
+| 3.3-D | IN_PROGRESS | Consumo autoritativo cocina/entrega con snapshots, kernel existente, lotes/FEFO e idempotencia | 3.3-C |
+| 3.3-D1 | COMPLETED | Consumo al recibir cocina opt-in sin lote, snapshots y correcciones trazables, sin repetir al reintentar. SQL8/150 con carreras; regresion10/185; build/TS/Pint, migracion58/DDL. UI sin prueba de navegador | 3.3-C |
+| 3.3-D2 | PENDING | FEFO/lotes asignados y entrega sin cocina, reutilizando consumo/kernel | 3.3-D1 |
 | 3.3-E | PENDING | Mermas y recuperaciones fisicas explicitas acotadas al consumo, historia compensatoria | 3.3-D |
 | 3.3-F | PENDING | Disponibilidad, politicas y estabilizacion dirigida | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |

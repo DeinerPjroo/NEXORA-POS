@@ -28,4 +28,14 @@ final class KitchenTicketLine extends Model
     {
         return ['snapshot' => 'array'];
     }
+
+    public function consumption()
+    {
+        return $this->hasOne(InventoryConsumption::class, 'order_item_id', 'order_item_id');
+    }
+
+    public function consumptionAlias()
+    {
+        return $this->hasOne(InventoryConsumptionAlias::class, 'order_item_id', 'order_item_id');
+    }
 }

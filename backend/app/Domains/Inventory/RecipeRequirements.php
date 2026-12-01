@@ -8,11 +8,16 @@ use App\Models\RecipeVersion;
 
 final class RecipeRequirements
 {
-    public function line(RecipeVersion $version, int $quantity, array $optionIds): array
+    public function line(RecipeVersion $version, int $quantity, array $optionIds, bool $physical = false): array
     {
         $base = [];
-        foreach (app(RecipeExpansion::class)->expand($version) as $row) {
-            $row['quantity'] = bcdiv($row['quantity'], (string) $version->portions, 12);
+        foreach ($physical ? app(RecipeExpansion::class)->fractions($version) : app(RecipeExpansion::class)->expand($version) as $row) {
+            if ($physical) {
+                $row['fraction'] = RecipeFraction::multiply($row['fraction'], ['1', (string) $version->portions]);
+                $row['quantity'] = bcdiv($row['fraction'][0], $row['fraction'][1], 12);
+            } else {
+                $row['quantity'] = bcdiv($row['quantity'], (string) $version->portions, 12);
+            }
             $base[$row['inventory_item_id']] = $row;
         }
         $version->loadMissing('modifierRules.effects');
@@ -31,7 +36,7 @@ final class RecipeRequirements
             $applied[] = ['rule_id' => $rule->id, 'modifier_option_id' => $optionId, 'mode' => $rule->mode];
             foreach ($rule->effects as $effect) {
                 $id = $effect->inventory_item_id;
-                $base[$id] ??= ['inventory_item_id' => $id, 'name' => $effect->item_name, 'unit' => $effect->base_unit, 'quantity' => '0.000000000000'];
+                $base[$id] ??= ['inventory_item_id' => $id, 'name' => $effect->item_name, 'unit' => $effect->base_unit, 'quantity' => '0.000000000000', ...($physical ? ['fraction' => ['0', '1']] : [])];
                 if ($effect->direction === 'remove') {
                     $removed[$id] = bcadd($removed[$id] ?? '0', $effect->base_quantity, 12);
                 } else {
@@ -40,6 +45,16 @@ final class RecipeRequirements
             }
         }
         foreach ($base as $id => &$row) {
+            if ($physical) {
+                $remove = RecipeFraction::decimal($removed[$id] ?? '0');
+                abort_if(RecipeFraction::compare($remove, $row['fraction']) > 0, 422, 'Las opciones seleccionadas retiran mas ingredientes de los incluidos. Revisa las reglas.');
+                $remove[0] = '-'.$remove[0];
+                $fraction = RecipeFraction::multiply(RecipeFraction::add(RecipeFraction::add($row['fraction'], $remove), RecipeFraction::decimal($added[$id] ?? '0')), [(string) $quantity, '1']);
+                $row['fraction'] = $fraction;
+                $row['quantity'] = RecipeFraction::consumption($fraction, $row['unit']);
+
+                continue;
+            }
             abort_if(bccomp($removed[$id] ?? '0', $row['quantity'], 12) > 0, 422, 'Las opciones seleccionadas retiran mas ingredientes de los incluidos. Revisa las reglas.');
             $row['quantity'] = bcmul(bcadd(bcsub($row['quantity'], $removed[$id] ?? '0', 12), $added[$id] ?? '0', 12), (string) $quantity, 12);
             abort_if(bccomp($row['quantity'], '999999999999999.9999', 12) > 0, 422, 'Los ingredientes superan el limite de cantidades.');

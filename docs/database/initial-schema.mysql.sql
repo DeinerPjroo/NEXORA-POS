@@ -1213,3 +1213,53 @@ alter table `inventory_item_costs` add constraint `inventory_cost_item_fk` forei
 
 alter table `inventory_item_costs` add constraint `inventory_cost_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `inventory_movements` add `origin` varchar(20) not null default 'manual';
+
+alter table `kitchen_ticket_lines` add unique `kline_consumption_identity`(`tenant_id`, `order_id`, `kitchen_ticket_id`, `order_item_id`, `id`);
+
+alter table `inventory_item_costs` add unique `cost_consumption_identity`(`tenant_id`, `branch_id`, `inventory_item_id`, `id`);
+
+create table `inventory_consumption_policies` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `revision` int unsigned not null default '1', `is_enabled` tinyint(1) not null default '0', `allow_unassigned` tinyint(1) not null default '0', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_consumption_policies` add unique `inventory_consumption_policies_tenant_id_branch_id_unique`(`tenant_id`, `branch_id`);
+
+alter table `inventory_consumption_policies` add unique `consumption_policy_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `inventory_consumption_policies` add constraint `inventory_consumption_policies_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+create table `inventory_consumptions` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `order_id` bigint unsigned not null, `order_item_id` bigint unsigned not null, `kitchen_ticket_id` bigint unsigned not null, `kitchen_ticket_line_id` bigint unsigned not null, `recipe_id` bigint unsigned not null, `recipe_version_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `inventory_consumption_policy_id` bigint unsigned not null, `ordered_quantity` int unsigned not null, `operation_key` char(36) not null, `policy_revision` int unsigned not null, `recipe_snapshot` json not null, `cost_snapshot` json not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_consumptions` add unique `inventory_consumptions_tenant_id_order_item_id_unique`(`tenant_id`, `order_item_id`);
+
+alter table `inventory_consumptions` add unique `consumption_order_identity`(`tenant_id`, `branch_id`, `order_id`, `id`);
+
+alter table `inventory_consumptions` add constraint `consumption_order_fk` foreign key (`tenant_id`, `branch_id`, `order_id`) references `orders` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `inventory_consumptions` add constraint `consumption_kline_fk` foreign key (`tenant_id`, `order_id`, `kitchen_ticket_id`, `order_item_id`, `kitchen_ticket_line_id`) references `kitchen_ticket_lines` (`tenant_id`, `order_id`, `kitchen_ticket_id`, `order_item_id`, `id`) on delete restrict;
+
+alter table `inventory_consumptions` add constraint `consumption_recipe_fk` foreign key (`tenant_id`, `recipe_id`, `recipe_version_id`) references `recipe_versions` (`tenant_id`, `recipe_id`, `id`) on delete restrict;
+
+alter table `inventory_consumptions` add constraint `consumption_policy_fk` foreign key (`tenant_id`, `branch_id`, `inventory_consumption_policy_id`) references `inventory_consumption_policies` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `inventory_consumptions` add constraint `inventory_consumptions_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `inventory_consumption_entries` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `order_id` bigint unsigned not null, `inventory_consumption_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `inventory_movement_id` bigint unsigned not null, `inventory_item_cost_id` bigint unsigned null, `quantity` decimal(19, 4) not null, `unit` varchar(10) not null, `item_name` varchar(120) not null, `stock_pool` varchar(20) not null default 'unassigned') default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_consumption_entries` add unique `consumption_entry_movement_unique`(`tenant_id`, `inventory_movement_id`);
+
+alter table `inventory_consumption_entries` add constraint `consumption_entry_root_fk` foreign key (`tenant_id`, `branch_id`, `order_id`, `inventory_consumption_id`) references `inventory_consumptions` (`tenant_id`, `branch_id`, `order_id`, `id`) on delete restrict;
+
+alter table `inventory_consumption_entries` add constraint `consumption_entry_movement_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`) references `inventory_movements` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `inventory_consumption_entries` add constraint `consumption_entry_cost_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_item_cost_id`) references `inventory_item_costs` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+
+create table `inventory_consumption_aliases` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `order_id` bigint unsigned not null, `order_item_id` bigint unsigned not null, `inventory_consumption_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `inventory_consumption_aliases` add unique `inventory_consumption_aliases_tenant_id_order_item_id_unique`(`tenant_id`, `order_item_id`);
+
+alter table `inventory_consumption_aliases` add constraint `consumption_alias_item_fk` foreign key (`tenant_id`, `order_id`, `order_item_id`) references `order_items` (`tenant_id`, `order_id`, `id`) on delete restrict;
+
+alter table `inventory_consumption_aliases` add constraint `consumption_alias_root_fk` foreign key (`tenant_id`, `branch_id`, `order_id`, `inventory_consumption_id`) references `inventory_consumptions` (`tenant_id`, `branch_id`, `order_id`, `id`) on delete restrict;
+
+alter table `inventory_consumption_aliases` add constraint `inventory_consumption_aliases_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

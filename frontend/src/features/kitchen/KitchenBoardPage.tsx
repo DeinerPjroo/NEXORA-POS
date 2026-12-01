@@ -359,6 +359,13 @@ export function KitchenBoardPage({ studioPreview }: { studioPreview?: KitchenLay
                                 Corrección: {c.reason}
                               </p>
                             ))}
+                            {line.inventory_consumption && (
+                              <small className="preparation-badge">
+                                {line.inventory_consumption.inherited
+                                  ? 'Consumo previo conservado'
+                                  : 'Consumo registrado'}
+                              </small>
+                            )}
                             {line.preparations?.map((group, i) => (
                               <small key={i}>
                                 {group.name}: {group.options.join(', ')}

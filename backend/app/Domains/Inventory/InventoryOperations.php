@@ -15,6 +15,7 @@ use App\Models\InventoryMovement;
 use App\Models\InventoryTransfer;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 final class InventoryOperations
@@ -215,7 +216,20 @@ final class InventoryOperations
         });
     }
 
-    private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null, ?int $countId = null): InventoryMovement
+    public function consumeUnassigned(User $actor, InventoryItem $item, int $branchId, string $quantity): InventoryMovement
+    {
+        Gate::authorize('kitchen.view');
+        Gate::authorize('kitchen.operate');
+        abort_unless(DB::transactionLevel() > 0, 500, 'El consumo exige una transaccion de preparacion.');
+        Branch::findOrFail($branchId);
+        $balance = InventoryBalance::where('branch_id', $branchId)->where('inventory_item_id', $item->id)->lockForUpdate()->first();
+        $available = bcsub($balance?->quantity ?? '0', InventoryLotBalance::total($branchId, $item->id), 4);
+        abort_if(bccomp($quantity, $available, 4) > 0, 422, 'Stock sin lote insuficiente para '.$item->name.'. Los lotes asignados no se consumen en esta modalidad.');
+
+        return $this->record($actor, $item, ['branch_id' => $branchId, 'revision' => $balance?->revision ?? 0, 'expected_quantity' => $balance?->quantity ?? '0', 'quantity' => $quantity, 'direction' => 'out', 'reason' => 'Inicio de preparacion en cocina'], null, null, 'kitchen');
+    }
+
+    private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null, ?int $countId = null, string $origin = 'manual'): InventoryMovement
     {
         $branch = Branch::findOrFail($data['branch_id']);
         abort_unless($branch->is_active, 409, 'La sucursal esta inactiva.');
@@ -232,8 +246,8 @@ final class InventoryOperations
         $balance->quantity = $after;
         $balance->revision++;
         $balance->save();
-        $movement = InventoryMovement::create(['inventory_count_id' => $countId, 'inventory_transfer_id' => $transferId, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
-        Audit::record('inventory.movement.recorded', 'Se registro un movimiento manual de existencias.', $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
+        $movement = InventoryMovement::create(['origin' => $origin, 'inventory_count_id' => $countId, 'inventory_transfer_id' => $transferId, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
+        Audit::record('inventory.movement.recorded', $origin === 'kitchen' ? 'Se registro un consumo de cocina.' : 'Se registro un movimiento manual de existencias.', $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
 
         return $movement;
     }

@@ -26,6 +26,7 @@ export type KitchenTicket = {
   lines: {
     id: number
     order_item_id: number
+    inventory_consumption?: { id: number; inherited: boolean } | null
     item_change?: {
       id: number
       reason: string

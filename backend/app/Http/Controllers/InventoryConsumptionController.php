@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domains\Inventory\SaveConsumptionPolicy;
+use App\Models\Branch;
+use App\Models\InventoryConsumption;
+use App\Models\InventoryConsumptionPolicy;
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+
+final class InventoryConsumptionController extends Controller
+{
+    private function authorizeRead(): void
+    {
+        Gate::authorize('recipes.view');
+        Gate::authorize('inventory.view');
+    }
+
+    public function context()
+    {
+        $this->authorizeRead();
+
+        return ['branches' => Branch::orderBy('id')->get(['id', 'name', 'is_active'])];
+    }
+
+    public function policy(Request $r)
+    {
+        $this->authorizeRead();
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1']]);
+        Branch::findOrFail($d['branch_id']);
+
+        return ['data' => InventoryConsumptionPolicy::where('branch_id', $d['branch_id'])->first() ?? ['revision' => 0, 'is_enabled' => false, 'allow_unassigned' => false]];
+    }
+
+    public function savePolicy(Request $r, SaveConsumptionPolicy $s)
+    {
+        $this->authorizeRead();
+        Gate::authorize('recipes.manage');
+        Gate::authorize('inventory.manage');
+        $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
+
+        return ['data' => $s->save($r->user(), $d)];
+    }
+
+    public function index(Request $r)
+    {
+        $this->authorizeRead();
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'order_id' => ['sometimes', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        Branch::findOrFail($d['branch_id']);
+        if (isset($d['order_id'])) {
+            Order::where('branch_id', $d['branch_id'])->findOrFail($d['order_id']);
+        }
+
+        return JsonResource::collection(InventoryConsumption::where('branch_id', $d['branch_id'])->when($d['order_id'] ?? null, fn ($q, $id) => $q->where('order_id', $id))->with('entries', 'aliases')->latest('id')->paginate(20)->through(fn ($c) => [...$c->only('id', 'order_id', 'order_item_id', 'kitchen_ticket_id', 'recipe_version_id', 'ordered_quantity', 'recipe_snapshot', 'created_at', 'actor_id'), 'entries' => $c->entries->map(fn ($e) => $e->only('id', 'inventory_item_id', 'inventory_movement_id', 'quantity', 'unit', 'item_name', 'stock_pool')), 'corrections' => $c->aliases->map(fn ($a) => $a->only('order_item_id', 'reason', 'created_at')), ...($r->user()->can('catalog.costs') ? ['cost_snapshot' => $c->cost_snapshot] : [])]));
+    }
+}

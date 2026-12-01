@@ -3,6 +3,7 @@
 namespace App\Domains\Kitchen;
 
 use App\Domains\Identity\Audit;
+use App\Domains\Inventory\PreparationConsumption;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
 use App\Models\KitchenDispatch;
@@ -91,13 +92,18 @@ final class KitchenWorkflow
         Gate::authorize('kitchen.operate');
         Gate::authorize('kitchen.view');
 
-        return app(IdempotentOperation::class)->run($actor, 'kitchen.ticket.state.'.$ticket->id, $data, KitchenTicket::class, function ($data) use ($actor, $ticket) {
+        $operationKey = $data['idempotency_key'];
+
+        return app(IdempotentOperation::class)->run($actor, 'kitchen.ticket.state.'.$ticket->id, $data, KitchenTicket::class, function ($data) use ($actor, $ticket, $operationKey) {
             $ticket = KitchenTicket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
             $order = Order::whereKey($ticket->order_id)->lockForUpdate()->firstOrFail();
             abort_if($order->status === 'cancelled', 409, 'El pedido está cancelado.');
             abort_unless($ticket->revision === (int) $data['revision'], 409, 'La comanda cambió. Actualiza cocina.');
             $next = ['new' => 'preparing', 'preparing' => 'ready', 'ready' => 'delivered'];
             abort_unless(($next[$ticket->status] ?? null) === $data['status'], 409, 'No se permite ese cambio de estado.');
+            if ($data['status'] === 'preparing') {
+                app(PreparationConsumption::class)->start($actor, $ticket, $operationKey);
+            }
             $from = $ticket->status;
             $ticket->status = $data['status'];
             $ticket->revision++;
@@ -176,6 +182,7 @@ final class KitchenWorkflow
         abort_if(in_array($ticket->status, ['delivered', 'cancelled'], true), 409, 'La comanda ya se entregó o canceló.');
         $from = $ticket->status;
         if ($replacement) {
+            app(PreparationConsumption::class)->carry($actor, $original, $replacement, $reason);
             KitchenTicketLine::create(['order_id' => $order->id, 'kitchen_ticket_id' => $ticket->id, 'order_item_id' => $replacement->id, 'snapshot' => [...$line->snapshot, 'quantity' => $replacement->quantity, 'notes' => $replacement->notes, 'preparation_destination' => $replacement->destination($order->channel)]]);
             if ($ticket->status === 'ready') {
                 $ticket->status = 'preparing';
