@@ -105,12 +105,12 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
 | 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
 | 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
-| 3.3 | IN_PROGRESS | A-E completos; F disponibilidad/politicas y estabilizacion pendientes. Consumo opt-in FEFO/sin lote | 3.2 y ventas |
+| 3.3 | COMPLETED | A-F funcionales y consolidados: recetas/costos/consumo/mermas/capacidad/politicas/reportes reales. Limites y pruebas dirigidas en HANDOFF; no entrega estable ni cierre de fase3 | 3.2 y ventas |
 | 3.3-A | COMPLETED | Recetas por producto, insumos reales, g/kg y ml/l exactos, rendimiento/porciones/merma informativa, versiones append-only, UUID/revision/permisos/auditoria y Admin. Nativas4/68; SQL5/73 con carreras; Chromium1/23s; build/TS/Pint. Migracion54 aplicada | 3.2 |
 | 3.3-B | COMPLETED | Subrecetas virtuales y reglas comerciales B1/B2 verificadas; sin produccion fisica ni consumo automatico | 3.3-A |
 | 3.3-B1 | COMPLETED | Subrecetas virtuales con versiones fijas, rendimiento y desglose teorico consolidado, ciclos/profundidad5/dimensiones/tenant protegidos. Nativas3/37 y regresionA4/68; SQL4/48 con carreras; Chromium2/50.8s; build/TS/Pint. Migracion55 aplicada | 3.3-A |
 | 3.3-B2 | COMPLETED | Recetas por variante, efectos add/remove/none por porcion versionados y desglose de pedidos por hojas reales de combo. Nativas5/100 mas regresion7/105; SQL5/100 y carrera1/13; Chromium2/57.1s, build/TS/Pint. Migracion56 aplicada | 3.3-B1 |
-| 3.3-C | IN_PROGRESS | C1 costos manuales y C2 panel inicial completados; C3 reporte de consumos reales por periodo e insumos utilizados pendiente (seccion14 original) | 3.3-B |
+| 3.3-C | COMPLETED | C1 costos manuales, C2 margenes actuales estimados y C3 reporte fisico real por periodo/unidad completados | 3.3-B |
 | 3.3-C1 | COMPLETED | Costos por unidad base/sucursal, vigencia/fuente/autor e historia append-only; cero/desconocido separados. Recetas/subrecetas/pedidos con costos incompletos explicitos. Nativas5/85, SQL6/96 con carreras, Chromium1/32.3s y build/TS/Pint. Migracion57 aplicada | 3.3-B |
 | 3.3-C2 | COMPLETED | Ingreso neto persistido de productos, propina/envio separados, costos actuales y Food Cost/margen estimados. Panel paginado20 ventas saldadas sin devoluciones, orden y totales solo de pagina. Nativas7 dirigidas + regresion5/85, SQL7/210, Chromium1/34s, build/TS/Pint/vista | 3.3-C1 |
 | 3.3-D | COMPLETED | Cocina D1 y entrega sin tickets D2B; FEFO opt-in D2A, mismo kernel/snapshots/UUID. Sin mezcla parcial de envio a cocina | 3.3-C |
@@ -119,7 +119,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-D2A | COMPLETED | FEFO opt-in sobre lotes verificados vigentes; remanente sin lote solo autorizado. Rollback/UUID, historial por lote; nativas2/48, build/TS/Pint; SQL11/224 con carreras FEFO/sin lote aprobadas en nexora_test_57c1d0c8f82c7101 | 3.3-D1 |
 | 3.3-D2B | COMPLETED | Entrega mesa/recogida y salida a reparto sin tickets, opt-in OFF, kernel/snapshots/FK/UUID/permisos y rollback. SQL18 casos cubiertos entre dirigidas, final3/66 y carreras aprobadas; build/TS/Pint, migracion60/DDL | 3.3-D2A |
 | 3.3-E | COMPLETED | Merma sin segundo descuento y recuperacion fisica acotada al consumo, mismo lote/sucursal/kernel, revision/UUID/confirmacion/auditoria. SQL6 casos cubiertos entre dirigidas, incluida carrera merma/recuperacion; final1/21 en nexora_test_ae7f24e4d37f8a92 y anteriores aprobados en nexora_test_c15e0eef981e2d2c, build/TS/Pint, migracion61/DDL | 3.3-D |
-| 3.3-F | IN_PROGRESS | F1/F2 consulta autorizada e integracion Terminal completadas; F3 estabilizacion pendiente | 3.3-E |
+| 3.3-F | COMPLETED | Consulta Terminal, capacidad base exacta, alertas/politicas por sucursal e integracion dirigida con consumo/recuperacion verificadas | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |
 | 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
@@ -171,9 +171,9 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.3-F1 | COMPLETED | Consulta de faltantes por pedido/revision, mismos ingredientes fisicos/FEFO/origenes autorizados; sin reservas ni mutaciones. SQL6/139 aprobadas con redondeo por linea, tenant/sucursal, FEFO y carrera SQL en nexora_test_d639ffa590a7e311; build/TS/Pint | 3.3-E |
 | 3.3-F2 | COMPLETED | Ingredientes en Terminal/pedidos/domicilios con permisos/revision y aviso de adiciones pendientes, politicas actuales respetadas, sin reservas. Build/TS/Prettier; Chromium dirigido1/36.3s aprobado: recogida guardada, faltante->stock suficiente, error sin resultado anterior y stock sin consumo; runner interrumpido esperando cierre de servicios | 3.3-F1 |
-| 3.3-F3 | IN_PROGRESS | F3A capacidad base exacta y estabilizacion dirigida completada; F3B alertas/politicas y consolidacion pendientes | 3.3-F2 |
+| 3.3-F3 | COMPLETED | F3A/F3B y C3 consolidan capacidades/politicas/indicadores e integracion; evidencia dirigida, sin auditorias generales repetidas | 3.3-F2 |
 
 | 3.3-F3A | COMPLETED | Capacidad base por receta/sucursal con fracciones exactas/minimo por ingrediente, sin modificadores ni reservas; regresion consulta/consumo/recuperacion/correccion/zona. SQL5/106 aprobadas en nexora_test_dd4b3f5055eb90ef; build/TS/Pint | 3.3-F2 |
 | 3.3-F3B | COMPLETED | Umbral bajo por sucursal y chequeo envio off/warn/block con confirmacion/snapshot/UUID/revision; consumo siempre estricto. SQL8/175 con carrera; build/TS/Pint, migracion62/DDL | 3.3-F3A |
 
-| 3.3-C3 | PENDING | Reporte de consumos reales por periodo e insumos mas utilizados, con snapshots/mermas/recuperaciones y scopes; no reconstruir C1/C2 ni inventar utilidad neta | 3.3-D/E |
+| 3.3-C3 | COMPLETED | Eventos por fecha propia, ranking/totales por unidad de todo periodo, pagina20; SQL4/138, build/TS/Pint, Chromium dirigido1/44.4s aprobado: consulta Terminal, consumo real de comanda y reporte con stock intacto al consultar; runner interrumpido esperando cierre de servicios | 3.3-D/E |

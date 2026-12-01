@@ -103,6 +103,11 @@ export function RecipesPage() {
             Consumos de cocina
           </Link>
         )}
+        {can('inventory.view') && (
+          <Link className="button" to="/admin/recetas/reporte-consumos">
+            Reporte de consumos
+          </Link>
+        )}
         {can('catalog.costs') && can('sales.view') && can('orders.view') && (
           <Link className="button" to="/admin/recetas/rentabilidad">
             Márgenes y Food Cost

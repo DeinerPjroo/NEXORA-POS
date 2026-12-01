@@ -1,3 +1,4 @@
+import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell, PermissionBoundary } from './components/AppShell'
@@ -422,6 +423,16 @@ export default function App() {
           element={
             <PermissionBoundary permission="recipes.view">
               <RecipesPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/recetas/reporte-consumos"
+          element={
+            <PermissionBoundary permission="recipes.view">
+              <PermissionBoundary permission="inventory.view">
+                <ConsumptionReportPage />
+              </PermissionBoundary>
             </PermissionBoundary>
           }
         />

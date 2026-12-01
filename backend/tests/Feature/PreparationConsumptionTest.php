@@ -734,6 +734,88 @@ class PreparationConsumptionTest extends TestCase
         $this->putJson($url, [...$body, ...$this->key()])->assertNotFound();
     }
 
+    private function reportUrl(string $from, string $to): string
+    {
+        return '/api/v1/inventory-consumption/report?branch_id='.$this->branch.'&from='.$from.'&to='.$to.'&expected_timezone=America%2FBogota';
+    }
+
+    public function test_consumption_report_separates_event_dates_and_never_double_subtracts_waste(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00', 'America/Bogota'));
+        $entry = $this->consumedEntry();
+        $path = '/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions';
+        $base = ['quantity' => '0.2', 'confirmed_quantity' => true, 'reason' => 'Destino fisico confirmado'];
+        $this->postJson($path, [...$this->key(), ...$base, 'revision' => 0, 'expected_remaining' => '0.5', 'kind' => 'waste'])->assertOk();
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 12:00:00', 'America/Bogota'));
+        $this->postJson($path, [...$this->key(), ...$base, 'quantity' => '0.1', 'revision' => 1, 'expected_remaining' => '0.3', 'kind' => 'recover'])->assertOk();
+        $this->getJson($this->reportUrl('2026-12-01', '2026-12-01'))->assertOk()->assertJsonPath('data.0.consumed_quantity', '0.5000')->assertJsonPath('data.0.waste_quantity', '0.2000')->assertJsonPath('data.0.recovered_quantity', '0.0000')->assertJsonPath('data.0.net_outflow_quantity', '0.5000');
+        $this->getJson($this->reportUrl('2026-12-02', '2026-12-02'))->assertOk()->assertJsonPath('data.0.consumed_quantity', '0.0000')->assertJsonPath('data.0.recovered_quantity', '0.1000')->assertJsonPath('data.0.net_outflow_quantity', '-0.1000');
+        $this->getJson($this->reportUrl('2026-12-01', '2026-12-02'))->assertOk()->assertJsonPath('summary.0.net_outflow_quantity', '0.4000')->assertJsonMissingPath('data.0.cost_snapshot');
+        $this->getJson($this->reportUrl('2026-12-02', '2026-12-01'))->assertUnprocessable();
+        $this->getJson($this->reportUrl('2026-01-01', '2026-12-01'))->assertUnprocessable();
+        $this->getJson(str_replace('America%2FBogota', 'UTC', $this->reportUrl('2026-12-01', '2026-12-02')))->assertConflict();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.6000']);
+        $this->assertDatabaseCount('inventory_consumption_resolutions', 2);
+        $this->assertDatabaseCount('sales', 0);
+        $this->travelBack();
+    }
+
+    public function test_consumption_report_paginates_ranking_and_keeps_period_totals_separate_by_unit(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00', 'America/Bogota'));
+        $ingredients = [];
+        for ($i = 0; $i < 21; $i++) {
+            $unit = $i === 20 ? 'l' : 'kg';
+            $id = $this->postJson('/api/v1/inventory/items', [...$this->key(), 'name' => 'Insumo '.$i, 'code' => 'I'.$i, 'unit' => $unit])->assertCreated()->json('data.id');
+            $this->postJson('/api/v1/inventory/items/'.$id.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'expected_quantity' => '0', 'quantity' => '2', 'direction' => 'in', 'reason' => 'Recepcion fisica confirmada'])->assertOk();
+            $ingredients[] = ['inventory_item_id' => $id, 'quantity' => '1', 'unit' => $unit];
+        }
+        $this->postJson('/api/v1/recipes', [...$this->key(), 'revision' => 0, 'kind' => 'product', 'product_id' => $this->product, 'product_revision' => 2, 'name' => 'Receta de reporte', 'yield_quantity' => '1', 'yield_unit' => 'unit', 'portions' => 1, 'waste_percent' => '0', 'is_active' => true, 'reason' => 'Receta verificada', 'ingredients' => $ingredients])->assertCreated();
+        $this->enable()->assertOk();
+        [, $ticket] = $this->work();
+        $this->start($ticket)->assertOk();
+        $url = $this->reportUrl('2026-12-01', '2026-12-01');
+        $this->getJson($url)->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('meta.total', 21)->assertJsonPath('summary.0.unit', 'kg')->assertJsonPath('summary.0.consumed_quantity', '40.0000')->assertJsonPath('summary.1.unit', 'l')->assertJsonPath('summary.1.consumed_quantity', '2.0000')->assertJsonPath('data.19.rank_in_unit', 20);
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.rank_in_unit', 1)->assertJsonPath('data.0.unit', 'l')->assertJsonPath('summary.0.consumed_quantity', '40.0000');
+        $this->assertDatabaseCount('inventory_consumption_entries', 21);
+        $this->travelBack();
+    }
+
+    public function test_consumption_report_permissions_and_scopes_do_not_expose_costs(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 12:00:00', 'America/Bogota'));
+        $this->consumedEntry();
+        $url = $this->reportUrl('2026-12-01', '2026-12-01');
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Reporte fisico', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'inventory.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.cost_snapshot')->assertJsonMissingPath('data.0.order_id');
+        $other = $this->company('report-other@example.test');
+        $this->actingAs($other);
+        $this->getJson($url)->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertNotFound();
+        $this->travelBack();
+    }
+
+    public function test_consumption_report_business_day_boundaries_use_company_timezone(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 02:00:00', 'UTC'));
+        $this->consumedEntry();
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 05:00:00', 'UTC'));
+        [, $ticket] = $this->work();
+        $this->start($ticket)->assertOk();
+        $this->getJson($this->reportUrl('2026-12-01', '2026-12-01'))->assertOk()->assertJsonPath('summary.0.consumed_quantity', '0.5000');
+        $this->getJson($this->reportUrl('2026-12-02', '2026-12-02'))->assertOk()->assertJsonPath('summary.0.consumed_quantity', '0.5000');
+        $this->getJson($this->reportUrl('2026-12-01', '2026-12-02'))->assertOk()->assertJsonPath('summary.0.consumed_quantity', '1.0000');
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.0000']);
+        $this->travelBack();
+    }
+
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void
     {
         $this->expectException(HttpException::class);

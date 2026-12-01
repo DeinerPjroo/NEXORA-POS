@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Inventory\ConsumptionReport;
 use App\Domains\Inventory\PreparationAvailability;
 use App\Domains\Inventory\RecipeCapacity;
 use App\Domains\Inventory\ResolveConsumption;
@@ -12,8 +13,10 @@ use App\Models\InventoryConsumptionEntry;
 use App\Models\InventoryConsumptionPolicy;
 use App\Models\Order;
 use App\Models\Recipe;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 
 final class InventoryConsumptionController extends Controller
@@ -28,7 +31,9 @@ final class InventoryConsumptionController extends Controller
     {
         $this->authorizeRead();
 
-        return ['branches' => Branch::orderBy('id')->get(['id', 'name', 'is_active'])];
+        $company = request()->user()->tenant()->firstOrFail();
+
+        return ['branches' => Branch::orderBy('id')->get(['id', 'name', 'is_active']), 'timezone' => $company->timezone, 'business_date' => CarbonImmutable::now($company->timezone)->format('Y-m-d')];
     }
 
     public function policy(Request $r)
@@ -48,6 +53,18 @@ final class InventoryConsumptionController extends Controller
         $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'allow_fefo' => ['sometimes', 'boolean'], 'consume_without_kitchen' => ['sometimes', 'boolean'], 'dispatch_stock_check' => ['sometimes', 'in:off,warn,block'], 'low_capacity_threshold' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
 
         return ['data' => $s->save($r->user(), $d)];
+    }
+
+    public function report(Request $r, ConsumptionReport $service)
+    {
+        $this->authorizeRead();
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d'], 'expected_timezone' => ['required', 'string', 'max:64'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        $report = $service->read($r->user(), $d);
+        $page = $d['page'] ?? 1;
+        $paginator = new LengthAwarePaginator(array_slice($report['rows'], ($page - 1) * 20, 20), count($report['rows']), 20, $page, ['path' => $r->url()]);
+        $paginator->appends(collect($d)->except('page')->all());
+
+        return JsonResource::collection($paginator)->additional(['summary' => $report['summary'], 'context' => $report['context']]);
     }
 
     public function capacity(Request $r, Recipe $recipe, RecipeCapacity $service)

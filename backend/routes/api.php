@@ -91,6 +91,7 @@ Route::prefix('v1')->group(function () {
         Route::get('recipes/options', [RecipeController::class, 'options']);
         Route::get('inventory-consumption/recipes/{recipe}/capacity', [InventoryConsumptionController::class, 'capacity']);
         Route::get('inventory-consumption/orders/{order}/availability', [InventoryConsumptionController::class, 'availability']);
+        Route::get('inventory-consumption/report', [InventoryConsumptionController::class, 'report']);
         Route::get('inventory-consumption/context', [InventoryConsumptionController::class, 'context']);
         Route::get('inventory-consumption/policy', [InventoryConsumptionController::class, 'policy']);
         Route::put('inventory-consumption/policy', [InventoryConsumptionController::class, 'savePolicy']);

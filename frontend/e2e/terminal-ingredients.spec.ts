@@ -116,4 +116,51 @@ test('Terminal consulta ingredientes del pedido guardado sin consumir y oculta r
     `inventory-consumption?branch_id=${branch}`,
   )
   expect(consumptions).toHaveLength(0)
+  const { data: station } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    'kitchen-stations',
+    {
+      idempotency_key: crypto.randomUUID(),
+      branch_id: branch,
+      name: 'Pizzas',
+      color: '#7258df',
+      target_minutes: 10,
+      is_active: true,
+    },
+  )
+  await writeApi(page, 'POST', 'kitchen-routes', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: branch,
+    product_id: product.id,
+    product_revision: 1,
+    kitchen_station_id: station.id,
+    is_active: true,
+  })
+  const { data: saved } = await readApi<{ data: { revision: number } }>(page, `orders/${order.id}`)
+  const { data: dispatch } = await writeApi<{
+    data: { tickets: { id: number; revision: number }[] }
+  }>(page, 'POST', `orders/${order.id}/kitchen-dispatch`, {
+    idempotency_key: crypto.randomUUID(),
+    order_revision: saved.revision,
+  })
+  const ticket = dispatch.tickets[0]
+  await writeApi(page, 'POST', `kitchen-tickets/${ticket.id}/status`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: ticket.revision,
+    status: 'preparing',
+  })
+  await page.goto('/admin/recetas/reporte-consumos')
+  await page.getByRole('button', { name: 'Consultar período', exact: true }).click()
+  const row = page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: 'Harina', exact: true }) })
+  await expect(row).toBeVisible()
+  await expect(row.getByRole('cell', { name: '0.5000', exact: true })).toHaveCount(2)
+  await expect(page.getByText('Totales del período · kg', { exact: true })).toBeVisible()
+  const { data: afterReport } = await readApi<{ data: { quantity: string } }>(
+    page,
+    `inventory/items/${item.id}/balance?branch_id=${branch}`,
+  )
+  expect(afterReport.quantity).toBe('0.5000')
 })

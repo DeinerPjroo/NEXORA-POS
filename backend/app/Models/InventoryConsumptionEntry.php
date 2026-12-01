@@ -14,6 +14,11 @@ final class InventoryConsumptionEntry extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    public function consumption()
+    {
+        return $this->belongsTo(InventoryConsumption::class, 'inventory_consumption_id');
+    }
+
     public function resolutions()
     {
         return $this->hasMany(InventoryConsumptionResolution::class)->orderBy('revision');
