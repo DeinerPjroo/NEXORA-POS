@@ -37,7 +37,7 @@ final class InventoryConsumptionController extends Controller
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1']]);
         Branch::findOrFail($d['branch_id']);
 
-        return ['data' => InventoryConsumptionPolicy::where('branch_id', $d['branch_id'])->first() ?? ['revision' => 0, 'is_enabled' => false, 'allow_unassigned' => false, 'allow_fefo' => false, 'consume_without_kitchen' => false]];
+        return ['data' => InventoryConsumptionPolicy::where('branch_id', $d['branch_id'])->first() ?? ['revision' => 0, 'is_enabled' => false, 'allow_unassigned' => false, 'allow_fefo' => false, 'consume_without_kitchen' => false, 'dispatch_stock_check' => 'off', 'low_capacity_threshold' => null]];
     }
 
     public function savePolicy(Request $r, SaveConsumptionPolicy $s)
@@ -45,7 +45,7 @@ final class InventoryConsumptionController extends Controller
         $this->authorizeRead();
         Gate::authorize('recipes.manage');
         Gate::authorize('inventory.manage');
-        $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'allow_fefo' => ['sometimes', 'boolean'], 'consume_without_kitchen' => ['sometimes', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
+        $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'allow_fefo' => ['sometimes', 'boolean'], 'consume_without_kitchen' => ['sometimes', 'boolean'], 'dispatch_stock_check' => ['sometimes', 'in:off,warn,block'], 'low_capacity_threshold' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
 
         return ['data' => $s->save($r->user(), $d)];
     }

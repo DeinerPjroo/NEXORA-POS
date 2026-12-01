@@ -11,6 +11,7 @@ use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryConsumption;
 use App\Models\InventoryItem;
+use App\Models\KitchenDispatch;
 use App\Models\OrderDelivery;
 use App\Models\Permission;
 use App\Models\Role;
@@ -639,6 +640,98 @@ class PreparationConsumptionTest extends TestCase
         $this->owner->save();
         $this->actingAs($this->owner->fresh());
         $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_dispatch_policy_warn_requires_acknowledgement_without_stock_permission_or_double_consumption(): void
+    {
+        $this->recipe();
+        $this->enable(['dispatch_stock_check' => 'warn'])->assertOk();
+        [$order] = $this->work(2, false, false);
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Envio autorizado', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['orders.view', 'orders.manage'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $originalRole = $this->owner->role_id;
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson('/api/v1/orders/'.$order['id'].'/kitchen-preview')->assertOk()->assertJsonPath('data.stock_check.requires_confirmation', true)->assertJsonMissingPath('data.stock_check.ingredients')->assertJsonMissingPath('data.stock_check.available_quantity');
+        $url = '/api/v1/orders/'.$order['id'].'/kitchen-dispatch';
+        $body = [...$this->key(), 'order_revision' => $order['revision'], 'stock_policy_revision' => 1];
+        $this->postJson($url, $body)->assertUnprocessable();
+        $this->assertDatabaseCount('kitchen_dispatches', 0);
+        $body['acknowledge_stock_warning'] = true;
+        $ticket = $this->postJson($url, $body)->assertCreated()->json('data.tickets.0');
+        $this->postJson($url, $body)->assertCreated();
+        $this->assertDatabaseCount('kitchen_dispatches', 1);
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $record = app(TenantContext::class)->run($this->owner->tenant_id, fn () => KitchenDispatch::firstOrFail());
+        $this->assertSame($this->owner->id, $record->stock_check['acknowledged_by']);
+        $this->owner->role_id = $originalRole;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->start($ticket)->assertUnprocessable();
+        $this->assertDatabaseHas('kitchen_tickets', ['id' => $ticket['id'], 'status' => 'new']);
+    }
+
+    public function test_dispatch_policy_block_rechecks_stock_and_policy_revision_preserving_order(): void
+    {
+        $this->recipe();
+        $this->enable(['dispatch_stock_check' => 'block'])->assertOk();
+        [$order] = $this->work(2, false, false);
+        $url = '/api/v1/orders/'.$order['id'].'/kitchen-dispatch';
+        $body = [...$this->key(), 'order_revision' => $order['revision'], 'stock_policy_revision' => 1, 'acknowledge_stock_warning' => true];
+        $this->postJson($url, $body)->assertUnprocessable();
+        $this->assertDatabaseCount('kitchen_dispatches', 0);
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'revision' => $order['revision'], 'status' => 'open']);
+        $this->stock();
+        $this->enable(['revision' => 1, 'dispatch_stock_check' => 'block'])->assertOk();
+        $this->postJson($url, $body)->assertConflict();
+        $body['stock_policy_revision'] = 2;
+        $ticket = $this->postJson($url, $body)->assertCreated()->json('data.tickets.0');
+        $this->start($ticket)->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+    }
+
+    public function test_dispatch_policy_checks_only_new_lines_and_low_capacity_threshold_is_configured(): void
+    {
+        $recipe = $this->recipe();
+        $this->stock('0.5');
+        $this->enable(['dispatch_stock_check' => 'block', 'low_capacity_threshold' => 2])->assertOk();
+        [$order] = $this->work(2, true, false);
+        $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', [...$this->key(), 'order_revision' => $order['revision'], 'stock_policy_revision' => 1])->assertCreated();
+        $fresh = $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->json('data');
+        $fresh = $this->postJson('/api/v1/orders', [...$this->key(), 'append_order_id' => $order['id'], 'order_revision' => $fresh['revision'], 'delivery_revision' => $fresh['delivery_revision'], 'branch_id' => $this->branch, 'channel' => 'delivery', 'currency' => 'COP', 'items' => [['product_id' => $this->product, 'product_revision' => 2, 'quantity' => 1, 'expected_unit_price' => '18000']]])->assertCreated()->json('data');
+        $this->getJson('/api/v1/orders/'.$order['id'].'/kitchen-preview')->assertOk()->assertJsonPath('data.stock_check.blocked', false)->assertJsonCount(1, 'data.lines');
+        $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', [...$this->key(), 'order_revision' => $fresh['revision'], 'stock_policy_revision' => 1])->assertCreated();
+        $this->assertDatabaseCount('kitchen_tickets', 2);
+        $this->getJson('/api/v1/inventory-consumption/recipes/'.$recipe['recipe_id'].'/capacity?branch_id='.$this->branch.'&revision=1')->assertOk()->assertJsonPath('data.capacity', '2')->assertJsonPath('data.status', 'low_stock');
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '0.5000']);
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+    }
+
+    public function test_dispatch_policy_changes_are_atomic_revisioned_and_scoped(): void
+    {
+        $body = [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'is_enabled' => true, 'allow_unassigned' => true, 'dispatch_stock_check' => 'block', 'low_capacity_threshold' => 5, 'reason' => 'Politica autorizada de preparacion'];
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.consumption.policy') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $url = '/api/v1/inventory-consumption/policy';
+        $this->putJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('inventory_consumption_policies', 0);
+        $fail = false;
+        $this->putJson($url, $body)->assertOk()->assertJsonPath('data.revision', 1)->assertJsonPath('data.dispatch_stock_check', 'block');
+        $this->putJson($url, $body)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->putJson($url, [...$body, 'low_capacity_threshold' => 6])->assertConflict();
+        $this->putJson($url, [...$body, ...$this->key()])->assertConflict();
+        $this->putJson($url, [...$body, ...$this->key(), 'revision' => 1, 'low_capacity_threshold' => 0])->assertUnprocessable();
+        $this->putJson($url, [...$body, ...$this->key(), 'revision' => 1, 'is_enabled' => false])->assertUnprocessable();
+        $this->assertDatabaseHas('inventory_consumption_policies', ['revision' => 1, 'low_capacity_threshold' => 5, 'dispatch_stock_check' => 'block']);
+        $other = $this->company('policy-other@example.test');
+        $this->actingAs($other);
+        $this->putJson($url, [...$body, ...$this->key()])->assertNotFound();
     }
 
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void

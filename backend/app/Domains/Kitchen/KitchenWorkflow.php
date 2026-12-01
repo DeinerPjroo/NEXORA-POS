@@ -3,6 +3,7 @@
 namespace App\Domains\Kitchen;
 
 use App\Domains\Identity\Audit;
+use App\Domains\Inventory\DispatchStockCheck;
 use App\Domains\Inventory\PreparationConsumption;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
@@ -68,7 +69,8 @@ final class KitchenWorkflow
             abort_if($pending->isEmpty(), 409, 'Todos los productos del pedido ya se enviaron a cocina.');
             $missing = $pending->filter(fn ($row) => ! $row['station'])->map(fn ($row) => $row['item']->product_name);
             abort_if($missing->isNotEmpty(), 422, 'Configura una estación activa para: '.$missing->implode(', '));
-            $dispatch = KitchenDispatch::create(['order_id' => $order->id, 'branch_id' => $order->branch_id, 'created_by' => $actor->id]);
+            $stockCheck = app(DispatchStockCheck::class)->confirm($actor, $order, $pending->pluck('item.id')->all(), $data);
+            $dispatch = KitchenDispatch::create(['stock_check' => $stockCheck, 'order_id' => $order->id, 'branch_id' => $order->branch_id, 'created_by' => $actor->id]);
             foreach ($pending->groupBy(fn ($row) => $row['station']->id) as $rows) {
                 $station = $rows->first()['station'];
                 $ticket = KitchenTicket::create(['branch_id' => $order->branch_id, 'order_id' => $order->id, 'kitchen_dispatch_id' => $dispatch->id, 'kitchen_station_id' => $station->id, 'station_name' => $station->name, 'station_color' => $station->color, 'target_minutes' => $station->target_minutes, 'display_snapshot' => $station->display_settings ?? KitchenDisplay::defaults(), 'order_snapshot' => ['channel' => $order->channel, 'customer_name' => $order->customer_name, 'reference' => $order->reference, 'notes' => $order->notes, 'dining' => $order->dining_snapshot], 'status' => 'new', 'revision' => 1]);

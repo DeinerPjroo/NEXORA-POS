@@ -18,6 +18,8 @@ type Policy = {
   allow_unassigned: boolean
   allow_fefo: boolean
   consume_without_kitchen: boolean
+  dispatch_stock_check: 'off' | 'warn' | 'block'
+  low_capacity_threshold: number | null
 }
 type Consumption = {
   id: number
@@ -341,6 +343,8 @@ function PolicyEditor({
   const [allow, setAllow] = useState(policy.allow_unassigned)
   const [fefo, setFefo] = useState(policy.allow_fefo ?? false)
   const [withoutKitchen, setWithoutKitchen] = useState(policy.consume_without_kitchen ?? false)
+  const [dispatchCheck, setDispatchCheck] = useState(policy.dispatch_stock_check ?? 'off')
+  const [threshold, setThreshold] = useState(policy.low_capacity_threshold?.toString() ?? '')
   const [reason, setReason] = useState('')
   const client = useQueryClient()
   const operation = useOperation(
@@ -365,6 +369,8 @@ function PolicyEditor({
             allow_unassigned: allow,
             allow_fefo: fefo,
             consume_without_kitchen: withoutKitchen,
+            dispatch_stock_check: enabled ? dispatchCheck : 'off',
+            low_capacity_threshold: threshold === '' ? null : Number(threshold),
             reason,
           })
         }}
@@ -398,6 +404,32 @@ function PolicyEditor({
             />
             Descontar también pedidos sin cocina: al entregar mesa/recogida o al salir a reparto.
           </label>
+          <Field label="Comprobar ingredientes al enviar a cocina">
+            <select
+              value={dispatchCheck}
+              disabled={!enabled}
+              onChange={(e) => setDispatchCheck(e.target.value as Policy['dispatch_stock_check'])}
+            >
+              <option value="off">Sin comprobación adicional al enviar</option>
+              <option value="warn">Advertir y exigir confirmación</option>
+              <option value="block">Impedir nuevos envíos con faltantes</option>
+            </select>
+          </Field>
+          <p>
+            El consumo real siempre valida existencias. Advertir permite enviar la comanda, pero no
+            preparar con saldo negativo.
+          </p>
+          <Field label="Umbral de unidades base para existencias bajas">
+            <input
+              type="number"
+              min={1}
+              max={1000000}
+              step={1}
+              placeholder="Sin umbral configurado"
+              value={threshold}
+              onChange={(e) => setThreshold(e.target.value)}
+            />
+          </Field>
           <Field label="Motivo de la configuración">
             <input
               required

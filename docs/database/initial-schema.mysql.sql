@@ -1289,3 +1289,9 @@ alter table `inventory_consumption_resolutions` add constraint `resolution_movem
 
 alter table `inventory_consumption_resolutions` add constraint `resolution_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `inventory_consumption_policies` add `dispatch_stock_check` varchar(10) not null default 'off';
+
+alter table `inventory_consumption_policies` add `low_capacity_threshold` int unsigned null;
+
+alter table `kitchen_dispatches` add `stock_check` json null;
+

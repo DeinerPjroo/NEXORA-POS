@@ -13,6 +13,6 @@ final class InventoryConsumptionPolicy extends Model
 
     protected function casts(): array
     {
-        return ['revision' => 'integer', 'is_enabled' => 'boolean', 'allow_unassigned' => 'boolean', 'allow_fefo' => 'boolean', 'consume_without_kitchen' => 'boolean'];
+        return ['low_capacity_threshold' => 'integer', 'revision' => 'integer', 'is_enabled' => 'boolean', 'allow_unassigned' => 'boolean', 'allow_fefo' => 'boolean', 'consume_without_kitchen' => 'boolean'];
     }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { ErrorNotice, Loading, useToast } from '../../components/ui'
@@ -9,6 +9,13 @@ type Preview = {
   order_id: number
   order_revision: number
   status: string
+  stock_check?: {
+    mode: 'off' | 'warn' | 'block'
+    policy_revision: number
+    status: string
+    requires_confirmation: boolean
+    blocked: boolean
+  }
   lines: {
     id: number
     name: string
@@ -18,6 +25,7 @@ type Preview = {
   }[]
 }
 export function KitchenSend({ orderId, onClose }: { orderId: number; onClose: () => void }) {
+  const [acknowledged, setAcknowledged] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = dialog.current
@@ -43,8 +51,14 @@ export function KitchenSend({ orderId, onClose }: { orderId: number; onClose: ()
     toast('Comanda enviada a cocina.')
     onClose()
   })
+  const check = query.data?.data.stock_check
+  useEffect(() => {
+    setAcknowledged(false)
+  }, [check?.policy_revision, check?.status, query.data?.data.order_revision])
   const invalid =
     !query.data ||
+    check?.blocked ||
+    (check?.requires_confirmation && !acknowledged) ||
     query.isFetching ||
     query.isError ||
     !query.data.data.lines.length ||
@@ -63,6 +77,24 @@ export function KitchenSend({ orderId, onClose }: { orderId: number; onClose: ()
       <h3>Enviar pedido #{orderId} a cocina</h3>
       <ErrorNotice error={query.error || operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
+      {check?.blocked && (
+        <p className="notice" role="alert">
+          La política impide este envío: faltan ingredientes o su configuración está incompleta. El
+          pedido se conserva.
+        </p>
+      )}
+      {check?.requires_confirmation && (
+        <label className="notice">
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            disabled={operation.locked}
+            onChange={(e) => setAcknowledged(e.target.checked)}
+          />
+          Confirmo la advertencia de ingredientes para este envío. Recibir en cocina seguirá
+          exigiendo stock suficiente.
+        </label>
+      )}
       {query.isPending ? (
         <Loading />
       ) : (
@@ -83,8 +115,12 @@ export function KitchenSend({ orderId, onClose }: { orderId: number; onClose: ()
           )}
         </div>
       )}
-      {operation.error && !operation.uncertain && (
-        <button type="button" onClick={() => void query.refetch()}>
+      {(query.error || operation.error) && !operation.uncertain && (
+        <button
+          type="button"
+          disabled={operation.locked || query.isFetching}
+          onClick={() => void query.refetch()}
+        >
           Revisar datos actuales
         </button>
       )}
@@ -101,7 +137,17 @@ export function KitchenSend({ orderId, onClose }: { orderId: number; onClose: ()
           type="button"
           className="button primary"
           disabled={operation.isPending || (!operation.uncertain && invalid)}
-          onClick={() => operation.send({ order_revision: query.data?.data.order_revision })}
+          onClick={() =>
+            operation.send({
+              order_revision: query.data?.data.order_revision,
+              ...(check && check.mode !== 'off'
+                ? {
+                    stock_policy_revision: check.policy_revision,
+                    acknowledge_stock_warning: acknowledged,
+                  }
+                : {}),
+            })
+          }
         >
           {operation.uncertain ? 'Reintentar mismo envío' : 'Confirmar envío a cocina'}
         </button>

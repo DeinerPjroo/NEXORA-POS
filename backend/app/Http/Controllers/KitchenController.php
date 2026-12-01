@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Inventory\DispatchStockCheck;
 use App\Domains\Kitchen\KitchenWorkflow;
 use App\Http\Requests\KitchenPriorityRequest;
 use App\Http\Resources\KitchenTicketResource;
@@ -63,14 +64,17 @@ final class KitchenController extends Controller
         Gate::authorize('orders.view');
         Gate::authorize('orders.manage');
 
-        return ['data' => ['order_id' => $order->id, 'order_revision' => $order->revision, 'status' => $order->status, 'lines' => $service->pending($order)->map(fn ($row) => ['id' => $row['item']->id, 'name' => $row['item']->product_name, 'quantity' => $row['item']->quantity, 'preparation_destination' => $row['item']->destination($order->channel), 'station' => $row['station']?->only('id', 'name')])]];
+        $pending = $service->pending($order);
+        $stockCheck = app(DispatchStockCheck::class)->preview($order, $pending->pluck('item.id')->all());
+
+        return ['data' => ['order_id' => $order->id, 'order_revision' => $order->revision, 'status' => $order->status, 'stock_check' => $stockCheck, 'lines' => $pending->map(fn ($row) => ['id' => $row['item']->id, 'name' => $row['item']->product_name, 'quantity' => $row['item']->quantity, 'preparation_destination' => $row['item']->destination($order->channel), 'station' => $row['station']?->only('id', 'name')])]];
     }
 
     public function dispatch(Request $request, Order $order, KitchenWorkflow $service)
     {
         Gate::authorize('orders.view');
         Gate::authorize('orders.manage');
-        $data = $request->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'order_revision' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'order_revision' => ['required', 'integer', 'min:1'], 'stock_policy_revision' => ['sometimes', 'integer', 'min:0'], 'acknowledge_stock_warning' => ['sometimes', 'boolean']]);
         $dispatch = $service->dispatch($request->user(), $order, $data);
 
         return response()->json(['data' => ['id' => $dispatch->id, 'order_id' => $dispatch->order_id, 'tickets' => KitchenTicketResource::collection($dispatch->tickets()->with('lines')->get())]], 201);

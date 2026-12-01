@@ -110,7 +110,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-B | COMPLETED | Subrecetas virtuales y reglas comerciales B1/B2 verificadas; sin produccion fisica ni consumo automatico | 3.3-A |
 | 3.3-B1 | COMPLETED | Subrecetas virtuales con versiones fijas, rendimiento y desglose teorico consolidado, ciclos/profundidad5/dimensiones/tenant protegidos. Nativas3/37 y regresionA4/68; SQL4/48 con carreras; Chromium2/50.8s; build/TS/Pint. Migracion55 aplicada | 3.3-A |
 | 3.3-B2 | COMPLETED | Recetas por variante, efectos add/remove/none por porcion versionados y desglose de pedidos por hojas reales de combo. Nativas5/100 mas regresion7/105; SQL5/100 y carrera1/13; Chromium2/57.1s, build/TS/Pint. Migracion56 aplicada | 3.3-B1 |
-| 3.3-C | COMPLETED | C1 costos manuales y C2 panel inicial estimado por muestra de ventas completados. Sin valoracion/costo historico preparado ni consumo automatico | 3.3-B |
+| 3.3-C | IN_PROGRESS | C1 costos manuales y C2 panel inicial completados; C3 reporte de consumos reales por periodo e insumos utilizados pendiente (seccion14 original) | 3.3-B |
 | 3.3-C1 | COMPLETED | Costos por unidad base/sucursal, vigencia/fuente/autor e historia append-only; cero/desconocido separados. Recetas/subrecetas/pedidos con costos incompletos explicitos. Nativas5/85, SQL6/96 con carreras, Chromium1/32.3s y build/TS/Pint. Migracion57 aplicada | 3.3-B |
 | 3.3-C2 | COMPLETED | Ingreso neto persistido de productos, propina/envio separados, costos actuales y Food Cost/margen estimados. Panel paginado20 ventas saldadas sin devoluciones, orden y totales solo de pagina. Nativas7 dirigidas + regresion5/85, SQL7/210, Chromium1/34s, build/TS/Pint/vista | 3.3-C1 |
 | 3.3-D | COMPLETED | Cocina D1 y entrega sin tickets D2B; FEFO opt-in D2A, mismo kernel/snapshots/UUID. Sin mezcla parcial de envio a cocina | 3.3-C |
@@ -174,4 +174,6 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.3-F3 | IN_PROGRESS | F3A capacidad base exacta y estabilizacion dirigida completada; F3B alertas/politicas y consolidacion pendientes | 3.3-F2 |
 
 | 3.3-F3A | COMPLETED | Capacidad base por receta/sucursal con fracciones exactas/minimo por ingrediente, sin modificadores ni reservas; regresion consulta/consumo/recuperacion/correccion/zona. SQL5/106 aprobadas en nexora_test_dd4b3f5055eb90ef; build/TS/Pint | 3.3-F2 |
-| 3.3-F3B | PENDING | Alertas de existencias y politicas operativas autorizadas; consolidar criterios originales antes de cerrar3.3 o avanzar3.4 | 3.3-F3A |
+| 3.3-F3B | COMPLETED | Umbral bajo por sucursal y chequeo envio off/warn/block con confirmacion/snapshot/UUID/revision; consumo siempre estricto. SQL8/175 con carrera; build/TS/Pint, migracion62/DDL | 3.3-F3A |
+
+| 3.3-C3 | PENDING | Reporte de consumos reales por periodo e insumos mas utilizados, con snapshots/mermas/recuperaciones y scopes; no reconstruir C1/C2 ni inventar utilidad neta | 3.3-D/E |

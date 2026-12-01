@@ -12,6 +12,11 @@ final class KitchenDispatch extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    protected function casts(): array
+    {
+        return ['stock_check' => 'array'];
+    }
+
     public function tickets()
     {
         return $this->hasMany(KitchenTicket::class);

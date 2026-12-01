@@ -28,9 +28,12 @@ final class SaveConsumptionPolicy
             $policy->allow_unassigned = $data['allow_unassigned'];
             $policy->allow_fefo = $data['allow_fefo'] ?? false;
             $policy->consume_without_kitchen = $data['consume_without_kitchen'] ?? false;
+            $policy->dispatch_stock_check = $data['dispatch_stock_check'] ?? $policy->dispatch_stock_check ?? 'off';
+            $policy->low_capacity_threshold = array_key_exists('low_capacity_threshold', $data) ? $data['low_capacity_threshold'] : $policy->low_capacity_threshold;
+            abort_if($policy->dispatch_stock_check !== 'off' && ! $policy->is_enabled, 422, 'Activa el consumo para comprobar ingredientes antes del envio.');
             $policy->revision = $policy->exists ? $policy->revision + 1 : 1;
             $policy->save();
-            Audit::record('inventory.consumption.policy', 'Se configuro consumo al iniciar preparacion.', $actor, ['policy_id' => $policy->id, 'revision' => $policy->revision, 'reason' => $data['reason'], 'is_enabled' => $policy->is_enabled, 'allow_unassigned' => $policy->allow_unassigned, 'allow_fefo' => $policy->allow_fefo, 'consume_without_kitchen' => $policy->consume_without_kitchen]);
+            Audit::record('inventory.consumption.policy', 'Se configuro consumo al iniciar preparacion.', $actor, ['policy_id' => $policy->id, 'revision' => $policy->revision, 'reason' => $data['reason'], 'is_enabled' => $policy->is_enabled, 'allow_unassigned' => $policy->allow_unassigned, 'allow_fefo' => $policy->allow_fefo, 'consume_without_kitchen' => $policy->consume_without_kitchen, 'dispatch_stock_check' => $policy->dispatch_stock_check, 'low_capacity_threshold' => $policy->low_capacity_threshold]);
 
             return $policy;
         });

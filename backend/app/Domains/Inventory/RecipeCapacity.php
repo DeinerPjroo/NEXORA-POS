@@ -49,7 +49,8 @@ final class RecipeCapacity
                 $result['capacity'] = $result['capacity'] === null || bccomp($capacity, $result['capacity'], 0) < 0 ? $capacity : $result['capacity'];
                 $result['ingredients'][] = ['name' => $ingredient['name'], 'inventory_item_id' => $ingredient['inventory_item_id'], 'unit' => $ingredient['unit'], 'available_quantity' => $stock['available_quantity'], 'capacity' => $capacity];
             }
-            $result['status'] = $result['capacity'] === null ? 'no_ingredients' : ($result['capacity'] === '0' ? 'shortage' : 'available');
+            $result['low_capacity_threshold'] = $policy->low_capacity_threshold;
+            $result['status'] = $result['capacity'] === null ? 'no_ingredients' : ($result['capacity'] === '0' ? 'shortage' : ($policy->low_capacity_threshold !== null && bccomp($result['capacity'], (string) $policy->low_capacity_threshold, 0) <= 0 ? 'low_stock' : 'available'));
 
             return $result;
         });

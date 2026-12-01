@@ -19,7 +19,21 @@ final class PreparationAvailability
             Gate::authorize($permission);
         }
 
-        return DB::transaction(function () use ($order, $revision) {
+        return $this->evaluate($order, $revision);
+    }
+
+    // Solo para el control operativo de envio; IDs derivados del pedido en servidor.
+    public function dispatch(Order $order, array $itemIds): array
+    {
+        Gate::authorize('orders.view');
+        Gate::authorize('orders.manage');
+
+        return $this->evaluate($order, $order->revision, $itemIds);
+    }
+
+    private function evaluate(Order $order, int $revision, ?array $itemIds = null): array
+    {
+        return DB::transaction(function () use ($order, $revision, $itemIds) {
             $order = Order::findOrFail($order->id);
             abort_unless($order->revision === $revision, 409, 'El pedido cambió. Actualiza la consulta.');
             $branch = Branch::findOrFail($order->branch_id);
@@ -32,7 +46,7 @@ final class PreparationAvailability
             if (! $policy?->is_enabled || (! $policy->allow_fefo && ! $policy->allow_unassigned)) {
                 return $result;
             }
-            $items = $order->items()->orderBy('id')->limit(1001)->get();
+            $items = $order->items()->when($itemIds !== null, fn ($q) => $q->whereIn('id', $itemIds))->orderBy('id')->limit(1001)->get();
             abort_if($items->count() > 1000, 422, 'Consulta pedidos de hasta 1000 líneas.');
             $needs = [];
             $pending = 0;

@@ -59,6 +59,10 @@ export function RecipeCapacity({
       {q.isFetching && <p role="status">Calculando capacidad…</p>}
       {q.data && !q.error && !q.isFetching && (
         <>
+          {q.data.data.status === 'low_stock' && (
+            <strong role="status">Existencias bajas según el umbral de la sucursal</strong>
+          )}
+          {q.data.data.status === 'shortage' && <strong role="alert">Insumos insuficientes</strong>}
           <strong role="status">
             {q.data.data.capacity !== null
               ? `${q.data.data.capacity} unidades base preparables`
