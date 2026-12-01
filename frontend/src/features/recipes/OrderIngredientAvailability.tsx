@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { ErrorNotice } from '../../components/ui'
+import { useSession } from '../auth/SessionProvider'
 
 type Result = {
   status: 'disabled' | 'finalized' | 'incomplete' | 'nothing_pending' | 'shortage' | 'ready'
   basis: string
+  checked_at: string
   skipped_consumed_lines: number
   ingredients: {
     inventory_item_id: number
@@ -33,10 +35,12 @@ export function OrderIngredientAvailability({
   revision: number
   autoCheck?: boolean
 }) {
+  const { session } = useSession()
   const q = useQuery({
     queryKey: ['order-ingredient-availability', order, revision],
     enabled: autoCheck,
     retry: false,
+    gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: ({ signal }) =>
@@ -60,6 +64,12 @@ export function OrderIngredientAvailability({
         <>
           <strong role="status">{states[q.data.data.status]}</strong>
           <p>{q.data.data.basis}</p>
+          <small>
+            Consulta realizada:{' '}
+            {new Date(q.data.data.checked_at).toLocaleString('es-CO', {
+              timeZone: session?.company.timezone,
+            })}
+          </small>
           <small>Líneas ya consumidas excluidas: {q.data.data.skipped_consumed_lines}</small>
           {q.data.data.issues.map((i) => (
             <p key={i.order_item_id}>

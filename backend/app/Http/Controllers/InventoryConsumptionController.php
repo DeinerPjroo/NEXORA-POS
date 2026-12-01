@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Inventory\PreparationAvailability;
+use App\Domains\Inventory\RecipeCapacity;
 use App\Domains\Inventory\ResolveConsumption;
 use App\Domains\Inventory\SaveConsumptionPolicy;
 use App\Models\Branch;
@@ -10,6 +11,7 @@ use App\Models\InventoryConsumption;
 use App\Models\InventoryConsumptionEntry;
 use App\Models\InventoryConsumptionPolicy;
 use App\Models\Order;
+use App\Models\Recipe;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
@@ -46,6 +48,13 @@ final class InventoryConsumptionController extends Controller
         $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'allow_fefo' => ['sometimes', 'boolean'], 'consume_without_kitchen' => ['sometimes', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
 
         return ['data' => $s->save($r->user(), $d)];
+    }
+
+    public function capacity(Request $r, Recipe $recipe, RecipeCapacity $service)
+    {
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:1']]);
+
+        return ['data' => $service->calculate($recipe, (int) $d['branch_id'], (int) $d['revision'])];
     }
 
     public function availability(Request $r, Order $order, PreparationAvailability $service)

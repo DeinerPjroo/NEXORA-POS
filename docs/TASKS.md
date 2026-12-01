@@ -171,4 +171,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.3-F1 | COMPLETED | Consulta de faltantes por pedido/revision, mismos ingredientes fisicos/FEFO/origenes autorizados; sin reservas ni mutaciones. SQL6/139 aprobadas con redondeo por linea, tenant/sucursal, FEFO y carrera SQL en nexora_test_d639ffa590a7e311; build/TS/Pint | 3.3-E |
 | 3.3-F2 | COMPLETED | Ingredientes en Terminal/pedidos/domicilios con permisos/revision y aviso de adiciones pendientes, politicas actuales respetadas, sin reservas. Build/TS/Prettier; Chromium dirigido1/36.3s aprobado: recogida guardada, faltante->stock suficiente, error sin resultado anterior y stock sin consumo; runner interrumpido esperando cierre de servicios | 3.3-F1 |
-| 3.3-F3 | PENDING | Estabilizacion dirigida y cierre funcional de3.3 segun alcance | 3.3-F2 |
+| 3.3-F3 | IN_PROGRESS | F3A capacidad base exacta y estabilizacion dirigida completada; F3B alertas/politicas y consolidacion pendientes | 3.3-F2 |
+
+| 3.3-F3A | COMPLETED | Capacidad base por receta/sucursal con fracciones exactas/minimo por ingrediente, sin modificadores ni reservas; regresion consulta/consumo/recuperacion/correccion/zona. SQL5/106 aprobadas en nexora_test_dd4b3f5055eb90ef; build/TS/Pint | 3.3-F2 |
+| 3.3-F3B | PENDING | Alertas de existencias y politicas operativas autorizadas; consolidar criterios originales antes de cerrar3.3 o avanzar3.4 | 3.3-F3A |

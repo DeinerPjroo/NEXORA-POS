@@ -1,3 +1,4 @@
+import { RecipeCapacity } from './RecipeCapacity'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -73,6 +74,7 @@ export function RecipesPage() {
   const [editing, setEditing] = useState<{ recipe?: Recipe; copy?: boolean } | null>(null)
   const [history, setHistory] = useState<Recipe | null>(null)
   const [requirements, setRequirements] = useState(false)
+  const [capacity, setCapacity] = useState<{ recipeId: number; revision: number } | null>(null)
   const [costing, setCosting] = useState<{ recipeId: number; versionId: number } | null>(null)
   const q = useQuery({
     queryKey: ['recipes', kind, page, term],
@@ -174,6 +176,11 @@ export function RecipesPage() {
                 <td>{r.revision}</td>
                 <td>
                   <button onClick={() => setHistory(r)}>Ver versiones</button>
+                  {r.kind === 'product' && can('inventory.view') && (
+                    <button onClick={() => setCapacity({ recipeId: r.id, revision: r.revision })}>
+                      Capacidad por ingredientes
+                    </button>
+                  )}
                   {can('catalog.costs') && (
                     <button onClick={() => setCosting({ recipeId: r.id, versionId: r.current.id })}>
                       Calcular costo
@@ -204,6 +211,7 @@ export function RecipesPage() {
       )}
       {history && <History recipe={history} onClose={() => setHistory(null)} />}
       {requirements && <OrderRecipeRequirements onClose={() => setRequirements(false)} />}
+      {capacity && <RecipeCapacity {...capacity} onClose={() => setCapacity(null)} />}
       {costing && <RecipeCostEstimate {...costing} onClose={() => setCosting(null)} />}
     </>
   )

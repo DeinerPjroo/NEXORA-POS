@@ -15,6 +15,7 @@ use App\Models\OrderDelivery;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -544,6 +545,100 @@ class PreparationConsumptionTest extends TestCase
         $this->actingAs($other);
         $this->getJson($url)->assertNotFound();
         $this->assertDatabaseCount('inventory_consumptions', 0);
+    }
+
+    public function test_stabilization_prior_availability_does_not_reserve_stock_and_recovery_allows_exact_retry(): void
+    {
+        $this->recipe();
+        $this->stock('0.5');
+        $this->enable()->assertOk();
+        [$first, $firstTicket] = $this->work();
+        [$second, $secondTicket] = $this->work();
+        $second = $this->getJson('/api/v1/orders/'.$second['id'])->assertOk()->json('data');
+        $url = '/api/v1/inventory-consumption/orders/'.$second['id'].'/availability?revision='.$second['revision'];
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->start($firstTicket)->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'shortage');
+        $body = [...$this->key(), 'revision' => 1, 'status' => 'preparing'];
+        $this->start($secondTicket, $body)->assertUnprocessable();
+        $this->assertDatabaseHas('kitchen_tickets', ['id' => $secondTicket['id'], 'status' => 'new', 'revision' => 1]);
+        $entry = $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->json('data.0.entries.0');
+        $this->postJson('/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions', [...$this->key(), 'revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.5', 'kind' => 'recover', 'confirmed_quantity' => true, 'reason' => 'Ingrediente no preparado devuelto fisicamente'])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->start($secondTicket, $body)->assertOk();
+        $this->start($secondTicket, $body)->assertOk();
+        $this->assertDatabaseCount('inventory_consumptions', 2);
+        $this->assertDatabaseCount('inventory_consumption_resolutions', 1);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '0.0000']);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_stabilization_corrected_consumed_line_is_excluded_from_availability(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable()->assertOk();
+        [$order, $ticket] = $this->work(2, true);
+        $this->start($ticket)->assertOk();
+        $fresh = $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->json('data');
+        $this->postJson('/api/v1/orders/'.$order['id'].'/item-changes', [...$this->key(), 'order_revision' => $fresh['revision'], 'delivery_revision' => $fresh['delivery_revision'], 'item_id' => $order['items'][0]['id'], 'action' => 'correct', 'quantity' => 1, 'notes' => 'Sin oregano', 'reason' => 'Correccion posterior a preparacion'])->assertOk();
+        $fresh = $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->json('data');
+        $this->getJson('/api/v1/inventory-consumption/orders/'.$order['id'].'/availability?revision='.$fresh['revision'])->assertOk()->assertJsonPath('data.status', 'nothing_pending')->assertJsonPath('data.skipped_consumed_lines', 1)->assertJsonCount(0, 'data.ingredients');
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseCount('inventory_consumption_aliases', 1);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+    }
+
+    public function test_stabilization_fefo_expiry_uses_receipt_timezone_and_includes_today(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 02:00:00', 'UTC'));
+        $this->recipe();
+        $this->assignedLot('HOY-BOGOTA', '1', '2026-12-01');
+        $this->enable(['allow_fefo' => true, 'allow_unassigned' => false])->assertOk();
+        [$order] = $this->work(2, false, false);
+        $url = '/api/v1/inventory-consumption/orders/'.$order['id'].'/availability?revision='.$order['revision'];
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready')->assertJsonPath('data.ingredients.0.available_quantity', '1.0000');
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 05:01:00', 'UTC'));
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'shortage')->assertJsonPath('data.ingredients.0.available_quantity', '0.0000');
+        $this->assertDatabaseHas('inventory_lot_balances', ['quantity' => '1.0000']);
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->travelBack();
+    }
+
+    public function test_capacity_exact_fraction_is_not_divided_by_rounded_single_unit_requirement(): void
+    {
+        $recipe = $this->recipe('1000', 3);
+        $this->stock('1');
+        $this->enable()->assertOk();
+        $url = '/api/v1/inventory-consumption/recipes/'.$recipe['recipe_id'].'/capacity?branch_id='.$this->branch.'&revision=1';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.capacity', '3')->assertJsonPath('data.status', 'available')->assertJsonPath('data.ingredients.0.available_quantity', '1.0000')->assertJsonMissingPath('data.cost_snapshot');
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.0000']);
+        $this->getJson($url.'9')->assertConflict();
+        $other = $this->company('capacity-other@example.test');
+        $this->actingAs($other);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_capacity_considers_every_ingredient_and_disabled_policy(): void
+    {
+        $recipe = $this->recipe('200');
+        $this->stock('2');
+        $url = '/api/v1/inventory-consumption/recipes/'.$recipe['recipe_id'].'/capacity?branch_id='.$this->branch.'&revision=1';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'disabled')->assertJsonPath('data.capacity', null);
+        $this->enable()->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.capacity', '10');
+        $cheese = $this->postJson('/api/v1/inventory/items', [...$this->key(), 'name' => 'Queso', 'code' => 'QUESO', 'unit' => 'kg'])->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/inventory/items/'.$cheese.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'expected_quantity' => '0', 'quantity' => '0.3', 'direction' => 'in', 'reason' => 'Recepcion fisica confirmada'])->assertOk();
+        $this->putJson('/api/v1/recipes/'.$recipe['recipe_id'], [...$this->key(), 'revision' => 1, 'kind' => 'product', 'product_id' => $this->product, 'product_revision' => 2, 'name' => 'Pizza con queso', 'yield_quantity' => '1', 'yield_unit' => 'unit', 'portions' => 1, 'waste_percent' => '0', 'is_active' => true, 'reason' => 'Receta completa', 'ingredients' => [['inventory_item_id' => $this->item, 'quantity' => '200', 'unit' => 'g'], ['inventory_item_id' => $cheese, 'quantity' => '100', 'unit' => 'g']]])->assertOk();
+        $url = '/api/v1/inventory-consumption/recipes/'.$recipe['recipe_id'].'/capacity?branch_id='.$this->branch.'&revision=2';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.capacity', '3');
+
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertNotFound();
     }
 
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void
