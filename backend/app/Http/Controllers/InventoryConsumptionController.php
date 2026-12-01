@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Inventory\PreparationAvailability;
 use App\Domains\Inventory\ResolveConsumption;
 use App\Domains\Inventory\SaveConsumptionPolicy;
 use App\Models\Branch;
@@ -45,6 +46,13 @@ final class InventoryConsumptionController extends Controller
         $d = $r->validate(['tenant_id' => ['prohibited'], 'idempotency_key' => ['required', 'uuid'], 'branch_id' => ['required', 'integer', 'min:1'], 'revision' => ['required', 'integer', 'min:0'], 'is_enabled' => ['required', 'boolean'], 'allow_unassigned' => ['required', 'boolean'], 'allow_fefo' => ['sometimes', 'boolean'], 'consume_without_kitchen' => ['sometimes', 'boolean'], 'reason' => ['required', 'string', 'min:3', 'max:250']]);
 
         return ['data' => $s->save($r->user(), $d)];
+    }
+
+    public function availability(Request $r, Order $order, PreparationAvailability $service)
+    {
+        $d = $r->validate(['revision' => ['required', 'integer', 'min:1']]);
+
+        return ['data' => $service->order($order, (int) $d['revision'])];
     }
 
     public function resolve(Request $r, InventoryConsumptionEntry $entry, ResolveConsumption $service)

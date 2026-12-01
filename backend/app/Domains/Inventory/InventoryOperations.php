@@ -243,7 +243,7 @@ final class InventoryOperations
         $remaining = $quantity;
         $result = [];
         if ($fefo) {
-            $receipts = InventoryLotReceipt::where('branch_id', $branchId)->where('inventory_item_id', $item->id)->whereNotNull('expires_on')->orderBy('expires_on')->orderBy('id')->get();
+            $receipts = app(PreparationStock::class)->lots($branchId, $item->id, CarbonImmutable::now());
             $now = CarbonImmutable::now();
             foreach ($receipts as $receipt) {
                 if (bccomp($remaining, '0', 4) <= 0) {

@@ -119,7 +119,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-D2A | COMPLETED | FEFO opt-in sobre lotes verificados vigentes; remanente sin lote solo autorizado. Rollback/UUID, historial por lote; nativas2/48, build/TS/Pint; SQL11/224 con carreras FEFO/sin lote aprobadas en nexora_test_57c1d0c8f82c7101 | 3.3-D1 |
 | 3.3-D2B | COMPLETED | Entrega mesa/recogida y salida a reparto sin tickets, opt-in OFF, kernel/snapshots/FK/UUID/permisos y rollback. SQL18 casos cubiertos entre dirigidas, final3/66 y carreras aprobadas; build/TS/Pint, migracion60/DDL | 3.3-D2A |
 | 3.3-E | COMPLETED | Merma sin segundo descuento y recuperacion fisica acotada al consumo, mismo lote/sucursal/kernel, revision/UUID/confirmacion/auditoria. SQL6 casos cubiertos entre dirigidas, incluida carrera merma/recuperacion; final1/21 en nexora_test_ae7f24e4d37f8a92 y anteriores aprobados en nexora_test_c15e0eef981e2d2c, build/TS/Pint, migracion61/DDL | 3.3-D |
-| 3.3-F | PENDING | Disponibilidad, politicas y estabilizacion dirigida | 3.3-E |
+| 3.3-F | IN_PROGRESS | F1 consulta de stock autorizado completada; F2 integracion operativa/politicas y F3 estabilizacion pendientes | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |
 | 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
@@ -168,3 +168,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 - Auditoría y revisión en una transacción; conservar UUID/payload exactos tras respuesta incierta. Diferencia firmada con BCMath, incluido neto cero. Cambios financieros posteriores muestran revisión obsoleta; nunca confirmación de banco/proveedor.
 - GET paginado con sales.view y consulta de estado en historial de pagos; filtros de estado en servidor. UI con importe observado sin autocompletar, referencia, motivo, consentimiento y consulta de declaraciones anteriores. Lectores sin permiso de conciliación no pueden escribir.
 - Probar aislamiento/FK/permisos, validación/precisión, conflictos, append-only, rollback, reintento e invalidación tras devolución en SQLite/MariaDB y Chromium. Verificar formato/build/móvil y documentar antes de commit/push.
+
+| 3.3-F1 | COMPLETED | Consulta de faltantes por pedido/revision, mismos ingredientes fisicos/FEFO/origenes autorizados; sin reservas ni mutaciones. SQL6/139 aprobadas con redondeo por linea, tenant/sucursal, FEFO y carrera SQL en nexora_test_d639ffa590a7e311; build/TS/Pint | 3.3-E |
+| 3.3-F2 | PENDING | Integrar consulta y politicas de disponibilidad en entorno operativo, sin duplicar elegibilidad ni reservar stock ficticio | 3.3-F1 |
+| 3.3-F3 | PENDING | Estabilizacion dirigida y cierre funcional de3.3 segun alcance | 3.3-F2 |

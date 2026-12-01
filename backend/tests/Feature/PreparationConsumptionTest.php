@@ -488,6 +488,64 @@ class PreparationConsumptionTest extends TestCase
         $this->postJson($url, $body)->assertNotFound();
     }
 
+    public function test_availability_uses_authorized_lots_and_does_not_mutate_or_reserve(): void
+    {
+        $this->recipe();
+        $this->assignedLot('EXPIRED', '2', '2000-01-01');
+        $this->assignedLot('VALID', '0.3', '2099-01-01');
+        $this->enable(['allow_fefo' => true, 'allow_unassigned' => false])->assertOk();
+        [$order] = $this->work(2, false, false);
+        $url = '/api/v1/inventory-consumption/orders/'.$order['id'].'/availability?revision='.$order['revision'];
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'shortage')->assertJsonPath('data.ingredients.0.required_quantity', '0.5000')->assertJsonPath('data.ingredients.0.available_quantity', '0.3000')->assertJsonPath('data.ingredients.0.missing_quantity', '0.2000');
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.3000']);
+        $this->assertDatabaseCount('sales', 0);
+        $this->getJson($url.'9')->assertConflict();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_availability_distinguishes_unknown_disabled_and_consumed(): void
+    {
+        [$order, $ticket] = $this->work();
+        $url = '/api/v1/inventory-consumption/orders/'.$order['id'].'/availability?revision=';
+        $this->getJson($url.$order['revision'])->assertConflict();
+        $fresh = $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->json('data');
+        $this->getJson($url.$fresh['revision'])->assertOk()->assertJsonPath('data.status', 'disabled');
+        $this->enable()->assertOk();
+        $this->getJson($url.$fresh['revision'])->assertOk()->assertJsonPath('data.status', 'incomplete')->assertJsonCount(1, 'data.issues');
+        $this->recipe();
+        $this->stock();
+        $this->getJson($url.$fresh['revision'])->assertOk()->assertJsonPath('data.status', 'ready');
+        $this->start($ticket)->assertOk();
+        $fresh = $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->json('data');
+        $this->getJson($url.$fresh['revision'])->assertOk()->assertJsonPath('data.status', 'nothing_pending')->assertJsonPath('data.skipped_consumed_lines', 1)->assertJsonCount(0, 'data.ingredients')->assertJsonMissingPath('data.cost_snapshot');
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Pedidos sin inventario', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['orders.view', 'recipes.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url.$fresh['revision'])->assertForbidden();
+    }
+
+    public function test_availability_consolidates_physical_rounding_per_line_and_tenant_isolation(): void
+    {
+        $this->recipe('1000', 3);
+        $this->stock('0.6667');
+        $this->enable()->assertOk();
+        $line = ['product_id' => $this->product, 'product_revision' => 2, 'quantity' => 1, 'expected_unit_price' => '18000'];
+        $order = $this->postJson('/api/v1/orders', [...$this->key(), 'branch_id' => $this->branch, 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [[...$line, 'notes' => 'Primera pizza'], [...$line, 'notes' => 'Segunda pizza']]])->assertCreated()->json('data');
+        $url = '/api/v1/inventory-consumption/orders/'.$order['id'].'/availability?revision='.$order['revision'];
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'shortage')->assertJsonPath('data.ingredients.0.required_quantity', '0.6668')->assertJsonPath('data.ingredients.0.missing_quantity', '0.0001');
+        $other = $this->company('availability-other@example.test');
+        $this->actingAs($other);
+        $this->getJson($url)->assertNotFound();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+    }
+
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void
     {
         $this->expectException(HttpException::class);

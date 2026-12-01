@@ -4,6 +4,7 @@ import { api } from '../../lib/api'
 import { Modal, Field, ErrorNotice } from '../../components/ui'
 import { useCan } from '../auth/SessionProvider'
 import { CostSummary, type CostResult } from './RecipeCostEstimate'
+import { OrderIngredientAvailability } from './OrderIngredientAvailability'
 type Requirements = {
   order_revision: number
   complete: boolean
@@ -77,6 +78,13 @@ export function OrderRecipeRequirements({ onClose }: { onClose: () => void }) {
             </strong>
           </p>
           <p>{q.data.data.basis}</p>
+          {can('inventory.view') && (
+            <OrderIngredientAvailability
+              key={`${order}:${q.data.data.order_revision}`}
+              order={order}
+              revision={q.data.data.order_revision}
+            />
+          )}
           {q.data.data.lines.map((l) => (
             <p key={l.order_item_id}>
               {l.name} · {l.reason ?? `Receta v${l.recipe_version}`}
