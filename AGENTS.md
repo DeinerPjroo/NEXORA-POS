@@ -1,5 +1,7 @@
 # Nexora POS
 
+- Recetas3.3-D2B: consume_without_kitchen default OFF autoriza consumo al delivered de mesa/recogida sin tickets o out_for_delivery de domicilio sin tickets; nunca al pago ni llegada final del domicilio. Pedidos con cualquier ticket conservan flujo exclusivo de cocina, sin bypass parcial de rutas. Reutilizar mismo kernel/FEFO/snapshots/UUID/Tenant lock/auditoria, raiz con FK tenant/order/item y cocina nullable, sin tickets ficticios. Permisos orders.view/manage o repartidor asignado validado por DeliveryWorkflow, sin conceder ajustes manuales. No modificar ventas/pagos ni devolver ingredientes automaticamente. D completo en este alcance; seguirE mermas/recuperaciones y F, sin cerrar3.3.
+
 - Recetas3.3-D2A: allow_fefo default OFF autoriza solo lotes con saldo fisico verificado y fecha vigente por zona congelada de recepcion; orden expires_on/id, hoy utilizable. Excluir vencidos/sin fecha/sin saldo. Reutilizar kernel y eventos append-only: cada asignacion consume lote/global dentro de misma transaccion de cocina; faltante revierte todo. Completar sin lote solo con allow_unassigned explicito. Historial enlaza movimiento/evento/recepcion, costos no son valoracion de lotes. D2B entrega sin cocina y E/F pendientes; esta regla sustituye restriccion D1 de no usar asignados solo cuando FEFO autorizado.
 
 

@@ -17,11 +17,13 @@ type Policy = {
   is_enabled: boolean
   allow_unassigned: boolean
   allow_fefo: boolean
+  consume_without_kitchen: boolean
 }
 type Consumption = {
   id: number
   order_id: number
-  kitchen_ticket_id: number
+  kitchen_ticket_id: number | null
+  event: string
   ordered_quantity: number
   created_at: string
   recipe_snapshot: {
@@ -66,7 +68,7 @@ export function PreparationConsumptionPage() {
       <PageTitle
         eyebrow="RECETAS Y PRODUCCIÓN"
         title="Consumos de cocina"
-        description="Registro de ingredientes al recibir una comanda. No se descuenta al guardar pedidos, imprimir o cobrar."
+        description="Registro al recibir cocina o confirmar entrega sin cocina, según la política. Guardar, imprimir o cobrar no descuenta ingredientes."
         action={
           <Link className="button" to="/admin/recetas">
             Volver a recetas
@@ -96,12 +98,16 @@ export function PreparationConsumptionPage() {
       {policy.data && (
         <div className="recipe-profit-scope">
           <strong>
-            Consumo al recibir: {policy.data.data.is_enabled ? 'Activado' : 'Desactivado'}
+            Consumo operativo: {policy.data.data.is_enabled ? 'Activado' : 'Desactivado'}
           </strong>
           <p>
-            Modalidad actual: solo stock sin asignar a lotes. Los lotes asignados no se usan
-            automáticamente. Una receta faltante o stock insuficiente impide iniciar la preparación
-            cuando el consumo está activado.
+            Lotes FEFO: {policy.data.data.allow_fefo ? 'Autorizados' : 'Desactivados'}. Stock sin
+            lote:
+            {policy.data.data.allow_unassigned ? ' Autorizado' : ' No autorizado'}. Una receta
+            faltante o stock insuficiente bloquea el evento de consumo autorizado.
+          </p>
+          <p>
+            Sin cocina: {policy.data.data.consume_without_kitchen ? 'Activado' : 'Desactivado'}.
           </p>
           <small>
             Cancelar o corregir no repone ingredientes. No se registran consumos retroactivos de
@@ -112,7 +118,12 @@ export function PreparationConsumptionPage() {
       {q.data?.data.map((c) => (
         <section className="recipe-rule-card" key={c.id}>
           <strong>
-            Consumo #{c.id} · Pedido #{c.order_id} · Comanda #{c.kitchen_ticket_id}
+            Consumo #{c.id} · Pedido #{c.order_id} ·{' '}
+            {c.kitchen_ticket_id
+              ? `Comanda #${c.kitchen_ticket_id}`
+              : c.event === 'delivery_handoff'
+                ? 'Salida a reparto sin cocina'
+                : 'Entrega sin cocina'}
           </strong>
           <span>
             {c.ordered_quantity} × {c.recipe_snapshot.product.product_name}{' '}
@@ -156,7 +167,7 @@ export function PreparationConsumptionPage() {
           ))}
           {c.cost_snapshot && (
             <details>
-              <summary>Costo registrado al preparar</summary>
+              <summary>Costo registrado al consumir</summary>
               <CostSummary result={c.cost_snapshot} />
             </details>
           )}
@@ -180,6 +191,7 @@ function PolicyEditor({
   const [enabled, setEnabled] = useState(policy.is_enabled)
   const [allow, setAllow] = useState(policy.allow_unassigned)
   const [fefo, setFefo] = useState(policy.allow_fefo ?? false)
+  const [withoutKitchen, setWithoutKitchen] = useState(policy.consume_without_kitchen ?? false)
   const [reason, setReason] = useState('')
   const client = useQueryClient()
   const operation = useOperation(
@@ -191,7 +203,7 @@ function PolicyEditor({
     'PUT',
   )
   return (
-    <Modal title="Consumo al iniciar preparación" locked={operation.locked} onClose={onClose}>
+    <Modal title="Configurar consumo de ingredientes" locked={operation.locked} onClose={onClose}>
       <ErrorNotice error={operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
       <form
@@ -203,6 +215,7 @@ function PolicyEditor({
             is_enabled: enabled,
             allow_unassigned: allow,
             allow_fefo: fefo,
+            consume_without_kitchen: withoutKitchen,
             reason,
           })
         }}
@@ -214,7 +227,7 @@ function PolicyEditor({
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
             />
-            Activar consumo al recibir comanda
+            Activar consumo de ingredientes
           </label>
           <label>
             <input type="checkbox" checked={fefo} onChange={(e) => setFefo(e.target.checked)} />
@@ -225,9 +238,17 @@ function PolicyEditor({
             Autorizar stock sin lote; su vencimiento no está registrado.
           </label>
           <p>
-            Solo afecta nuevos inicios de preparación. No consume lotes asignados ni descuenta por
-            ventas. Configura recetas y existencias reales antes de activarlo.
+            FEFO utiliza primero los lotes autorizados. El remanente solo usa stock sin lote si lo
+            autorizas. Configura recetas y existencias reales antes de activarlo.
           </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={withoutKitchen}
+              onChange={(e) => setWithoutKitchen(e.target.checked)}
+            />
+            Descontar también pedidos sin cocina: al entregar mesa/recogida o al salir a reparto.
+          </label>
           <Field label="Motivo de la configuración">
             <input
               required

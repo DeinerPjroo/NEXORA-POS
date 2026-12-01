@@ -3,6 +3,7 @@
 namespace App\Domains\Orders;
 
 use App\Domains\Identity\Audit;
+use App\Domains\Inventory\PreparationConsumption;
 use App\Domains\Kitchen\KitchenWorkflow;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\KitchenTicket;
@@ -17,7 +18,9 @@ final class ChangeOrderState
     {
         Gate::authorize($data['status'] === 'cancelled' ? 'orders.cancel' : 'orders.manage');
 
-        return app(IdempotentOperation::class)->run($actor, 'order.state.'.$order->id, $data, Order::class, function ($data) use ($actor, $order) {
+        $operationKey = $data['idempotency_key'];
+
+        return app(IdempotentOperation::class)->run($actor, 'order.state.'.$order->id, $data, Order::class, function ($data) use ($actor, $order, $operationKey) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             abort_if($order->revision !== (int) $data['revision'], 409, 'El pedido cambió. Actualiza su estado antes de continuar.');
             abort_if($data['status'] === 'cancelled' && $order->sale()->exists(), 409, 'El pedido tiene una venta registrada. Gestiona la devolución desde su recibo.');
@@ -29,6 +32,9 @@ final class ChangeOrderState
             } else {
                 app(KitchenWorkflow::class)->cancel($actor, $order, $data['reason'] ?? null);
                 app(DeliveryWorkflow::class)->cancel($actor, $order, $data['reason'] ?? null);
+            }
+            if ($data['status'] === 'delivered' && $order->channel !== 'delivery') {
+                app(PreparationConsumption::class)->withoutKitchen($actor, $order, $operationKey);
             }
             $from = $order->status;
             $order->status = $data['status'];

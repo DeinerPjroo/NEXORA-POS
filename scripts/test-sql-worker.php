@@ -83,6 +83,7 @@ try {
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
                 'inventory.move' => app(InventoryOperations::class)->move($actor, InventoryItem::findOrFail($resource), $data),
+                'order.state' => app(\App\Domains\Orders\ChangeOrderState::class)->execute($actor, Order::findOrFail($resource), $data),
                 'kitchen.start' => app(\App\Domains\Kitchen\KitchenWorkflow::class)->transition($actor, \App\Models\KitchenTicket::findOrFail($resource), $data),
                 'inventory.cost' => app(\App\Domains\Inventory\InventoryCosts::class)->save($actor, InventoryItem::findOrFail($resource), $data),
                 'recipe.save' => app(\App\Domains\Inventory\SaveRecipe::class)->execute($actor, $data, \App\Models\Recipe::findOrFail($resource)),

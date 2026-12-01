@@ -1265,3 +1265,13 @@ alter table `inventory_consumption_aliases` add constraint `inventory_consumptio
 
 alter table `inventory_consumption_policies` add `allow_fefo` tinyint(1) not null default '0';
 
+alter table `inventory_consumption_policies` add `consume_without_kitchen` tinyint(1) not null default '0';
+
+alter table `inventory_consumptions` modify `kitchen_ticket_id` bigint unsigned null;
+
+alter table `inventory_consumptions` modify `kitchen_ticket_line_id` bigint unsigned null;
+
+alter table `inventory_consumptions` add `event` varchar(30) not null default 'kitchen_start';
+
+alter table `inventory_consumptions` add constraint `consumption_item_fk` foreign key (`tenant_id`, `order_id`, `order_item_id`) references `order_items` (`tenant_id`, `order_id`, `id`) on delete restrict;
+

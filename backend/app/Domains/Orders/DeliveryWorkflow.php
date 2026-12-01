@@ -3,6 +3,7 @@
 namespace App\Domains\Orders;
 
 use App\Domains\Identity\Audit;
+use App\Domains\Inventory\PreparationConsumption;
 use App\Domains\Kitchen\KitchenWorkflow;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\CourierAvailability;
@@ -39,7 +40,9 @@ final class DeliveryWorkflow
         abort_unless($actor->can('orders.manage') || $actor->can('deliveries.operate'), 403);
         abort_unless($actor->can('orders.manage') || (int) $delivery->courier_id === $actor->id, 403);
 
-        return app(IdempotentOperation::class)->run($actor, 'delivery.state.'.$delivery->id, $data, OrderDelivery::class, function ($data) use ($actor, $delivery) {
+        $operationKey = $data['idempotency_key'];
+
+        return app(IdempotentOperation::class)->run($actor, 'delivery.state.'.$delivery->id, $data, OrderDelivery::class, function ($data) use ($actor, $delivery, $operationKey) {
             $delivery = OrderDelivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
             abort_unless($actor->can('orders.manage') || (int) $delivery->courier_id === $actor->id, 403);
             abort_unless($delivery->revision === (int) $data['revision'], 409, 'La entrega cambió. Actualiza antes de continuar.');
@@ -68,6 +71,7 @@ final class DeliveryWorkflow
                 if ($data['status'] === 'out_for_delivery') {
                     abort_if(CourierAvailability::where('branch_id', $delivery->branch_id)->where('user_id', $courier->id)->where('available', false)->exists(), 409, 'El repartidor fue marcado como no disponible.');
                     abort_unless(in_array($order->status, ['ready', 'delivered'], true), 409, 'Cocina debe marcar el pedido listo antes del reparto.');
+                    app(PreparationConsumption::class)->withoutKitchen($actor, $order, $operationKey, true);
                     $delivery->out_at = now();
                     app(KitchenWorkflow::class)->handOffForDelivery($actor, $order);
                 } elseif ($data['status'] === 'delivered') {

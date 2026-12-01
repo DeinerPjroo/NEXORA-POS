@@ -105,7 +105,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.2-D2A | COMPLETED | Saldos verificados, eventos append-only, retiro/baja atomicos y proteccion contra consumo global de stock asignado. SQL18/263 con carreras y Chromium1/1.1min; build/TS/Pint. Migracion51 aplicada | 3.2-D1 |
 | 3.2-D2B | COMPLETED | Transferencia atomica de lote con metadata/lineaje conservados y dos kardex; revisiones/UUID/auditoria. SQL21/333 con carreras y Chromium1/1.3min; build/TS/Pint. Migracion52 aplicada | 3.2-D2A |
 | 3.2-D2C | COMPLETED | Conteo por lote enlazado a InventoryCount y ajuste global; cero sin movimiento, dos revisiones/UUID/auditoria. SQL25/415 con carrera y Chromium1/1.5min; build/TS/Pint. Migracion53 aplicada | 3.2-D2A |
-| 3.3 | IN_PROGRESS | A-C y D1 completos; D2 FEFO/entrega, E/F pendientes. Consumo cocina opt-in sin lote | 3.2 y ventas |
+| 3.3 | IN_PROGRESS | A-D completos; E mermas/recuperaciones y F pendientes. Consumo cocina opt-in sin lote | 3.2 y ventas |
 | 3.3-A | COMPLETED | Recetas por producto, insumos reales, g/kg y ml/l exactos, rendimiento/porciones/merma informativa, versiones append-only, UUID/revision/permisos/auditoria y Admin. Nativas4/68; SQL5/73 con carreras; Chromium1/23s; build/TS/Pint. Migracion54 aplicada | 3.2 |
 | 3.3-B | COMPLETED | Subrecetas virtuales y reglas comerciales B1/B2 verificadas; sin produccion fisica ni consumo automatico | 3.3-A |
 | 3.3-B1 | COMPLETED | Subrecetas virtuales con versiones fijas, rendimiento y desglose teorico consolidado, ciclos/profundidad5/dimensiones/tenant protegidos. Nativas3/37 y regresionA4/68; SQL4/48 con carreras; Chromium2/50.8s; build/TS/Pint. Migracion55 aplicada | 3.3-A |
@@ -113,11 +113,11 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-C | COMPLETED | C1 costos manuales y C2 panel inicial estimado por muestra de ventas completados. Sin valoracion/costo historico preparado ni consumo automatico | 3.3-B |
 | 3.3-C1 | COMPLETED | Costos por unidad base/sucursal, vigencia/fuente/autor e historia append-only; cero/desconocido separados. Recetas/subrecetas/pedidos con costos incompletos explicitos. Nativas5/85, SQL6/96 con carreras, Chromium1/32.3s y build/TS/Pint. Migracion57 aplicada | 3.3-B |
 | 3.3-C2 | COMPLETED | Ingreso neto persistido de productos, propina/envio separados, costos actuales y Food Cost/margen estimados. Panel paginado20 ventas saldadas sin devoluciones, orden y totales solo de pagina. Nativas7 dirigidas + regresion5/85, SQL7/210, Chromium1/34s, build/TS/Pint/vista | 3.3-C1 |
-| 3.3-D | IN_PROGRESS | Consumo autoritativo cocina/entrega con snapshots, kernel existente, lotes/FEFO e idempotencia | 3.3-C |
+| 3.3-D | COMPLETED | Cocina D1 y entrega sin tickets D2B; FEFO opt-in D2A, mismo kernel/snapshots/UUID. Sin mezcla parcial de envio a cocina | 3.3-C |
 | 3.3-D1 | COMPLETED | Consumo al recibir cocina opt-in sin lote, snapshots y correcciones trazables, sin repetir al reintentar. SQL8/150 con carreras; regresion10/185; build/TS/Pint, migracion58/DDL. UI sin prueba de navegador | 3.3-C |
-| 3.3-D2 | IN_PROGRESS | FEFO D2A implementado; entrega sin cocina D2B pendiente | 3.3-D1 |
+| 3.3-D2 | COMPLETED | FEFO D2A y entrega sin cocina D2B verificados | 3.3-D1 |
 | 3.3-D2A | COMPLETED | FEFO opt-in sobre lotes verificados vigentes; remanente sin lote solo autorizado. Rollback/UUID, historial por lote; nativas2/48, build/TS/Pint; SQL11/224 con carreras FEFO/sin lote aprobadas en nexora_test_57c1d0c8f82c7101 | 3.3-D1 |
-| 3.3-D2B | PENDING | Evento autoritativo de entrega para productos sin cocina, sin doble consumo | 3.3-D2A |
+| 3.3-D2B | COMPLETED | Entrega mesa/recogida y salida a reparto sin tickets, opt-in OFF, kernel/snapshots/FK/UUID/permisos y rollback. SQL18 casos cubiertos entre dirigidas, final3/66 y carreras aprobadas; build/TS/Pint, migracion60/DDL | 3.3-D2A |
 | 3.3-E | PENDING | Mermas y recuperaciones fisicas explicitas acotadas al consumo, historia compensatoria | 3.3-D |
 | 3.3-F | PENDING | Disponibilidad, politicas y estabilizacion dirigida | 3.3-E |
 | 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |

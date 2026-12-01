@@ -12,6 +12,11 @@ use Tests\SqlConcurrencyTestCase;
 
 class PreparationConsumptionConcurrencyTest extends SqlConcurrencyTestCase
 {
+    public function test_competing_non_kitchen_deliveries_cannot_overdraw_and_replays_are_unique(): void
+    {
+        $this->runCompetition(false, true);
+    }
+
     public function test_competing_fefo_preparations_cannot_overdraw_verified_lot(): void
     {
         $this->runCompetition(true);
@@ -22,7 +27,7 @@ class PreparationConsumptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->runCompetition(false);
     }
 
-    private function runCompetition(bool $fefo): void
+    private function runCompetition(bool $fefo, bool $withoutKitchen = false): void
     {
         $this->requireSql();
         PermissionCatalog::seed();
@@ -40,10 +45,18 @@ class PreparationConsumptionConcurrencyTest extends SqlConcurrencyTestCase
             $receipt = $this->postJson('/api/v1/inventory/items/'.$item.'/lot-receipts', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 1, 'expected_quantity' => '0.75', 'quantity' => '0.75', 'lot_code' => 'CARRERA', 'expires_on' => '2099-12-31', 'expected_timezone' => $actor->tenant()->firstOrFail()->timezone, 'confirmed_received' => true, 'reason' => 'Recepcion fisica confirmada'])->assertOk()->json('data');
             $this->postJson('/api/v1/inventory/lot-receipts/'.$receipt['id'].'/allocations', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'expected_quantity' => '1.5', 'lot_revision' => 0, 'expected_lot_quantity' => '0', 'quantity' => '0.75', 'confirmed_quantity' => true, 'reason' => 'Asignacion fisica confirmada'])->assertOk();
         }
-        $this->putJson('/api/v1/inventory-consumption/policy', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 0, 'is_enabled' => true, 'allow_unassigned' => ! $fefo, 'allow_fefo' => $fefo, 'reason' => 'Stock sin lote autorizado'])->assertOk();
+        $this->putJson('/api/v1/inventory-consumption/policy', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'revision' => 0, 'is_enabled' => true, 'allow_unassigned' => ! $fefo, 'allow_fefo' => $fefo, 'consume_without_kitchen' => $withoutKitchen, 'reason' => 'Stock sin lote autorizado'])->assertOk();
         $jobs = [];
         for ($i = 0; $i < 2; $i++) {
             $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $product, 'product_revision' => 2, 'quantity' => 2, 'expected_unit_price' => '18000']]])->assertCreated()->json('data');
+            if ($withoutKitchen) {
+                foreach (['preparing', 'ready'] as $state) {
+                    $order = $this->postJson('/api/v1/orders/'.$order['id'].'/status', ['idempotency_key' => (string) Str::uuid(), 'revision' => $order['revision'], 'status' => $state])->assertOk()->json('data');
+                }
+                $jobs[] = ['operation' => 'order.state', 'actor_id' => $actor->id, 'resource_id' => $order['id'], 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => $order['revision'], 'status' => 'delivered']];
+
+                continue;
+            }
             $ticket = $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', ['idempotency_key' => (string) Str::uuid(), 'order_revision' => $order['revision']])->assertCreated()->json('data.tickets.0');
             $jobs[] = ['operation' => 'kitchen.start', 'actor_id' => $actor->id, 'resource_id' => $ticket['id'], 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'status' => 'preparing']];
         }

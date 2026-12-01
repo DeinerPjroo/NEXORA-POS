@@ -11,6 +11,7 @@ use App\Models\Branch;
 use App\Models\InventoryBalance;
 use App\Models\InventoryConsumption;
 use App\Models\InventoryItem;
+use App\Models\OrderDelivery;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -71,9 +72,12 @@ class PreparationConsumptionTest extends TestCase
         return $this->putJson('/api/v1/inventory-consumption/policy', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'is_enabled' => true, 'allow_unassigned' => true, 'reason' => 'Stock apto sin lote autorizado', ...$extra]);
     }
 
-    private function work(int $quantity = 2, bool $delivery = false): array
+    private function work(int $quantity = 2, bool $delivery = false, bool $dispatch = true): array
     {
         $order = $this->postJson('/api/v1/orders', [...$this->key(), 'branch_id' => $this->branch, 'channel' => $delivery ? 'delivery' : 'takeaway', 'currency' => 'COP', ...($delivery ? ['delivery' => ['recipient_name' => 'Cliente', 'phone' => '3001234567', 'address' => 'Calle principal 123']] : []), 'items' => [['product_id' => $this->product, 'product_revision' => 2, 'quantity' => $quantity, 'expected_unit_price' => '18000']]])->assertCreated()->json('data');
+        if (! $dispatch) {
+            return [$order, null];
+        }
         $ticket = $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', [...$this->key(), 'order_revision' => $order['revision']])->assertCreated()->json('data.tickets.0');
 
         return [$order, $ticket];
@@ -262,6 +266,122 @@ class PreparationConsumptionTest extends TestCase
         $this->assertDatabaseHas('inventory_balances', ['quantity' => '0.0000']);
         $this->assertDatabaseHas('inventory_consumption_entries', ['quantity' => '0.3000', 'stock_pool' => 'fefo']);
         $this->assertDatabaseHas('inventory_consumption_entries', ['quantity' => '0.2000', 'stock_pool' => 'unassigned']);
+    }
+
+    private function readyWithoutKitchen(bool $delivery = false): array
+    {
+        [$order] = $this->work(2, $delivery, false);
+        foreach (['preparing', 'ready'] as $state) {
+            $order = $this->postJson('/api/v1/orders/'.$order['id'].'/status', [...$this->key(), 'revision' => $order['revision'], 'status' => $state])->assertOk()->json('data');
+        }
+
+        return $order;
+    }
+
+    public function test_without_kitchen_consumes_only_at_delivery_and_replay_keeps_one_record(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable(['consume_without_kitchen' => true])->assertOk();
+        $order = $this->readyWithoutKitchen();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.0000']);
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Entrega limitada', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['orders.view', 'orders.manage'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $body = [...$this->key(), 'revision' => $order['revision'], 'status' => 'delivered'];
+        $url = '/api/v1/orders/'.$order['id'].'/status';
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, [...$body, ...$this->key()])->assertConflict();
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseHas('inventory_consumptions', ['event' => 'order_delivered', 'kitchen_ticket_id' => null, 'kitchen_ticket_line_id' => null]);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+        $this->assertDatabaseCount('kitchen_tickets', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key()])->assertForbidden();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($url, $body)->assertNotFound();
+    }
+
+    public function test_without_kitchen_opt_in_and_shortage_rollback_preserve_order(): void
+    {
+        $this->recipe();
+        $this->enable()->assertOk();
+        $legacy = $this->readyWithoutKitchen();
+        $this->postJson('/api/v1/orders/'.$legacy['id'].'/status', [...$this->key(), 'revision' => $legacy['revision'], 'status' => 'delivered'])->assertOk();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->enable(['revision' => 1, 'consume_without_kitchen' => true])->assertOk();
+        $order = $this->readyWithoutKitchen();
+        $url = '/api/v1/orders/'.$order['id'].'/status';
+        $body = [...$this->key(), 'revision' => $order['revision'], 'status' => 'delivered'];
+        $this->postJson($url, $body)->assertUnprocessable();
+        $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => 'ready', 'revision' => $order['revision']]);
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->stock();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'order.status.changed') {
+                throw new \RuntimeException('audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertStatus(500);
+        $fail = false;
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '2.0000']);
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $this->postJson($url, $body)->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+    }
+
+    public function test_delivery_without_kitchen_consumes_at_handoff_not_customer_arrival(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable(['consume_without_kitchen' => true])->assertOk();
+        $order = $this->readyWithoutKitchen(true);
+        $delivery = app(TenantContext::class)->run($this->owner->tenant_id, fn () => OrderDelivery::where('order_id', $order['id'])->firstOrFail());
+        $url = '/api/v1/deliveries/'.$delivery->id.'/status';
+        $this->postJson($url, [...$this->key(), 'revision' => 1, 'status' => 'assigned', 'courier_id' => $this->owner->id])->assertOk();
+        $this->assertDatabaseCount('inventory_consumptions', 0);
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Reparto limitado', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['orders.view', 'deliveries.operate'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $body = [...$this->key(), 'revision' => 2, 'status' => 'out_for_delivery'];
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, $body)->assertOk();
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseHas('inventory_consumptions', ['event' => 'delivery_handoff', 'kitchen_ticket_id' => null]);
+        $this->postJson($url, [...$this->key(), 'revision' => 3, 'status' => 'delivered'])->assertOk();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_delivery_handoff_does_not_repeat_kitchen_consumption_when_both_are_enabled(): void
+    {
+        $this->recipe();
+        $this->stock();
+        $this->enable(['consume_without_kitchen' => true])->assertOk();
+        [$order, $ticket] = $this->work(2, true);
+        $ticket = $this->start($ticket)->assertOk()->json('data');
+        $this->postJson('/api/v1/kitchen-tickets/'.$ticket['id'].'/status', [...$this->key(), 'revision' => $ticket['revision'], 'status' => 'ready'])->assertOk();
+        $delivery = app(TenantContext::class)->run($this->owner->tenant_id, fn () => OrderDelivery::where('order_id', $order['id'])->firstOrFail());
+        $url = '/api/v1/deliveries/'.$delivery->id.'/status';
+        $this->postJson($url, [...$this->key(), 'revision' => 1, 'status' => 'assigned', 'courier_id' => $this->owner->id])->assertOk();
+        $this->postJson($url, [...$this->key(), 'revision' => 2, 'status' => 'out_for_delivery'])->assertOk();
+        $this->assertDatabaseCount('inventory_consumptions', 1);
+        $this->assertDatabaseCount('inventory_consumption_entries', 1);
+        $this->assertDatabaseHas('inventory_consumptions', ['event' => 'kitchen_start']);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.5000']);
     }
 
     public function test_physical_unit_fractions_are_rejected_without_stock_mutations(): void
