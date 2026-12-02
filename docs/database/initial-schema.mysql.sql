@@ -1329,3 +1329,29 @@ alter table `purchase_order_events` add constraint `purchase_event_order_fk` for
 
 alter table `purchase_order_events` add constraint `purchase_event_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `purchase_order_events` add unique `purchase_event_receipt_identity`(`tenant_id`, `branch_id`, `purchase_order_id`, `id`);
+
+alter table `purchase_order_lines` add unique `purchase_line_receipt_identity`(`tenant_id`, `branch_id`, `purchase_order_id`, `inventory_item_id`, `id`);
+
+create table `purchase_receipts` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `purchase_order_id` bigint unsigned not null, `purchase_order_event_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `reference` varchar(100) null, `reason` varchar(250) not null, `confirmed_received` tinyint(1) not null, `accept_unassigned_stock` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `purchase_receipts` add unique `purchase_receipt_identity`(`tenant_id`, `branch_id`, `purchase_order_id`, `id`);
+
+alter table `purchase_receipts` add unique `purchase_receipt_event_unique`(`tenant_id`, `purchase_order_event_id`);
+
+alter table `purchase_receipts` add constraint `purchase_receipt_event_fk` foreign key (`tenant_id`, `branch_id`, `purchase_order_id`, `purchase_order_event_id`) references `purchase_order_events` (`tenant_id`, `branch_id`, `purchase_order_id`, `id`) on delete restrict;
+
+alter table `purchase_receipts` add constraint `purchase_receipt_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `purchase_receipt_lines` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `purchase_order_id` bigint unsigned not null, `purchase_receipt_id` bigint unsigned not null, `purchase_order_line_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `inventory_movement_id` bigint unsigned not null, `quantity` decimal(19, 4) not null, `item_name` varchar(120) not null, `unit` varchar(10) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `purchase_receipt_lines` add unique `purchase_receipt_movement_unique`(`tenant_id`, `inventory_movement_id`);
+
+alter table `purchase_receipt_lines` add unique `purchase_receipt_line_unique`(`tenant_id`, `purchase_receipt_id`, `purchase_order_line_id`);
+
+alter table `purchase_receipt_lines` add constraint `purchase_receipt_line_root_fk` foreign key (`tenant_id`, `branch_id`, `purchase_order_id`, `purchase_receipt_id`) references `purchase_receipts` (`tenant_id`, `branch_id`, `purchase_order_id`, `id`) on delete restrict;
+
+alter table `purchase_receipt_lines` add constraint `purchase_receipt_source_fk` foreign key (`tenant_id`, `branch_id`, `purchase_order_id`, `inventory_item_id`, `purchase_order_line_id`) references `purchase_order_lines` (`tenant_id`, `branch_id`, `purchase_order_id`, `inventory_item_id`, `id`) on delete restrict;
+
+alter table `purchase_receipt_lines` add constraint `purchase_receipt_movement_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`) references `inventory_movements` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
+

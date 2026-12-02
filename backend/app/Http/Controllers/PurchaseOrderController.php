@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Domains\Purchasing\CancelPurchaseOrder;
 use App\Domains\Purchasing\CreatePurchaseOrder;
 use App\Domains\Purchasing\PurchaseOrderPlan;
+use App\Domains\Purchasing\ReceivePurchaseOrder;
 use App\Http\Requests\PurchaseOrderCancelRequest;
 use App\Http\Requests\PurchaseOrderRequest;
+use App\Http\Requests\PurchaseReceiptRequest;
 use App\Models\Branch;
 use App\Models\PurchaseOrder;
 use Illuminate\Http\Request;
@@ -38,11 +40,33 @@ final class PurchaseOrderController extends Controller
         return JsonResource::collection(PurchaseOrder::where('branch_id', $d['branch_id'])->with('latestEvent')->withCount('lines')->latest('id')->paginate(20)->withQueryString());
     }
 
-    public function show(PurchaseOrder $purchaseOrder)
+    public function show(PurchaseOrder $purchaseOrder, ReceivePurchaseOrder $service)
     {
         $this->authorizeRead();
 
-        return ['data' => DB::transaction(fn () => PurchaseOrder::whereKey($purchaseOrder->id)->with(['lines', 'latestEvent', 'events' => fn ($q) => $q->orderBy('revision')])->firstOrFail())];
+        return ['data' => DB::transaction(function () use ($purchaseOrder, $service) {
+            $order = PurchaseOrder::whereKey($purchaseOrder->id)->with(['lines', 'latestEvent', 'events' => fn ($q) => $q->orderBy('revision')])->firstOrFail();
+
+            return [...$order->toArray(), 'receipt_progress' => array_values($service->progress($order))];
+        })];
+    }
+
+    public function receiptContext(PurchaseOrder $purchaseOrder, ReceivePurchaseOrder $service)
+    {
+        return ['data' => $service->context($purchaseOrder)];
+    }
+
+    public function receive(PurchaseReceiptRequest $r, PurchaseOrder $purchaseOrder, ReceivePurchaseOrder $service)
+    {
+        return response()->json(['data' => $service->execute($r->user(), $purchaseOrder, $r->validated())->load('lines')], 201);
+    }
+
+    public function receipts(Request $r, PurchaseOrder $purchaseOrder)
+    {
+        $this->authorizeRead();
+        $r->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+
+        return JsonResource::collection($purchaseOrder->receipts()->with('lines')->latest('id')->paginate(20));
     }
 
     public function cancel(PurchaseOrderCancelRequest $r, PurchaseOrder $purchaseOrder, CancelPurchaseOrder $service)

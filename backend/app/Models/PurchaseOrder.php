@@ -21,6 +21,11 @@ final class PurchaseOrder extends Model
         return $this->hasMany(PurchaseOrderEvent::class);
     }
 
+    public function receipts()
+    {
+        return $this->hasMany(PurchaseReceipt::class);
+    }
+
     public function latestEvent()
     {
         return $this->hasOne(PurchaseOrderEvent::class)->ofMany('revision', 'max');

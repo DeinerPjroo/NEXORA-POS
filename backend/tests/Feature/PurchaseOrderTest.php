@@ -195,4 +195,116 @@ class PurchaseOrderTest extends TestCase
         $this->assertDatabaseCount('purchase_order_events', 1);
         $this->assertDatabaseHas('purchase_orders', ['base_total' => '0.0200']);
     }
+
+    private function receivingFixture(): array
+    {
+        $order = $this->postJson('/api/v1/purchase-orders', [...$this->key(), ...$this->draft(), 'expected_base_total' => '0.02'])->assertCreated()->json('data');
+        $context = $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/receipt-context')->assertOk()->json('data');
+
+        return [$order, $context];
+    }
+
+    private function receivingBody(array $context, array $quantities): array
+    {
+        $items = [];
+        foreach ($context['lines'] as $line) {
+            if (isset($quantities[$line['inventory_item_id']])) {
+                $items[] = ['purchase_order_line_id' => $line['id'], 'quantity' => $quantities[$line['inventory_item_id']], 'expected_remaining' => $line['remaining_quantity'], 'stock_revision' => $line['stock_revision'], 'expected_stock_quantity' => $line['stock_quantity']];
+            }
+        }
+
+        return [...$this->key(), 'revision' => $context['revision'], 'reference' => 'ENT-01', 'reason' => 'Recepcion fisica confirmada', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => $items];
+    }
+
+    public function test_purchase_receipt_partial_complete_and_replay_update_stock_once_and_block_cancellation(): void
+    {
+        [$order, $context] = $this->receivingFixture();
+        $path = '/api/v1/purchase-orders/'.$order['id'];
+        $first = $this->receivingBody($context, [$this->item => '0.04']);
+        $this->postJson($path.'/receipts', $first)->assertCreated();
+        $this->postJson($path.'/receipts', $first)->assertCreated();
+        $this->getJson($path)->assertOk()->assertJsonPath('data.status', 'partially_received')->assertJsonPath('data.state_revision', 2)->assertJsonPath('data.receipt_progress.0.remaining_quantity', '0.0600');
+        $this->postJson($path.'/cancel', [...$this->key(), 'revision' => 2, 'reason' => 'No permitido tras recepcion'])->assertConflict();
+        $context = $this->getJson($path.'/receipt-context')->assertOk()->json('data');
+        $this->postJson($path.'/receipts', $this->receivingBody($context, [$this->item => '0.06', $this->unit => '1']))->assertCreated();
+        $this->postJson($path.'/receipts', $first)->assertCreated();
+        $this->getJson($path)->assertOk()->assertJsonPath('data.status', 'received')->assertJsonPath('data.state_revision', 3)->assertJsonPath('data.base_total', '0.0200')->assertJsonPath('data.receipt_progress.0.remaining_quantity', '0.0000');
+        $this->getJson($path.'/receipts')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson($path.'/receipt-context')->assertConflict();
+        $this->assertDatabaseHas('inventory_balances', ['inventory_item_id' => $this->item, 'quantity' => '0.1000']);
+        $this->assertDatabaseHas('inventory_balances', ['inventory_item_id' => $this->unit, 'quantity' => '1.0000']);
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('purchase_receipts', 2);
+        $this->assertDatabaseCount('purchase_receipt_lines', 3);
+        foreach (['inventory_item_costs', 'inventory_lot_receipts', 'payments', 'sales'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_purchase_receipt_rejects_excess_fraction_stale_stock_and_rolls_back_audit_failure(): void
+    {
+        [$order, $context] = $this->receivingFixture();
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/receipts';
+        $this->postJson($url, $this->receivingBody($context, [$this->item => '0.2']))->assertUnprocessable();
+        $this->postJson($url, $this->receivingBody($context, [$this->unit => '0.5']))->assertUnprocessable();
+        $body = $this->receivingBody($context, [$this->item => '0.04']);
+        $this->postJson($url, [...$body, 'confirmed_received' => false])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'accept_unassigned_stock' => false])->assertUnprocessable();
+        $foreignLine = $body;
+        $foreignLine['items'][0]['purchase_order_line_id'] = 999999;
+        $this->postJson($url, $foreignLine)->assertNotFound();
+        $batch = $this->receivingBody($context, [$this->item => '0.04', $this->unit => '1']);
+        $batch['items'][1]['expected_stock_quantity'] = '99';
+        $this->postJson($url, $batch)->assertConflict();
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $this->assertDatabaseCount('purchase_order_events', 0);
+        $this->assertDatabaseCount('inventory_balances', 0);
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/movements', [...$this->key(), 'branch_id' => $this->branch, 'revision' => 0, 'expected_quantity' => '0', 'quantity' => '1', 'direction' => 'in', 'reason' => 'Recepcion manual verificada'])->assertOk();
+        $this->postJson($url, $body)->assertConflict();
+        $this->assertDatabaseCount('purchase_order_events', 0);
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $context = $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/receipt-context')->assertOk()->json('data');
+        $body = $this->receivingBody($context, [$this->item => '0.04']);
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'purchase.order.received') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $this->assertDatabaseCount('purchase_receipt_lines', 0);
+        $this->assertDatabaseCount('purchase_order_events', 0);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.0000']);
+        $fail = false;
+        $this->postJson($url, $body)->assertCreated();
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '1.0400']);
+    }
+
+    public function test_purchase_receipt_rejects_cancelled_orders_and_unauthorized_roles_tenants_and_branches(): void
+    {
+        [$order, $context] = $this->receivingFixture();
+        $path = '/api/v1/purchase-orders/'.$order['id'];
+        $body = $this->receivingBody($context, [$this->item => '0.04']);
+        $this->postJson($path.'/cancel', [...$this->key(), 'revision' => 1, 'reason' => 'Anulacion autorizada'])->assertOk();
+        $this->postJson($path.'/receipts', $body)->assertConflict();
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Sin recepcion', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'catalog.costs', 'inventory.view', 'inventory.manage'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($path.'/receipt-context')->assertForbidden();
+        $this->postJson($path.'/receipts', $body)->assertForbidden();
+        $other = $this->company('receive-other@example.test');
+        $this->actingAs($other);
+        $this->postJson($path.'/receipts', $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($path.'/receipts', $body)->assertNotFound();
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
 }

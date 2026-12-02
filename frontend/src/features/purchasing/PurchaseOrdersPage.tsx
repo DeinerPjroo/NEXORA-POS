@@ -1,3 +1,4 @@
+import { PurchaseReceiveForm } from './PurchaseReceiveForm'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -10,6 +11,13 @@ import type { OperationalBranch } from '../operations/types'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
+
+const purchaseStates: Record<string, string> = {
+  registered: 'Registrada',
+  cancelled: 'Anulada',
+  partially_received: 'Recibida parcialmente',
+  received: 'Recibida',
+}
 
 type Line = {
   inventory_item_id: number
@@ -30,6 +38,14 @@ type Order = {
   lines?: Line[]
   status: string
   state_revision: number
+  receipt_progress?: {
+    id: number
+    name: string
+    unit: string
+    ordered_quantity: string
+    received_quantity: string
+    remaining_quantity: string
+  }[]
   events?: {
     id: number
     kind: string
@@ -129,7 +145,7 @@ export function PurchaseOrdersPage() {
                 <td>{o.supplier_snapshot.name}</td>
                 <td>{o.reference ?? 'Sin referencia'}</td>
                 <td>{formatMoney(o.base_total, o.currency)}</td>
-                <td>{o.status === 'cancelled' ? 'Anulada' : 'Registrada'}</td>
+                <td>{purchaseStates[o.status] ?? o.status}</td>
                 <td>
                   <button onClick={() => setDetail(o.id)}>Consultar orden</button>
                 </td>
@@ -179,6 +195,28 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const can = useCan()
   const { session } = useSession()
   const client = useQueryClient()
+  const [receiving, setReceiving] = useState(false)
+  const [receiptBusy, setReceiptBusy] = useState(false)
+  const [receiptPage, setReceiptPage] = useState(1)
+  const receipts = useQuery({
+    queryKey: ['purchase-receipts', id, receiptPage],
+    queryFn: () =>
+      api<
+        CatalogPage<{
+          id: number
+          reference: string | null
+          reason: string
+          actor_id: number
+          lines: {
+            id: number
+            item_name: string
+            quantity: string
+            unit: string
+            inventory_movement_id: number
+          }[]
+        }>
+      >(`purchase-orders/${id}/receipts?page=${receiptPage}`),
+  })
   const [cancelRevision, setCancelRevision] = useState<number | null>(null)
   const [reason, setReason] = useState('')
   const operation = useOperation(`purchase-orders/${id}/cancel`, async () => {
@@ -191,16 +229,23 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
   })
   const q = useQuery({
     queryKey: ['purchase-order', id],
+    enabled: !receiving && cancelRevision === null && !operation.locked,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: ({ signal }) => api<{ data: Order }>(`purchase-orders/${id}`, { signal }),
   })
   return (
-    <Modal title={`Orden de compra #${id}`} onClose={onClose} locked={operation.locked}>
+    <Modal
+      title={`Orden de compra #${id}`}
+      onClose={onClose}
+      locked={operation.locked || receiptBusy}
+    >
       <ErrorNotice error={q.error ?? operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
       {(q.error || operation.error) && !operation.uncertain && (
         <button
           type="button"
-          disabled={q.isFetching}
+          disabled={q.isFetching || receiving || receiptBusy || operation.locked}
           onClick={() => {
             setCancelRevision(null)
             setReason('')
@@ -221,16 +266,17 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
           </p>
           <Lines lines={q.data.data.lines ?? []} currency={q.data.data.currency} />
           <strong>Importe base: {formatMoney(q.data.data.base_total, q.data.data.currency)}</strong>
-          <p role="status">
-            Estado: {q.data.data.status === 'cancelled' ? 'Anulada' : 'Registrada'}
-          </p>
+          <p role="status">Estado: {purchaseStates[q.data.data.status] ?? q.data.data.status}</p>
           <p>
-            La orden no acredita recepción, factura, deuda ni pago. Se conserva el snapshot
-            original.
+            Los importes originales se conservan. Las recepciones registradas se muestran debajo;
+            recibir mercancía no registra factura, deuda ni pago.
           </p>
           {q.data.data.events?.map((event) => (
             <p key={event.id}>
-              Anulación · {event.reason} · Empleado #{event.actor_id} ·{' '}
+              {event.kind === 'cancelled'
+                ? 'Anulación'
+                : (purchaseStates[event.kind] ?? event.kind)}{' '}
+              · {event.reason} · Empleado #{event.actor_id} ·{' '}
               {new Date(event.created_at).toLocaleString('es-CO', {
                 timeZone: session?.company.timezone,
               })}
@@ -238,6 +284,7 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
           ))}
           {can('purchases.cancel') &&
             q.data.data.status === 'registered' &&
+            !receiving &&
             cancelRevision === null && (
               <button
                 type="button"
@@ -247,6 +294,77 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
                 Anular orden
               </button>
             )}
+          {q.data.data.receipt_progress && (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Insumo</th>
+                    <th>Pedido</th>
+                    <th>Recibido</th>
+                    <th>Pendiente</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {q.data.data.receipt_progress.map((l) => (
+                    <tr key={l.id}>
+                      <td>
+                        {l.name} ({l.unit})
+                      </td>
+                      <td>{l.ordered_quantity}</td>
+                      <td>{l.received_quantity}</td>
+                      <td>{l.remaining_quantity}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {can('purchases.receive') &&
+            can('inventory.manage') &&
+            can('inventory.view') &&
+            ['registered', 'partially_received'].includes(q.data.data.status) &&
+            cancelRevision === null &&
+            !receiving && (
+              <button
+                type="button"
+                disabled={q.isFetching || operation.locked}
+                onClick={() => setReceiving(true)}
+              >
+                Recibir mercancía
+              </button>
+            )}
+          {receiving && (
+            <PurchaseReceiveForm
+              orderId={id}
+              onDone={() => setReceiving(false)}
+              onBusy={setReceiptBusy}
+            />
+          )}
+          <ErrorNotice error={receipts.error} />
+          {receipts.data?.data.map((r) => (
+            <section key={r.id}>
+              <strong>
+                Recepción #{r.id} · {r.reference ?? 'Sin referencia'}
+              </strong>
+              <p>
+                {r.reason} · Empleado #{r.actor_id}
+              </p>
+              {r.lines.map((l) => (
+                <p key={l.id}>
+                  {l.item_name}: {l.quantity} {l.unit} · Movimiento #{l.inventory_movement_id} · Sin
+                  lote
+                </p>
+              ))}
+            </section>
+          ))}
+          {receipts.data && receipts.data.meta.total > 0 && (
+            <Pagination
+              meta={receipts.data.meta}
+              pending={receipts.isFetching}
+              onPage={setReceiptPage}
+            />
+          )}
           {cancelRevision !== null && (
             <form
               className="form-stack"

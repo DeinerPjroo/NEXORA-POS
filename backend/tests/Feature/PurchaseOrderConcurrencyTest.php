@@ -13,6 +13,46 @@ use Tests\SqlConcurrencyTestCase;
 
 class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
 {
+    public function test_purchase_receipts_and_cancellation_are_mutually_exclusive_and_cannot_overreceive(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $actor = app(RegisterCompany::class)->execute(['company_name' => 'Recepcion SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => 'receive-sql@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($actor)->withHeader('Origin', 'http://127.0.0.1:5173');
+        [$branch, $item, $supplier] = app(TenantContext::class)->run($actor->tenant_id, fn () => [Branch::firstOrFail()->id, InventoryItem::create(['name' => 'Harina', 'code' => 'HARINA', 'unit' => 'kg'])->id, Supplier::create(['code' => 'PROV', 'name' => 'Proveedor', 'revision' => 1, 'is_active' => true])->id]);
+        $draft = ['branch_id' => $branch, 'supplier_id' => $supplier, 'supplier_revision' => 1, 'currency' => 'COP', 'reference' => null, 'notes' => null, 'reason' => 'Orden autorizada', 'items' => [['inventory_item_id' => $item, 'quantity' => '1', 'unit_cost' => '10']], 'expected_base_total' => '10'];
+        $order = $this->postJson('/api/v1/purchase-orders', ['idempotency_key' => (string) Str::uuid(), ...$draft])->assertCreated()->json('data');
+        $receiveData = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'reference' => null, 'reason' => 'Recepcion fisica confirmada', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => [['purchase_order_line_id' => $order['lines'][0]['id'], 'quantity' => '1', 'expected_remaining' => '1', 'stock_revision' => 0, 'expected_stock_quantity' => '0']]];
+        $jobs = [
+            ['operation' => 'purchase.receive', 'actor_id' => $actor->id, 'resource_id' => $order['id'], 'data' => $receiveData],
+            ['operation' => 'purchase.cancel', 'actor_id' => $actor->id, 'resource_id' => $order['id'], 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'reason' => 'Anulacion autorizada']],
+        ];
+        $results = $this->race($jobs);
+        $accepted = array_column($results, 'accepted');
+        $sorted = $accepted;
+        sort($sorted);
+        $this->assertSame([false, true], $sorted);
+        $winner = array_search(true, $accepted, true);
+        $this->assertSame([true, true], array_column($this->race([$jobs[$winner], $jobs[$winner]]), 'accepted'));
+        $this->assertDatabaseCount('purchase_order_events', 1);
+        $this->assertDatabaseCount('purchase_receipts', $winner === 0 ? 1 : 0);
+        $this->assertDatabaseCount('inventory_movements', $winner === 0 ? 1 : 0);
+        $second = $this->postJson('/api/v1/purchase-orders', ['idempotency_key' => (string) Str::uuid(), ...$draft])->assertCreated()->json('data');
+        $context = $this->getJson('/api/v1/purchase-orders/'.$second['id'].'/receipt-context')->assertOk()->json('data');
+        $row = $context['lines'][0];
+        $receiveData['items'] = [['purchase_order_line_id' => $row['id'], 'quantity' => '0.6', 'expected_remaining' => '1', 'stock_revision' => $row['stock_revision'], 'expected_stock_quantity' => $row['stock_quantity']]];
+        $jobs = [];
+        for ($i = 0; $i < 2; $i++) {
+            $jobs[] = ['operation' => 'purchase.receive', 'actor_id' => $actor->id, 'resource_id' => $second['id'], 'data' => [...$receiveData, 'idempotency_key' => (string) Str::uuid()]];
+        }
+        $accepted = array_column($this->race($jobs), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->getJson('/api/v1/purchase-orders/'.$second['id'].'/receipt-context')->assertOk()->assertJsonPath('data.lines.0.remaining_quantity', '0.4000')->assertJsonPath('data.revision', 2);
+        $this->assertDatabaseCount('purchase_order_events', 2);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_purchase_lost_response_concurrent_retries_create_one_order_and_one_set_of_lines(): void
     {
         $this->requireSql();

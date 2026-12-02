@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
-test('Compra: revision de base del servidor y reintento exacto sin recibir inventario', async ({
-  page,
-}) => {
+test('Compra: registro, anulación y recepción parcial con reintentos exactos', async ({ page }) => {
   test.setTimeout(120_000)
   await fixtureWorkspace(page, 'Compras de prueba')
   const { data: supplier } = await writeApi<{ data: { id: number } }>(page, 'POST', 'suppliers', {
@@ -104,4 +102,77 @@ test('Compra: revision de base del servidor y reintento exacto sin recibir inven
   expect(cancelledOrder.state_revision).toBe(2)
   expect(cancelledOrder.base_total).toBe('2500.3100')
   expect(cancelledOrder.events).toHaveLength(1)
+  const secondDraft = {
+    ...JSON.parse(sent[0]),
+    idempotency_key: crypto.randomUUID(),
+    reference: 'ENT-02',
+  }
+  const { data: second } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    'purchase-orders',
+    secondDraft,
+  )
+  await detail.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar', exact: true }).click()
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: `#${second.id}`, exact: true }) })
+    .getByRole('button', { name: 'Consultar orden', exact: true })
+    .click()
+  const receiveDetail = page.getByRole('dialog', {
+    name: `Orden de compra #${second.id}`,
+    exact: true,
+  })
+  await receiveDetail.getByRole('button', { name: 'Recibir mercancía', exact: true }).click()
+  await receiveDetail.getByLabel('Recibir Harina', { exact: true }).fill('1')
+  await receiveDetail
+    .getByLabel('Motivo de recepción', { exact: true })
+    .fill('Entrega parcial físicamente confirmada')
+  await receiveDetail
+    .getByRole('checkbox', {
+      name: 'Confirmo que recibí físicamente estas cantidades.',
+      exact: true,
+    })
+    .check()
+  await receiveDetail
+    .getByRole('checkbox', {
+      name: 'Acepto ingresarlas como stock sin lote ni vencimiento registrado.',
+      exact: true,
+    })
+    .check()
+  let loseReceive = true
+  const received: string[] = []
+  await page.route(`**/api/v1/purchase-orders/${second.id}/receipts`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    received.push(route.request().postData()!)
+    if (loseReceive) {
+      loseReceive = false
+      await route.fetch()
+      await route.abort('failed')
+    } else await route.continue()
+  })
+  await receiveDetail
+    .getByRole('button', { name: 'Confirmar recepción física', exact: true })
+    .click()
+  await expect(
+    receiveDetail.getByRole('button', { name: 'Reintentar exactamente', exact: true }),
+  ).toBeVisible()
+  await expect(receiveDetail.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled()
+  await receiveDetail.getByRole('button', { name: 'Reintentar exactamente', exact: true }).click()
+  await expect(
+    receiveDetail.getByText('Estado: Recibida parcialmente', { exact: true }),
+  ).toBeVisible()
+  expect(received).toHaveLength(2)
+  expect(received[0]).toBe(received[1])
+  const { data: receivedBalance } = await readApi<{ data: { quantity: string } }>(
+    page,
+    `inventory/items/${item.id}/balance?branch_id=${branches[0].id}`,
+  )
+  expect(receivedBalance.quantity).toBe('1.0000')
+  const { data: receipts } = await readApi<{ data: unknown[] }>(
+    page,
+    `purchase-orders/${second.id}/receipts`,
+  )
+  expect(receipts).toHaveLength(1)
 })

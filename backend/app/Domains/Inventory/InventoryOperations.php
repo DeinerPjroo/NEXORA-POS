@@ -317,6 +317,16 @@ final class InventoryOperations
         return $movement;
     }
 
+    // Solo desde la transaccion idempotente de ReceivePurchaseOrder.
+    public function receivePurchase(User $actor, InventoryItem $item, array $data): InventoryMovement
+    {
+        Gate::authorize('purchases.receive');
+        Gate::authorize('inventory.manage');
+        abort_unless(DB::transactionLevel() > 0, 500, 'La recepcion exige transaccion.');
+
+        return $this->record($actor, $item, [...$data, 'direction' => 'in'], null, null, 'purchase');
+    }
+
     private function record(User $actor, InventoryItem $item, array $data, ?int $transferId = null, ?int $countId = null, string $origin = 'manual'): InventoryMovement
     {
         $branch = Branch::findOrFail($data['branch_id']);
@@ -335,7 +345,7 @@ final class InventoryOperations
         $balance->revision++;
         $balance->save();
         $movement = InventoryMovement::create(['origin' => $origin, 'inventory_count_id' => $countId, 'inventory_transfer_id' => $transferId, 'branch_id' => $branch->id, 'inventory_item_id' => $item->id, 'actor_id' => $actor->id, 'direction' => $data['direction'], 'quantity' => $data['quantity'], 'before_quantity' => $before, 'after_quantity' => $after, 'item_name' => $item->name, 'unit' => $item->unit, 'reason' => $data['reason'], 'created_at' => now()]);
-        Audit::record('inventory.movement.recorded', $origin !== 'manual' ? 'Se registro un consumo operativo.' : 'Se registro un movimiento manual de existencias.', $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
+        Audit::record('inventory.movement.recorded', $origin === 'purchase' ? 'Se registro una entrada por recepcion de compra.' : ($origin !== 'manual' ? 'Se registro un consumo operativo.' : 'Se registro un movimiento manual de existencias.'), $actor, ['movement_id' => $movement->id, 'reason' => $data['reason']]);
 
         return $movement;
     }
