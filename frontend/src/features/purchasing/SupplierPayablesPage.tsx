@@ -19,7 +19,7 @@ type Row = {
   timezone: string
   currency: string
   amount: string
-  balance: { paid: string; due: string; status: string }
+  balance: { paid: string; credited: string; due: string; status: string }
   is_overdue: boolean
 }
 type Summary = {
@@ -28,6 +28,7 @@ type Summary = {
   overdue_documents: number
   amount: string
   paid: string
+  credited: string
   due: string
 }
 
@@ -102,6 +103,7 @@ export function SupplierPayablesPage() {
             <option value="unpaid">Sin abonos</option>
             <option value="partial">Con abonos</option>
             <option value="paid">Pagados</option>
+            <option value="settled">Saldados con ajuste</option>
             <option value="overdue">Vencidos</option>
           </select>
         </Field>
@@ -157,6 +159,7 @@ export function SupplierPayablesPage() {
                   <th>Vencidos</th>
                   <th>Documentado</th>
                   <th>Pagado</th>
+                  <th>Ajustes de deuda</th>
                   <th>Pendiente</th>
                 </tr>
               </thead>
@@ -168,6 +171,7 @@ export function SupplierPayablesPage() {
                     <td>{s.overdue_documents}</td>
                     <td>{formatMoney(s.amount, s.currency)}</td>
                     <td>{formatMoney(s.paid, s.currency)}</td>
+                    <td>{formatMoney(s.credited, s.currency)}</td>
                     <td>
                       <strong>{formatMoney(s.due, s.currency)}</strong>
                     </td>
@@ -186,6 +190,7 @@ export function SupplierPayablesPage() {
                   <th>Vencimiento</th>
                   <th>Documentado</th>
                   <th>Pagado</th>
+                  <th>Ajustes de deuda</th>
                   <th>Pendiente</th>
                   <th>Estado</th>
                   <th>Acciones</th>
@@ -215,16 +220,19 @@ export function SupplierPayablesPage() {
                     </td>
                     <td>{formatMoney(row.amount, row.currency)}</td>
                     <td>{formatMoney(row.balance.paid, row.currency)}</td>
+                    <td>{formatMoney(row.balance.credited, row.currency)}</td>
                     <td>
                       <strong>{formatMoney(row.balance.due, row.currency)}</strong>
                     </td>
                     <td>
                       <span className="badge">
-                        {row.balance.status === 'paid'
-                          ? 'Pagado'
-                          : row.balance.status === 'partial'
-                            ? 'Con abonos'
-                            : 'Sin abonos'}
+                        {row.balance.status === 'settled'
+                          ? 'Saldado con ajuste'
+                          : row.balance.status === 'paid'
+                            ? 'Pagado'
+                            : row.balance.status === 'partial'
+                              ? 'Con abonos'
+                              : 'Sin abonos'}
                       </span>
                       {row.is_overdue && <strong className="badge">Vencido</strong>}
                     </td>
@@ -245,8 +253,8 @@ export function SupplierPayablesPage() {
             {new Date(q.data.as_of).toLocaleString('es-CO', {
               timeZone: session?.company.timezone,
             })}
-            . Límite: 5.000 documentos y 50.000 pagos por consulta; acota sucursal o vencimientos si
-            se supera.
+            . Límite: 5.000 documentos y 50.000 pagos y ajustes por consulta; acota sucursal o
+            vencimientos si se supera.
           </small>
         </>
       )}

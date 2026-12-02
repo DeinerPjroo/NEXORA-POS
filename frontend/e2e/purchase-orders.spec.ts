@@ -1,6 +1,181 @@
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('Ajuste de proveedor: nota documentada con reintento exacto sin devolver dinero', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await fixtureWorkspace(page, 'Ajuste de proveedor')
+  const { branches } = await readApi<{ branches: { id: number }[] }>(
+    page,
+    'purchase-orders/context',
+  )
+  const { data: supplier } = await writeApi<{ data: { id: number } }>(page, 'POST', 'suppliers', {
+    idempotency_key: crypto.randomUUID(),
+    revision: 0,
+    code: 'PROV',
+    name: 'Proveedor de prueba',
+    tax_id: null,
+    contact_name: null,
+    email: null,
+    phone: null,
+    address: null,
+    notes: null,
+    is_active: true,
+    reason: 'Alta autorizada',
+  })
+  const { data: item } = await writeApi<{ data: { id: number } }>(page, 'POST', 'inventory/items', {
+    idempotency_key: crypto.randomUUID(),
+    name: 'Harina',
+    code: 'HARINA',
+    unit: 'kg',
+  })
+  const { data: order } = await writeApi<{ data: { id: number; lines: { id: number }[] } }>(
+    page,
+    'POST',
+    'purchase-orders',
+    {
+      idempotency_key: crypto.randomUUID(),
+      branch_id: branches[0].id,
+      supplier_id: supplier.id,
+      supplier_revision: 1,
+      currency: 'COP',
+      reference: null,
+      notes: null,
+      reason: 'Compra autorizada',
+      expected_base_total: '100',
+      items: [{ inventory_item_id: item.id, quantity: '1', unit_cost: '100' }],
+    },
+  )
+  await writeApi(page, 'POST', `purchase-orders/${order.id}/receipts`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    reference: null,
+    reason: 'Entrega fisica verificada',
+    confirmed_received: true,
+    accept_unassigned_stock: true,
+    items: [
+      {
+        purchase_order_line_id: order.lines[0].id,
+        quantity: '1',
+        expected_remaining: '1',
+        stock_revision: 0,
+        expected_stock_quantity: '0',
+      },
+    ],
+  })
+  const { data: payable } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `purchase-orders/${order.id}/payable`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      revision: 2,
+      currency: 'COP',
+      expected_timezone: 'America/Bogota',
+      document_number: 'FACT-NOTA',
+      document_date: '2026-12-01',
+      due_on: '2026-12-31',
+      amount: '123.45',
+      reason: 'Documento verificado',
+      confirmed_document: true,
+    },
+  )
+  const { data: method } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    'payment-methods',
+    {
+      idempotency_key: crypto.randomUUID(),
+      code: 'bank',
+      name: 'Transferencia proveedor',
+      kind: 'non_cash',
+      is_active: true,
+    },
+  )
+  const { data: originalPayment } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `supplier-payables/${payable.id}/payments`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      revision: 1,
+      expected_due: '123.45',
+      currency: 'COP',
+      amount: '23.45',
+      payment_method_id: method.id,
+      method_revision: 1,
+      reference: 'BANK-PREVIO',
+      reason: 'Pago previamente confirmado',
+      confirmed_payment: true,
+    },
+  )
+  await page.goto('/admin/cuentas-por-pagar')
+  await page.getByRole('button', { name: 'Consultar compra y pagos', exact: true }).click()
+  const detail = page.getByRole('dialog', { name: `Orden de compra #${order.id}`, exact: true })
+  await detail.getByRole('button', { name: 'Reducir deuda con nota', exact: true }).click()
+  await detail.getByLabel('Número de nota del proveedor', { exact: true }).fill('NC-E2E')
+  await detail.getByLabel('Fecha de la nota del proveedor', { exact: true }).fill('2026-12-02')
+  await detail.getByLabel('Importe de reducción de deuda', { exact: true }).fill('100')
+  await detail
+    .getByLabel('Motivo del ajuste de deuda', { exact: true })
+    .fill('Reduccion documentada por proveedor')
+  await detail
+    .getByRole('checkbox', {
+      name: 'Confirmo la nota y la reducción de deuda, sin devolución de dinero.',
+      exact: true,
+    })
+    .check()
+  const sent: string[] = []
+  let lose = true
+  await page.route(`**/api/v1/supplier-payables/${payable.id}/credits`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    sent.push(route.request().postData()!)
+    if (lose) {
+      lose = false
+      await route.fetch()
+      await route.abort('failed')
+    } else await route.continue()
+  })
+  await detail.getByRole('button', { name: 'Registrar reducción documentada', exact: true }).click()
+  await expect(
+    detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }),
+  ).toBeVisible()
+  await expect(detail.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled()
+  await expect(detail.getByLabel('Importe de reducción de deuda', { exact: true })).toBeDisabled()
+  await detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }).click()
+  await expect(detail.getByText('Saldado con ajuste documentado', { exact: true })).toBeVisible()
+  await expect(detail.getByText(/^Nota NC-E2E ·/)).toBeVisible()
+  expect(sent).toHaveLength(2)
+  expect(sent[0]).toBe(sent[1])
+  await detail.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(
+    page.getByText('Sin documentos que coincidan con los filtros.', { exact: true }),
+  ).toBeVisible()
+  await page.getByLabel('Estado de cuentas por pagar', { exact: true }).selectOption('settled')
+  await expect(
+    page
+      .getByRole('table', { name: 'Documentos por pagar', exact: true })
+      .getByRole('cell', { name: 'Saldado con ajuste', exact: true }),
+  ).toBeVisible()
+  const { data: document } = await readApi<{
+    data: { amount: string; balance: { paid: string; credited: string; due: string } }
+  }>(page, `purchase-orders/${order.id}/payable`)
+  expect(document.amount).toBe('123.4500')
+  expect(document.balance).toMatchObject({ paid: '23.4500', credited: '100.0000', due: '0.0000' })
+  const { data: history } = await readApi<{ data: { id: number; amount: string }[] }>(
+    page,
+    `supplier-payables/${payable.id}/payments`,
+  )
+  expect(history).toHaveLength(1)
+  expect(history[0]).toMatchObject({ id: originalPayment.id, amount: '23.4500' })
+  const { data: stock } = await readApi<{ data: { quantity: string } }>(
+    page,
+    `inventory/items/${item.id}/balance?branch_id=${branches[0].id}`,
+  )
+  expect(stock.quantity).toBe('1.0000')
+})
+
 test('Cuenta por pagar: documento, abonos y reintentos exactos sin doble deuda ni egreso', async ({
   page,
 }) => {

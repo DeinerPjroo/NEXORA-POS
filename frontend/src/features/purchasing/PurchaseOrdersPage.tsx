@@ -354,6 +354,7 @@ export function PurchaseDetail({ id, onClose }: { id: number; onClose: () => voi
           )}
           {can('payables.view') && !receiving && cancelRevision === null && (
             <PurchasePayable
+              contextBusy={q.isFetching}
               orderId={id}
               revision={q.data.data.state_revision}
               currency={q.data.data.currency}

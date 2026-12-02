@@ -16,6 +16,7 @@ use App\Models\Permission;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderEvent;
 use App\Models\Role;
+use App\Models\SupplierCredit;
 use App\Models\SupplierPayable;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -398,6 +399,98 @@ class PurchaseOrderTest extends TestCase
         $this->getJson($url.'?branch_id='.$this->branch)->assertNotFound();
         $this->getJson($url.'?state=invalid')->assertUnprocessable();
         $this->assertDatabaseCount('supplier_payables', 1);
+    }
+
+    private function creditBody(array $extra = []): array
+    {
+        return [...$this->key(), 'revision' => 1, 'expected_due' => '1234.56', 'currency' => 'COP', 'expected_timezone' => 'America/Bogota', 'document_number' => 'NC-001', 'document_date' => '2026-12-02', 'amount' => '234.44', 'reason' => 'Nota recibida del proveedor', 'confirmed_credit' => true, ...$extra];
+    }
+
+    public function test_supplier_credit_and_payments_share_revision_and_settle_without_rewriting_originals(): void
+    {
+        [$order, $payable, $payment] = $this->supplierPaymentFixture();
+        $base = '/api/v1/supplier-payables/'.$payable['id'];
+        $this->postJson($base.'/payments', $payment)->assertCreated();
+        $body = $this->creditBody(['revision' => 2, 'expected_due' => '1134.44']);
+        $this->getJson($base.'/credit-context')->assertOk()->assertJsonPath('data.balance.revision', 2);
+        $credit = $this->postJson($base.'/credits', $body)->assertCreated()->assertJsonPath('data.balance_after', '900.0000')->assertJsonMissingPath('data.document_key')->json('data');
+        $this->postJson($base.'/credits', $body)->assertCreated()->assertJsonPath('data.id', $credit['id']);
+        $this->postJson($base.'/credits', [...$body, 'amount' => '1'])->assertConflict();
+        $this->postJson($base.'/credits', $this->creditBody(['revision' => 3, 'expected_due' => '900', 'amount' => '1', 'document_number' => ' nc-001 ']))->assertConflict();
+        $this->postJson($base.'/payments', [...$payment, ...$this->key()])->assertConflict();
+        $this->postJson($base.'/payments', [...$payment, ...$this->key(), 'revision' => 3, 'expected_due' => '900', 'amount' => '900', 'cash_revision' => 2])->assertCreated();
+        $this->postJson($base.'/credits', $body)->assertCreated();
+        $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/payable')->assertOk()->assertJsonPath('data.amount', '1234.5600')->assertJsonPath('data.balance.paid', '1000.1200')->assertJsonPath('data.balance.credited', '234.4400')->assertJsonPath('data.balance.adjusted_amount', '1000.1200')->assertJsonPath('data.balance.due', '0.0000')->assertJsonPath('data.balance.status', 'settled')->assertJsonPath('data.balance.revision', 4);
+        $this->getJson('/api/v1/supplier-payables?state=pending')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/supplier-payables?state=paid')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/supplier-payables?state=settled')->assertOk()->assertJsonPath('summary.0.credited', '234.4400')->assertJsonPath('summary.0.paid', '1000.1200');
+        $this->getJson($base.'/credits')->assertOk()->assertJsonCount(1, 'data');
+        $this->assertDatabaseCount('cash_movements', 2);
+        $this->assertDatabaseCount('supplier_payments', 2);
+        $this->assertDatabaseCount('supplier_credits', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_supplier_credit_validates_document_limits_and_audit_failure_rolls_back_without_money(): void
+    {
+        [, $payable] = $this->supplierPaymentFixture();
+        $url = '/api/v1/supplier-payables/'.$payable['id'].'/credits';
+        foreach ([['revision' => 2], ['expected_due' => '1'], ['currency' => 'USD'], ['expected_timezone' => 'UTC']] as $change) {
+            $this->postJson($url, $this->creditBody($change))->assertConflict();
+        }
+        foreach ([['amount' => '0'], ['amount' => '1.001'], ['amount' => '1234.57'], ['amount' => 1], ['document_number' => ' '], ['document_date' => '2026-02-30'], ['confirmed_credit' => false], ['tenant_id' => $this->owner->tenant_id], ['cash_session_id' => 1], ['supplier_payment_id' => 1]] as $change) {
+            $this->postJson($url, $this->creditBody($change))->assertUnprocessable();
+        }
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'supplier.credit.recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $body = $this->creditBody(['amount' => '1234.56']);
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('supplier_credits', 0);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $fail = false;
+        $this->postJson($url, $body)->assertCreated();
+        $this->postJson($url, $this->creditBody(['revision' => 2, 'expected_due' => '0', 'amount' => '0.01', 'document_number' => 'OTRA']))->assertUnprocessable();
+        $this->getJson('/api/v1/supplier-payables?state=settled')->assertOk()->assertJsonPath('data.0.balance.paid', '0.0000')->assertJsonPath('data.0.balance.credited', '1234.5600');
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseCount('supplier_payments', 0);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_supplier_credit_permissions_tenant_branch_and_append_only_history_are_guarded(): void
+    {
+        [, $payable] = $this->supplierPaymentFixture();
+        $base = '/api/v1/supplier-payables/'.$payable['id'];
+        $body = $this->creditBody();
+        $credit = $this->postJson($base.'/credits', $body)->assertCreated()->json('data');
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Sin ajustes', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'catalog.costs', 'payables.view', 'payables.pay'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($base.'/credits')->assertOk();
+        $this->getJson($base.'/credit-context')->assertForbidden();
+        $this->postJson($base.'/credits', $body)->assertForbidden();
+        $this->actingAs($this->company('credit-other@example.test'));
+        $this->getJson($base.'/credits')->assertNotFound();
+        $this->postJson($base.'/credits', $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($base.'/credits')->assertNotFound();
+        $this->postJson($base.'/credits', $body)->assertNotFound();
+        $this->owner->all_branches = true;
+        $this->owner->save();
+        app(TenantContext::class)->run($this->owner->tenant_id, function () use ($credit) {
+            $this->expectException(\LogicException::class);
+            SupplierCredit::findOrFail($credit['id'])->update(['amount' => '1']);
+        });
     }
 
     private function payableFixture(): array

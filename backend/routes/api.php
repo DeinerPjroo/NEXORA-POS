@@ -46,6 +46,7 @@ use App\Http\Controllers\StudioLayoutController;
 use App\Http\Controllers\StudioTemplateController;
 use App\Http\Controllers\StudioTransferController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SupplierCreditController;
 use App\Http\Controllers\SupplierPayableController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\TaxProfileController;
@@ -90,6 +91,9 @@ Route::prefix('v1')->group(function () {
         Route::get('deliveries/payment-options', [DeliveryController::class, 'paymentOptions']);
         Route::post('deliveries/{orderDelivery}/payment-plan', [DeliveryController::class, 'planPayment']);
         Route::get('deliveries/tariff-context', [DeliveryTariffController::class, 'context']);
+        Route::get('supplier-payables/{supplierPayable}/credit-context', [SupplierCreditController::class, 'context']);
+        Route::get('supplier-payables/{supplierPayable}/credits', [SupplierCreditController::class, 'index']);
+        Route::post('supplier-payables/{supplierPayable}/credits', [SupplierCreditController::class, 'store']);
         Route::get('supplier-payables', [SupplierPayableController::class, 'index']);
         Route::get('supplier-payables/{supplierPayable}/payment-context', [SupplierPaymentController::class, 'context']);
         Route::get('supplier-payables/{supplierPayable}/payments', [SupplierPaymentController::class, 'index']);

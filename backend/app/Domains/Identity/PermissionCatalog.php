@@ -7,6 +7,7 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'payables.adjust' => ['Reducir deuda con notas documentadas de proveedores', 'Proveedores y compras'],
         'payables.pay' => ['Registrar abonos y pagos a proveedores', 'Proveedores y compras'],
         'payables.view' => ['Consultar cuentas por pagar a proveedores', 'Proveedores y compras'],
         'payables.manage' => ['Registrar deuda documentada de proveedores', 'Proveedores y compras'],

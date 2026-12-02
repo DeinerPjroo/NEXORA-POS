@@ -7,6 +7,7 @@ import { useCan, useSession } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import { SupplierPaymentForm, SupplierPaymentHistory } from './SupplierPayments'
+import { SupplierCreditForm, SupplierCreditHistory } from './SupplierCredits'
 
 type Payable = {
   id: number
@@ -18,7 +19,7 @@ type Payable = {
   currency: string
   reason: string
   actor_id: number
-  balance: { paid: string; due: string; revision: number; status: string }
+  balance: { paid: string; credited: string; due: string; revision: number; status: string }
 }
 
 export function PurchasePayable({
@@ -26,6 +27,7 @@ export function PurchasePayable({
   revision,
   currency,
   allowed,
+  contextBusy,
   onEditing,
   onBusy,
 }: {
@@ -33,6 +35,7 @@ export function PurchasePayable({
   revision: number
   currency: string
   allowed: boolean
+  contextBusy: boolean
   onEditing: (editing: boolean) => void
   onBusy: (busy: boolean) => void
 }) {
@@ -51,11 +54,12 @@ export function PurchasePayable({
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [adjusting, setAdjusting] = useState(false)
   const q = useQuery({
     queryKey: ['purchase-payable', orderId],
     queryFn: ({ signal }) =>
       api<{ data: Payable | null }>(`purchase-orders/${orderId}/payable`, { signal }),
-    enabled: !snapshot && !paying,
+    enabled: !snapshot && !paying && !adjusting,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
@@ -96,24 +100,33 @@ export function PurchasePayable({
             {formatMoney(q.data.data.balance.due, q.data.data.currency)}
           </strong>
           <span>
-            {q.data.data.balance.status === 'paid'
-              ? 'Documento pagado'
-              : q.data.data.balance.status === 'partial'
-                ? 'Con abonos'
-                : 'Pendiente de pago'}
+            Reducciones documentadas:{' '}
+            {formatMoney(q.data.data.balance.credited, q.data.data.currency)}
           </span>
-          {!paying && can('payables.pay') && q.data.data.balance.status !== 'paid' && (
-            <button
-              type="button"
-              disabled={q.isFetching}
-              onClick={() => {
-                setPaying(true)
-                onEditing(true)
-              }}
-            >
-              Abonar o pagar al proveedor
-            </button>
-          )}
+          <span>
+            {q.data.data.balance.status === 'settled'
+              ? 'Saldado con ajuste documentado'
+              : q.data.data.balance.status === 'paid'
+                ? 'Documento pagado'
+                : q.data.data.balance.status === 'partial'
+                  ? 'Con abonos'
+                  : 'Pendiente de pago'}
+          </span>
+          {!paying &&
+            !adjusting &&
+            can('payables.pay') &&
+            !['paid', 'settled'].includes(q.data.data.balance.status) && (
+              <button
+                type="button"
+                disabled={q.isFetching || contextBusy}
+                onClick={() => {
+                  setPaying(true)
+                  onEditing(true)
+                }}
+              >
+                Abonar o pagar al proveedor
+              </button>
+            )}
           {paying && (
             <SupplierPaymentForm
               payableId={q.data.data.id}
@@ -126,8 +139,38 @@ export function PurchasePayable({
               }}
             />
           )}
-          {!paying && (
+          {!paying && !adjusting && (
             <SupplierPaymentHistory payableId={q.data.data.id} currency={q.data.data.currency} />
+          )}
+          {!paying &&
+            !adjusting &&
+            can('payables.adjust') &&
+            !['paid', 'settled'].includes(q.data.data.balance.status) && (
+              <button
+                type="button"
+                disabled={q.isFetching || contextBusy}
+                onClick={() => {
+                  setAdjusting(true)
+                  onEditing(true)
+                }}
+              >
+                Reducir deuda con nota
+              </button>
+            )}
+          {adjusting && (
+            <SupplierCreditForm
+              payableId={q.data.data.id}
+              orderId={orderId}
+              onBusy={onBusy}
+              onClose={() => {
+                setAdjusting(false)
+                onEditing(false)
+                onBusy(false)
+              }}
+            />
+          )}
+          {!paying && !adjusting && (
+            <SupplierCreditHistory payableId={q.data.data.id} currency={q.data.data.currency} />
           )}
         </div>
       )}

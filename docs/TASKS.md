@@ -195,4 +195,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.4-D3 | IN_PROGRESS | D3A consulta consolidada completa; D3B compensaciones pendiente, sin borrar historia | 3.4-D2 |
 
 | 3.4-D3A | COMPLETED | Consulta tenant/sucursales, filtros servidor, totales completos BCMath por moneda, vencimientos en zona original y pagina20; detalle/pagos reutilizados. SQL3/97, Chromium final1/~1.1min, build/TS/Pint | 3.4-D2 |
-| 3.4-D3B | PENDING | Compensaciones documentadas de deuda y recuperaciones reales de pagos, append-only sin borrar historia | 3.4-D3A |
+| 3.4-D3B | IN_PROGRESS | B1 reduccion documentada de deuda completa; B2 recuperacion real de pagos pendiente, sin borrar historia | 3.4-D3A |
+
+| 3.4-D3B1 | COMPLETED | Notas por proveedor append-only, revision compartida/pagos, saldo exacto, permisos/FK/UUID/auditoria; sin caja ni devolucion. SQL6/183, Chromium1/48.3s, build/TS/Pint; migracion70/DDL | 3.4-D3A |
+| 3.4-D3B2 | PENDING | Recuperacion real de pagos originales con remanentes y caja compartida; no reabrir deuda ni simular reembolsos | 3.4-D3B1 |

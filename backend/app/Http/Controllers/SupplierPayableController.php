@@ -17,7 +17,7 @@ final class SupplierPayableController extends Controller
     public function index(Request $r, SupplierPayableBalance $balances)
     {
         RecordSupplierPayment::authorizeRead();
-        $data = $r->validate(['branch_id' => ['sometimes', 'integer', 'min:1'], 'state' => ['sometimes', Rule::in(['all', 'pending', 'unpaid', 'partial', 'paid', 'overdue'])], 'search' => ['sometimes', 'nullable', 'string', 'max:100'], 'due_from' => ['sometimes', 'date_format:Y-m-d'], 'due_to' => ['sometimes', 'date_format:Y-m-d'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        $data = $r->validate(['branch_id' => ['sometimes', 'integer', 'min:1'], 'state' => ['sometimes', Rule::in(['all', 'pending', 'unpaid', 'partial', 'paid', 'settled', 'overdue'])], 'search' => ['sometimes', 'nullable', 'string', 'max:100'], 'due_from' => ['sometimes', 'date_format:Y-m-d'], 'due_to' => ['sometimes', 'date_format:Y-m-d'], 'page' => ['sometimes', 'integer', 'min:1']]);
         if (isset($data['branch_id'])) {
             Branch::findOrFail($data['branch_id']);
         }
@@ -36,17 +36,17 @@ final class SupplierPayableController extends Controller
                 return ['id' => $p->id, 'purchase_order_id' => $p->purchase_order_id, 'branch_id' => $p->branch_id, 'supplier_id' => $p->supplier_id, 'supplier' => ['name' => $p->supplier_snapshot['name'], 'code' => $p->supplier_snapshot['code']], 'document_number' => $p->document_number, 'document_date' => $p->document_date, 'due_on' => $p->due_on, 'timezone' => $p->timezone, 'currency' => $p->currency, 'amount' => $p->amount, 'balance' => $balance, 'is_overdue' => bccomp($balance['due'], '0', 4) > 0 && $p->due_on < $now->setTimezone($p->timezone)->format('Y-m-d')];
             })->filter(fn ($row) => match ($data['state'] ?? 'pending') {
                 'all' => true,
-                'pending' => $row['balance']['status'] !== 'paid',
+                'pending' => ! in_array($row['balance']['status'], ['paid', 'settled'], true),
                 'overdue' => $row['is_overdue'],
                 default => $row['balance']['status'] === $data['state'],
             })->values();
             $summary = [];
             foreach ($rows as $row) {
                 $currency = $row['currency'];
-                $summary[$currency] ??= ['currency' => $currency, 'documents' => 0, 'overdue_documents' => 0, 'amount' => '0.0000', 'paid' => '0.0000', 'due' => '0.0000'];
+                $summary[$currency] ??= ['currency' => $currency, 'documents' => 0, 'overdue_documents' => 0, 'amount' => '0.0000', 'paid' => '0.0000', 'credited' => '0.0000', 'due' => '0.0000'];
                 $summary[$currency]['documents']++;
                 $summary[$currency]['overdue_documents'] += (int) $row['is_overdue'];
-                foreach (['amount' => $row['amount'], 'paid' => $row['balance']['paid'], 'due' => $row['balance']['due']] as $key => $value) {
+                foreach (['amount' => $row['amount'], 'paid' => $row['balance']['paid'], 'credited' => $row['balance']['credited'], 'due' => $row['balance']['due']] as $key => $value) {
                     $summary[$currency][$key] = bcadd($summary[$currency][$key], $value, 4);
                 }
             }

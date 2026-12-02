@@ -1393,3 +1393,15 @@ alter table `supplier_payments` add constraint `supplier_payment_session_fk` for
 
 alter table `supplier_payments` add constraint `supplier_payment_movement_fk` foreign key (`tenant_id`, `cash_session_id`, `cash_movement_id`) references `cash_movements` (`tenant_id`, `cash_session_id`, `id`) on delete restrict;
 
+alter table `supplier_payables` add unique `payable_supplier_identity`(`tenant_id`, `branch_id`, `supplier_id`, `id`);
+
+create table `supplier_credits` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `supplier_id` bigint unsigned not null, `supplier_payable_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `document_number` varchar(100) not null, `document_key` varchar(64) not null, `document_date` date not null, `timezone` varchar(64) not null, `currency` varchar(3) not null, `amount` decimal(19, 4) not null, `balance_after` decimal(19, 4) not null, `reason` varchar(250) not null, `confirmed_credit` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `supplier_credits` add unique `supplier_credit_revision_unique`(`tenant_id`, `supplier_payable_id`, `revision`);
+
+alter table `supplier_credits` add unique `supplier_credit_document_unique`(`tenant_id`, `supplier_id`, `document_key`);
+
+alter table `supplier_credits` add constraint `supplier_credit_payable_fk` foreign key (`tenant_id`, `branch_id`, `supplier_id`, `supplier_payable_id`) references `supplier_payables` (`tenant_id`, `branch_id`, `supplier_id`, `id`) on delete restrict;
+
+alter table `supplier_credits` add constraint `supplier_credit_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

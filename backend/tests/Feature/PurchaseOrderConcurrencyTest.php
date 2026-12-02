@@ -9,12 +9,53 @@ use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\InventoryItem;
 use App\Models\PaymentMethod;
+use App\Models\PurchaseOrder;
 use App\Models\Supplier;
+use App\Models\SupplierPayable;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
 
 class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
 {
+    public function test_supplier_credit_concurrency_with_payments_and_credits_cannot_reduce_debt_twice(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $actor = app(RegisterCompany::class)->execute(['company_name' => 'Ajustes SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => 'supplier-credit-sql@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($actor)->withHeader('Origin', 'http://127.0.0.1:5173');
+        // Fixture financiero aislado: no representa una recepcion fisica real.
+        [$payable, $register, $cash] = app(TenantContext::class)->run($actor->tenant_id, function () use ($actor) {
+            $branch = Branch::firstOrFail();
+            $supplier = Supplier::create(['code' => 'PROV', 'name' => 'Proveedor', 'revision' => 1, 'is_active' => true]);
+            $snapshot = ['code' => 'PROV', 'name' => 'Proveedor'];
+            $order = PurchaseOrder::create(['branch_id' => $branch->id, 'supplier_id' => $supplier->id, 'actor_id' => $actor->id, 'supplier_revision' => 1, 'revision' => 1, 'supplier_snapshot' => $snapshot, 'currency' => 'COP', 'reason' => 'Fixture aislado', 'base_total' => '10', 'calculation_version' => 1, 'created_at' => now()]);
+            $payable = SupplierPayable::create(['branch_id' => $branch->id, 'supplier_id' => $supplier->id, 'purchase_order_id' => $order->id, 'actor_id' => $actor->id, 'order_revision' => 1, 'revision' => 1, 'document_number' => 'FACT-SQL', 'document_key' => hash('sha256', 'FACT-SQL'), 'document_date' => '2026-12-01', 'due_on' => '2026-12-31', 'timezone' => 'America/Bogota', 'currency' => 'COP', 'amount' => '10', 'supplier_snapshot' => $snapshot, 'reason' => 'Fixture aislado', 'confirmed_document' => true, 'created_at' => now()]);
+
+            return [$payable->id, CashRegister::create(['branch_id' => $branch->id, 'code' => 'SQL', 'name' => 'Caja SQL', 'is_active' => true])->id, PaymentMethod::where('kind', 'cash')->firstOrFail()->id];
+        });
+        $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'currency' => 'COP', 'opening_amount' => '10'])->assertCreated()->json('data');
+        $common = ['revision' => 1, 'expected_due' => '10', 'currency' => 'COP', 'amount' => '6', 'reason' => 'Operacion confirmada'];
+        $credit = ['operation' => 'supplier.credit', 'actor_id' => $actor->id, 'resource_id' => $payable, 'data' => [...$common, 'idempotency_key' => (string) Str::uuid(), 'expected_timezone' => 'America/Bogota', 'document_number' => 'NC-SQL', 'document_date' => '2026-12-02', 'confirmed_credit' => true]];
+        $payment = ['operation' => 'supplier.payment', 'actor_id' => $actor->id, 'resource_id' => $payable, 'data' => [...$common, 'idempotency_key' => (string) Str::uuid(), 'payment_method_id' => $cash, 'method_revision' => 1, 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'reference' => null, 'confirmed_payment' => true]];
+        $accepted = array_column($this->race([$credit, $payment]), 'accepted');
+        $sorted = $accepted;
+        sort($sorted);
+        $this->assertSame([false, true], $sorted);
+        $winner = [$credit, $payment][array_search(true, $accepted, true)];
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('cash_movements', $accepted[1] ? 1 : 0);
+        $next = [...$credit, 'data' => [...$credit['data'], 'idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'expected_due' => '4', 'amount' => '4', 'document_number' => 'NC-FINAL-A']];
+        $other = [...$next, 'data' => [...$next['data'], 'idempotency_key' => (string) Str::uuid(), 'document_number' => 'NC-FINAL-B']];
+        $results = array_column($this->race([$next, $other]), 'accepted');
+        sort($results);
+        $this->assertSame([false, true], $results);
+        $context = $this->getJson('/api/v1/supplier-payables/'.$payable.'/credit-context')->assertOk();
+        $context->assertJsonPath('data.balance.due', '0.0000')->assertJsonPath('data.balance.status', 'settled')->assertJsonPath('data.balance.revision', 3);
+        $this->assertDatabaseCount('supplier_credits', $accepted[0] ? 2 : 1);
+        $this->assertDatabaseCount('supplier_payments', $accepted[1] ? 1 : 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_supplier_payment_concurrency_excludes_overpayment_duplicate_cash_and_closed_sessions(): void
     {
         $this->requireSql();
