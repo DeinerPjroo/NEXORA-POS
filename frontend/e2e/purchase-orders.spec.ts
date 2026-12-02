@@ -72,4 +72,36 @@ test('Compra: revision de base del servidor y reintento exacto sin recibir inven
     `inventory/items/${item.id}/balance?branch_id=${branches[0].id}`,
   )
   expect(balance.quantity).toBe('0.0000')
+  await page.getByRole('button', { name: 'Consultar orden', exact: true }).click()
+  const detail = page.getByRole('dialog', { name: `Orden de compra #${orders[0].id}`, exact: true })
+  await detail.getByRole('button', { name: 'Anular orden', exact: true }).click()
+  await detail
+    .getByLabel('Motivo de anulación', { exact: true })
+    .fill('Cotización descartada por administración')
+  let loseCancel = true
+  const cancelled: string[] = []
+  await page.route(`**/api/v1/purchase-orders/${orders[0].id}/cancel`, async (route) => {
+    cancelled.push(route.request().postData()!)
+    if (loseCancel) {
+      loseCancel = false
+      await route.fetch()
+      await route.abort('failed')
+    } else await route.continue()
+  })
+  await detail.getByRole('button', { name: 'Confirmar anulación', exact: true }).click()
+  await expect(
+    detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }),
+  ).toBeVisible()
+  await expect(detail.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled()
+  await detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }).click()
+  await expect(detail.getByText('Estado: Anulada', { exact: true })).toBeVisible()
+  expect(cancelled).toHaveLength(2)
+  expect(cancelled[0]).toBe(cancelled[1])
+  const { data: cancelledOrder } = await readApi<{
+    data: { status: string; state_revision: number; base_total: string; events: unknown[] }
+  }>(page, `purchase-orders/${orders[0].id}`)
+  expect(cancelledOrder.status).toBe('cancelled')
+  expect(cancelledOrder.state_revision).toBe(2)
+  expect(cancelledOrder.base_total).toBe('2500.3100')
+  expect(cancelledOrder.events).toHaveLength(1)
 })

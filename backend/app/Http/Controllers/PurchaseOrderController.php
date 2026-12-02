@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Purchasing\CancelPurchaseOrder;
 use App\Domains\Purchasing\CreatePurchaseOrder;
 use App\Domains\Purchasing\PurchaseOrderPlan;
+use App\Http\Requests\PurchaseOrderCancelRequest;
 use App\Http\Requests\PurchaseOrderRequest;
 use App\Models\Branch;
 use App\Models\PurchaseOrder;
@@ -33,14 +35,19 @@ final class PurchaseOrderController extends Controller
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
         Branch::findOrFail($d['branch_id']);
 
-        return JsonResource::collection(PurchaseOrder::where('branch_id', $d['branch_id'])->withCount('lines')->latest('id')->paginate(20)->withQueryString());
+        return JsonResource::collection(PurchaseOrder::where('branch_id', $d['branch_id'])->with('latestEvent')->withCount('lines')->latest('id')->paginate(20)->withQueryString());
     }
 
     public function show(PurchaseOrder $purchaseOrder)
     {
         $this->authorizeRead();
 
-        return ['data' => $purchaseOrder->load('lines')];
+        return ['data' => DB::transaction(fn () => PurchaseOrder::whereKey($purchaseOrder->id)->with(['lines', 'latestEvent', 'events' => fn ($q) => $q->orderBy('revision')])->firstOrFail())];
+    }
+
+    public function cancel(PurchaseOrderCancelRequest $r, PurchaseOrder $purchaseOrder, CancelPurchaseOrder $service)
+    {
+        return ['data' => $service->execute($r->user(), $purchaseOrder, $r->validated())];
     }
 
     public function preview(PurchaseOrderRequest $r, PurchaseOrderPlan $plan)

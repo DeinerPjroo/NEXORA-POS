@@ -92,6 +92,7 @@ Route::prefix('v1')->group(function () {
         Route::get('purchase-orders', [PurchaseOrderController::class, 'index']);
         Route::post('purchase-orders/preview', [PurchaseOrderController::class, 'preview'])->name('purchase.preview');
         Route::post('purchase-orders', [PurchaseOrderController::class, 'store']);
+        Route::post('purchase-orders/{purchaseOrder}/cancel', [PurchaseOrderController::class, 'cancel']);
         Route::get('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'show']);
         Route::get('suppliers', [SupplierController::class, 'index']);
         Route::post('suppliers', [SupplierController::class, 'store']);

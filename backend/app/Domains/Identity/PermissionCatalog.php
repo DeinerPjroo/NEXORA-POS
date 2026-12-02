@@ -7,6 +7,7 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'purchases.cancel' => ['Anular ordenes de compra sin operaciones posteriores', 'Proveedores y compras'],
         'purchases.view' => ['Consultar ordenes de compra', 'Proveedores y compras'],
         'purchases.manage' => ['Registrar ordenes de compra', 'Proveedores y compras'],
         'suppliers.view' => ['Consultar proveedores', 'Proveedores y compras'],

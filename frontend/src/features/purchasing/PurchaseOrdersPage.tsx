@@ -7,7 +7,7 @@ import { Pagination, useDebounce } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import type { OperationalBranch } from '../operations/types'
-import { useCan } from '../auth/SessionProvider'
+import { useCan, useSession } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 
@@ -28,6 +28,16 @@ type Order = {
   notes: string | null
   created_at: string
   lines?: Line[]
+  status: string
+  state_revision: number
+  events?: {
+    id: number
+    kind: string
+    revision: number
+    actor_id: number
+    reason: string
+    created_at: string
+  }[]
 }
 type Draft = {
   branch_id: number
@@ -108,6 +118,7 @@ export function PurchaseOrdersPage() {
               <th>Proveedor registrado</th>
               <th>Referencia</th>
               <th>Importe base</th>
+              <th>Estado</th>
               <th>Acciones</th>
             </tr>
           </thead>
@@ -118,6 +129,7 @@ export function PurchaseOrdersPage() {
                 <td>{o.supplier_snapshot.name}</td>
                 <td>{o.reference ?? 'Sin referencia'}</td>
                 <td>{formatMoney(o.base_total, o.currency)}</td>
+                <td>{o.status === 'cancelled' ? 'Anulada' : 'Registrada'}</td>
                 <td>
                   <button onClick={() => setDetail(o.id)}>Consultar orden</button>
                 </td>
@@ -164,14 +176,42 @@ function Lines({ lines, currency }: { lines: Line[]; currency: string }) {
   )
 }
 function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
+  const can = useCan()
+  const { session } = useSession()
+  const client = useQueryClient()
+  const [cancelRevision, setCancelRevision] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const operation = useOperation(`purchase-orders/${id}/cancel`, async () => {
+    setCancelRevision(null)
+    setReason('')
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['purchase-order', id] }),
+      client.invalidateQueries({ queryKey: ['purchase-orders'] }),
+    ])
+  })
   const q = useQuery({
     queryKey: ['purchase-order', id],
     queryFn: ({ signal }) => api<{ data: Order }>(`purchase-orders/${id}`, { signal }),
   })
   return (
-    <Modal title={`Orden de compra #${id}`} onClose={onClose}>
-      <ErrorNotice error={q.error} />
-      {q.data && (
+    <Modal title={`Orden de compra #${id}`} onClose={onClose} locked={operation.locked}>
+      <ErrorNotice error={q.error ?? operation.error} />
+      <OperationNotice uncertain={operation.uncertain} />
+      {(q.error || operation.error) && !operation.uncertain && (
+        <button
+          type="button"
+          disabled={q.isFetching}
+          onClick={() => {
+            setCancelRevision(null)
+            setReason('')
+            operation.reset()
+            void q.refetch()
+          }}
+        >
+          Actualizar detalle
+        </button>
+      )}
+      {q.data && !q.error && (
         <>
           <strong>
             {q.data.data.supplier_snapshot.name} · {q.data.data.supplier_snapshot.code}
@@ -181,10 +221,71 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
           </p>
           <Lines lines={q.data.data.lines ?? []} currency={q.data.data.currency} />
           <strong>Importe base: {formatMoney(q.data.data.base_total, q.data.data.currency)}</strong>
+          <p role="status">
+            Estado: {q.data.data.status === 'cancelled' ? 'Anulada' : 'Registrada'}
+          </p>
           <p>
-            Orden registrada. No acredita recepción, factura, deuda ni pago. Se conserva el snapshot
+            La orden no acredita recepción, factura, deuda ni pago. Se conserva el snapshot
             original.
           </p>
+          {q.data.data.events?.map((event) => (
+            <p key={event.id}>
+              Anulación · {event.reason} · Empleado #{event.actor_id} ·{' '}
+              {new Date(event.created_at).toLocaleString('es-CO', {
+                timeZone: session?.company.timezone,
+              })}
+            </p>
+          ))}
+          {can('purchases.cancel') &&
+            q.data.data.status === 'registered' &&
+            cancelRevision === null && (
+              <button
+                type="button"
+                disabled={q.isFetching || operation.locked}
+                onClick={() => setCancelRevision(q.data.data.state_revision)}
+              >
+                Anular orden
+              </button>
+            )}
+          {cancelRevision !== null && (
+            <form
+              className="form-stack"
+              onSubmit={(e) => {
+                e.preventDefault()
+                operation.send({ revision: cancelRevision, reason })
+              }}
+            >
+              <p>
+                ¿Anular esta orden de compra? Sus importes y productos permanecerán en el historial.
+              </p>
+              <fieldset disabled={operation.locked}>
+                <Field label="Motivo de anulación">
+                  <textarea
+                    required
+                    minLength={3}
+                    maxLength={250}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </Field>
+              </fieldset>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  disabled={operation.locked}
+                  onClick={() => {
+                    setCancelRevision(null)
+                    setReason('')
+                  }}
+                >
+                  Volver
+                </button>
+                <button className="button primary" disabled={operation.isPending}>
+                  {operation.uncertain ? 'Reintentar exactamente' : 'Confirmar anulación'}
+                </button>
+              </div>
+            </form>
+          )}
         </>
       )}
     </Modal>

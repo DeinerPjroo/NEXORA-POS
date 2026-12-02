@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\InventoryItem;
 use App\Models\Permission;
+use App\Models\PurchaseOrderEvent;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -131,5 +132,67 @@ class PurchaseOrderTest extends TestCase
         $fail = false;
         $this->postJson('/api/v1/purchase-orders', $body)->assertCreated();
         $this->assertDatabaseCount('purchase_order_lines', 2);
+    }
+
+    public function test_purchase_cancellation_is_append_only_idempotent_and_preserves_amounts_and_lines(): void
+    {
+        $order = $this->postJson('/api/v1/purchase-orders', [...$this->key(), ...$this->draft(), 'expected_base_total' => '0.02'])->assertCreated()->assertJsonPath('data.status', 'registered')->assertJsonPath('data.state_revision', 1)->json('data');
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/cancel';
+        $body = [...$this->key(), 'revision' => 1, 'reason' => 'Cotizacion descartada por administracion'];
+        $this->postJson($url, $body)->assertOk()->assertJsonPath('data.revision', 2)->assertJsonPath('data.kind', 'cancelled');
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, [...$body, ...$this->key()])->assertConflict();
+        $this->postJson($url, [...$body, ...$this->key(), 'revision' => 2])->assertConflict();
+        $this->getJson('/api/v1/purchase-orders/'.$order['id'])->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.state_revision', 2)->assertJsonPath('data.base_total', '0.0200')->assertJsonCount(2, 'data.lines')->assertJsonCount(1, 'data.events');
+        $this->getJson('/api/v1/purchase-orders?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.0.status', 'cancelled');
+        $this->assertDatabaseHas('purchase_orders', ['id' => $order['id'], 'revision' => 1, 'base_total' => '0.0200']);
+        $this->assertDatabaseCount('purchase_order_events', 1);
+        $this->assertDatabaseCount('purchase_order_lines', 2);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_purchase_cancellation_requires_permission_scope_revision_reason_and_atomic_audit(): void
+    {
+        $order = $this->postJson('/api/v1/purchase-orders', [...$this->key(), ...$this->draft(), 'expected_base_total' => '0.02'])->assertCreated()->json('data');
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/cancel';
+        $body = [...$this->key(), 'revision' => 1, 'reason' => 'Anulacion autorizada'];
+        $this->postJson($url, [...$body, 'reason' => ''])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'revision' => 2])->assertConflict();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'purchase.order.cancelled') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('purchase_order_events', 0);
+        $fail = false;
+        $this->postJson($url, $body)->assertOk();
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Gestor sin anulacion', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'purchases.manage', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($url, $body)->assertForbidden();
+        $other = $this->company('cancel-other@example.test');
+        $this->actingAs($other);
+        $this->postJson($url, $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($url, $body)->assertNotFound();
+    }
+
+    public function test_purchase_cancellation_rejects_any_later_operational_event(): void
+    {
+        $order = $this->postJson('/api/v1/purchase-orders', [...$this->key(), ...$this->draft(), 'expected_base_total' => '0.02'])->assertCreated()->json('data');
+        // Fixture del contrato de estado, no una recepcion fisica implementada.
+        app(TenantContext::class)->run($this->owner->tenant_id, fn () => PurchaseOrderEvent::create(['branch_id' => $this->branch, 'purchase_order_id' => $order['id'], 'actor_id' => $this->owner->id, 'revision' => 2, 'kind' => 'operation_recorded', 'reason' => 'Evento de prueba', 'created_at' => now()]));
+        $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/cancel', [...$this->key(), 'revision' => 2, 'reason' => 'Intento de anulacion'])->assertConflict();
+        $this->assertDatabaseCount('purchase_order_events', 1);
+        $this->assertDatabaseHas('purchase_orders', ['base_total' => '0.0200']);
     }
 }

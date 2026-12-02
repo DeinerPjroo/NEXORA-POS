@@ -1321,3 +1321,11 @@ alter table `purchase_order_lines` add constraint `purchase_line_order_fk` forei
 
 alter table `purchase_order_lines` add constraint `purchase_line_item_fk` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
 
+create table `purchase_order_events` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `purchase_order_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `kind` varchar(30) not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `purchase_order_events` add unique `purchase_event_revision_unique`(`tenant_id`, `purchase_order_id`, `revision`);
+
+alter table `purchase_order_events` add constraint `purchase_event_order_fk` foreign key (`tenant_id`, `branch_id`, `purchase_order_id`) references `purchase_orders` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `purchase_order_events` add constraint `purchase_event_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

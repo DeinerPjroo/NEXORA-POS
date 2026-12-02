@@ -28,5 +28,20 @@ class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseHas('purchase_orders', ['base_total' => '2500.3100']);
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertDatabaseCount('payments', 0);
+        $cancelJobs = [];
+        for ($i = 0; $i < 2; $i++) {
+            $cancelJobs[] = ['operation' => 'purchase.cancel', 'actor_id' => $actor->id, 'resource_id' => $results[0]['id'], 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'reason' => 'Anulacion autorizada']];
+        }
+        $results = $this->race($cancelJobs);
+        $accepted = array_column($results, 'accepted');
+        $sorted = $accepted;
+        sort($sorted);
+        $this->assertSame([false, true], $sorted);
+        $winner = array_search(true, $accepted, true);
+        $this->assertSame([true, true], array_column($this->race([$cancelJobs[$winner], $cancelJobs[$winner]]), 'accepted'));
+        $this->assertDatabaseCount('purchase_order_events', 1);
+        $this->assertDatabaseHas('purchase_order_events', ['kind' => 'cancelled', 'revision' => 2]);
+        $this->assertDatabaseHas('purchase_orders', ['revision' => 1, 'base_total' => '2500.3100']);
+
     }
 }
