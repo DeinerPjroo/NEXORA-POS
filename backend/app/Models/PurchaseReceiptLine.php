@@ -14,6 +14,11 @@ final class PurchaseReceiptLine extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
+    public function lotReceipt()
+    {
+        return $this->belongsTo(InventoryLotReceipt::class, 'inventory_lot_receipt_id');
+    }
+
     protected function casts(): array
     {
         return ['quantity' => 'decimal:4'];

@@ -126,6 +126,17 @@ test('Compra: registro, anulación y recepción parcial con reintentos exactos',
   })
   await receiveDetail.getByRole('button', { name: 'Recibir mercancía', exact: true }).click()
   await receiveDetail.getByLabel('Recibir Harina', { exact: true }).fill('1')
+  await receiveDetail.getByLabel('Registrar lote de Harina', { exact: true }).check()
+  await receiveDetail.getByLabel('Código de lote de Harina', { exact: true }).fill('COMPRA-E2E')
+  await receiveDetail
+    .getByLabel('Vencimiento declarado de Harina', { exact: true })
+    .fill('2030-12-31')
+  await receiveDetail
+    .getByRole('checkbox', {
+      name: 'Confirmo físicamente la asignación de Harina a este lote.',
+      exact: true,
+    })
+    .check()
   await receiveDetail
     .getByLabel('Motivo de recepción', { exact: true })
     .fill('Entrega parcial físicamente confirmada')
@@ -135,12 +146,12 @@ test('Compra: registro, anulación y recepción parcial con reintentos exactos',
       exact: true,
     })
     .check()
-  await receiveDetail
-    .getByRole('checkbox', {
-      name: 'Acepto ingresarlas como stock sin lote ni vencimiento registrado.',
+  await expect(
+    receiveDetail.getByRole('checkbox', {
+      name: 'Acepto ingresar las cantidades no verificadas como stock sin asignación de lote.',
       exact: true,
-    })
-    .check()
+    }),
+  ).toHaveCount(0)
   let loseReceive = true
   const received: string[] = []
   await page.route(`**/api/v1/purchase-orders/${second.id}/receipts`, async (route) => {

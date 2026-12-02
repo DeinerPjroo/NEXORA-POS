@@ -213,6 +213,12 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
             quantity: string
             unit: string
             inventory_movement_id: number
+            lot_receipt?: {
+              id: number
+              lot_code: string
+              expires_on: string | null
+              timezone: string
+            } | null
           }[]
         }>
       >(`purchase-orders/${id}/receipts?page=${receiptPage}`),
@@ -352,8 +358,10 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
               </p>
               {r.lines.map((l) => (
                 <p key={l.id}>
-                  {l.item_name}: {l.quantity} {l.unit} · Movimiento #{l.inventory_movement_id} · Sin
-                  lote
+                  {l.item_name}: {l.quantity} {l.unit} · Movimiento #{l.inventory_movement_id} ·{' '}
+                  {l.lot_receipt
+                    ? `Lote ${l.lot_receipt.lot_code} · Vence ${l.lot_receipt.expires_on?.slice(0, 10) ?? 'Sin fecha'} (${l.lot_receipt.timezone})`
+                    : 'Sin lote'}
                 </p>
               ))}
             </section>

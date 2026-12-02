@@ -104,11 +104,45 @@ final class InventoryOperations
             abort_unless($timezone === $data['expected_timezone'], 409, 'La zona horaria cambio. Actualiza antes de registrar.');
             abort_unless(filter_var($data['confirmed_received'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma la recepcion fisica.');
             $movement = $this->record($actor, $item, [...$data, 'direction' => 'in']);
-            $receipt = InventoryLotReceipt::create(['branch_id' => $movement->branch_id, 'inventory_item_id' => $movement->inventory_item_id, 'inventory_movement_id' => $movement->id, 'actor_id' => $actor->id, 'lot_code' => $data['lot_code'], 'expires_on' => $data['expires_on'], 'timezone' => $timezone, 'quantity' => $movement->quantity, 'item_name' => $movement->item_name, 'unit' => $movement->unit, 'reason' => $data['reason'], 'confirmed_received' => true, 'created_at' => now()]);
-            Audit::record('inventory.lot.received', 'Se registro una entrada fisica con lote y fecha declarados.', $actor, ['receipt_id' => $receipt->id, 'movement_id' => $movement->id, 'reason' => $data['reason']]);
 
-            return $receipt;
+            return $this->recordLot($actor, $movement, $data, $timezone);
+
         });
+    }
+
+    private function recordLot(User $actor, InventoryMovement $movement, array $data, string $timezone): InventoryLotReceipt
+    {
+        $receipt = InventoryLotReceipt::create(['branch_id' => $movement->branch_id, 'inventory_item_id' => $movement->inventory_item_id, 'inventory_movement_id' => $movement->id, 'actor_id' => $actor->id, 'lot_code' => $data['lot_code'], 'expires_on' => $data['expires_on'], 'timezone' => $timezone, 'quantity' => $movement->quantity, 'item_name' => $movement->item_name, 'unit' => $movement->unit, 'reason' => $data['reason'], 'confirmed_received' => true, 'created_at' => now()]);
+        Audit::record('inventory.lot.received', 'Se registro una entrada fisica con lote y fecha declarados.', $actor, ['receipt_id' => $receipt->id, 'movement_id' => $movement->id, 'reason' => $data['reason']]);
+
+        return $receipt;
+    }
+
+    // El movimiento proviene del kernel en la misma recepcion: nunca registrar otra entrada.
+    public function attachPurchaseLot(User $actor, InventoryMovement $movement, array $lot, string $expectedTimezone, string $reason): InventoryLotReceipt
+    {
+        Gate::authorize('purchases.receive');
+        Gate::authorize('inventory.manage');
+        abort_unless(DB::transactionLevel() > 0, 500, 'El lote exige transaccion de recepcion.');
+        $movement = InventoryMovement::findOrFail($movement->id);
+        abort_unless($movement->origin === 'purchase' && $movement->direction === 'in', 409, 'El lote no corresponde a una entrada de compra.');
+        $timezone = $actor->tenant()->firstOrFail()->timezone;
+        abort_unless($timezone === $expectedTimezone, 409, 'La zona de registro cambio. Actualiza la recepcion.');
+        abort_if(InventoryLotReceipt::where('inventory_movement_id', $movement->id)->exists(), 409, 'El ingreso ya tiene un lote vinculado.');
+        $receipt = $this->recordLot($actor, $movement, ['lot_code' => $lot['code'], 'expires_on' => $lot['expires_on'] ?? null, 'reason' => $reason], $timezone);
+        if (filter_var($lot['assign_verified'], FILTER_VALIDATE_BOOLEAN)) {
+            $balance = InventoryBalance::where('branch_id', $movement->branch_id)->where('inventory_item_id', $movement->inventory_item_id)->lockForUpdate()->firstOrFail();
+            $free = bcsub($balance->quantity, InventoryLotBalance::total($movement->branch_id, $movement->inventory_item_id), 4);
+            abort_if(bccomp($movement->quantity, $free, 4) > 0, 422, 'No hay stock sin asignar suficiente para verificar el lote.');
+            $revision = $balance->revision;
+            InventoryLotBalance::create(['branch_id' => $movement->branch_id, 'inventory_item_id' => $movement->inventory_item_id, 'inventory_lot_receipt_id' => $receipt->id, 'quantity' => $movement->quantity, 'revision' => 1]);
+            $balance->revision++;
+            $balance->save();
+            $event = InventoryLotEvent::create(['branch_id' => $movement->branch_id, 'inventory_item_id' => $movement->inventory_item_id, 'inventory_lot_receipt_id' => $receipt->id, 'actor_id' => $actor->id, 'inventory_movement_id' => null, 'kind' => 'allocate', 'purpose' => null, 'before_quantity' => '0', 'after_quantity' => $movement->quantity, 'difference' => $movement->quantity, 'balance_revision' => $revision, 'confirmed_quantity' => true, 'reason' => $reason, 'created_at' => now()]);
+            Audit::record('inventory.lot.stock_recorded', 'Se verifico la asignacion fisica del lote recibido en compra.', $actor, ['event_id' => $event->id, 'receipt_id' => $receipt->id, 'reason' => $reason]);
+        }
+
+        return $receipt;
     }
 
     public function lotStock(User $actor, InventoryLotReceipt $receipt, array $data, bool $withdraw = false): InventoryLotEvent

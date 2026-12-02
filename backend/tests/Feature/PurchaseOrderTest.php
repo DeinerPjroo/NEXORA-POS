@@ -216,6 +216,53 @@ class PurchaseOrderTest extends TestCase
         return [...$this->key(), 'revision' => $context['revision'], 'reference' => 'ENT-01', 'reason' => 'Recepcion fisica confirmada', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => $items];
     }
 
+    public function test_purchase_receipt_lot_verification_is_atomic_and_replay_does_not_duplicate_stock(): void
+    {
+        [$order, $context] = $this->receivingFixture();
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/receipts';
+        $body = $this->receivingBody($context, [$this->item => '0.04']);
+        $body['expected_timezone'] = $context['timezone'];
+        $body['accept_unassigned_stock'] = false;
+        $body['items'][0]['lot'] = ['code' => 'COMPRA-01', 'expires_on' => null, 'assign_verified' => true];
+        $this->postJson($url, [...$body, 'expected_timezone' => 'UTC'])->assertConflict();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'inventory.lot.stock_recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        foreach (['inventory_movements', 'inventory_lot_receipts', 'inventory_lot_balances', 'purchase_receipts', 'purchase_order_events'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $fail = false;
+        $response = $this->postJson($url, $body)->assertCreated();
+        $this->postJson($url, $body)->assertCreated();
+        $line = $response->json('data.lines.0');
+        $this->assertSame($line['inventory_movement_id'], $line['lot_receipt']['inventory_movement_id']);
+        $this->assertSame($line['inventory_lot_receipt_id'], $line['lot_receipt']['id']);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('inventory_lot_receipts', 1);
+        $this->assertDatabaseCount('inventory_lot_events', 1);
+        $this->assertDatabaseHas('inventory_balances', ['inventory_item_id' => $this->item, 'quantity' => '0.0400', 'revision' => 2]);
+        $this->assertDatabaseHas('inventory_lot_balances', ['quantity' => '0.0400']);
+    }
+
+    public function test_purchase_receipt_unverified_lot_requires_explicit_unassigned_stock_acceptance(): void
+    {
+        [$order, $context] = $this->receivingFixture();
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/receipts';
+        $body = $this->receivingBody($context, [$this->item => '0.04']);
+        $body['expected_timezone'] = $context['timezone'];
+        $body['items'][0]['lot'] = ['code' => 'PENDIENTE', 'expires_on' => '2020-01-01', 'assign_verified' => false];
+        $this->postJson($url, [...$body, 'accept_unassigned_stock' => false])->assertUnprocessable();
+        $this->postJson($url, $body)->assertCreated();
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('inventory_lot_balances', 0);
+        $this->assertDatabaseHas('inventory_lot_receipts', ['lot_code' => 'PENDIENTE', 'expires_on' => '2020-01-01']);
+        $this->assertDatabaseHas('inventory_balances', ['quantity' => '0.0400', 'revision' => 1]);
+    }
+
     public function test_purchase_receipt_partial_complete_and_replay_update_stock_once_and_block_cancellation(): void
     {
         [$order, $context] = $this->receivingFixture();

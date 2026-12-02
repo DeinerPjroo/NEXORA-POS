@@ -58,7 +58,7 @@ final class PurchaseOrderController extends Controller
 
     public function receive(PurchaseReceiptRequest $r, PurchaseOrder $purchaseOrder, ReceivePurchaseOrder $service)
     {
-        return response()->json(['data' => $service->execute($r->user(), $purchaseOrder, $r->validated())->load('lines')], 201);
+        return response()->json(['data' => $service->execute($r->user(), $purchaseOrder, $r->validated())->load('lines.lotReceipt')], 201);
     }
 
     public function receipts(Request $r, PurchaseOrder $purchaseOrder)
@@ -66,7 +66,7 @@ final class PurchaseOrderController extends Controller
         $this->authorizeRead();
         $r->validate(['page' => ['sometimes', 'integer', 'min:1']]);
 
-        return JsonResource::collection($purchaseOrder->receipts()->with('lines')->latest('id')->paginate(20));
+        return JsonResource::collection($purchaseOrder->receipts()->with('lines.lotReceipt')->latest('id')->paginate(20));
     }
 
     public function cancel(PurchaseOrderCancelRequest $r, PurchaseOrder $purchaseOrder, CancelPurchaseOrder $service)

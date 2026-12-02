@@ -58,7 +58,7 @@ final class ReceivePurchaseOrder
             }
             unset($line);
 
-            return ['order_id' => $order->id, 'revision' => $order->state_revision, 'lines' => array_values($lines)];
+            return ['order_id' => $order->id, 'revision' => $order->state_revision, 'timezone' => auth()->user()->tenant()->firstOrFail()->timezone, 'lines' => array_values($lines)];
         });
     }
 
@@ -71,7 +71,7 @@ final class ReceivePurchaseOrder
             $order = PurchaseOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
             abort_unless(in_array($order->status, ['registered', 'partially_received'], true), 409, 'Esta orden no admite nuevas recepciones.');
             abort_unless($order->state_revision === (int) $data['revision'], 409, 'La orden cambio. Actualiza los pendientes de recepcion.');
-            abort_unless(filter_var($data['confirmed_received'], FILTER_VALIDATE_BOOLEAN) && filter_var($data['accept_unassigned_stock'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma la recepcion fisica y el ingreso sin lote.');
+            abort_unless(filter_var($data['confirmed_received'], FILTER_VALIDATE_BOOLEAN), 422, 'Confirma la recepcion fisica.');
             abort_unless(Branch::findOrFail($order->branch_id)->is_active, 409, 'La sucursal esta inactiva.');
             $lines = $this->progress($order);
             $selected = [];
@@ -85,18 +85,25 @@ final class ReceivePurchaseOrder
                 abort_unless(bccomp($line['remaining_quantity'], $row['expected_remaining'], 4) === 0, 409, 'La cantidad pendiente cambio.');
                 abort_unless(bccomp($quantity, '0', 4) > 0 && bccomp($quantity, $line['remaining_quantity'], 4) <= 0, 422, 'La cantidad supera el pendiente de la orden.');
                 abort_if($line['unit'] === 'unit' && bccomp($quantity, bcadd($quantity, '0', 0), 4) !== 0, 422, 'Las unidades no admiten fracciones.');
+                $lot = $row['lot'] ?? null;
+                if ($lot !== null) {
+                    abort_unless(isset($lot['code'], $lot['assign_verified']) && trim($lot['code']) !== '', 422, 'Declara el codigo y la verificacion del lote.');
+                    abort_unless(isset($data['expected_timezone']) && $data['expected_timezone'] === $actor->tenant()->firstOrFail()->timezone, 409, 'Actualiza la zona de registro del lote.');
+                }
+                abort_unless(($lot !== null && filter_var($lot['assign_verified'], FILTER_VALIDATE_BOOLEAN)) || filter_var($data['accept_unassigned_stock'], FILTER_VALIDATE_BOOLEAN), 422, 'Autoriza explicitamente el ingreso sin asignacion de lote.');
                 $selected[$id] = [...$row, 'quantity' => $quantity];
                 $lines[$id]['remaining_quantity'] = bcsub($line['remaining_quantity'], $quantity, 4);
             }
             $complete = collect($lines)->every(fn ($line) => bccomp($line['remaining_quantity'], '0', 4) === 0);
             $event = PurchaseOrderEvent::create(['branch_id' => $order->branch_id, 'purchase_order_id' => $order->id, 'actor_id' => $actor->id, 'revision' => $order->state_revision + 1, 'kind' => $complete ? 'received' : 'partially_received', 'reason' => $data['reason'], 'created_at' => now()]);
-            $receipt = PurchaseReceipt::create(['branch_id' => $order->branch_id, 'purchase_order_id' => $order->id, 'purchase_order_event_id' => $event->id, 'actor_id' => $actor->id, 'revision' => $event->revision, 'reference' => $data['reference'], 'reason' => $data['reason'], 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'created_at' => now()]);
+            $receipt = PurchaseReceipt::create(['branch_id' => $order->branch_id, 'purchase_order_id' => $order->id, 'purchase_order_event_id' => $event->id, 'actor_id' => $actor->id, 'revision' => $event->revision, 'reference' => $data['reference'], 'reason' => $data['reason'], 'confirmed_received' => true, 'accept_unassigned_stock' => filter_var($data['accept_unassigned_stock'], FILTER_VALIDATE_BOOLEAN), 'created_at' => now()]);
             foreach ($selected as $id => $row) {
                 $line = $lines[$id];
                 $movement = app(InventoryOperations::class)->receivePurchase($actor, InventoryItem::findOrFail($line['inventory_item_id']), ['branch_id' => $order->branch_id, 'revision' => $row['stock_revision'], 'expected_quantity' => $row['expected_stock_quantity'], 'quantity' => $row['quantity'], 'reason' => $data['reason']]);
-                $receipt->lines()->create(['branch_id' => $order->branch_id, 'purchase_order_id' => $order->id, 'purchase_order_line_id' => $id, 'inventory_item_id' => $line['inventory_item_id'], 'inventory_movement_id' => $movement->id, 'quantity' => $row['quantity'], 'item_name' => $line['name'], 'unit' => $line['unit']]);
+                $lotReceipt = ! empty($row['lot']) ? app(InventoryOperations::class)->attachPurchaseLot($actor, $movement, $row['lot'], $data['expected_timezone'], $data['reason']) : null;
+                $receipt->lines()->create(['branch_id' => $order->branch_id, 'purchase_order_id' => $order->id, 'purchase_order_line_id' => $id, 'inventory_item_id' => $line['inventory_item_id'], 'inventory_movement_id' => $movement->id, 'inventory_lot_receipt_id' => $lotReceipt?->id, 'quantity' => $row['quantity'], 'item_name' => $line['name'], 'unit' => $line['unit']]);
             }
-            Audit::record('purchase.order.received', 'Se registro una recepcion fisica parcial o completa sin lote.', $actor, ['purchase_order_id' => $order->id, 'receipt_id' => $receipt->id, 'event_id' => $event->id, 'reason' => $data['reason']]);
+            Audit::record('purchase.order.received', 'Se registro una recepcion fisica parcial o completa de compra.', $actor, ['purchase_order_id' => $order->id, 'receipt_id' => $receipt->id, 'event_id' => $event->id, 'reason' => $data['reason']]);
 
             return $receipt;
         });

@@ -1355,3 +1355,9 @@ alter table `purchase_receipt_lines` add constraint `purchase_receipt_source_fk`
 
 alter table `purchase_receipt_lines` add constraint `purchase_receipt_movement_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`) references `inventory_movements` (`tenant_id`, `branch_id`, `inventory_item_id`, `id`) on delete restrict;
 
+alter table `inventory_lot_receipts` add unique `purchase_lot_movement_identity`(`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`, `id`);
+
+alter table `purchase_receipt_lines` add `inventory_lot_receipt_id` bigint unsigned null;
+
+alter table `purchase_receipt_lines` add constraint `purchase_receipt_lot_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`, `inventory_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`, `id`) on delete restrict;
+
