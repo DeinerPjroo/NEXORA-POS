@@ -78,6 +78,13 @@ const navigation = [
   { to: '/admin/recetas', label: 'Recetas y Costos', icon: Package, permission: 'recipes.view' },
   { to: '/sucursales', label: 'Sucursales', icon: Building2, permission: 'branches.view' },
   { to: '/equipo', label: 'Empleados y usuarios', icon: Users, permission: 'team.view' },
+  {
+    to: '/admin/turnos',
+    label: 'Turnos programados',
+    icon: Users,
+    permission: 'shifts.view',
+    required: ['team.view'],
+  },
   { to: '/roles', label: 'Roles y permisos', icon: ShieldCheck, permission: 'roles.view' },
   { to: '/studio', label: 'Nexora Studio', icon: Sparkles, permission: 'studio.view' },
   { to: '/configuracion', label: 'Configuración', icon: Settings2, permission: 'settings.view' },

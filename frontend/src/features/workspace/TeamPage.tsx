@@ -50,6 +50,11 @@ export function TeamPage() {
         description="Cuentas individuales, roles y sucursales autorizadas."
         action={
           <div className="form-actions">
+            {can('shifts.view') && (
+              <Link className="button secondary" to="/admin/turnos">
+                Turnos programados
+              </Link>
+            )}
             {can('roles.view') && (
               <Link className="button secondary" to="/roles">
                 <ShieldCheck size={17} />

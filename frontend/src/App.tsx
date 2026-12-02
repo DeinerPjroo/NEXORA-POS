@@ -1,4 +1,5 @@
 import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
+import { EmployeeShiftsPage } from './features/workspace/EmployeeShiftsPage'
 import { SupplierPayablesPage } from './features/purchasing/SupplierPayablesPage'
 import { SuppliersPage } from './features/purchasing/SuppliersPage'
 import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
@@ -429,6 +430,16 @@ export default function App() {
                 <PermissionBoundary permission="catalog.costs">
                   <SupplierPayablesPage />
                 </PermissionBoundary>
+              </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/turnos"
+          element={
+            <PermissionBoundary permission="shifts.view">
+              <PermissionBoundary permission="team.view">
+                <EmployeeShiftsPage />
               </PermissionBoundary>
             </PermissionBoundary>
           }

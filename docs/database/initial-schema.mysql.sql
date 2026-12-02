@@ -1425,3 +1425,23 @@ alter table `supplier_recoveries` add constraint `supplier_recovery_session_fk` 
 
 alter table `supplier_recoveries` add constraint `supplier_recovery_movement_fk` foreign key (`tenant_id`, `cash_session_id`, `cash_movement_id`) references `cash_movements` (`tenant_id`, `cash_session_id`, `id`) on delete restrict;
 
+create table `employee_shifts` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `employee_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `employee_revision` int unsigned not null, `revision` int unsigned not null default '1', `employee_name` varchar(100) not null, `timezone` varchar(64) not null, `starts_at` datetime not null, `ends_at` datetime not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `employee_shifts` add unique `employee_shift_branch_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `employee_shifts` add index `employee_shift_window`(`tenant_id`, `employee_id`, `starts_at`);
+
+alter table `employee_shifts` add constraint `employee_shifts_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `employee_shifts` add constraint `employee_shifts_tenant_id_employee_id_foreign` foreign key (`tenant_id`, `employee_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `employee_shifts` add constraint `employee_shifts_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `employee_shift_cancellations` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `employee_shift_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `reason` varchar(250) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `employee_shift_cancellations` add unique `employee_shift_cancel_unique`(`tenant_id`, `employee_shift_id`);
+
+alter table `employee_shift_cancellations` add constraint `employee_shift_cancel_fk` foreign key (`tenant_id`, `branch_id`, `employee_shift_id`) references `employee_shifts` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `employee_shift_cancellations` add constraint `employee_shift_cancellations_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
