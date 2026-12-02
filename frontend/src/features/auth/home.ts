@@ -5,6 +5,7 @@ export function adminPath(session: Session): string | null {
   const entries = [
     ['dashboard.view', '/inicio'],
     ['inventory.view', '/inventario'],
+    ['suppliers.view', '/admin/proveedores'],
     ['recipes.view', '/admin/recetas'],
     ['settings.view', '/configuracion'],
     ['team.view', '/equipo'],
@@ -35,6 +36,7 @@ export function homePath(session: Session): string {
     ['recipes.view', '/admin/recetas'],
     ['orders.view', '/pedidos'],
     ['inventory.view', '/inventario'],
+    ['suppliers.view', '/admin/proveedores'],
     ['dining.view', '/terminal/mesas'],
     ['dining.reserve', '/salones/reservas'],
     ['kitchen.view', '/terminal/cocina'],

@@ -1,3 +1,4 @@
+import { SuppliersPage } from './features/purchasing/SuppliersPage'
 import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
@@ -415,6 +416,14 @@ export default function App() {
           element={
             <PermissionBoundary permission="inventory.view">
               <InventoryPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/proveedores"
+          element={
+            <PermissionBoundary permission="suppliers.view">
+              <SuppliersPage />
             </PermissionBoundary>
           }
         />

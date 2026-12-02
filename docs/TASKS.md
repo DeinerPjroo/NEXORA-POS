@@ -120,7 +120,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-D2B | COMPLETED | Entrega mesa/recogida y salida a reparto sin tickets, opt-in OFF, kernel/snapshots/FK/UUID/permisos y rollback. SQL18 casos cubiertos entre dirigidas, final3/66 y carreras aprobadas; build/TS/Pint, migracion60/DDL | 3.3-D2A |
 | 3.3-E | COMPLETED | Merma sin segundo descuento y recuperacion fisica acotada al consumo, mismo lote/sucursal/kernel, revision/UUID/confirmacion/auditoria. SQL6 casos cubiertos entre dirigidas, incluida carrera merma/recuperacion; final1/21 en nexora_test_ae7f24e4d37f8a92 y anteriores aprobados en nexora_test_c15e0eef981e2d2c, build/TS/Pint, migracion61/DDL | 3.3-D |
 | 3.3-F | COMPLETED | Consulta Terminal, capacidad base exacta, alertas/politicas por sucursal e integracion dirigida con consumo/recuperacion verificadas | 3.3-E |
-| 3.4 | PENDING | Proveedores/compras/recepciones/cuentas por pagar | 3.2 |
+| 3.4 | IN_PROGRESS | A proveedores completado; B compras/C recepciones/D cuentas por pagar pendientes | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |
 | 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
 | 3.7 | PENDING | Reportes reales y exportaciones Excel/PDF | Dominios anteriores |
@@ -177,3 +177,8 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.3-F3B | COMPLETED | Umbral bajo por sucursal y chequeo envio off/warn/block con confirmacion/snapshot/UUID/revision; consumo siempre estricto. SQL8/175 con carrera; build/TS/Pint, migracion62/DDL | 3.3-F3A |
 
 | 3.3-C3 | COMPLETED | Eventos por fecha propia, ranking/totales por unidad de todo periodo, pagina20; SQL4/138, build/TS/Pint, Chromium dirigido1/44.4s aprobado: consulta Terminal, consumo real de comanda y reporte con stock intacto al consultar; runner interrumpido esperando cierre de servicios | 3.3-D/E |
+
+| 3.4-A | COMPLETED | Directorio tenant con contactos, revision/UUID/auditoria, codigo unico incluso inactivo y permisos propios. SQL4/49 con carreras; build/TS/Pint; migracion63/DDL. Sin stock/dinero ni datos reales | 3.3 |
+| 3.4-B | PENDING | Compras a proveedores con insumos y calculos autoritativos; preservar snapshots/revisiones, sin duplicar motores | 3.4-A |
+| 3.4-C | PENDING | Recepciones fisicas de compras reutilizando InventoryOperations/lotes, sin registrar ingreso por solo crear pedido de compra | 3.4-B |
+| 3.4-D | PENDING | Cuentas por pagar y pagos trazables, sin duplicar caja ni confundir deuda/pago/recepcion | 3.4-B/C |

@@ -44,6 +44,7 @@ use App\Http\Controllers\ScreenSecurityController;
 use App\Http\Controllers\StudioLayoutController;
 use App\Http\Controllers\StudioTemplateController;
 use App\Http\Controllers\StudioTransferController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
 use App\Http\Controllers\WorkspaceController;
@@ -86,6 +87,10 @@ Route::prefix('v1')->group(function () {
         Route::get('deliveries/payment-options', [DeliveryController::class, 'paymentOptions']);
         Route::post('deliveries/{orderDelivery}/payment-plan', [DeliveryController::class, 'planPayment']);
         Route::get('deliveries/tariff-context', [DeliveryTariffController::class, 'context']);
+        Route::get('suppliers', [SupplierController::class, 'index']);
+        Route::post('suppliers', [SupplierController::class, 'store']);
+        Route::get('suppliers/{supplier}', [SupplierController::class, 'show']);
+        Route::put('suppliers/{supplier}', [SupplierController::class, 'update']);
         Route::get('inventory', [InventoryController::class, 'index']);
         Route::get('recipes', [RecipeController::class, 'index']);
         Route::get('recipes/options', [RecipeController::class, 'options']);

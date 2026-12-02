@@ -1295,3 +1295,11 @@ alter table `inventory_consumption_policies` add `low_capacity_threshold` int un
 
 alter table `kitchen_dispatches` add `stock_check` json null;
 
+create table `suppliers` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `code` varchar(40) not null, `name` varchar(160) not null, `tax_id` varchar(40) null, `contact_name` varchar(120) null, `email` varchar(254) null, `phone` varchar(40) null, `address` varchar(300) null, `notes` text null, `is_active` tinyint(1) not null default '1', `revision` int unsigned not null default '1', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `suppliers` add unique `suppliers_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `suppliers` add unique `suppliers_tenant_id_code_unique`(`tenant_id`, `code`);
+
+alter table `suppliers` add constraint `suppliers_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
