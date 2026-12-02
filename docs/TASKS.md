@@ -179,6 +179,9 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.3-C3 | COMPLETED | Eventos por fecha propia, ranking/totales por unidad de todo periodo, pagina20; SQL4/138, build/TS/Pint, Chromium dirigido1/44.4s aprobado: consulta Terminal, consumo real de comanda y reporte con stock intacto al consultar; runner interrumpido esperando cierre de servicios | 3.3-D/E |
 
 | 3.4-A | COMPLETED | Directorio tenant con contactos, revision/UUID/auditoria, codigo unico incluso inactivo y permisos propios. SQL4/49 con carreras; build/TS/Pint; migracion63/DDL. Sin stock/dinero ni datos reales | 3.3 |
-| 3.4-B | PENDING | Compras a proveedores con insumos y calculos autoritativos; preservar snapshots/revisiones, sin duplicar motores | 3.4-A |
+| 3.4-B | IN_PROGRESS | B1 orden base cotizada/confirmada registrada; B2 anulacion trazable pendiente. Recepcion/factura/deuda/pago separados | 3.4-A |
 | 3.4-C | PENDING | Recepciones fisicas de compras reutilizando InventoryOperations/lotes, sin registrar ingreso por solo crear pedido de compra | 3.4-B |
 | 3.4-D | PENDING | Cuentas por pagar y pagos trazables, sin duplicar caja ni confundir deuda/pago/recepcion | 3.4-B/C |
+
+| 3.4-B1 | COMPLETED | Orden base con proveedor/sucursal/insumos, preview y total servidor, snapshots append-only/FK/UUID/auditoria/costos protegidos. SQL5/57 y Chromium1/26.8s; build/TS/Pint, migracion64/DDL. Sin stock/dinero | 3.4-A |
+| 3.4-B2 | PENDING | Anulacion trazable de orden no recibida y estado operativo, sin editar snapshots ni borrar historia; proteger revision/UUID | 3.4-B1 |

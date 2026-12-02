@@ -60,6 +60,13 @@ const navigation = [
   { to: '/productos', label: 'Productos', icon: Package, permission: 'catalog.view' },
   { to: '/categorias', label: 'Categorías', icon: Tags, permission: 'catalog.view' },
   { to: '/admin/proveedores', label: 'Proveedores', icon: Building2, permission: 'suppliers.view' },
+  {
+    to: '/admin/compras',
+    label: 'Ordenes de compra',
+    icon: Building2,
+    permission: 'purchases.view',
+    required: ['catalog.costs'],
+  },
   { to: '/inventario', label: 'Inventario y kardex', icon: Package, permission: 'inventory.view' },
   { to: '/admin/recetas', label: 'Recetas y Costos', icon: Package, permission: 'recipes.view' },
   { to: '/sucursales', label: 'Sucursales', icon: Building2, permission: 'branches.view' },

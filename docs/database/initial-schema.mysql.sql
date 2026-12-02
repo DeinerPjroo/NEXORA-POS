@@ -1303,3 +1303,21 @@ alter table `suppliers` add unique `suppliers_tenant_id_code_unique`(`tenant_id`
 
 alter table `suppliers` add constraint `suppliers_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
 
+create table `purchase_orders` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `supplier_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `supplier_revision` int unsigned not null, `revision` int unsigned not null default '1', `supplier_snapshot` json not null, `currency` varchar(3) not null, `reference` varchar(100) null, `notes` text null, `reason` varchar(250) not null, `base_total` decimal(19, 4) not null, `calculation_version` int unsigned not null default '1', `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `purchase_orders` add unique `purchase_order_branch_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `purchase_orders` add constraint `purchase_orders_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `purchase_orders` add constraint `purchase_orders_tenant_id_supplier_id_foreign` foreign key (`tenant_id`, `supplier_id`) references `suppliers` (`tenant_id`, `id`) on delete restrict;
+
+alter table `purchase_orders` add constraint `purchase_orders_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `purchase_order_lines` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `purchase_order_id` bigint unsigned not null, `inventory_item_id` bigint unsigned not null, `position` int unsigned not null, `item_name` varchar(120) not null, `item_code` varchar(40) not null, `unit` varchar(10) not null, `quantity` decimal(19, 4) not null, `unit_cost` decimal(19, 4) not null, `base_amount` decimal(19, 4) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `purchase_order_lines` add unique `purchase_line_position_unique`(`tenant_id`, `purchase_order_id`, `position`);
+
+alter table `purchase_order_lines` add constraint `purchase_line_order_fk` foreign key (`tenant_id`, `branch_id`, `purchase_order_id`) references `purchase_orders` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `purchase_order_lines` add constraint `purchase_line_item_fk` foreign key (`tenant_id`, `inventory_item_id`) references `inventory_items` (`tenant_id`, `id`) on delete restrict;
+

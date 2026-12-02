@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domains\Purchasing\CreatePurchaseOrder;
+use App\Domains\Purchasing\PurchaseOrderPlan;
+use App\Http\Requests\PurchaseOrderRequest;
+use App\Models\Branch;
+use App\Models\PurchaseOrder;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+final class PurchaseOrderController extends Controller
+{
+    private function authorizeRead(): void
+    {
+        Gate::authorize('purchases.view');
+        Gate::authorize('catalog.costs');
+    }
+
+    public function context(Request $r)
+    {
+        $this->authorizeRead();
+
+        return ['branches' => Branch::orderBy('id')->get(['id', 'name', 'is_active']), 'currency' => $r->user()->tenant()->firstOrFail()->currency];
+    }
+
+    public function index(Request $r)
+    {
+        $this->authorizeRead();
+        $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        Branch::findOrFail($d['branch_id']);
+
+        return JsonResource::collection(PurchaseOrder::where('branch_id', $d['branch_id'])->withCount('lines')->latest('id')->paginate(20)->withQueryString());
+    }
+
+    public function show(PurchaseOrder $purchaseOrder)
+    {
+        $this->authorizeRead();
+
+        return ['data' => $purchaseOrder->load('lines')];
+    }
+
+    public function preview(PurchaseOrderRequest $r, PurchaseOrderPlan $plan)
+    {
+        return ['data' => DB::transaction(fn () => $plan->build($r->user(), $r->validated()))];
+    }
+
+    public function store(PurchaseOrderRequest $r, CreatePurchaseOrder $service)
+    {
+        return response()->json(['data' => $service->execute($r->user(), $r->validated())->load('lines')], 201);
+    }
+}

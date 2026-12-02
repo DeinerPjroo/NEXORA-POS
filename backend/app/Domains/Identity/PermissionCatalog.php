@@ -7,6 +7,8 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'purchases.view' => ['Consultar ordenes de compra', 'Proveedores y compras'],
+        'purchases.manage' => ['Registrar ordenes de compra', 'Proveedores y compras'],
         'suppliers.view' => ['Consultar proveedores', 'Proveedores y compras'],
         'suppliers.manage' => ['Administrar proveedores', 'Proveedores y compras'],
         'recipes.view' => ['Consultar recetas y versiones', 'Recetas y costos'],

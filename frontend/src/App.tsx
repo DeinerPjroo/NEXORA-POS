@@ -1,3 +1,4 @@
+import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
 import { SuppliersPage } from './features/purchasing/SuppliersPage'
 import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
 import { lazy, Suspense } from 'react'
@@ -416,6 +417,16 @@ export default function App() {
           element={
             <PermissionBoundary permission="inventory.view">
               <InventoryPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/compras"
+          element={
+            <PermissionBoundary permission="purchases.view">
+              <PermissionBoundary permission="catalog.costs">
+                <PurchaseOrdersPage />
+              </PermissionBoundary>
             </PermissionBoundary>
           }
         />
