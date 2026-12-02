@@ -13,6 +13,38 @@ use Tests\SqlConcurrencyTestCase;
 
 class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
 {
+    public function test_payable_concurrent_documents_and_retries_create_one_debt_per_order_and_supplier_document(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $actor = app(RegisterCompany::class)->execute(['company_name' => 'Deuda SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => 'payable-sql@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($actor)->withHeader('Origin', 'http://127.0.0.1:5173');
+        [$branch, $item, $supplier] = app(TenantContext::class)->run($actor->tenant_id, fn () => [Branch::firstOrFail()->id, InventoryItem::create(['name' => 'Harina', 'code' => 'HARINA', 'unit' => 'kg'])->id, Supplier::create(['code' => 'PROV', 'name' => 'Proveedor', 'revision' => 1, 'is_active' => true])->id]);
+        $orders = [];
+        for ($i = 0; $i < 2; $i++) {
+            $order = $this->postJson('/api/v1/purchase-orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'supplier_id' => $supplier, 'supplier_revision' => 1, 'currency' => 'COP', 'reference' => null, 'notes' => null, 'reason' => 'Orden autorizada', 'items' => [['inventory_item_id' => $item, 'quantity' => '1', 'unit_cost' => '10']], 'expected_base_total' => '10'])->assertCreated()->json('data');
+            $row = $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/receipt-context')->assertOk()->json('data.lines.0');
+            $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/receipts', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'reference' => null, 'reason' => 'Recepcion fisica confirmada', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => [['purchase_order_line_id' => $row['id'], 'quantity' => '1', 'expected_remaining' => '1', 'stock_revision' => $row['stock_revision'], 'expected_stock_quantity' => $row['stock_quantity']]]])->assertCreated();
+            $orders[] = $order;
+        }
+        $data = ['revision' => 2, 'currency' => 'COP', 'expected_timezone' => 'America/Bogota', 'document_number' => 'FACT-01', 'document_date' => '2026-12-01', 'due_on' => '2026-12-31', 'amount' => '10.25', 'confirmed_document' => true, 'reason' => 'Documento verificado'];
+        $job = ['operation' => 'purchase.payable', 'actor_id' => $actor->id, 'resource_id' => $orders[0]['id'], 'data' => [...$data, 'idempotency_key' => (string) Str::uuid()]];
+        $other = [...$job, 'data' => [...$data, 'document_number' => 'FACT-02', 'idempotency_key' => (string) Str::uuid()]];
+        $results = $this->race([$job, $other]);
+        $accepted = array_column($results, 'accepted');
+        $sorted = $accepted;
+        sort($sorted);
+        $this->assertSame([false, true], $sorted);
+        $winner = [$job, $other][array_search(true, $accepted, true)];
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $duplicate = [...$winner, 'resource_id' => $orders[1]['id'], 'data' => [...$winner['data'], 'idempotency_key' => (string) Str::uuid(), 'document_number' => strtolower($winner['data']['document_number'])]];
+        $this->assertSame([false, false], array_column($this->race([$duplicate, $duplicate]), 'accepted'));
+        $this->assertDatabaseCount('supplier_payables', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_purchase_receipts_and_cancellation_are_mutually_exclusive_and_cannot_overreceive(): void
     {
         $this->requireSql();

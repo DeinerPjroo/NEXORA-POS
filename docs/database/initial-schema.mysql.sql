@@ -1361,3 +1361,17 @@ alter table `purchase_receipt_lines` add `inventory_lot_receipt_id` bigint unsig
 
 alter table `purchase_receipt_lines` add constraint `purchase_receipt_lot_fk` foreign key (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`, `inventory_lot_receipt_id`) references `inventory_lot_receipts` (`tenant_id`, `branch_id`, `inventory_item_id`, `inventory_movement_id`, `id`) on delete restrict;
 
+alter table `purchase_orders` add unique `purchase_supplier_identity`(`tenant_id`, `branch_id`, `supplier_id`, `id`);
+
+create table `supplier_payables` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `supplier_id` bigint unsigned not null, `purchase_order_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `order_revision` int unsigned not null, `revision` int unsigned not null default '1', `document_number` varchar(100) not null, `document_key` varchar(64) not null, `document_date` date not null, `due_on` date not null, `timezone` varchar(64) not null, `currency` varchar(3) not null, `amount` decimal(19, 4) not null, `supplier_snapshot` json not null, `reason` varchar(250) not null, `confirmed_document` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `supplier_payables` add unique `payable_order_unique`(`tenant_id`, `purchase_order_id`);
+
+alter table `supplier_payables` add unique `payable_document_unique`(`tenant_id`, `supplier_id`, `document_key`);
+
+alter table `supplier_payables` add unique `payable_branch_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `supplier_payables` add constraint `payable_order_fk` foreign key (`tenant_id`, `branch_id`, `supplier_id`, `purchase_order_id`) references `purchase_orders` (`tenant_id`, `branch_id`, `supplier_id`, `id`) on delete restrict;
+
+alter table `supplier_payables` add constraint `payable_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

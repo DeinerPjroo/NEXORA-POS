@@ -6,11 +6,14 @@ use App\Domains\Purchasing\CancelPurchaseOrder;
 use App\Domains\Purchasing\CreatePurchaseOrder;
 use App\Domains\Purchasing\PurchaseOrderPlan;
 use App\Domains\Purchasing\ReceivePurchaseOrder;
+use App\Domains\Purchasing\RegisterSupplierPayable;
 use App\Http\Requests\PurchaseOrderCancelRequest;
 use App\Http\Requests\PurchaseOrderRequest;
 use App\Http\Requests\PurchaseReceiptRequest;
+use App\Http\Requests\SupplierPayableRequest;
 use App\Models\Branch;
 use App\Models\PurchaseOrder;
+use App\Models\SupplierPayable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +21,19 @@ use Illuminate\Support\Facades\Gate;
 
 final class PurchaseOrderController extends Controller
 {
+    public function payable(PurchaseOrder $purchaseOrder)
+    {
+        $this->authorizeRead();
+        Gate::authorize('payables.view');
+
+        return ['data' => SupplierPayable::where('purchase_order_id', $purchaseOrder->id)->first()];
+    }
+
+    public function registerPayable(SupplierPayableRequest $r, PurchaseOrder $purchaseOrder, RegisterSupplierPayable $service)
+    {
+        return response()->json(['data' => $service->execute($r->user(), $purchaseOrder, $r->validated())], 201);
+    }
+
     private function authorizeRead(): void
     {
         Gate::authorize('purchases.view');

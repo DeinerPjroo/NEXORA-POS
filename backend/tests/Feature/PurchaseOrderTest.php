@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Domains\Tenancy\BranchAccess;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -11,6 +12,7 @@ use App\Models\InventoryItem;
 use App\Models\Permission;
 use App\Models\PurchaseOrderEvent;
 use App\Models\Role;
+use App\Models\SupplierPayable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -194,6 +196,97 @@ class PurchaseOrderTest extends TestCase
         $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/cancel', [...$this->key(), 'revision' => 2, 'reason' => 'Intento de anulacion'])->assertConflict();
         $this->assertDatabaseCount('purchase_order_events', 1);
         $this->assertDatabaseHas('purchase_orders', ['base_total' => '0.0200']);
+    }
+
+    private function payableFixture(): array
+    {
+        [$order, $context] = $this->receivingFixture();
+        $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/receipts', $this->receivingBody($context, [$this->item => '0.04']))->assertCreated();
+
+        return [$order, [...$this->key(), 'revision' => 2, 'currency' => 'COP', 'expected_timezone' => $context['timezone'], 'document_number' => 'FAC-001', 'document_date' => '2026-12-01', 'due_on' => '2026-12-31', 'amount' => '1234.56', 'confirmed_document' => true, 'reason' => 'Documento recibido y verificado']];
+    }
+
+    public function test_payable_registration_freezes_document_without_stock_or_cash_and_replays_exactly(): void
+    {
+        [$order, $body] = $this->payableFixture();
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/payable';
+        $this->getJson($url)->assertOk()->assertJsonPath('data', null);
+        $document = $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.amount', '1234.5600')->assertJsonPath('data.supplier_snapshot.name', 'Proveedor original')->assertJsonMissingPath('data.document_key')->json('data');
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.id', $document['id']);
+        $this->postJson($url, [...$body, 'amount' => '100'])->assertConflict();
+        $this->postJson($url, [...$body, ...$this->key(), 'document_number' => 'OTRO'])->assertConflict();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.document_number', 'FAC-001')->assertJsonPath('data.due_on', '2026-12-31');
+        $context = $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/receipt-context')->assertOk()->json('data');
+        $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/receipts', $this->receivingBody($context, [$this->item => '0.06', $this->unit => '1']))->assertCreated();
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.order_revision', 2);
+        $this->assertDatabaseCount('supplier_payables', 1);
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseHas('purchase_orders', ['id' => $order['id'], 'base_total' => '0.0200']);
+        foreach (['payments', 'sales', 'cash_movements', 'inventory_item_costs'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        app(TenantContext::class)->run($this->owner->tenant_id, function () use ($document) {
+            $this->expectException(\LogicException::class);
+            SupplierPayable::findOrFail($document['id'])->update(['amount' => '1']);
+        });
+    }
+
+    public function test_payable_rejects_stale_invalid_duplicate_documents_and_rolls_back_audit_failure(): void
+    {
+        [$order, $body] = $this->payableFixture();
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/payable';
+        foreach ([['revision' => 1], ['currency' => 'USD'], ['expected_timezone' => 'UTC']] as $change) {
+            $this->postJson($url, [...$body, ...$change])->assertConflict();
+        }
+        foreach ([['amount' => '0'], ['amount' => '1.001'], ['amount' => '-1'], ['amount' => 100], ['due_on' => '2026-11-30'], ['document_date' => '2026-02-30'], ['confirmed_document' => false], ['tenant_id' => $this->owner->tenant_id]] as $change) {
+            $this->postJson($url, [...$body, ...$change])->assertUnprocessable();
+        }
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'purchase.payable.registered') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('supplier_payables', 0);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $fail = false;
+        $this->postJson($url, $body)->assertCreated();
+        [$second, $duplicate] = $this->payableFixture();
+        $this->postJson('/api/v1/purchase-orders/'.$second['id'].'/payable', [...$duplicate, 'document_number' => ' fac-001 '])->assertConflict();
+        $this->assertDatabaseCount('supplier_payables', 1);
+        [$unreceived] = $this->receivingFixture();
+        $this->postJson('/api/v1/purchase-orders/'.$unreceived['id'].'/payable', [...$body, ...$this->key(), 'revision' => 1])->assertConflict();
+    }
+
+    public function test_payable_permissions_tenant_and_branch_access_are_enforced_even_on_replay(): void
+    {
+        [$order, $body] = $this->payableFixture();
+        $url = '/api/v1/purchase-orders/'.$order['id'].'/payable';
+        $this->postJson($url, $body)->assertCreated();
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Compras sin deuda', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertForbidden();
+        $this->postJson($url, $body)->assertForbidden();
+        $role->permissions()->attach(Permission::where('key', 'payables.view')->value('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertOk();
+        $this->postJson($url, $body)->assertForbidden();
+        $this->actingAs($this->company('payable-other@example.test'));
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $body)->assertNotFound();
+        app(TenantContext::class)->run($this->owner->tenant_id, fn () => app(BranchAccess::class)->run($this->owner->fresh(), fn () => $this->assertNull(SupplierPayable::first())));
+        $this->assertDatabaseCount('supplier_payables', 1);
     }
 
     private function receivingFixture(): array

@@ -1,4 +1,5 @@
 import { PurchaseReceiveForm } from './PurchaseReceiveForm'
+import { PurchasePayable } from './PurchasePayable'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -196,6 +197,8 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const { session } = useSession()
   const client = useQueryClient()
   const [receiving, setReceiving] = useState(false)
+  const [payableEditing, setPayableEditing] = useState(false)
+  const [payableBusy, setPayableBusy] = useState(false)
   const [receiptBusy, setReceiptBusy] = useState(false)
   const [receiptPage, setReceiptPage] = useState(1)
   const receipts = useQuery({
@@ -235,7 +238,7 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
   })
   const q = useQuery({
     queryKey: ['purchase-order', id],
-    enabled: !receiving && cancelRevision === null && !operation.locked,
+    enabled: !receiving && !payableEditing && cancelRevision === null && !operation.locked,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: ({ signal }) => api<{ data: Order }>(`purchase-orders/${id}`, { signal }),
@@ -244,14 +247,14 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
     <Modal
       title={`Orden de compra #${id}`}
       onClose={onClose}
-      locked={operation.locked || receiptBusy}
+      locked={operation.locked || receiptBusy || payableBusy}
     >
       <ErrorNotice error={q.error ?? operation.error} />
       <OperationNotice uncertain={operation.uncertain} />
       {(q.error || operation.error) && !operation.uncertain && (
         <button
           type="button"
-          disabled={q.isFetching || receiving || receiptBusy || operation.locked}
+          disabled={q.isFetching || receiving || payableEditing || receiptBusy || operation.locked}
           onClick={() => {
             setCancelRevision(null)
             setReason('')
@@ -291,6 +294,7 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
           {can('purchases.cancel') &&
             q.data.data.status === 'registered' &&
             !receiving &&
+            !payableEditing &&
             cancelRevision === null && (
               <button
                 type="button"
@@ -331,6 +335,7 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
             can('inventory.view') &&
             ['registered', 'partially_received'].includes(q.data.data.status) &&
             cancelRevision === null &&
+            !payableEditing &&
             !receiving && (
               <button
                 type="button"
@@ -345,6 +350,18 @@ function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
               orderId={id}
               onDone={() => setReceiving(false)}
               onBusy={setReceiptBusy}
+            />
+          )}
+          {can('payables.view') && !receiving && cancelRevision === null && (
+            <PurchasePayable
+              orderId={id}
+              revision={q.data.data.state_revision}
+              currency={q.data.data.currency}
+              allowed={
+                ['partially_received', 'received'].includes(q.data.data.status) && !q.isFetching
+              }
+              onEditing={setPayableEditing}
+              onBusy={setPayableBusy}
             />
           )}
           <ErrorNotice error={receipts.error} />

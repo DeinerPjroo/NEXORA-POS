@@ -7,6 +7,8 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'payables.view' => ['Consultar cuentas por pagar a proveedores', 'Proveedores y compras'],
+        'payables.manage' => ['Registrar deuda documentada de proveedores', 'Proveedores y compras'],
         'purchases.receive' => ['Registrar recepciones fisicas de compras', 'Proveedores y compras'],
         'purchases.cancel' => ['Anular ordenes de compra sin operaciones posteriores', 'Proveedores y compras'],
         'purchases.view' => ['Consultar ordenes de compra', 'Proveedores y compras'],

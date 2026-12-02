@@ -1,6 +1,123 @@
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('Cuenta por pagar: documento confirmado y reintento exacto sin pago ni doble deuda', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await fixtureWorkspace(page, 'Deuda de proveedor')
+  const { data: supplier } = await writeApi<{ data: { id: number } }>(page, 'POST', 'suppliers', {
+    idempotency_key: crypto.randomUUID(),
+    revision: 0,
+    code: 'PROV',
+    name: 'Proveedor de prueba',
+    tax_id: null,
+    contact_name: null,
+    email: null,
+    phone: null,
+    address: null,
+    notes: null,
+    is_active: true,
+    reason: 'Proveedor autorizado',
+  })
+  const { branches } = await readApi<{ branches: { id: number }[] }>(
+    page,
+    'purchase-orders/context',
+  )
+  const { data: item } = await writeApi<{ data: { id: number } }>(page, 'POST', 'inventory/items', {
+    idempotency_key: crypto.randomUUID(),
+    name: 'Harina',
+    code: 'HARINA',
+    unit: 'kg',
+  })
+  const { data: order } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    'purchase-orders',
+    {
+      idempotency_key: crypto.randomUUID(),
+      branch_id: branches[0].id,
+      supplier_id: supplier.id,
+      supplier_revision: 1,
+      currency: 'COP',
+      reference: null,
+      notes: null,
+      reason: 'Compra autorizada',
+      expected_base_total: '100',
+      items: [{ inventory_item_id: item.id, quantity: '1', unit_cost: '100' }],
+    },
+  )
+  const { data: context } = await readApi<{
+    data: { lines: { id: number; stock_revision: number; stock_quantity: string }[] }
+  }>(page, `purchase-orders/${order.id}/receipt-context`)
+  await writeApi(page, 'POST', `purchase-orders/${order.id}/receipts`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    reference: null,
+    reason: 'Entrega fisica verificada',
+    confirmed_received: true,
+    accept_unassigned_stock: true,
+    items: [
+      {
+        purchase_order_line_id: context.lines[0].id,
+        quantity: '1',
+        expected_remaining: '1',
+        stock_revision: context.lines[0].stock_revision,
+        expected_stock_quantity: context.lines[0].stock_quantity,
+      },
+    ],
+  })
+  await page.goto('/admin/compras')
+  await page.getByRole('button', { name: 'Consultar orden', exact: true }).click()
+  const detail = page.getByRole('dialog', { name: `Orden de compra #${order.id}`, exact: true })
+  await detail.getByRole('button', { name: 'Registrar cuenta por pagar', exact: true }).click()
+  await detail.getByLabel('Número de documento del proveedor', { exact: true }).fill('FACT-E2E')
+  await detail.getByLabel('Fecha del documento', { exact: true }).fill('2026-12-01')
+  await detail.getByLabel('Vencimiento del documento', { exact: true }).fill('2026-12-31')
+  await detail.getByLabel('Importe documentado (COP)', { exact: true }).fill('123.45')
+  await detail
+    .getByLabel('Motivo del registro de deuda', { exact: true })
+    .fill('Documento real verificado')
+  await detail
+    .getByRole('checkbox', {
+      name: 'Confirmo el documento, su importe y vencimiento.',
+      exact: true,
+    })
+    .check()
+  let lose = true
+  const payloads: string[] = []
+  await page.route(`**/api/v1/purchase-orders/${order.id}/payable`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    payloads.push(route.request().postData()!)
+    if (lose) {
+      lose = false
+      await route.fetch()
+      await route.abort('failed')
+    } else await route.continue()
+  })
+  await detail.getByRole('button', { name: 'Confirmar cuenta por pagar', exact: true }).click()
+  await expect(
+    detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }),
+  ).toBeVisible()
+  await expect(detail.getByLabel('Importe documentado (COP)', { exact: true })).toBeDisabled()
+  await expect(detail.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled()
+  await detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }).click()
+  await expect(detail.getByText(/Documento FACT-E2E/)).toBeVisible()
+  expect(payloads).toHaveLength(2)
+  expect(payloads[0]).toBe(payloads[1])
+  const { data: payable } = await readApi<{ data: { amount: string; revision: number } }>(
+    page,
+    `purchase-orders/${order.id}/payable`,
+  )
+  expect(payable.amount).toBe('123.4500')
+  expect(payable.revision).toBe(1)
+  const { data: balance } = await readApi<{ data: { quantity: string } }>(
+    page,
+    `inventory/items/${item.id}/balance?branch_id=${branches[0].id}`,
+  )
+  expect(balance.quantity).toBe('1.0000')
+})
+
 test('Compra: registro, anulación y recepción parcial con reintentos exactos', async ({ page }) => {
   test.setTimeout(120_000)
   await fixtureWorkspace(page, 'Compras de prueba')
