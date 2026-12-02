@@ -7,6 +7,7 @@ use App\Domains\Purchasing\CreatePurchaseOrder;
 use App\Domains\Purchasing\PurchaseOrderPlan;
 use App\Domains\Purchasing\ReceivePurchaseOrder;
 use App\Domains\Purchasing\RegisterSupplierPayable;
+use App\Domains\Purchasing\SupplierPayableBalance;
 use App\Http\Requests\PurchaseOrderCancelRequest;
 use App\Http\Requests\PurchaseOrderRequest;
 use App\Http\Requests\PurchaseReceiptRequest;
@@ -26,7 +27,11 @@ final class PurchaseOrderController extends Controller
         $this->authorizeRead();
         Gate::authorize('payables.view');
 
-        return ['data' => SupplierPayable::where('purchase_order_id', $purchaseOrder->id)->first()];
+        return ['data' => DB::transaction(function () use ($purchaseOrder) {
+            $payable = SupplierPayable::where('purchase_order_id', $purchaseOrder->id)->first();
+
+            return $payable ? [...$payable->toArray(), 'balance' => app(SupplierPayableBalance::class)->calculate($payable)] : null;
+        })];
     }
 
     public function registerPayable(SupplierPayableRequest $r, PurchaseOrder $purchaseOrder, RegisterSupplierPayable $service)

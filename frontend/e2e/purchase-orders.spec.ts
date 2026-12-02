@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
-test('Cuenta por pagar: documento confirmado y reintento exacto sin pago ni doble deuda', async ({
+test('Cuenta por pagar: documento, abonos y reintentos exactos sin doble deuda ni egreso', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -105,10 +105,9 @@ test('Cuenta por pagar: documento confirmado y reintento exacto sin pago ni dobl
   await expect(detail.getByText(/Documento FACT-E2E/)).toBeVisible()
   expect(payloads).toHaveLength(2)
   expect(payloads[0]).toBe(payloads[1])
-  const { data: payable } = await readApi<{ data: { amount: string; revision: number } }>(
-    page,
-    `purchase-orders/${order.id}/payable`,
-  )
+  const { data: payable } = await readApi<{
+    data: { id: number; amount: string; revision: number }
+  }>(page, `purchase-orders/${order.id}/payable`)
   expect(payable.amount).toBe('123.4500')
   expect(payable.revision).toBe(1)
   const { data: balance } = await readApi<{ data: { quantity: string } }>(
@@ -116,6 +115,141 @@ test('Cuenta por pagar: documento confirmado y reintento exacto sin pago ni dobl
     `inventory/items/${item.id}/balance?branch_id=${branches[0].id}`,
   )
   expect(balance.quantity).toBe('1.0000')
+  const { data: register } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    'cash/registers',
+    {
+      idempotency_key: crypto.randomUUID(),
+      branch_id: branches[0].id,
+      code: 'PROV',
+      name: 'Caja proveedores',
+    },
+  )
+  const { data: cash } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `cash/registers/${register.id}/open`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      currency: 'COP',
+      opening_amount: '500',
+    },
+  )
+  await writeApi(page, 'POST', 'payment-methods', {
+    idempotency_key: crypto.randomUUID(),
+    code: 'bank',
+    name: 'Transferencia proveedor',
+    kind: 'non_cash',
+    is_active: true,
+  })
+  await detail.getByRole('button', { name: 'Abonar o pagar al proveedor', exact: true }).click()
+  await detail
+    .getByLabel('Método de pago al proveedor', { exact: true })
+    .selectOption({ label: 'Efectivo' })
+  await detail
+    .getByLabel('Caja para pagar al proveedor', { exact: true })
+    .selectOption(String(cash.id))
+  await detail.getByLabel('Importe del pago al proveedor', { exact: true }).fill('23.45')
+  await detail
+    .getByLabel('Motivo del pago al proveedor', { exact: true })
+    .fill('Entrega fisica confirmada')
+  await detail
+    .getByRole('checkbox', { name: 'Confirmo que realicé este pago al proveedor.', exact: true })
+    .check()
+  const staleAttempts: number[] = []
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      request.url().endsWith(`/supplier-payables/${payable.id}/payments`)
+    )
+      staleAttempts.push(JSON.parse(request.postData()!).cash_revision)
+  })
+  await writeApi(page, 'POST', `cash/sessions/${cash.id}/movements`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    type: 'income',
+    amount: '1',
+    reason: 'Ingreso concurrente de prueba',
+  })
+  await detail.getByRole('button', { name: 'Registrar pago al proveedor', exact: true }).click()
+  await expect(
+    detail.getByText('La caja cambió. Actualiza sus datos antes de continuar.', { exact: true }),
+  ).toBeVisible()
+  await detail.getByRole('button', { name: 'Registrar pago al proveedor', exact: true }).click()
+  await expect.poll(() => staleAttempts.length).toBe(2)
+  await expect(
+    detail.getByText('La caja cambió. Actualiza sus datos antes de continuar.', { exact: true }),
+  ).toBeVisible()
+  expect(staleAttempts).toEqual([1, 1])
+  await detail.getByRole('button', { name: 'Actualizar saldo y cajas', exact: true }).click()
+  await expect(
+    detail.getByRole('checkbox', {
+      name: 'Confirmo que realicé este pago al proveedor.',
+      exact: true,
+    }),
+  ).not.toBeChecked()
+  await detail
+    .getByLabel('Método de pago al proveedor', { exact: true })
+    .selectOption({ label: 'Efectivo' })
+  await detail
+    .getByLabel('Caja para pagar al proveedor', { exact: true })
+    .selectOption(String(cash.id))
+  await detail
+    .getByRole('checkbox', { name: 'Confirmo que realicé este pago al proveedor.', exact: true })
+    .check()
+  let losePayment = true
+  const paymentPayloads: string[] = []
+  await page.route(`**/api/v1/supplier-payables/${payable.id}/payments`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    paymentPayloads.push(route.request().postData()!)
+    if (losePayment) {
+      losePayment = false
+      await route.fetch()
+      await route.abort('failed')
+    } else await route.continue()
+  })
+  await detail.getByRole('button', { name: 'Registrar pago al proveedor', exact: true }).click()
+  await expect(
+    detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }),
+  ).toBeVisible()
+  await expect(detail.getByLabel('Importe del pago al proveedor', { exact: true })).toBeDisabled()
+  await expect(detail.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled()
+  await detail.getByRole('button', { name: 'Reintentar exactamente', exact: true }).click()
+  await expect(detail.getByText('Con abonos', { exact: true })).toBeVisible()
+  expect(paymentPayloads).toHaveLength(2)
+  expect(paymentPayloads[0]).toBe(paymentPayloads[1])
+  await detail.getByRole('button', { name: 'Abonar o pagar al proveedor', exact: true }).click()
+  await detail
+    .getByLabel('Método de pago al proveedor', { exact: true })
+    .selectOption({ label: 'Transferencia proveedor' })
+  await expect(detail.getByLabel('Caja para pagar al proveedor', { exact: true })).toHaveCount(0)
+  await detail.getByLabel('Importe del pago al proveedor', { exact: true }).fill('100')
+  await detail.getByLabel('Referencia del pago al proveedor', { exact: true }).fill('BANK-E2E')
+  await detail
+    .getByLabel('Motivo del pago al proveedor', { exact: true })
+    .fill('Transferencia realizada por operador')
+  await detail
+    .getByRole('checkbox', { name: 'Confirmo que realicé este pago al proveedor.', exact: true })
+    .check()
+  await detail.getByRole('button', { name: 'Registrar pago al proveedor', exact: true }).click()
+  await expect(detail.getByText('Documento pagado', { exact: true })).toBeVisible()
+  const { data: settled } = await readApi<{ data: { balance: { due: string; paid: string } } }>(
+    page,
+    `purchase-orders/${order.id}/payable`,
+  )
+  expect(settled.balance.due).toBe('0.0000')
+  expect(settled.balance.paid).toBe('123.4500')
+  const { data: cashBalance } = await readApi<{
+    data: { expected_amount: string; revision: number }
+  }>(page, `cash/sessions/${cash.id}`)
+  expect(cashBalance.expected_amount).toBe('477.5500')
+  expect(cashBalance.revision).toBe(3)
+  const { data: history } = await readApi<{ data: unknown[] }>(
+    page,
+    `supplier-payables/${payable.id}/payments`,
+  )
+  expect(history).toHaveLength(2)
 })
 
 test('Compra: registro, anulación y recepción parcial con reintentos exactos', async ({ page }) => {

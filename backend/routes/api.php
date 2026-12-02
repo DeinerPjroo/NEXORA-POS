@@ -46,6 +46,7 @@ use App\Http\Controllers\StudioLayoutController;
 use App\Http\Controllers\StudioTemplateController;
 use App\Http\Controllers\StudioTransferController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
 use App\Http\Controllers\WorkspaceController;
@@ -88,6 +89,9 @@ Route::prefix('v1')->group(function () {
         Route::get('deliveries/payment-options', [DeliveryController::class, 'paymentOptions']);
         Route::post('deliveries/{orderDelivery}/payment-plan', [DeliveryController::class, 'planPayment']);
         Route::get('deliveries/tariff-context', [DeliveryTariffController::class, 'context']);
+        Route::get('supplier-payables/{supplierPayable}/payment-context', [SupplierPaymentController::class, 'context']);
+        Route::get('supplier-payables/{supplierPayable}/payments', [SupplierPaymentController::class, 'index']);
+        Route::post('supplier-payables/{supplierPayable}/payments', [SupplierPaymentController::class, 'store']);
         Route::get('purchase-orders/context', [PurchaseOrderController::class, 'context']);
         Route::get('purchase-orders', [PurchaseOrderController::class, 'index']);
         Route::post('purchase-orders/preview', [PurchaseOrderController::class, 'preview'])->name('purchase.preview');

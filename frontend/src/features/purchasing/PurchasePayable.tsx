@@ -6,6 +6,7 @@ import { ErrorNotice, Field } from '../../components/ui'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
+import { SupplierPaymentForm, SupplierPaymentHistory } from './SupplierPayments'
 
 type Payable = {
   id: number
@@ -17,6 +18,7 @@ type Payable = {
   currency: string
   reason: string
   actor_id: number
+  balance: { paid: string; due: string; revision: number; status: string }
 }
 
 export function PurchasePayable({
@@ -48,11 +50,12 @@ export function PurchasePayable({
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const [paying, setPaying] = useState(false)
   const q = useQuery({
     queryKey: ['purchase-payable', orderId],
     queryFn: ({ signal }) =>
       api<{ data: Payable | null }>(`purchase-orders/${orderId}/payable`, { signal }),
-    enabled: !snapshot,
+    enabled: !snapshot && !paying,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
@@ -88,6 +91,43 @@ export function PurchasePayable({
             {q.data.data.reason} · Empleado #{q.data.data.actor_id}
           </span>
           <small>Deuda documentada. El registro no realiza pagos ni modifica existencias.</small>
+          <strong>
+            Pagado: {formatMoney(q.data.data.balance.paid, q.data.data.currency)} · Pendiente:{' '}
+            {formatMoney(q.data.data.balance.due, q.data.data.currency)}
+          </strong>
+          <span>
+            {q.data.data.balance.status === 'paid'
+              ? 'Documento pagado'
+              : q.data.data.balance.status === 'partial'
+                ? 'Con abonos'
+                : 'Pendiente de pago'}
+          </span>
+          {!paying && can('payables.pay') && q.data.data.balance.status !== 'paid' && (
+            <button
+              type="button"
+              disabled={q.isFetching}
+              onClick={() => {
+                setPaying(true)
+                onEditing(true)
+              }}
+            >
+              Abonar o pagar al proveedor
+            </button>
+          )}
+          {paying && (
+            <SupplierPaymentForm
+              payableId={q.data.data.id}
+              orderId={orderId}
+              onBusy={onBusy}
+              onClose={() => {
+                setPaying(false)
+                onEditing(false)
+              }}
+            />
+          )}
+          {!paying && (
+            <SupplierPaymentHistory payableId={q.data.data.id} currency={q.data.data.currency} />
+          )}
         </div>
       )}
       {!snapshot && !q.error && q.data && !q.data.data && (

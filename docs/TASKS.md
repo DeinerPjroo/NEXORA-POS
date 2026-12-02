@@ -181,7 +181,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.4-A | COMPLETED | Directorio tenant con contactos, revision/UUID/auditoria, codigo unico incluso inactivo y permisos propios. SQL4/49 con carreras; build/TS/Pint; migracion63/DDL. Sin stock/dinero ni datos reales | 3.3 |
 | 3.4-B | COMPLETED | B1 orden base registrada y B2 anulacion trazable con estado/historial verificadas. Recepcion/factura/deuda/pago separados | 3.4-A |
 | 3.4-C | COMPLETED | Recepciones parciales/completas con lotes opcionales y asignacion fisica verificada; mismo movimiento/kernel | 3.4-B |
-| 3.4-D | IN_PROGRESS | D1 deuda documentada completo; D2 pagos/abonos y D3 consulta/compensaciones pendientes | 3.4-B/C |
+| 3.4-D | IN_PROGRESS | D1 documentos y D2 abonos/pagos completos; D3 consulta consolidada/compensaciones pendiente | 3.4-B/C |
 
 | 3.4-B1 | COMPLETED | Orden base con proveedor/sucursal/insumos, preview y total servidor, snapshots append-only/FK/UUID/auditoria/costos protegidos. SQL5/57 y Chromium1/26.8s; build/TS/Pint, migracion64/DDL. Sin stock/dinero | 3.4-A |
 | 3.4-B2 | COMPLETED | Ledger append-only, permiso cancel propio, estado/revision/UUID/motivo/auditoria, carreras y reintento incierto. SQL5/79 y Chromium1/30.6s; build/TS/Pint, migracion65/DDL | 3.4-B1 |
@@ -191,5 +191,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.4-C2 | COMPLETED | Lote/fecha/zona, asignacion explicita y FK al mismo movimiento, sin doble ingreso/backfill. SQL6/113, Chromium1/44.8s, build/TS/Pint; migracion67/DDL | 3.4-C1 |
 
 | 3.4-D1 | COMPLETED | Documento/deuda append-only, importe confirmado independiente de cotizacion, revision/UUID/auditoria/FK/permisos y duplicados protegidos. SQL4/90, Chromium1/29.8s, build/TS/Pint; migracion68/DDL | 3.4-C |
-| 3.4-D2 | PENDING | Abonos y pagos de proveedor con saldo exacto y salida de caja existente; sin duplicar pagos de ventas | 3.4-D1 |
+| 3.4-D2 | COMPLETED | Ledger proveedor/BCMath/saldo/revision/UUID/FK/auditoria; cash por CashLedger con fondos, no efectivo referenciado sin caja. SQL6 casos dirigidos entre ejecuciones y Chromium final1/~1.1min; build/TS/Pint, migracion69/DDL | 3.4-D1 |
 | 3.4-D3 | PENDING | Consulta consolidada y compensaciones trazables de deuda/documentos, sin borrar historia | 3.4-D2 |

@@ -8,7 +8,10 @@ use App\Domains\Tenancy\BranchAccess;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\CashRegister;
+use App\Models\CashSession;
 use App\Models\InventoryItem;
+use App\Models\PaymentMethod;
 use App\Models\Permission;
 use App\Models\PurchaseOrderEvent;
 use App\Models\Role;
@@ -196,6 +199,124 @@ class PurchaseOrderTest extends TestCase
         $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/cancel', [...$this->key(), 'revision' => 2, 'reason' => 'Intento de anulacion'])->assertConflict();
         $this->assertDatabaseCount('purchase_order_events', 1);
         $this->assertDatabaseHas('purchase_orders', ['base_total' => '0.0200']);
+    }
+
+    private function supplierPaymentFixture(): array
+    {
+        [$order, $data] = $this->payableFixture();
+        $payable = $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/payable', $data)->assertCreated()->json('data');
+        [$register, $cash, $bank] = app(TenantContext::class)->run($this->owner->tenant_id, fn () => [CashRegister::create(['branch_id' => $this->branch, 'code' => 'PROV', 'name' => 'Caja proveedores', 'is_active' => true])->id, PaymentMethod::where('kind', 'cash')->firstOrFail()->id, PaymentMethod::create(['code' => 'BANK', 'name' => 'Transferencia', 'kind' => 'non_cash', 'is_active' => true])->id]);
+        $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', [...$this->key(), 'currency' => 'COP', 'opening_amount' => '5000'])->assertCreated()->json('data');
+        $body = [...$this->key(), 'revision' => 1, 'expected_due' => '1234.56', 'currency' => 'COP', 'amount' => '100.12', 'payment_method_id' => $cash, 'method_revision' => 1, 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'reference' => null, 'reason' => 'Entrega fisica al proveedor', 'confirmed_payment' => true];
+
+        return [$order, $payable, $body, $session, $bank];
+    }
+
+    public function test_supplier_payment_cash_and_non_cash_abonos_preserve_debt_and_replay_after_settlement(): void
+    {
+        [$order, $payable, $cash, $session, $bank] = $this->supplierPaymentFixture();
+        $url = '/api/v1/supplier-payables/'.$payable['id'].'/payments';
+        $this->getJson('/api/v1/supplier-payables/'.$payable['id'].'/payment-context')->assertOk()->assertJsonPath('data.balance.due', '1234.5600')->assertJsonCount(1, 'data.sessions');
+        $payment = $this->postJson($url, $cash)->assertCreated()->assertJsonPath('data.balance_after', '1134.4400')->assertJsonPath('data.method_kind', 'cash')->json('data');
+        $this->postJson($url, $cash)->assertCreated()->assertJsonPath('data.id', $payment['id']);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $session['id'], 'expected_amount' => '4899.8800', 'revision' => 2]);
+        $this->assertDatabaseHas('cash_movements', ['id' => $payment['cash_movement_id'], 'type' => 'expense', 'amount' => '100.1200']);
+        $nonCash = [...$cash, ...$this->key(), 'revision' => 2, 'expected_due' => '1134.44', 'amount' => '1134.44', 'payment_method_id' => $bank, 'reference' => 'TRANSFER-001'];
+        unset($nonCash['cash_session_id'], $nonCash['cash_revision']);
+        $this->postJson($url, $nonCash)->assertCreated()->assertJsonPath('data.cash_movement_id', null)->assertJsonPath('data.balance_after', '0.0000');
+        $this->postJson($url, [...$nonCash, ...$this->key(), 'revision' => 3, 'expected_due' => '0', 'amount' => '0.01'])->assertUnprocessable();
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', [...$this->key(), 'revision' => 2, 'counted_amount' => '4899.88', 'closing_note' => null])->assertOk();
+        $this->postJson($url, $cash)->assertCreated();
+        $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/payable')->assertOk()->assertJsonPath('data.amount', '1234.5600')->assertJsonPath('data.balance.status', 'paid')->assertJsonPath('data.balance.paid', '1234.5600')->assertJsonPath('data.balance.revision', 3);
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data');
+        $this->assertDatabaseCount('cash_movements', 1);
+        $this->assertDatabaseCount('supplier_payments', 2);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_supplier_payment_rejects_invalid_stale_funds_and_rolls_back_cash_on_audit_failure(): void
+    {
+        [, $payable, $body, $session, $bank] = $this->supplierPaymentFixture();
+        $url = '/api/v1/supplier-payables/'.$payable['id'].'/payments';
+        foreach ([['revision' => 2], ['expected_due' => '100'], ['cash_revision' => 2], ['method_revision' => 2], ['currency' => 'USD']] as $change) {
+            $this->postJson($url, [...$body, ...$change])->assertConflict();
+        }
+        foreach ([['amount' => '0'], ['amount' => '0.001'], ['amount' => '1234.57'], ['amount' => 1], ['confirmed_payment' => false], ['tenant_id' => $this->owner->tenant_id]] as $change) {
+            $this->postJson($url, [...$body, ...$change])->assertUnprocessable();
+        }
+        $nonCash = [...$body, 'payment_method_id' => $bank, 'reference' => 'BANK-1'];
+        $this->postJson($url, $nonCash)->assertUnprocessable();
+        unset($nonCash['cash_session_id'], $nonCash['cash_revision']);
+        $this->postJson($url, [...$nonCash, 'reference' => null])->assertUnprocessable();
+        app(TenantContext::class)->run($this->owner->tenant_id, fn () => CashSession::findOrFail($session['id'])->update(['expected_amount' => '1']));
+        $this->postJson($url, $body)->assertUnprocessable();
+        app(TenantContext::class)->run($this->owner->tenant_id, fn () => CashSession::findOrFail($session['id'])->update(['expected_amount' => '5000']));
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'supplier.payment.recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('supplier_payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $session['id'], 'expected_amount' => '5000.0000', 'revision' => 1]);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $fail = false;
+        $this->postJson($url, $body)->assertCreated();
+        $this->postJson($url, [...$body, 'amount' => '99'])->assertConflict();
+    }
+
+    public function test_supplier_payment_permissions_tenant_branch_and_cash_scope_apply_to_replays(): void
+    {
+        [, $payable, $body, , $bank] = $this->supplierPaymentFixture();
+        $url = '/api/v1/supplier-payables/'.$payable['id'].'/payments';
+        $this->postJson($url, $body)->assertCreated();
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Consulta deuda', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'catalog.costs', 'payables.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertOk();
+        $this->postJson($url, $body)->assertForbidden();
+        $role->permissions()->attach(Permission::where('key', 'payables.pay')->value('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->actingAs($this->owner->fresh());
+        $this->getJson('/api/v1/supplier-payables/'.$payable['id'].'/payment-context')->assertOk()->assertJsonCount(0, 'data.sessions')->assertJsonCount(1, 'data.methods')->assertJsonPath('data.methods.0.id', $bank);
+        $this->postJson($url, $body)->assertForbidden();
+        $this->actingAs($this->company('supplier-payment-other@example.test'));
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $body)->assertNotFound();
+        $this->assertDatabaseCount('supplier_payments', 1);
+    }
+
+    public function test_supplier_payment_rejects_other_branch_foreign_method_and_closed_cash_without_side_effects(): void
+    {
+        [, $payable, $body, $session] = $this->supplierPaymentFixture();
+        $url = '/api/v1/supplier-payables/'.$payable['id'].'/payments';
+        $register = app(TenantContext::class)->run($this->owner->tenant_id, function () {
+            $branch = Branch::create(['name' => 'Otra sede', 'code' => 'OTRA', 'is_active' => true]);
+
+            return CashRegister::create(['branch_id' => $branch->id, 'code' => 'OTRA', 'name' => 'Otra caja', 'is_active' => true])->id;
+        });
+        $otherSession = $this->postJson('/api/v1/cash/registers/'.$register.'/open', [...$this->key(), 'currency' => 'COP', 'opening_amount' => '5000'])->assertCreated()->json('data');
+        $this->postJson($url, [...$body, 'cash_session_id' => $otherSession['id']])->assertConflict();
+        $other = $this->company('payment-method-other@example.test');
+        $method = app(TenantContext::class)->run($other->tenant_id, fn () => PaymentMethod::firstOrFail()->id);
+        $this->postJson($url, [...$body, 'payment_method_id' => $method])->assertNotFound();
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', [...$this->key(), 'revision' => 1, 'counted_amount' => '5000', 'closing_note' => null])->assertOk();
+        $this->postJson($url, $body)->assertConflict();
+        $this->getJson('/api/v1/supplier-payables/'.$payable['id'].'/payment-context')->assertOk()->assertJsonCount(0, 'data.sessions');
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseCount('supplier_payments', 0);
     }
 
     private function payableFixture(): array

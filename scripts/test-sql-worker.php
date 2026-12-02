@@ -15,6 +15,7 @@ use App\Domains\Studio\ChangeStudioVersion;
 use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\CashRegister;
+use App\Models\CashSession;
 use App\Models\CourierCollection;
 use App\Models\InventoryItem;
 use App\Models\InventoryLotReceipt;
@@ -82,6 +83,8 @@ try {
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
+                'supplier.payment' => app(\App\Domains\Purchasing\RecordSupplierPayment::class)->execute($actor, \App\Models\SupplierPayable::findOrFail($resource), $data),
+                'cash.close' => app(CashOperations::class)->close($actor, CashSession::findOrFail($resource), $data),
                 'purchase.payable' => app(\App\Domains\Purchasing\RegisterSupplierPayable::class)->execute($actor, \App\Models\PurchaseOrder::findOrFail($resource), $data),
                 'purchase.receive' => app(\App\Domains\Purchasing\ReceivePurchaseOrder::class)->execute($actor, \App\Models\PurchaseOrder::findOrFail($resource), $data),
                 'purchase.cancel' => app(\App\Domains\Purchasing\CancelPurchaseOrder::class)->execute($actor, \App\Models\PurchaseOrder::findOrFail($resource), $data),

@@ -1375,3 +1375,21 @@ alter table `supplier_payables` add constraint `payable_order_fk` foreign key (`
 
 alter table `supplier_payables` add constraint `payable_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `supplier_payments` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `supplier_payable_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `payment_method_id` bigint unsigned not null, `cash_session_id` bigint unsigned null, `cash_movement_id` bigint unsigned null, `revision` int unsigned not null, `currency` varchar(3) not null, `amount` decimal(19, 4) not null, `balance_after` decimal(19, 4) not null, `method_name` varchar(60) not null, `method_kind` varchar(20) not null, `method_revision` int unsigned not null, `reference` varchar(120) null, `reason` varchar(250) not null, `confirmed_payment` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `supplier_payments` add unique `supplier_payment_revision_unique`(`tenant_id`, `supplier_payable_id`, `revision`);
+
+alter table `supplier_payments` add unique `supplier_payment_movement_unique`(`tenant_id`, `cash_movement_id`);
+
+alter table `supplier_payments` add unique `supplier_payment_identity`(`tenant_id`, `branch_id`, `supplier_payable_id`, `id`);
+
+alter table `supplier_payments` add constraint `supplier_payment_payable_fk` foreign key (`tenant_id`, `branch_id`, `supplier_payable_id`) references `supplier_payables` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `supplier_payments` add constraint `supplier_payment_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `supplier_payments` add constraint `supplier_payment_method_fk` foreign key (`tenant_id`, `payment_method_id`) references `payment_methods` (`tenant_id`, `id`) on delete restrict;
+
+alter table `supplier_payments` add constraint `supplier_payment_session_fk` foreign key (`tenant_id`, `branch_id`, `cash_session_id`) references `cash_sessions` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `supplier_payments` add constraint `supplier_payment_movement_fk` foreign key (`tenant_id`, `cash_session_id`, `cash_movement_id`) references `cash_movements` (`tenant_id`, `cash_session_id`, `id`) on delete restrict;
+
