@@ -1,5 +1,6 @@
 import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
 import { EmployeeShiftsPage } from './features/workspace/EmployeeShiftsPage'
+import { EmployeeAttendancePage } from './features/workspace/EmployeeAttendancePage'
 import { SupplierPayablesPage } from './features/purchasing/SupplierPayablesPage'
 import { SuppliersPage } from './features/purchasing/SuppliersPage'
 import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
@@ -430,6 +431,16 @@ export default function App() {
                 <PermissionBoundary permission="catalog.costs">
                   <SupplierPayablesPage />
                 </PermissionBoundary>
+              </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/asistencia"
+          element={
+            <PermissionBoundary permission="attendance.view">
+              <PermissionBoundary permission="team.view">
+                <EmployeeAttendancePage />
               </PermissionBoundary>
             </PermissionBoundary>
           }

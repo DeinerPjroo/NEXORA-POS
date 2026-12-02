@@ -50,6 +50,11 @@ export function TeamPage() {
         description="Cuentas individuales, roles y sucursales autorizadas."
         action={
           <div className="form-actions">
+            {can('attendance.view') && (
+              <Link className="button secondary" to="/admin/asistencia">
+                Asistencia
+              </Link>
+            )}
             {can('shifts.view') && (
               <Link className="button secondary" to="/admin/turnos">
                 Turnos programados

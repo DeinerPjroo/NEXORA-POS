@@ -121,7 +121,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-E | COMPLETED | Merma sin segundo descuento y recuperacion fisica acotada al consumo, mismo lote/sucursal/kernel, revision/UUID/confirmacion/auditoria. SQL6 casos cubiertos entre dirigidas, incluida carrera merma/recuperacion; final1/21 en nexora_test_ae7f24e4d37f8a92 y anteriores aprobados en nexora_test_c15e0eef981e2d2c, build/TS/Pint, migracion61/DDL | 3.3-D |
 | 3.3-F | COMPLETED | Consulta Terminal, capacidad base exacta, alertas/politicas por sucursal e integracion dirigida con consumo/recuperacion verificadas | 3.3-E |
 | 3.4 | COMPLETED | Alcance funcional proveedores, compras, recepciones/lotes y cuentas por pagar/pagos/notas/recuperaciones. Cierre dirigido SQL33/706, Chromium2; sin cerrar fase3/entrega estable | 3.2 |
-| 3.5 | IN_PROGRESS | Usuarios/roles/sucursales existentes reutilizados; A planificacion de turnos completa, B asistencia y C comisiones pendientes | Equipo/permisos |
+| 3.5 | IN_PROGRESS | Usuarios/roles/sucursales reutilizados; A turnos y B captura supervisada de asistencia completos, C comisiones pendiente | Equipo/permisos |
 | 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
 | 3.7 | PENDING | Reportes reales y exportaciones Excel/PDF | Dominios anteriores |
 | 4 | IN_PROGRESS | Studio A/B/C/D/E/F implementados y verificados por incremento; entrega estable general aun pendiente. Conservar pendientes de otras fases | POS/dashboard y tema actual |
@@ -201,5 +201,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.4-D3B2 | COMPLETED | Remanentes por pago original y recuperaciones append-only; ingreso cash compartido/no efectivo referenciado, permisos/FK/revisiones/UUID/auditoria. Cierre SQL33/706 y Chromium2, build/TS/Pint; migracion71/DDL | 3.4-D3B1 |
 
 | 3.5-A | COMPLETED | Turnos por empleado/sucursal, offset/zona/DST, cruces globales, cancelacion append-only/revision/UUID/auditoria y ACL. SQL6/82, Chromium1/23.8s, build/TS/Pint; migracion72/DDL | 3.0-EMP |
-| 3.5-B | PENDING | Asistencia real de entradas/salidas, trazabilidad y relacion con turnos; no deducir trabajo del horario previsto | 3.5-A |
+| 3.5-B | COMPLETED | Entradas/salidas supervisadas con reloj servidor, historial append-only, una abierta por empleado y turno opcional validado. SQL12/175 + final2/33, Chromium1/24.4s, build/TS/Pint; migracion73/DDL. No es nomina | 3.5-A |
 | 3.5-C | PENDING | Comisiones con reglas explicitas y datos reales, sin simular pagos de nomina | 3.5-B |

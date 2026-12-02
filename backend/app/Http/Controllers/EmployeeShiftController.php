@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Employees\EmployeeRoster;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Http\Requests\EmployeeShiftRequest;
 use App\Models\Branch;
 use App\Models\EmployeeShift;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -25,8 +25,7 @@ final class EmployeeShiftController extends Controller
     {
         PlanEmployeeShift::authorize(true);
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'search' => ['sometimes', 'nullable', 'string', 'max:80'], 'page' => ['sometimes', 'integer', 'min:1']]);
-        $branch = Branch::findOrFail($d['branch_id']);
-        $query = User::where('tenant_id', $r->user()->tenant_id)->where('is_active', true)->whereHas('role', fn ($q) => $q->where('is_owner', false))->where(fn ($q) => $q->where('all_branches', true)->orWhereExists(fn ($s) => $s->selectRaw('1')->from('employee_branches')->whereColumn('employee_branches.user_id', 'users.id')->whereColumn('employee_branches.tenant_id', 'users.tenant_id')->where('branch_id', $branch->id)))->when(! empty($d['search']), fn ($q) => $q->where('name', 'like', '%'.$d['search'].'%'));
+        $query = app(EmployeeRoster::class)->query($r->user(), (int) $d['branch_id'], $d['search'] ?? null);
 
         return JsonResource::collection($query->orderBy('name')->orderBy('id')->paginate(20, ['id', 'name', 'employee_revision']));
     }

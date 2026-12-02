@@ -1445,3 +1445,37 @@ alter table `employee_shift_cancellations` add constraint `employee_shift_cancel
 
 alter table `employee_shift_cancellations` add constraint `employee_shift_cancellations_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `employee_shifts` add unique `employee_shift_employee_identity`(`tenant_id`, `branch_id`, `employee_id`, `id`);
+
+create table `employee_attendances` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `employee_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `employee_shift_id` bigint unsigned null, `employee_revision` int unsigned not null, `revision` int unsigned not null default '1', `employee_name` varchar(100) not null, `timezone` varchar(64) not null, `started_at` datetime not null, `reason` varchar(250) not null, `confirmed_present` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `employee_attendances` add unique `attendance_employee_identity`(`tenant_id`, `branch_id`, `employee_id`, `id`);
+
+alter table `employee_attendances` add unique `attendance_shift_unique`(`tenant_id`, `employee_shift_id`);
+
+alter table `employee_attendances` add index `attendance_period`(`tenant_id`, `branch_id`, `started_at`);
+
+alter table `employee_attendances` add constraint `employee_attendances_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `employee_attendances` add constraint `employee_attendances_tenant_id_employee_id_foreign` foreign key (`tenant_id`, `employee_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `employee_attendances` add constraint `employee_attendances_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `employee_attendances` add constraint `attendance_shift_fk` foreign key (`tenant_id`, `branch_id`, `employee_id`, `employee_shift_id`) references `employee_shifts` (`tenant_id`, `branch_id`, `employee_id`, `id`) on delete restrict;
+
+create table `employee_attendance_exits` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `employee_id` bigint unsigned not null, `employee_attendance_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `ended_at` datetime not null, `elapsed_seconds` bigint unsigned not null, `reason` varchar(250) not null, `confirmed_departure` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `employee_attendance_exits` add unique `attendance_exit_unique`(`tenant_id`, `employee_attendance_id`);
+
+alter table `employee_attendance_exits` add constraint `attendance_exit_entry_fk` foreign key (`tenant_id`, `branch_id`, `employee_id`, `employee_attendance_id`) references `employee_attendances` (`tenant_id`, `branch_id`, `employee_id`, `id`) on delete restrict;
+
+alter table `employee_attendance_exits` add constraint `employee_attendance_exits_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `employee_attendance_opens` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `employee_id` bigint unsigned not null, `employee_attendance_id` bigint unsigned not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `employee_attendance_opens` add unique `attendance_open_employee_unique`(`tenant_id`, `employee_id`);
+
+alter table `employee_attendance_opens` add unique `attendance_open_entry_unique`(`tenant_id`, `employee_attendance_id`);
+
+alter table `employee_attendance_opens` add constraint `attendance_open_entry_fk` foreign key (`tenant_id`, `branch_id`, `employee_id`, `employee_attendance_id`) references `employee_attendances` (`tenant_id`, `branch_id`, `employee_id`, `id`) on delete restrict;
+

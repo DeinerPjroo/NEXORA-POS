@@ -19,6 +19,11 @@ final class EmployeeShift extends Model
         return $this->hasOne(EmployeeShiftCancellation::class);
     }
 
+    public function attendance()
+    {
+        return $this->hasOne(EmployeeAttendance::class);
+    }
+
     protected function casts(): array
     {
         return ['revision' => 'integer', 'employee_revision' => 'integer', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'created_at' => 'datetime'];

@@ -83,6 +83,8 @@ try {
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
+                'attendance.enter' => app(\App\Domains\Employees\RecordEmployeeAttendance::class)->enter($actor, $data),
+                'attendance.leave' => app(\App\Domains\Employees\RecordEmployeeAttendance::class)->leave($actor, \App\Models\EmployeeAttendance::findOrFail($resource), $data),
                 'shift.create' => app(\App\Domains\Employees\PlanEmployeeShift::class)->create($actor, $data),
                 'shift.cancel' => app(\App\Domains\Employees\PlanEmployeeShift::class)->cancel($actor, \App\Models\EmployeeShift::findOrFail($resource), $data),
                 'supplier.recover' => app(\App\Domains\Purchasing\RecoverSupplierPayment::class)->execute($actor, \App\Models\SupplierPayment::findOrFail($resource), $data),

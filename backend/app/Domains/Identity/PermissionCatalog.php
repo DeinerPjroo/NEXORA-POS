@@ -7,6 +7,8 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'attendance.view' => ['Consultar marcas de asistencia de empleados', 'Empleados y asistencia'],
+        'attendance.manage' => ['Confirmar entradas y salidas reales de empleados', 'Empleados y asistencia'],
         'shifts.view' => ['Consultar turnos programados de empleados', 'Empleados y turnos'],
         'shifts.manage' => ['Programar y cancelar turnos de empleados', 'Empleados y turnos'],
         'payables.recover' => ['Registrar recuperacion real de pagos a proveedores', 'Proveedores y compras'],

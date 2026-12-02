@@ -5,6 +5,7 @@ namespace App\Domains\Employees;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
+use App\Models\EmployeeAttendance;
 use App\Models\EmployeeShift;
 use App\Models\EmployeeShiftCancellation;
 use App\Models\User;
@@ -65,6 +66,7 @@ final class PlanEmployeeShift
         return app(IdempotentOperation::class)->run($actor, 'employee.shift.cancel.'.$shift->id, $data, EmployeeShiftCancellation::class, function ($data) use ($actor, $shift) {
             $shift = EmployeeShift::whereKey($shift->id)->lockForUpdate()->firstOrFail();
             abort_unless($shift->revision === (int) $data['revision'] && ! $shift->cancellation()->exists(), 409, 'El turno ya cambio. Actualiza la consulta.');
+            abort_if(EmployeeAttendance::where('employee_shift_id', $shift->id)->exists(), 409, 'El turno tiene asistencia registrada y no puede cancelarse.');
             abort_unless($shift->starts_at->greaterThan(now()), 409, 'Solo se pueden cancelar turnos que aun no comenzaron.');
             $event = EmployeeShiftCancellation::create(['branch_id' => $shift->branch_id, 'employee_shift_id' => $shift->id, 'actor_id' => $actor->id, 'revision' => 2, 'reason' => $data['reason'], 'created_at' => now()]);
             Audit::record('employee.shift.cancelled', 'Se cancelo un turno programado conservando su historia.', $actor, ['employee_shift_id' => $shift->id, 'reason' => $data['reason']]);
