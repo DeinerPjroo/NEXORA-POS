@@ -192,7 +192,7 @@ function Lines({ lines, currency }: { lines: Line[]; currency: string }) {
     </div>
   )
 }
-function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
+export function PurchaseDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const can = useCan()
   const { session } = useSession()
   const client = useQueryClient()

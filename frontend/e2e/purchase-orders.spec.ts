@@ -250,6 +250,33 @@ test('Cuenta por pagar: documento, abonos y reintentos exactos sin doble deuda n
     `supplier-payables/${payable.id}/payments`,
   )
   expect(history).toHaveLength(2)
+  await detail.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await page.getByRole('link', { name: 'Cuentas por pagar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Cuentas por pagar', exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Sin documentos que coincidan con los filtros.', { exact: true }),
+  ).toBeVisible()
+  await page.getByLabel('Estado de cuentas por pagar', { exact: true }).selectOption('all')
+  await page.getByLabel('Buscar proveedor o documento', { exact: true }).fill('FACT-E2E')
+  const documents = page.getByRole('table', { name: 'Documentos por pagar', exact: true })
+  await expect(documents.getByRole('cell', { name: /^FACT-E2E Compra #/ })).toBeVisible()
+  await expect(documents.getByRole('cell', { name: 'Pagado', exact: true })).toBeVisible()
+  await expect(
+    page
+      .getByRole('table', { name: 'Resumen de cuentas por pagar', exact: true })
+      .getByRole('cell', { name: 'COP', exact: true }),
+  ).toBeVisible()
+  await documents.getByRole('button', { name: 'Consultar compra y pagos', exact: true }).click()
+  const reportDetail = page.getByRole('dialog', {
+    name: `Orden de compra #${order.id}`,
+    exact: true,
+  })
+  await expect(reportDetail.getByText('Documento pagado', { exact: true })).toBeVisible()
+  await reportDetail.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(page.getByLabel('Estado de cuentas por pagar', { exact: true })).toHaveValue('all')
+  await expect(page.getByLabel('Buscar proveedor o documento', { exact: true })).toHaveValue(
+    'FACT-E2E',
+  )
 })
 
 test('Compra: registro, anulación y recepción parcial con reintentos exactos', async ({ page }) => {

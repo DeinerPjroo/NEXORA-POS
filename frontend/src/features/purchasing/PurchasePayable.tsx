@@ -122,6 +122,7 @@ export function PurchasePayable({
               onClose={() => {
                 setPaying(false)
                 onEditing(false)
+                onBusy(false)
               }}
             />
           )}

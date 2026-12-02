@@ -13,10 +13,12 @@ use App\Models\CashSession;
 use App\Models\InventoryItem;
 use App\Models\PaymentMethod;
 use App\Models\Permission;
+use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderEvent;
 use App\Models\Role;
 use App\Models\SupplierPayable;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -317,6 +319,85 @@ class PurchaseOrderTest extends TestCase
         $this->getJson('/api/v1/supplier-payables/'.$payable['id'].'/payment-context')->assertOk()->assertJsonCount(0, 'data.sessions');
         $this->assertDatabaseCount('cash_movements', 0);
         $this->assertDatabaseCount('supplier_payments', 0);
+    }
+
+    public function test_payable_report_has_exact_full_filter_totals_pagination_currency_and_recorded_timezone(): void
+    {
+        [$order, $payable, $payment] = $this->supplierPaymentFixture();
+        $this->postJson('/api/v1/supplier-payables/'.$payable['id'].'/payments', $payment)->assertCreated();
+        app(TenantContext::class)->run($this->owner->tenant_id, function () use ($order, $payable) {
+            $original = PurchaseOrder::findOrFail($order['id']);
+            $document = SupplierPayable::findOrFail($payable['id']);
+            for ($i = 0; $i < 21; $i++) {
+                $copy = $original->replicate();
+                $copy->created_at = $original->created_at;
+                $copy->save();
+                $bill = $document->replicate();
+                $bill->created_at = $document->created_at;
+                $bill->purchase_order_id = $copy->id;
+                $bill->document_number = 'REPORTE-'.$i;
+                $bill->document_key = hash('sha256', $bill->document_number);
+                $bill->amount = '1.23';
+                $bill->due_on = '2026-12-01';
+                $bill->timezone = 'America/Bogota';
+                $bill->save();
+            }
+            $copy = $original->replicate();
+            $copy->created_at = $original->created_at;
+            $copy->save();
+            $bill = $document->replicate();
+            $bill->created_at = $document->created_at;
+            $bill->purchase_order_id = $copy->id;
+            $bill->document_number = 'USD-HIST';
+            $bill->document_key = hash('sha256', $bill->document_number);
+            $bill->currency = 'USD';
+            $bill->amount = '2.34';
+            $bill->due_on = '2026-12-01';
+            $bill->timezone = 'Pacific/Honolulu';
+            $bill->save();
+        });
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 02:00:00', 'UTC'));
+        $url = '/api/v1/supplier-payables?state=all';
+        $response = $this->getJson($url)->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('meta.total', 23)->assertJsonPath('meta.last_page', 2)->assertJsonPath('summary.0.currency', 'COP')->assertJsonPath('summary.0.documents', 22)->assertJsonPath('summary.0.amount', '1260.3900')->assertJsonPath('summary.0.paid', '100.1200')->assertJsonPath('summary.0.due', '1160.2700')->assertJsonPath('summary.0.overdue_documents', 0)->assertJsonPath('summary.1.currency', 'USD')->assertJsonPath('summary.1.due', '2.3400');
+        $this->assertArrayNotHasKey('supplier_snapshot', $response->json('data.0'));
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('summary', $response->json('summary'));
+        $this->getJson('/api/v1/supplier-payables?state=partial')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.balance.due', '1134.4400');
+        $this->getJson('/api/v1/supplier-payables?search=reporte-20')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('summary.0.due', '1.2300');
+        $this->getJson('/api/v1/supplier-payables?state=paid')->assertOk()->assertJsonCount(0, 'data')->assertJsonCount(0, 'summary');
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 06:00:00', 'UTC'));
+        $this->getJson('/api/v1/supplier-payables?state=overdue')->assertOk()->assertJsonPath('meta.total', 21)->assertJsonCount(1, 'summary')->assertJsonPath('summary.0.currency', 'COP')->assertJsonPath('summary.0.overdue_documents', 21)->assertJsonPath('summary.0.due', '25.8300');
+        $this->getJson('/api/v1/supplier-payables?due_from=2026-12-02&due_to=2026-12-31')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/supplier-payables?due_from=2026-12-31&due_to=2026-12-01')->assertUnprocessable();
+        $this->assertDatabaseCount('supplier_payments', 1);
+        $this->assertDatabaseCount('cash_movements', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_payable_report_permissions_tenant_and_branch_are_enforced(): void
+    {
+        [, $payable] = $this->supplierPaymentFixture();
+        $url = '/api/v1/supplier-payables';
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Solo compras', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertForbidden();
+        $role->permissions()->attach(Permission::where('key', 'payables.view')->value('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        $this->actingAs($this->company('report-other@example.test'));
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data')->assertJsonCount(0, 'summary');
+        $this->getJson($url.'?branch_id='.$this->branch)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data')->assertJsonCount(0, 'summary');
+        $this->getJson($url.'?branch_id='.$this->branch)->assertNotFound();
+        $this->getJson($url.'?state=invalid')->assertUnprocessable();
+        $this->assertDatabaseCount('supplier_payables', 1);
     }
 
     private function payableFixture(): array

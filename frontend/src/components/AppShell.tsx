@@ -61,6 +61,13 @@ const navigation = [
   { to: '/categorias', label: 'Categorías', icon: Tags, permission: 'catalog.view' },
   { to: '/admin/proveedores', label: 'Proveedores', icon: Building2, permission: 'suppliers.view' },
   {
+    to: '/admin/cuentas-por-pagar',
+    label: 'Cuentas por pagar',
+    icon: Wallet,
+    permission: 'payables.view',
+    required: ['purchases.view', 'catalog.costs'],
+  },
+  {
     to: '/admin/compras',
     label: 'Ordenes de compra',
     icon: Building2,
