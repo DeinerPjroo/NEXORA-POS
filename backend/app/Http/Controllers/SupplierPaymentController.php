@@ -28,7 +28,13 @@ final class SupplierPaymentController extends Controller
         RecordSupplierPayment::authorizeRead();
         $r->validate(['page' => ['sometimes', 'integer', 'min:1']]);
 
-        return JsonResource::collection(SupplierPayment::where('supplier_payable_id', $supplierPayable->id)->latest('id')->paginate(20));
+        return DB::transaction(function () use ($supplierPayable) {
+            $page = SupplierPayment::where('supplier_payable_id', $supplierPayable->id)->latest('id')->paginate(20);
+            $balances = app(SupplierPayableBalance::class)->paymentBalances($page->getCollection());
+            $page->through(fn ($payment) => [...$payment->toArray(), ...$balances[$payment->id]]);
+
+            return JsonResource::collection($page);
+        });
     }
 
     public function store(SupplierPaymentRequest $r, SupplierPayable $supplierPayable, RecordSupplierPayment $service)

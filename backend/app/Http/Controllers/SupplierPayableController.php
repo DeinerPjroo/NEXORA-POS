@@ -43,10 +43,10 @@ final class SupplierPayableController extends Controller
             $summary = [];
             foreach ($rows as $row) {
                 $currency = $row['currency'];
-                $summary[$currency] ??= ['currency' => $currency, 'documents' => 0, 'overdue_documents' => 0, 'amount' => '0.0000', 'paid' => '0.0000', 'credited' => '0.0000', 'due' => '0.0000'];
+                $summary[$currency] ??= ['currency' => $currency, 'documents' => 0, 'overdue_documents' => 0, 'amount' => '0.0000', 'paid' => '0.0000', 'recovered' => '0.0000', 'net_paid' => '0.0000', 'credited' => '0.0000', 'due' => '0.0000'];
                 $summary[$currency]['documents']++;
                 $summary[$currency]['overdue_documents'] += (int) $row['is_overdue'];
-                foreach (['amount' => $row['amount'], 'paid' => $row['balance']['paid'], 'credited' => $row['balance']['credited'], 'due' => $row['balance']['due']] as $key => $value) {
+                foreach (['amount' => $row['amount'], 'paid' => $row['balance']['paid'], 'recovered' => $row['balance']['recovered'], 'net_paid' => $row['balance']['net_paid'], 'credited' => $row['balance']['credited'], 'due' => $row['balance']['due']] as $key => $value) {
                     $summary[$currency][$key] = bcadd($summary[$currency][$key], $value, 4);
                 }
             }

@@ -49,6 +49,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierCreditController;
 use App\Http\Controllers\SupplierPayableController;
 use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\SupplierRecoveryController;
 use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
 use App\Http\Controllers\WorkspaceController;
@@ -94,6 +95,9 @@ Route::prefix('v1')->group(function () {
         Route::get('supplier-payables/{supplierPayable}/credit-context', [SupplierCreditController::class, 'context']);
         Route::get('supplier-payables/{supplierPayable}/credits', [SupplierCreditController::class, 'index']);
         Route::post('supplier-payables/{supplierPayable}/credits', [SupplierCreditController::class, 'store']);
+        Route::get('supplier-payments/{supplierPayment}/recovery-context', [SupplierRecoveryController::class, 'context']);
+        Route::get('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'index']);
+        Route::post('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'store']);
         Route::get('supplier-payables', [SupplierPayableController::class, 'index']);
         Route::get('supplier-payables/{supplierPayable}/payment-context', [SupplierPaymentController::class, 'context']);
         Route::get('supplier-payables/{supplierPayable}/payments', [SupplierPaymentController::class, 'index']);

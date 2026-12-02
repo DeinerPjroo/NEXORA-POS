@@ -7,7 +7,8 @@ import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import type { CatalogPage } from '../catalog/types'
 import { Pagination } from '../catalog/catalog-ui'
-import { useSession } from '../auth/SessionProvider'
+import { useCan, useSession } from '../auth/SessionProvider'
+import { SupplierRecoveryHistory } from './SupplierRecoveries'
 
 type Context = {
   payable: { id: number; currency: string; document_number: string }
@@ -220,10 +221,16 @@ export function SupplierPaymentForm({
 export function SupplierPaymentHistory({
   payableId,
   currency,
+  onRecover,
+  disabled,
 }: {
   payableId: number
   currency: string
+  onRecover: (paymentId: number) => void
+  disabled: boolean
 }) {
+  const can = useCan()
+  const [expanded, setExpanded] = useState<number | null>(null)
   const [page, setPage] = useState(1)
   const { session } = useSession()
   const q = useQuery({
@@ -235,6 +242,9 @@ export function SupplierPaymentHistory({
           amount: string
           balance_after: string
           method_name: string
+          method_kind: string
+          recovered: string
+          recoverable: string
           reference: string | null
           reason: string
           actor_id: number
@@ -248,16 +258,42 @@ export function SupplierPaymentHistory({
       <ErrorNotice error={q.error} />
       {!q.error &&
         q.data?.data.map((p) => (
-          <p key={p.id}>
-            #{p.id} · {formatMoney(p.amount, currency)} · {p.method_name} ·{' '}
-            {p.reference ?? 'Sin referencia'} · Saldo después:{' '}
-            {formatMoney(p.balance_after, currency)}
-            <br />
-            {p.reason} · Empleado #{p.actor_id} ·{' '}
-            {new Date(p.created_at).toLocaleString('es-CO', {
-              timeZone: session?.company.timezone,
-            })}
-          </p>
+          <section key={p.id}>
+            <p>
+              #{p.id} · {formatMoney(p.amount, currency)} · {p.method_name} ·{' '}
+              {p.reference ?? 'Sin referencia'} · Saldo después:{' '}
+              {formatMoney(p.balance_after, currency)}
+              <br />
+              {p.reason} · Empleado #{p.actor_id} ·{' '}
+              {new Date(p.created_at).toLocaleString('es-CO', {
+                timeZone: session?.company.timezone,
+              })}
+            </p>
+            <p>
+              Recuperado: {formatMoney(p.recovered, currency)} · Disponible para recuperar:{' '}
+              {formatMoney(p.recoverable, currency)}
+            </p>
+            {can('payables.recover') &&
+              p.recoverable !== '0.0000' &&
+              (p.method_kind !== 'cash' || (can('cash.view') && can('cash.movements'))) && (
+                <button
+                  type="button"
+                  aria-label={`Recuperar dinero del pago #${p.id}`}
+                  disabled={disabled || q.isFetching}
+                  onClick={() => onRecover(p.id)}
+                >
+                  Recuperar dinero
+                </button>
+              )}
+            <button
+              type="button"
+              aria-label={`Ver recuperaciones del pago #${p.id}`}
+              onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+            >
+              Ver recuperaciones
+            </button>
+            {expanded === p.id && <SupplierRecoveryHistory paymentId={p.id} currency={currency} />}
+          </section>
         ))}
       {!q.error && q.data && q.data.meta.total === 0 && <p>Sin pagos registrados.</p>}
       {q.data && q.data.meta.total > 0 && (

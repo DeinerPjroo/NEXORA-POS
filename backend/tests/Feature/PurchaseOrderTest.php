@@ -18,6 +18,7 @@ use App\Models\PurchaseOrderEvent;
 use App\Models\Role;
 use App\Models\SupplierCredit;
 use App\Models\SupplierPayable;
+use App\Models\SupplierRecovery;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -490,6 +491,124 @@ class PurchaseOrderTest extends TestCase
         app(TenantContext::class)->run($this->owner->tenant_id, function () use ($credit) {
             $this->expectException(\LogicException::class);
             SupplierCredit::findOrFail($credit['id'])->update(['amount' => '1']);
+        });
+    }
+
+    private function recoveryBody(array $extra = []): array
+    {
+        return [...$this->key(), 'revision' => 2, 'expected_due' => '0', 'expected_recoverable' => '1234.56', 'currency' => 'COP', 'amount' => '100.12', 'reference' => null, 'reason' => 'Dinero realmente recibido del proveedor', 'confirmed_received' => true, ...$extra];
+    }
+
+    public function test_supplier_recovery_cash_uses_historical_method_and_new_session_without_reopening_debt(): void
+    {
+        [$order, $payable, $data, $session] = $this->supplierPaymentFixture();
+        $payment = $this->postJson('/api/v1/supplier-payables/'.$payable['id'].'/payments', [...$data, 'amount' => '1234.56'])->assertCreated()->json('data');
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', [...$this->key(), 'revision' => 2, 'counted_amount' => '3765.44', 'closing_note' => null])->assertOk();
+        $new = $this->postJson('/api/v1/cash/registers/'.$session['cash_register_id'].'/open', [...$this->key(), 'currency' => 'COP', 'opening_amount' => '0'])->assertCreated()->json('data');
+        app(TenantContext::class)->run($this->owner->tenant_id, fn () => PaymentMethod::findOrFail($payment['payment_method_id'])->forceFill(['name' => 'Metodo archivado', 'is_active' => false, 'revision' => 2])->save());
+        $url = '/api/v1/supplier-payments/'.$payment['id'].'/recoveries';
+        $this->getJson('/api/v1/supplier-payments/'.$payment['id'].'/recovery-context')->assertOk()->assertJsonPath('data.remaining.recoverable', '1234.5600')->assertJsonPath('data.payment.method_name', $payment['method_name']);
+        $body = $this->recoveryBody(['cash_session_id' => $new['id'], 'cash_revision' => 1]);
+        $recovery = $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.method_name', $payment['method_name'])->assertJsonPath('data.recoverable_after', '1134.4400')->json('data');
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.id', $recovery['id']);
+        $this->postJson($url, [...$body, 'amount' => '1'])->assertConflict();
+        $this->postJson($url, [...$body, ...$this->key(), 'revision' => 3, 'expected_recoverable' => '1134.44', 'cash_revision' => 2, 'amount' => '1134.44'])->assertCreated();
+        $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/payable')->assertOk()->assertJsonPath('data.balance.due', '0.0000')->assertJsonPath('data.balance.paid', '1234.5600')->assertJsonPath('data.balance.recovered', '1234.5600')->assertJsonPath('data.balance.net_paid', '0.0000')->assertJsonPath('data.balance.status', 'paid')->assertJsonPath('data.balance.revision', 4);
+        $this->postJson($url, $this->recoveryBody(['revision' => 4, 'expected_recoverable' => '0', 'amount' => '0.01', 'cash_session_id' => $new['id'], 'cash_revision' => 3]))->assertUnprocessable();
+        $this->postJson('/api/v1/cash/sessions/'.$new['id'].'/close', [...$this->key(), 'revision' => 3, 'counted_amount' => '1234.56', 'closing_note' => null])->assertOk();
+        $this->postJson($url, $body)->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/supplier-payables?state=paid')->assertOk()->assertJsonPath('summary.0.recovered', '1234.5600')->assertJsonPath('summary.0.net_paid', '0.0000');
+        $this->getJson('/api/v1/supplier-payables/'.$payable['id'].'/payments')->assertOk()->assertJsonPath('data.0.recoverable', '0.0000');
+        $this->assertDatabaseHas('cash_movements', ['id' => $recovery['cash_movement_id'], 'type' => 'income', 'amount' => '100.1200']);
+        $this->assertDatabaseHas('supplier_payments', ['id' => $payment['id'], 'amount' => '1234.5600']);
+        $this->assertDatabaseCount('cash_movements', 3);
+        $this->assertDatabaseCount('supplier_payments', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+    }
+
+    public function test_supplier_recovery_non_cash_validates_remaining_and_audit_failure_is_atomic(): void
+    {
+        [, $payable, $data, $session, $bank] = $this->supplierPaymentFixture();
+        unset($data['cash_session_id'], $data['cash_revision']);
+        $payment = $this->postJson('/api/v1/supplier-payables/'.$payable['id'].'/payments', [...$data, 'amount' => '1234.56', 'payment_method_id' => $bank, 'reference' => 'PAGO-1'])->assertCreated()->json('data');
+        $url = '/api/v1/supplier-payments/'.$payment['id'].'/recoveries';
+        $body = $this->recoveryBody(['reference' => 'REINTEGRO-1']);
+        foreach ([['revision' => 1], ['expected_due' => '1'], ['expected_recoverable' => '1'], ['currency' => 'USD']] as $change) {
+            $this->postJson($url, [...$body, ...$change])->assertConflict();
+        }
+        foreach ([['amount' => '0'], ['amount' => '0.001'], ['amount' => '1234.57'], ['amount' => 1], ['reference' => null], ['cash_session_id' => $session['id']], ['confirmed_received' => false], ['tenant_id' => $this->owner->tenant_id]] as $change) {
+            $this->postJson($url, [...$body, ...$change])->assertUnprocessable();
+        }
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'supplier.payment.recovered') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('supplier_recoveries', 0);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $fail = false;
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.cash_movement_id', null)->assertJsonPath('data.reference', 'REINTEGRO-1');
+        $this->postJson($url, $body)->assertCreated();
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $session['id'], 'expected_amount' => '5000.0000', 'revision' => 1]);
+        $this->assertDatabaseHas('supplier_payments', ['id' => $payment['id'], 'reference' => 'PAGO-1', 'amount' => '1234.5600']);
+    }
+
+    public function test_supplier_recovery_cash_audit_failure_scope_permissions_and_foreign_session_are_guarded(): void
+    {
+        [, $payable, $data, $session] = $this->supplierPaymentFixture();
+        $payment = $this->postJson('/api/v1/supplier-payables/'.$payable['id'].'/payments', [...$data, 'amount' => '1234.56'])->assertCreated()->json('data');
+        $url = '/api/v1/supplier-payments/'.$payment['id'].'/recoveries';
+        $body = $this->recoveryBody(['cash_session_id' => $session['id'], 'cash_revision' => 2]);
+        $foreignRegister = app(TenantContext::class)->run($this->owner->tenant_id, function () {
+            $branch = Branch::create(['code' => 'OTRA', 'name' => 'Otra sede', 'is_active' => true]);
+
+            return CashRegister::create(['branch_id' => $branch->id, 'code' => 'OTRA', 'name' => 'Otra caja', 'is_active' => true])->id;
+        });
+        $foreignSession = $this->postJson('/api/v1/cash/registers/'.$foreignRegister.'/open', [...$this->key(), 'currency' => 'COP', 'opening_amount' => '0'])->assertCreated()->json('data');
+        $this->postJson($url, [...$body, 'cash_session_id' => $foreignSession['id'], 'cash_revision' => 1])->assertConflict();
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'supplier.payment.recovered') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('supplier_recoveries', 0);
+        $this->assertDatabaseCount('cash_movements', 1);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $session['id'], 'expected_amount' => '3765.4400', 'revision' => 2]);
+        $fail = false;
+        $recovery = $this->postJson($url, $body)->assertCreated()->json('data');
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', [...$this->key(), 'revision' => 3, 'counted_amount' => '3865.56', 'closing_note' => null])->assertOk();
+        $this->postJson($url, [...$body, ...$this->key(), 'revision' => 3, 'expected_recoverable' => '1134.44', 'amount' => '1', 'cash_revision' => 3])->assertConflict();
+        $this->postJson($url, $body)->assertCreated();
+        $originalRole = $this->owner->role_id;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Sin recuperaciones', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::whereIn('key', ['purchases.view', 'catalog.costs', 'payables.view', 'payables.pay', 'payables.adjust'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertOk();
+        $this->postJson($url, $body)->assertForbidden();
+        $role->permissions()->attach(Permission::where('key', 'payables.recover')->value('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->actingAs($this->owner->fresh());
+        $this->postJson($url, $body)->assertForbidden();
+        $this->actingAs($this->company('recovery-other@example.test'));
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $body)->assertNotFound();
+        $this->owner->role_id = $originalRole;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url)->assertNotFound();
+        $this->postJson($url, $body)->assertNotFound();
+        $this->assertDatabaseCount('supplier_recoveries', 1);
+        app(TenantContext::class)->run($this->owner->tenant_id, function () use ($recovery) {
+            $this->expectException(\LogicException::class);
+            SupplierRecovery::findOrFail($recovery['id'])->update(['amount' => '1']);
         });
     }
 

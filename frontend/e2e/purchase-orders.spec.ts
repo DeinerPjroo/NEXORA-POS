@@ -174,6 +174,89 @@ test('Ajuste de proveedor: nota documentada con reintento exacto sin devolver di
     `inventory/items/${item.id}/balance?branch_id=${branches[0].id}`,
   )
   expect(stock.quantity).toBe('1.0000')
+  await page.getByRole('button', { name: 'Consultar compra y pagos', exact: true }).click()
+  const recoveryDetail = page.getByRole('dialog', {
+    name: `Orden de compra #${order.id}`,
+    exact: true,
+  })
+  await recoveryDetail
+    .getByRole('button', { name: `Recuperar dinero del pago #${originalPayment.id}`, exact: true })
+    .click()
+  await expect(
+    recoveryDetail.getByLabel('Caja que recibió la recuperación', { exact: true }),
+  ).toHaveCount(0)
+  await recoveryDetail.getByLabel('Importe recibido del proveedor', { exact: true }).fill('10')
+  await recoveryDetail.getByLabel('Referencia de recuperación', { exact: true }).fill('BANK-DEV-1')
+  await recoveryDetail
+    .getByLabel('Motivo de recuperación', { exact: true })
+    .fill('Reintegro realmente recibido')
+  await recoveryDetail
+    .getByRole('checkbox', {
+      name: 'Confirmo que recibí realmente este dinero del proveedor.',
+      exact: true,
+    })
+    .check()
+  let loseRecovery = true
+  const recoveryPayloads: string[] = []
+  await page.route(
+    `**/api/v1/supplier-payments/${originalPayment.id}/recoveries`,
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      recoveryPayloads.push(route.request().postData()!)
+      if (loseRecovery) {
+        loseRecovery = false
+        await route.fetch()
+        await route.abort('failed')
+      } else await route.continue()
+    },
+  )
+  await recoveryDetail
+    .getByRole('button', { name: 'Confirmar recuperación recibida', exact: true })
+    .click()
+  await expect(
+    recoveryDetail.getByRole('button', { name: 'Reintentar exactamente', exact: true }),
+  ).toBeVisible()
+  await expect(recoveryDetail.getByRole('button', { name: 'Cerrar', exact: true })).toBeDisabled()
+  await expect(
+    recoveryDetail.getByLabel('Importe recibido del proveedor', { exact: true }),
+  ).toBeDisabled()
+  await recoveryDetail.getByRole('button', { name: 'Reintentar exactamente', exact: true }).click()
+  await expect(
+    recoveryDetail.getByRole('button', {
+      name: `Ver recuperaciones del pago #${originalPayment.id}`,
+      exact: true,
+    }),
+  ).toBeVisible()
+  expect(recoveryPayloads).toHaveLength(2)
+  expect(recoveryPayloads[0]).toBe(recoveryPayloads[1])
+  await recoveryDetail
+    .getByRole('button', {
+      name: `Ver recuperaciones del pago #${originalPayment.id}`,
+      exact: true,
+    })
+    .click()
+  await expect(recoveryDetail.getByText(/BANK-DEV-1/)).toBeVisible()
+  const { data: recovered } = await readApi<{
+    data: {
+      balance: {
+        due: string
+        paid: string
+        recovered: string
+        net_paid: string
+        credited: string
+        status: string
+      }
+    }
+  }>(page, `purchase-orders/${order.id}/payable`)
+  expect(recovered.balance).toMatchObject({
+    due: '0.0000',
+    paid: '23.4500',
+    recovered: '10.0000',
+    net_paid: '13.4500',
+    credited: '100.0000',
+    status: 'settled',
+  })
+  await recoveryDetail.getByRole('button', { name: 'Cerrar', exact: true }).click()
 })
 
 test('Cuenta por pagar: documento, abonos y reintentos exactos sin doble deuda ni egreso', async ({
@@ -420,7 +503,7 @@ test('Cuenta por pagar: documento, abonos y reintentos exactos sin doble deuda n
   }>(page, `cash/sessions/${cash.id}`)
   expect(cashBalance.expected_amount).toBe('477.5500')
   expect(cashBalance.revision).toBe(3)
-  const { data: history } = await readApi<{ data: unknown[] }>(
+  const { data: history } = await readApi<{ data: { id: number; method_kind: string }[] }>(
     page,
     `supplier-payables/${payable.id}/payments`,
   )
@@ -452,6 +535,48 @@ test('Cuenta por pagar: documento, abonos y reintentos exactos sin doble deuda n
   await expect(page.getByLabel('Buscar proveedor o documento', { exact: true })).toHaveValue(
     'FACT-E2E',
   )
+  const cashPayment = history.find((p) => p.method_kind === 'cash')!
+  await documents.getByRole('button', { name: 'Consultar compra y pagos', exact: true }).click()
+  await reportDetail
+    .getByRole('button', { name: `Recuperar dinero del pago #${cashPayment.id}`, exact: true })
+    .click()
+  await reportDetail
+    .getByLabel('Caja que recibió la recuperación', { exact: true })
+    .selectOption(String(cash.id))
+  await reportDetail.getByLabel('Importe recibido del proveedor', { exact: true }).fill('10')
+  await reportDetail
+    .getByLabel('Motivo de recuperación', { exact: true })
+    .fill('Efectivo realmente recibido')
+  await reportDetail
+    .getByRole('checkbox', {
+      name: 'Confirmo que recibí realmente este dinero del proveedor.',
+      exact: true,
+    })
+    .check()
+  await reportDetail
+    .getByRole('button', { name: 'Confirmar recuperación recibida', exact: true })
+    .click()
+  await expect(
+    reportDetail.getByRole('button', {
+      name: `Ver recuperaciones del pago #${cashPayment.id}`,
+      exact: true,
+    }),
+  ).toBeVisible()
+  const { data: receivedCash } = await readApi<{
+    data: { expected_amount: string; revision: number }
+  }>(page, `cash/sessions/${cash.id}`)
+  expect(receivedCash.expected_amount).toBe('487.5500')
+  expect(receivedCash.revision).toBe(4)
+  const { data: recoveredCash } = await readApi<{
+    data: { balance: { due: string; paid: string; recovered: string; net_paid: string } }
+  }>(page, `purchase-orders/${order.id}/payable`)
+  expect(recoveredCash.balance).toMatchObject({
+    due: '0.0000',
+    paid: '123.4500',
+    recovered: '10.0000',
+    net_paid: '113.4500',
+  })
+  await reportDetail.getByRole('button', { name: 'Cerrar', exact: true }).click()
 })
 
 test('Compra: registro, anulación y recepción parcial con reintentos exactos', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { SupplierRecoveryForm } from './SupplierRecoveries'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -19,7 +20,15 @@ type Payable = {
   currency: string
   reason: string
   actor_id: number
-  balance: { paid: string; credited: string; due: string; revision: number; status: string }
+  balance: {
+    paid: string
+    credited: string
+    recovered: string
+    net_paid: string
+    due: string
+    revision: number
+    status: string
+  }
 }
 
 export function PurchasePayable({
@@ -53,13 +62,14 @@ export function PurchasePayable({
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const [recovering, setRecovering] = useState<number | null>(null)
   const [paying, setPaying] = useState(false)
   const [adjusting, setAdjusting] = useState(false)
   const q = useQuery({
     queryKey: ['purchase-payable', orderId],
     queryFn: ({ signal }) =>
       api<{ data: Payable | null }>(`purchase-orders/${orderId}/payable`, { signal }),
-    enabled: !snapshot && !paying && !adjusting,
+    enabled: !snapshot && recovering === null && !paying && !adjusting,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
@@ -100,6 +110,24 @@ export function PurchasePayable({
             {formatMoney(q.data.data.balance.due, q.data.data.currency)}
           </strong>
           <span>
+            Recuperado: {formatMoney(q.data.data.balance.recovered, q.data.data.currency)} · Neto
+            pagado: {formatMoney(q.data.data.balance.net_paid, q.data.data.currency)}
+          </span>
+          <small>Las recuperaciones no reabren deuda ni eliminan pagos originales.</small>
+          {recovering !== null && (
+            <SupplierRecoveryForm
+              paymentId={recovering}
+              payableId={q.data.data.id}
+              orderId={orderId}
+              onBusy={onBusy}
+              onClose={() => {
+                setRecovering(null)
+                onEditing(false)
+                onBusy(false)
+              }}
+            />
+          )}
+          <span>
             Reducciones documentadas:{' '}
             {formatMoney(q.data.data.balance.credited, q.data.data.currency)}
           </span>
@@ -112,7 +140,8 @@ export function PurchasePayable({
                   ? 'Con abonos'
                   : 'Pendiente de pago'}
           </span>
-          {!paying &&
+          {recovering === null &&
+            !paying &&
             !adjusting &&
             can('payables.pay') &&
             !['paid', 'settled'].includes(q.data.data.balance.status) && (
@@ -139,10 +168,19 @@ export function PurchasePayable({
               }}
             />
           )}
-          {!paying && !adjusting && (
-            <SupplierPaymentHistory payableId={q.data.data.id} currency={q.data.data.currency} />
+          {recovering === null && !paying && !adjusting && (
+            <SupplierPaymentHistory
+              payableId={q.data.data.id}
+              currency={q.data.data.currency}
+              disabled={contextBusy || q.isFetching}
+              onRecover={(id) => {
+                setRecovering(id)
+                onEditing(true)
+              }}
+            />
           )}
-          {!paying &&
+          {recovering === null &&
+            !paying &&
             !adjusting &&
             can('payables.adjust') &&
             !['paid', 'settled'].includes(q.data.data.balance.status) && (
@@ -169,7 +207,7 @@ export function PurchasePayable({
               }}
             />
           )}
-          {!paying && !adjusting && (
+          {recovering === null && !paying && !adjusting && (
             <SupplierCreditHistory payableId={q.data.data.id} currency={q.data.data.currency} />
           )}
         </div>

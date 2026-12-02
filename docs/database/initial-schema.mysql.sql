@@ -1405,3 +1405,23 @@ alter table `supplier_credits` add constraint `supplier_credit_payable_fk` forei
 
 alter table `supplier_credits` add constraint `supplier_credit_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `supplier_recoveries` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `supplier_payable_id` bigint unsigned not null, `supplier_payment_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `payment_method_id` bigint unsigned not null, `cash_session_id` bigint unsigned null, `cash_movement_id` bigint unsigned null, `revision` int unsigned not null, `currency` varchar(3) not null, `amount` decimal(19, 4) not null, `recoverable_after` decimal(19, 4) not null, `method_name` varchar(60) not null, `method_kind` varchar(20) not null, `method_revision` int unsigned not null, `reference` varchar(120) null, `reason` varchar(250) not null, `confirmed_received` tinyint(1) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `supplier_recoveries` add unique `supplier_recovery_revision_unique`(`tenant_id`, `supplier_payable_id`, `revision`);
+
+alter table `supplier_recoveries` add unique `supplier_recovery_movement_unique`(`tenant_id`, `cash_movement_id`);
+
+alter table `supplier_recoveries` add unique `supplier_recovery_identity`(`tenant_id`, `branch_id`, `supplier_payable_id`, `id`);
+
+alter table `supplier_recoveries` add constraint `supplier_recovery_payable_fk` foreign key (`tenant_id`, `branch_id`, `supplier_payable_id`) references `supplier_payables` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `supplier_recoveries` add constraint `supplier_recovery_original_fk` foreign key (`tenant_id`, `branch_id`, `supplier_payable_id`, `supplier_payment_id`) references `supplier_payments` (`tenant_id`, `branch_id`, `supplier_payable_id`, `id`) on delete restrict;
+
+alter table `supplier_recoveries` add constraint `supplier_recovery_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `supplier_recoveries` add constraint `supplier_recovery_method_fk` foreign key (`tenant_id`, `payment_method_id`) references `payment_methods` (`tenant_id`, `id`) on delete restrict;
+
+alter table `supplier_recoveries` add constraint `supplier_recovery_session_fk` foreign key (`tenant_id`, `branch_id`, `cash_session_id`) references `cash_sessions` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `supplier_recoveries` add constraint `supplier_recovery_movement_fk` foreign key (`tenant_id`, `cash_session_id`, `cash_movement_id`) references `cash_movements` (`tenant_id`, `cash_session_id`, `id`) on delete restrict;
+

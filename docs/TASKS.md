@@ -120,7 +120,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-D2B | COMPLETED | Entrega mesa/recogida y salida a reparto sin tickets, opt-in OFF, kernel/snapshots/FK/UUID/permisos y rollback. SQL18 casos cubiertos entre dirigidas, final3/66 y carreras aprobadas; build/TS/Pint, migracion60/DDL | 3.3-D2A |
 | 3.3-E | COMPLETED | Merma sin segundo descuento y recuperacion fisica acotada al consumo, mismo lote/sucursal/kernel, revision/UUID/confirmacion/auditoria. SQL6 casos cubiertos entre dirigidas, incluida carrera merma/recuperacion; final1/21 en nexora_test_ae7f24e4d37f8a92 y anteriores aprobados en nexora_test_c15e0eef981e2d2c, build/TS/Pint, migracion61/DDL | 3.3-D |
 | 3.3-F | COMPLETED | Consulta Terminal, capacidad base exacta, alertas/politicas por sucursal e integracion dirigida con consumo/recuperacion verificadas | 3.3-E |
-| 3.4 | IN_PROGRESS | A/B/C compras y recepciones con lotes completos; D cuentas por pagar pendiente | 3.2 |
+| 3.4 | COMPLETED | Alcance funcional proveedores, compras, recepciones/lotes y cuentas por pagar/pagos/notas/recuperaciones. Cierre dirigido SQL33/706, Chromium2; sin cerrar fase3/entrega estable | 3.2 |
 | 3.5 | PENDING | Empleados/usuarios/sucursales/turnos/asistencia/comisiones | Equipo/permisos |
 | 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
 | 3.7 | PENDING | Reportes reales y exportaciones Excel/PDF | Dominios anteriores |
@@ -181,7 +181,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.4-A | COMPLETED | Directorio tenant con contactos, revision/UUID/auditoria, codigo unico incluso inactivo y permisos propios. SQL4/49 con carreras; build/TS/Pint; migracion63/DDL. Sin stock/dinero ni datos reales | 3.3 |
 | 3.4-B | COMPLETED | B1 orden base registrada y B2 anulacion trazable con estado/historial verificadas. Recepcion/factura/deuda/pago separados | 3.4-A |
 | 3.4-C | COMPLETED | Recepciones parciales/completas con lotes opcionales y asignacion fisica verificada; mismo movimiento/kernel | 3.4-B |
-| 3.4-D | IN_PROGRESS | Documentos, pagos y consulta consolidada completos; D3B compensaciones pendiente | 3.4-B/C |
+| 3.4-D | COMPLETED | Documentos, abonos/pagos, consulta, notas y recuperaciones reales trazables verificados | 3.4-B/C |
 
 | 3.4-B1 | COMPLETED | Orden base con proveedor/sucursal/insumos, preview y total servidor, snapshots append-only/FK/UUID/auditoria/costos protegidos. SQL5/57 y Chromium1/26.8s; build/TS/Pint, migracion64/DDL. Sin stock/dinero | 3.4-A |
 | 3.4-B2 | COMPLETED | Ledger append-only, permiso cancel propio, estado/revision/UUID/motivo/auditoria, carreras y reintento incierto. SQL5/79 y Chromium1/30.6s; build/TS/Pint, migracion65/DDL | 3.4-B1 |
@@ -192,10 +192,10 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.4-D1 | COMPLETED | Documento/deuda append-only, importe confirmado independiente de cotizacion, revision/UUID/auditoria/FK/permisos y duplicados protegidos. SQL4/90, Chromium1/29.8s, build/TS/Pint; migracion68/DDL | 3.4-C |
 | 3.4-D2 | COMPLETED | Ledger proveedor/BCMath/saldo/revision/UUID/FK/auditoria; cash por CashLedger con fondos, no efectivo referenciado sin caja. SQL6 casos dirigidos entre ejecuciones y Chromium final1/~1.1min; build/TS/Pint, migracion69/DDL | 3.4-D1 |
-| 3.4-D3 | IN_PROGRESS | D3A consulta consolidada completa; D3B compensaciones pendiente, sin borrar historia | 3.4-D2 |
+| 3.4-D3 | COMPLETED | Consulta consolidada y compensaciones documentadas/recuperaciones, originales intactos | 3.4-D2 |
 
 | 3.4-D3A | COMPLETED | Consulta tenant/sucursales, filtros servidor, totales completos BCMath por moneda, vencimientos en zona original y pagina20; detalle/pagos reutilizados. SQL3/97, Chromium final1/~1.1min, build/TS/Pint | 3.4-D2 |
-| 3.4-D3B | IN_PROGRESS | B1 reduccion documentada de deuda completa; B2 recuperacion real de pagos pendiente, sin borrar historia | 3.4-D3A |
+| 3.4-D3B | COMPLETED | B1 notas de deuda y B2 recuperaciones reales de pagos completos; sin reabrir deuda automaticamente | 3.4-D3A |
 
 | 3.4-D3B1 | COMPLETED | Notas por proveedor append-only, revision compartida/pagos, saldo exacto, permisos/FK/UUID/auditoria; sin caja ni devolucion. SQL6/183, Chromium1/48.3s, build/TS/Pint; migracion70/DDL | 3.4-D3A |
-| 3.4-D3B2 | PENDING | Recuperacion real de pagos originales con remanentes y caja compartida; no reabrir deuda ni simular reembolsos | 3.4-D3B1 |
+| 3.4-D3B2 | COMPLETED | Remanentes por pago original y recuperaciones append-only; ingreso cash compartido/no efectivo referenciado, permisos/FK/revisiones/UUID/auditoria. Cierre SQL33/706 y Chromium2, build/TS/Pint; migracion71/DDL | 3.4-D3B1 |

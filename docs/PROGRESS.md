@@ -1,5 +1,7 @@
 # Progreso real
 
+2026-12-02: 3.4 completo funcionalmente: proveedores, compras/recepciones/lotes, cuentas por pagar, pagos, notas y recuperaciones reales. Cierre dirigido SQL33/706 y Chromium2 aprobados; migracion71/DDL/build/TS/Pint. Originales intactos y sin datos financieros reales creados. Seguir3.5 reutilizando empleados existentes; fase3/entrega estable abiertas.
+
 Actualizacion 2026-12-01: 3.3 A-F consolidada funcionalmente con recetas/costos, consumo opt-in FEFO, mermas/recuperaciones, capacidad/alertas/politicas y reporte fisico por periodo. SQL dirigido C3 4/138; evidencia de incrementos en HANDOFF/PROJECT_STATE. Siguiente3.4-A; fase3 y pendientes de otros modulos permanecen abiertos. No implica entrega estable.
 
 Fecha de referencia: **19 de noviembre de 2026**, America/Bogota. Incremento **0.33.0**: operación local con CI, concurrencia y respaldo/restauración aislada; validación final de rama antes de integrar. Continúa fase3/KDS. Producción, SMTP externo, EER visual y reparación Aria176 local pendientes.

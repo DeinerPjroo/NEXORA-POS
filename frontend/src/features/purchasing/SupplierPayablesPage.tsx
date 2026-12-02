@@ -19,7 +19,14 @@ type Row = {
   timezone: string
   currency: string
   amount: string
-  balance: { paid: string; credited: string; due: string; status: string }
+  balance: {
+    paid: string
+    credited: string
+    recovered: string
+    net_paid: string
+    due: string
+    status: string
+  }
   is_overdue: boolean
 }
 type Summary = {
@@ -28,6 +35,8 @@ type Summary = {
   overdue_documents: number
   amount: string
   paid: string
+  recovered: string
+  net_paid: string
   credited: string
   due: string
 }
@@ -159,6 +168,8 @@ export function SupplierPayablesPage() {
                   <th>Vencidos</th>
                   <th>Documentado</th>
                   <th>Pagado</th>
+                  <th>Recuperado</th>
+                  <th>Neto pagado</th>
                   <th>Ajustes de deuda</th>
                   <th>Pendiente</th>
                 </tr>
@@ -171,6 +182,8 @@ export function SupplierPayablesPage() {
                     <td>{s.overdue_documents}</td>
                     <td>{formatMoney(s.amount, s.currency)}</td>
                     <td>{formatMoney(s.paid, s.currency)}</td>
+                    <td>{formatMoney(s.recovered, s.currency)}</td>
+                    <td>{formatMoney(s.net_paid, s.currency)}</td>
                     <td>{formatMoney(s.credited, s.currency)}</td>
                     <td>
                       <strong>{formatMoney(s.due, s.currency)}</strong>
@@ -190,6 +203,8 @@ export function SupplierPayablesPage() {
                   <th>Vencimiento</th>
                   <th>Documentado</th>
                   <th>Pagado</th>
+                  <th>Recuperado</th>
+                  <th>Neto pagado</th>
                   <th>Ajustes de deuda</th>
                   <th>Pendiente</th>
                   <th>Estado</th>
@@ -220,6 +235,8 @@ export function SupplierPayablesPage() {
                     </td>
                     <td>{formatMoney(row.amount, row.currency)}</td>
                     <td>{formatMoney(row.balance.paid, row.currency)}</td>
+                    <td>{formatMoney(row.balance.recovered, row.currency)}</td>
+                    <td>{formatMoney(row.balance.net_paid, row.currency)}</td>
                     <td>{formatMoney(row.balance.credited, row.currency)}</td>
                     <td>
                       <strong>{formatMoney(row.balance.due, row.currency)}</strong>
@@ -253,7 +270,7 @@ export function SupplierPayablesPage() {
             {new Date(q.data.as_of).toLocaleString('es-CO', {
               timeZone: session?.company.timezone,
             })}
-            . Límite: 5.000 documentos y 50.000 pagos y ajustes por consulta; acota sucursal o
+            . Límite: 5.000 documentos y 50.000 movimientos por consulta; acota sucursal o
             vencimientos si se supera.
           </small>
         </>
