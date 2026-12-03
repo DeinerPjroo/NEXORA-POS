@@ -208,4 +208,6 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.5-C2 | COMPLETED | SQL dirigido12/189 y regresion28/138; carreras/replay/snapshots/FK/ACL, build Linux. Migraciones74/75 locales pendientes por conexion, sin backfill/pagos | 3.5-C1 |
 
 | 3.6-A1 | COMPLETED | Libreta Admin reutilizada, contactos/archivo/filtros e historial por identidad; SQL9/123, Chromium1/22.6s, build/TS/Pint. Sin migracion | 3.5 |
-| 3.6-A2 | PENDING | Gestion de direcciones en Admin con servicio/campos existentes y snapshots protegidos | 3.6-A1 |
+| 3.6-A2 | COMPLETED | Direcciones Admin con campos/servicio actuales, archivo/reactivacion/revisiones/reintento exacto; Chromium1/29.7s y build/TS aprobados, sin backend nuevo | 3.6-A1 |
+
+| 3.6-B | PENDING | Fidelizacion opt-in con reglas explicitas y ledger trazable; reutilizar clientes/ventas | 3.6-A2 |

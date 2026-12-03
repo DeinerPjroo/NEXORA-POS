@@ -43,6 +43,9 @@ const fields = [
   ['instructions', 'delivery_instructions', 'Indicaciones de entrega', 300],
 ] as const
 
+export { fields as deliveryContactFields }
+export type { Contact as DeliveryContact }
+
 export function DeliveryCustomerFields({
   branchId,
   onBusy,

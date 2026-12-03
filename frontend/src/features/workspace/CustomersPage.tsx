@@ -7,15 +7,22 @@ import type { CatalogPage } from '../catalog/types'
 import { useCan } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
+import type { DeliveryContact } from '../orders/DeliveryCustomerFields'
+import { CustomerAddressEditor } from './CustomerAddressEditor'
 
-type Customer = {
+export type Customer = {
   id: number
   branch_id: number
   revision: number
   name: string
   phone: string
   is_active: boolean
-  addresses: { id: number; label: string; address: string; is_active: boolean }[]
+  addresses: (DeliveryContact & {
+    id: number
+    revision: number
+    label: string
+    is_active: boolean
+  })[]
 }
 
 export function CustomersPage() {
@@ -257,13 +264,18 @@ function CustomerDetail({
 }) {
   const can = useCan()
   const [page, setPage] = useState(1)
+  const [editing, setEditing] = useState<{
+    customer: Customer
+    address: Customer['addresses'][number] | null
+  } | null>(null)
   const customer = useQuery({
     queryKey: ['customer-detail', id],
+    enabled: !editing,
     queryFn: ({ signal }) => api<{ data: Customer }>(`customers/${id}`, { signal }),
   })
   const history = useQuery({
     queryKey: ['customer-history', id, page],
-    enabled: can('orders.view'),
+    enabled: can('orders.view') && !editing,
     queryFn: ({ signal }) =>
       api<CatalogPage<{ id: number; status: string; created_at: string }>>(
         `customers/${id}/history?page=${page}`,
@@ -277,6 +289,7 @@ function CustomerDetail({
     delivered: 'Entregado',
     cancelled: 'Cancelado',
   }
+  if (editing) return <CustomerAddressEditor {...editing} onClose={() => setEditing(null)} />
   return (
     <Modal title="Detalle del cliente" onClose={onClose}>
       <ErrorNotice error={customer.error} />
@@ -287,10 +300,20 @@ function CustomerDetail({
             {customer.data.data.phone} · {customer.data.data.is_active ? 'Activo' : 'Archivado'}
           </p>
           <h3>Direcciones de la libreta</h3>
+          {can('customers.manage') && customer.data.data.is_active && (
+            <button onClick={() => setEditing({ customer: customer.data.data, address: null })}>
+              Nueva dirección
+            </button>
+          )}
           {customer.data.data.addresses.map((a) => (
             <p key={a.id}>
               <strong>{a.label}</strong> · {a.address}
               {!a.is_active ? ' · Archivada' : ''}
+              {can('customers.manage') && customer.data.data.is_active && (
+                <button onClick={() => setEditing({ customer: customer.data.data, address: a })}>
+                  Editar dirección · {a.label}
+                </button>
+              )}
             </p>
           ))}
           {customer.data.data.addresses.length === 0 && <p>Sin direcciones registradas.</p>}
