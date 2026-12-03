@@ -5,6 +5,7 @@ use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CommercialDashboardController;
+use App\Http\Controllers\CommissionPolicyController;
 use App\Http\Controllers\ContextPriceController;
 use App\Http\Controllers\CourierCashController;
 use App\Http\Controllers\CourierCollectionController;
@@ -100,6 +101,9 @@ Route::prefix('v1')->group(function () {
         Route::get('supplier-payments/{supplierPayment}/recovery-context', [SupplierRecoveryController::class, 'context']);
         Route::get('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'index']);
         Route::post('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'store']);
+        Route::get('commission-policies/context', [CommissionPolicyController::class, 'context']);
+        Route::get('commission-policies', [CommissionPolicyController::class, 'index']);
+        Route::post('commission-policies', [CommissionPolicyController::class, 'store']);
         Route::get('employee-attendances/context', [EmployeeAttendanceController::class, 'context']);
         Route::get('employee-attendances/employees', [EmployeeAttendanceController::class, 'employees']);
         Route::get('employee-attendances/shifts', [EmployeeAttendanceController::class, 'shifts']);

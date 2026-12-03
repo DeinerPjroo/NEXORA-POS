@@ -1,6 +1,7 @@
 import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
 import { EmployeeShiftsPage } from './features/workspace/EmployeeShiftsPage'
 import { EmployeeAttendancePage } from './features/workspace/EmployeeAttendancePage'
+import { CommissionPoliciesPage } from './features/workspace/CommissionPoliciesPage'
 import { SupplierPayablesPage } from './features/purchasing/SupplierPayablesPage'
 import { SuppliersPage } from './features/purchasing/SuppliersPage'
 import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
@@ -431,6 +432,16 @@ export default function App() {
                 <PermissionBoundary permission="catalog.costs">
                   <SupplierPayablesPage />
                 </PermissionBoundary>
+              </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/comisiones"
+          element={
+            <PermissionBoundary permission="commissions.view">
+              <PermissionBoundary permission="team.view">
+                <CommissionPoliciesPage />
               </PermissionBoundary>
             </PermissionBoundary>
           }

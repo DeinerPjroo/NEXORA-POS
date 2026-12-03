@@ -1479,3 +1479,15 @@ alter table `employee_attendance_opens` add unique `attendance_open_entry_unique
 
 alter table `employee_attendance_opens` add constraint `attendance_open_entry_fk` foreign key (`tenant_id`, `branch_id`, `employee_id`, `employee_attendance_id`) references `employee_attendances` (`tenant_id`, `branch_id`, `employee_id`, `id`) on delete restrict;
 
+create table `commission_policies` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `schema_version` int unsigned not null default '1', `is_enabled` tinyint(1) not null, `percentage` decimal(7, 4) not null, `basis` varchar(40) not null, `attribution` varchar(30) not null, `currency` varchar(3) not null, `timezone` varchar(64) not null, `effective_at` datetime not null, `created_at` timestamp not null, `reason` varchar(250) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `commission_policies` add unique `commission_policy_revision_unique`(`tenant_id`, `branch_id`, `revision`);
+
+alter table `commission_policies` add unique `commission_policy_branch_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `commission_policies` add index `commission_policy_effective`(`tenant_id`, `branch_id`, `effective_at`);
+
+alter table `commission_policies` add constraint `commission_policies_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `commission_policies` add constraint `commission_policies_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

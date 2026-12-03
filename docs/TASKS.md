@@ -202,4 +202,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.5-A | COMPLETED | Turnos por empleado/sucursal, offset/zona/DST, cruces globales, cancelacion append-only/revision/UUID/auditoria y ACL. SQL6/82, Chromium1/23.8s, build/TS/Pint; migracion72/DDL | 3.0-EMP |
 | 3.5-B | COMPLETED | Entradas/salidas supervisadas con reloj servidor, historial append-only, una abierta por empleado y turno opcional validado. SQL12/175 + final2/33, Chromium1/24.4s, build/TS/Pint; migracion73/DDL. No es nomina | 3.5-A |
-| 3.5-C | PENDING | Comisiones con reglas explicitas y datos reales, sin simular pagos de nomina | 3.5-B |
+| 3.5-C | IN_PROGRESS | C1 reglas prospectivas completo; C2 calculo con ventas reales pendiente, sin simular nomina | 3.5-B |
+
+| 3.5-C1 | COMPLETED | Reglas por sucursal/porcentaje/base/atribucion, versiones prospectivas/FK/revision/UUID/auditoria; SQL4/75, Chromium1/27.4s, build/TS/Pint; migracion74/DDL | 3.5-B |
+| 3.5-C2 | PENDING | Snapshots de regla/atribucion en nuevas ventas y calculo con importes persistidos/saldos; sin backfill ni pagos ficticios | 3.5-C1 |

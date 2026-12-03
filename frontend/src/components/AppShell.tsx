@@ -79,6 +79,13 @@ const navigation = [
   { to: '/sucursales', label: 'Sucursales', icon: Building2, permission: 'branches.view' },
   { to: '/equipo', label: 'Empleados y usuarios', icon: Users, permission: 'team.view' },
   {
+    to: '/admin/comisiones',
+    label: 'Reglas de comisiones',
+    icon: Users,
+    permission: 'commissions.view',
+    required: ['team.view'],
+  },
+  {
     to: '/admin/asistencia',
     label: 'Asistencia',
     icon: Users,
