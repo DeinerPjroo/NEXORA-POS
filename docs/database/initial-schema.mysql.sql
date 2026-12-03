@@ -1491,3 +1491,15 @@ alter table `commission_policies` add constraint `commission_policies_tenant_id_
 
 alter table `commission_policies` add constraint `commission_policies_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `sale_commission_snapshots` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `sale_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `commission_policy_id` bigint unsigned null, `employee_id` bigint unsigned null, `employee_name` varchar(255) null, `policy_revision` int unsigned null, `schema_version` int unsigned not null default '1', `status` varchar(30) not null, `basis` varchar(40) null, `attribution` varchar(30) null, `percentage` decimal(7, 4) null, `base_amount` decimal(19, 4) null, `commission_amount` decimal(19, 4) null, `currency` varchar(3) not null, `captured_at` datetime not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `sale_commission_snapshots` add unique `sale_commission_snapshot_unique`(`tenant_id`, `sale_id`);
+
+alter table `sale_commission_snapshots` add constraint `sale_commission_sale_fk` foreign key (`tenant_id`, `branch_id`, `sale_id`) references `sales` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `sale_commission_snapshots` add constraint `sale_commission_policy_fk` foreign key (`tenant_id`, `branch_id`, `commission_policy_id`) references `commission_policies` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `sale_commission_snapshots` add constraint `sale_commission_snapshots_tenant_id_employee_id_foreign` foreign key (`tenant_id`, `employee_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `sale_commission_snapshots` add constraint `sale_commission_snapshots_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

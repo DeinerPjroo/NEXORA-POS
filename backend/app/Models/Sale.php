@@ -35,6 +35,11 @@ final class Sale extends Model
         return $this->belongsTo(Order::class);
     }
 
+    public function commissionSnapshot(): HasOne
+    {
+        return $this->hasOne(SaleCommissionSnapshot::class);
+    }
+
     public function payment(): HasOne
     {
         return $this->hasOne(Payment::class)->orderBy('id');

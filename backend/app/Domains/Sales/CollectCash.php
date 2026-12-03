@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Employees\CaptureSaleCommission;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Order;
@@ -54,6 +55,7 @@ final class CollectCash
                 $line += ['payment_method_id' => $data['payment_method_id'], 'method_revision' => $data['method_revision']];
             }
             app(RecordPayments::class)->execute($actor, $sale, $data, [$line]);
+            app(CaptureSaleCommission::class)->execute($actor, $sale);
             $settings->next_receipt_number++;
             $settings->save();
             $order->revision++;

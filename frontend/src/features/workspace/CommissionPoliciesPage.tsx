@@ -7,6 +7,7 @@ import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import { Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
+import { CommissionEstimates } from './CommissionEstimates'
 
 type Policy = {
   id: number
@@ -131,8 +132,7 @@ export function CommissionPoliciesPage() {
         </p>
         <p>
           Los cambios rigen desde el siguiente minuto para ventas nuevas; no cambian reglas
-          anteriores. El cálculo sobre ventas y la aprobación de comisiones se incorporarán en el
-          siguiente incremento.
+          anteriores. Las estimaciones no constituyen una liquidación ni un pago de nómina.
         </p>
       </section>
       {q.data && !q.error && (
@@ -201,6 +201,15 @@ export function CommissionPoliciesPage() {
           {q.data.data.length === 0 && <p>Sin reglas registradas en esta sucursal.</p>}
           <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />
         </>
+      )}
+      {selected && context.data && can('sales.view') && can('orders.view') && (
+        <CommissionEstimates
+          key={selected}
+          branch={selected}
+          currency={context.data.currency}
+          timezone={context.data.timezone}
+          enabled={!editing}
+        />
       )}
       {editing && <PolicyEditor {...editing} onClose={() => setEditing(null)} />}
     </>

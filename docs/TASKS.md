@@ -205,4 +205,4 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.5-C | IN_PROGRESS | C1 reglas prospectivas completo; C2 calculo con ventas reales pendiente, sin simular nomina | 3.5-B |
 
 | 3.5-C1 | COMPLETED | Reglas por sucursal/porcentaje/base/atribucion, versiones prospectivas/FK/revision/UUID/auditoria; SQL4/75, Chromium1/27.4s, build/TS/Pint; migracion74/DDL | 3.5-B |
-| 3.5-C2 | PENDING | Snapshots de regla/atribucion en nuevas ventas y calculo con importes persistidos/saldos; sin backfill ni pagos ficticios | 3.5-C1 |
+| 3.5-C2 | IN_PROGRESS | Snapshots/reportes implementados; SQLite22/321 y build aprobados. SQL/concurrencia y migraciones74/75 locales pendientes por conexion MySQL; sin backfill/pagos | 3.5-C1 |

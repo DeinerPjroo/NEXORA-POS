@@ -5,6 +5,7 @@ use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CommercialDashboardController;
+use App\Http\Controllers\CommissionEstimateController;
 use App\Http\Controllers\CommissionPolicyController;
 use App\Http\Controllers\ContextPriceController;
 use App\Http\Controllers\CourierCashController;
@@ -101,6 +102,7 @@ Route::prefix('v1')->group(function () {
         Route::get('supplier-payments/{supplierPayment}/recovery-context', [SupplierRecoveryController::class, 'context']);
         Route::get('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'index']);
         Route::post('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'store']);
+        Route::get('commission-estimates', CommissionEstimateController::class);
         Route::get('commission-policies/context', [CommissionPolicyController::class, 'context']);
         Route::get('commission-policies', [CommissionPolicyController::class, 'index']);
         Route::post('commission-policies', [CommissionPolicyController::class, 'store']);
