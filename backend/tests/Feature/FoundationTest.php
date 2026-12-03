@@ -267,7 +267,7 @@ class FoundationTest extends TestCase
         $owner = $this->owner();
         $employee = app(TenantContext::class)->run($owner->tenant_id, fn () => User::factory()->create());
         $this->assertSame($owner->tenant_id, $employee->tenant_id);
-        $this->assertDatabaseHas('roles', ['id' => $employee->role_id, 'tenant_id' => $owner->tenant_id, 'name' => 'Cajero']);
+        $this->assertDatabaseHas('roles', ['id' => $employee->role_id, 'tenant_id' => $owner->tenant_id, 'name' => 'Encargado de inventario']);
     }
 
     public function test_multibyte_password_does_not_exceed_bcrypt_byte_limit(): void
