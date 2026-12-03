@@ -181,7 +181,9 @@ Route::prefix('v1')->group(function () {
         Route::put('deliveries/tariff-settings', [DeliveryTariffController::class, 'save']);
         Route::post('deliveries/policies/{deliveryPolicy}/zones', [DeliveryTariffController::class, 'zone']);
         Route::put('deliveries/policies/{deliveryPolicy}/zones/{deliveryZone}', [DeliveryTariffController::class, 'zone']);
+        Route::get('customers/context', [CustomerController::class, 'context']);
         Route::get('customers', [CustomerController::class, 'index']);
+        Route::get('customers/{customer}/history', [CustomerController::class, 'history']);
         Route::post('customers', [CustomerController::class, 'store']);
         Route::get('customers/{customer}', [CustomerController::class, 'show']);
         Route::put('customers/{customer}', [CustomerController::class, 'update']);

@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\OrderDelivery;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
@@ -90,6 +91,7 @@ class CustomerBookTest extends TestCase
         });
         $body = [...$this->key(), 'branch_id' => $this->branch, 'currency' => 'COP', 'channel' => 'delivery', 'items' => [$item], 'delivery' => ['recipient_name' => 'Falso', 'phone' => '0000000', 'address' => 'Dirección falsa', 'customer_id' => $c['id'], 'customer_revision' => 1, 'customer_address_id' => $c['addresses'][0]['id'], 'address_revision' => 1]];
         $order = $this->postJson('/api/v1/orders', $body)->assertCreated()->json('data');
+        $this->getJson('/api/v1/customers/'.$c['id'].'/history')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $order['id'])->assertJsonMissingPath('data.0.delivery')->assertJsonMissingPath('data.0.subtotal');
         $path = '/api/v1/customers/'.$c['id'];
         $this->putJson($path.'/addresses/'.$c['addresses'][0]['id'], [...$this->key(), ...$this->address(), 'revision' => 1, 'address_revision' => 1, 'address' => 'Nueva calle número 50'])->assertOk();
         $this->scope(function () use ($order) {
@@ -112,9 +114,12 @@ class CustomerBookTest extends TestCase
         $c = $this->postJson('/api/v1/customers', $this->payload())->assertCreated()->json('data');
         $other = $this->company('other-book@example.test');
         $this->actingAs($other)->getJson('/api/v1/customers/'.$c['id'])->assertNotFound();
+        $this->getJson('/api/v1/customers/'.$c['id'].'/history')->assertNotFound();
         $this->putJson('/api/v1/customers/'.$c['id'], [...$this->key(), 'revision' => 1, 'name' => 'Ajeno', 'phone' => '3001111111'])->assertNotFound();
         $cook = $this->scope(fn () => User::factory()->create(['role_id' => Role::where('name', 'Cocinero')->firstOrFail()->id]));
         $this->actingAs($cook)->getJson('/api/v1/customers?branch_id='.$this->branch)->assertForbidden();
+        $this->getJson('/api/v1/customers/context')->assertForbidden();
+        $this->getJson('/api/v1/customers/'.$c['id'].'/history')->assertForbidden();
         $this->postJson('/api/v1/customers', $this->payload())->assertForbidden();
         [$staff, $branch] = $this->scope(function () {
             $b = Branch::create(['name' => 'Otra', 'code' => 'OTHER', 'is_active' => true]);
@@ -141,5 +146,26 @@ class CustomerBookTest extends TestCase
         $this->assertDatabaseCount('customers', 0);
         $this->assertDatabaseCount('customer_addresses', 0);
         $this->assertDatabaseCount('idempotency_records', 0);
+    }
+
+    public function test_admin_filters_preserve_operational_defaults_and_history_requires_order_permission(): void
+    {
+        $c = $this->postJson('/api/v1/customers', $this->payload())->assertCreated()->json('data');
+        $this->getJson('/api/v1/customers/context')->assertOk()->assertJsonCount(1, 'branches')->assertJsonPath('branches.0.id', $this->branch);
+        $this->putJson('/api/v1/customers/'.$c['id'], [...$this->key(), 'revision' => 1, 'name' => $c['name'], 'phone' => $c['phone'], 'is_active' => false])->assertOk();
+        $url = '/api/v1/customers?branch_id='.$this->branch;
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url.'&status=inactive')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.is_active', false);
+        $this->getJson($url.'&status=all')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson($url.'&status=unknown')->assertUnprocessable();
+        $role = $this->scope(fn () => Role::create(['name' => 'Libreta sin pedidos', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::where('key', 'customers.view')->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson($url.'&status=all')->assertOk();
+        $this->getJson('/api/v1/customers/'.$c['id'].'/history')->assertForbidden();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
     }
 }
