@@ -122,7 +122,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-F | COMPLETED | Consulta Terminal, capacidad base exacta, alertas/politicas por sucursal e integracion dirigida con consumo/recuperacion verificadas | 3.3-E |
 | 3.4 | COMPLETED | Alcance funcional proveedores, compras, recepciones/lotes y cuentas por pagar/pagos/notas/recuperaciones. Cierre dirigido SQL33/706, Chromium2; sin cerrar fase3/entrega estable | 3.2 |
 | 3.5 | COMPLETED | Turnos, asistencia y reglas/estimaciones de comisiones verificados; despliegue local74/75 pendiente por conexion MySQL. Sin nomina | Equipo/permisos |
-| 3.6 | PENDING | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
+| 3.6 | IN_PROGRESS | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
 | 3.7 | PENDING | Reportes reales y exportaciones Excel/PDF | Dominios anteriores |
 | 4 | IN_PROGRESS | Studio A/B/C/D/E/F implementados y verificados por incremento; entrega estable general aun pendiente. Conservar pendientes de otras fases | POS/dashboard y tema actual |
 | STUDIO-A | COMPLETED | PosLayoutSchema1/registro de cuatro paneles, JSON permitido, persistencia tenant/borrador/publicado y runtime POS seguro. Permisos edit/publish separados, revisión/UUID/auditoría y fallback. Nativas4/53 y SQL6/67; migración36 aplicada/DDL | Tema/POS/seguridad existentes |
@@ -206,3 +206,6 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.5-C1 | COMPLETED | Reglas por sucursal/porcentaje/base/atribucion, versiones prospectivas/FK/revision/UUID/auditoria; SQL4/75, Chromium1/27.4s, build/TS/Pint; migracion74/DDL | 3.5-B |
 | 3.5-C2 | COMPLETED | SQL dirigido12/189 y regresion28/138; carreras/replay/snapshots/FK/ACL, build Linux. Migraciones74/75 locales pendientes por conexion, sin backfill/pagos | 3.5-C1 |
+
+| 3.6-A1 | COMPLETED | Libreta Admin reutilizada, contactos/archivo/filtros e historial por identidad; SQL9/123, Chromium1/22.6s, build/TS/Pint. Sin migracion | 3.5 |
+| 3.6-A2 | PENDING | Gestion de direcciones en Admin con servicio/campos existentes y snapshots protegidos | 3.6-A1 |
