@@ -80,6 +80,13 @@ const navigation = [
   { to: '/equipo', label: 'Empleados y usuarios', icon: Users, permission: 'team.view' },
   { to: '/admin/clientes', label: 'Clientes', icon: Users, permission: 'customers.view' },
   {
+    to: '/admin/fidelizacion',
+    label: 'Reglas de puntos',
+    icon: Users,
+    permission: 'loyalty.view',
+    required: ['customers.view'],
+  },
+  {
     to: '/admin/comisiones',
     label: 'Reglas de comisiones',
     icon: Users,

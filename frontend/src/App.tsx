@@ -3,6 +3,7 @@ import { EmployeeShiftsPage } from './features/workspace/EmployeeShiftsPage'
 import { EmployeeAttendancePage } from './features/workspace/EmployeeAttendancePage'
 import { CommissionPoliciesPage } from './features/workspace/CommissionPoliciesPage'
 import { CustomersPage } from './features/workspace/CustomersPage'
+import { LoyaltyPoliciesPage } from './features/workspace/LoyaltyPoliciesPage'
 import { SupplierPayablesPage } from './features/purchasing/SupplierPayablesPage'
 import { SuppliersPage } from './features/purchasing/SuppliersPage'
 import { ConsumptionReportPage } from './features/recipes/ConsumptionReportPage'
@@ -443,6 +444,16 @@ export default function App() {
             <PermissionBoundary permission="commissions.view">
               <PermissionBoundary permission="team.view">
                 <CommissionPoliciesPage />
+              </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/fidelizacion"
+          element={
+            <PermissionBoundary permission="loyalty.view">
+              <PermissionBoundary permission="customers.view">
+                <LoyaltyPoliciesPage />
               </PermissionBoundary>
             </PermissionBoundary>
           }

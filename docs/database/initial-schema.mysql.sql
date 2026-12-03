@@ -1503,3 +1503,15 @@ alter table `sale_commission_snapshots` add constraint `sale_commission_snapshot
 
 alter table `sale_commission_snapshots` add constraint `sale_commission_snapshots_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `loyalty_policies` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null, `schema_version` int unsigned not null default '1', `is_enabled` tinyint(1) not null, `step_amount` decimal(19, 4) not null, `points_per_step` int unsigned not null, `rounding` varchar(30) not null, `basis` varchar(40) not null, `currency` varchar(3) not null, `timezone` varchar(64) not null, `effective_at` datetime not null, `created_at` timestamp not null, `reason` varchar(250) not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `loyalty_policies` add unique `loyalty_policy_revision_unique`(`tenant_id`, `branch_id`, `revision`);
+
+alter table `loyalty_policies` add unique `loyalty_policy_branch_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `loyalty_policies` add index `loyalty_policy_effective`(`tenant_id`, `branch_id`, `effective_at`);
+
+alter table `loyalty_policies` add constraint `loyalty_policies_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `loyalty_policies` add constraint `loyalty_policies_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

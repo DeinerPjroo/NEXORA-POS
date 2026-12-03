@@ -26,6 +26,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
 use App\Http\Controllers\KitchenStationController;
+use App\Http\Controllers\LoyaltyPolicyController;
 use App\Http\Controllers\MultiFactorController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\OrderController;
@@ -103,6 +104,9 @@ Route::prefix('v1')->group(function () {
         Route::get('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'index']);
         Route::post('supplier-payments/{supplierPayment}/recoveries', [SupplierRecoveryController::class, 'store']);
         Route::get('commission-estimates', CommissionEstimateController::class);
+        Route::get('loyalty-policies/context', [LoyaltyPolicyController::class, 'context']);
+        Route::get('loyalty-policies', [LoyaltyPolicyController::class, 'index']);
+        Route::post('loyalty-policies', [LoyaltyPolicyController::class, 'store']);
         Route::get('commission-policies/context', [CommissionPolicyController::class, 'context']);
         Route::get('commission-policies', [CommissionPolicyController::class, 'index']);
         Route::post('commission-policies', [CommissionPolicyController::class, 'store']);
