@@ -55,7 +55,7 @@ class OrderPriceContextTest extends TestCase
         $this->getJson('/api/v1/products?branch_id='.$work['other'].'&channel=dine_in')->assertJsonPath('data.0.price_context.amount', '90.0050');
         $this->getJson('/api/v1/products?channel=takeaway')->assertUnprocessable();
         $this->getJson('/api/v1/products?branch_id='.$work['branch'])->assertUnprocessable();
-        $this->getJson('/api/v1/products?branch_id='.$work['branch'].'&channel=delivery')->assertUnprocessable();
+        $this->getJson('/api/v1/products?branch_id='.$work['branch'].'&channel=delivery')->assertOk()->assertJsonPath('data.0.price_context.amount', '100.0050')->assertJsonPath('data.0.price_context.source', 'product');
         DB::table('branches')->where('id', $work['other'])->update(['is_active' => false]);
         $this->getJson('/api/v1/products?branch_id='.$work['other'].'&channel=takeaway')->assertConflict();
     }
