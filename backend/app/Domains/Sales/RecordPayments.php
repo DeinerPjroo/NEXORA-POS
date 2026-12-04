@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Customers\SyncSaleLoyalty;
 use App\Domains\Operations\Money;
 use App\Domains\Orders\CourierCollections;
 use App\Models\Payment;
@@ -71,5 +72,6 @@ final class RecordPayments
         $sale->save();
         $sale->unsetRelation('payments');
         $sale->unsetRelation('refunds');
+        app(SyncSaleLoyalty::class)->execute($actor, $sale);
     }
 }

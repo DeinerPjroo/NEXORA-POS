@@ -11,6 +11,7 @@ use App\Http\Controllers\ContextPriceController;
 use App\Http\Controllers\CourierCashController;
 use App\Http\Controllers\CourierCollectionController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerLoyaltyController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\DeliveryTariffController;
 use App\Http\Controllers\DiningController;
@@ -188,6 +189,7 @@ Route::prefix('v1')->group(function () {
         Route::get('customers/context', [CustomerController::class, 'context']);
         Route::get('customers', [CustomerController::class, 'index']);
         Route::get('customers/{customer}/history', [CustomerController::class, 'history']);
+        Route::get('customers/{customer}/loyalty', CustomerLoyaltyController::class);
         Route::post('customers', [CustomerController::class, 'store']);
         Route::get('customers/{customer}', [CustomerController::class, 'show']);
         Route::put('customers/{customer}', [CustomerController::class, 'update']);

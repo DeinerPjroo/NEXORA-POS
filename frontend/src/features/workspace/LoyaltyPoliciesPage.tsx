@@ -94,9 +94,10 @@ export function LoyaltyPoliciesPage() {
           se acumula entre ventas.
         </p>
         <p>
-          Sin regla vigente, la fidelización permanece deshabilitada. Este incremento guarda reglas:
-          el registro y canje de puntos todavía no están habilitados. No asigna puntos a compras
-          anteriores ni concede descuentos.
+          Los puntos se acreditan al saldar ventas nuevas vinculadas a la libreta por identidad
+          (actualmente domicilios). Cualquier devolución revierte todos los puntos de esa venta. Sin
+          regla vigente no se acumulan puntos. El canje sigue pendiente; no se aplican beneficios a
+          compras anteriores ni descuentos automáticos.
         </p>
       </section>
       <div className="catalog-toolbar">
@@ -238,7 +239,8 @@ function LoyaltyEditor({
         <fieldset className="form-stack" disabled={op.locked}>
           <p>
             Los cambios rigen desde el siguiente minuto y conservan las reglas anteriores. El
-            registro y canje de puntos todavía no están habilitados.
+            registro de puntos se realiza al saldar ventas vinculadas a la libreta. Cualquier
+            devolución revierte todos sus puntos. El canje todavía no está habilitado.
           </p>
           <label>
             <input

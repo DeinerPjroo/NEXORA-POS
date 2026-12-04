@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Customers\SyncSaleLoyalty;
 use App\Models\CourierCollection;
 use App\Models\Sale;
 use App\Models\SaleRefund;
@@ -51,6 +52,7 @@ final class RecordRefunds
             $sum = bcadd($sum, $line['amount'], 4);
         }
         $sale->unsetRelation('refunds');
+        app(SyncSaleLoyalty::class)->execute($actor, $sale);
 
         return $sum;
     }

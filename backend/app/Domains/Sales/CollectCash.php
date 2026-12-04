@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Customers\CaptureSaleLoyalty;
 use App\Domains\Employees\CaptureSaleCommission;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
@@ -43,6 +44,7 @@ final class CollectCash
             $sale = Sale::create([...$totals, 'branch_id' => $branch->id, 'order_id' => $order->id, 'created_by' => $actor->id,
                 'receipt_number' => $settings->next_receipt_number, 'status' => 'paid', 'business_name' => $actor->tenant()->value('name'),
                 'branch_name' => $branch->name, 'branch_address' => $branch->address, 'discount_reason' => $data['discount_reason'] ?? null, 'tip_confirmed' => bccomp($totals['tip_amount'], '0', 4) > 0])->refresh();
+            app(CaptureSaleLoyalty::class)->execute($actor, $sale);
             if (isset($data['split_count'])) {
                 app(SplitAccounts::class)->create($sale, (int) $data['split_count']);
             }

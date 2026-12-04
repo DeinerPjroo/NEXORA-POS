@@ -1515,3 +1515,31 @@ alter table `loyalty_policies` add constraint `loyalty_policies_tenant_id_branch
 
 alter table `loyalty_policies` add constraint `loyalty_policies_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `sale_loyalty_snapshots` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `sale_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `loyalty_policy_id` bigint unsigned null, `customer_id` bigint unsigned null, `customer_name` varchar(100) null, `policy_revision` int unsigned null, `schema_version` int unsigned not null default '1', `status` varchar(30) not null, `basis` varchar(40) null, `rounding` varchar(30) null, `refund_rule` varchar(30) not null default 'reverse_all', `step_amount` decimal(19, 4) null, `points_per_step` int unsigned null, `base_amount` decimal(19, 4) null, `potential_points` decimal(38, 0) null, `currency` varchar(3) not null, `captured_at` datetime not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `sale_loyalty_snapshots` add unique `loyalty_snapshot_sale_unique`(`tenant_id`, `sale_id`);
+
+alter table `sale_loyalty_snapshots` add unique `loyalty_snapshot_identity`(`tenant_id`, `branch_id`, `customer_id`, `sale_id`, `id`);
+
+alter table `sale_loyalty_snapshots` add constraint `loyalty_snapshot_sale_fk` foreign key (`tenant_id`, `branch_id`, `sale_id`) references `sales` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `sale_loyalty_snapshots` add constraint `loyalty_snapshot_policy_fk` foreign key (`tenant_id`, `branch_id`, `loyalty_policy_id`) references `loyalty_policies` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `sale_loyalty_snapshots` add constraint `loyalty_snapshot_customer_fk` foreign key (`tenant_id`, `branch_id`, `customer_id`) references `customers` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `sale_loyalty_snapshots` add constraint `loyalty_snapshot_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `loyalty_entries` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `sale_id` bigint unsigned not null, `customer_id` bigint unsigned not null, `sale_loyalty_snapshot_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `original_entry_id` bigint unsigned null, `kind` varchar(20) not null, `points` decimal(38, 0) not null, `created_at` datetime not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `loyalty_entries` add unique `loyalty_entry_kind_unique`(`tenant_id`, `sale_loyalty_snapshot_id`, `kind`);
+
+alter table `loyalty_entries` add unique `loyalty_entry_identity`(`tenant_id`, `sale_loyalty_snapshot_id`, `id`);
+
+alter table `loyalty_entries` add index `loyalty_entry_customer`(`tenant_id`, `branch_id`, `customer_id`, `id`);
+
+alter table `loyalty_entries` add constraint `loyalty_entry_snapshot_fk` foreign key (`tenant_id`, `branch_id`, `customer_id`, `sale_id`, `sale_loyalty_snapshot_id`) references `sale_loyalty_snapshots` (`tenant_id`, `branch_id`, `customer_id`, `sale_id`, `id`) on delete restrict;
+
+alter table `loyalty_entries` add constraint `loyalty_entry_original_fk` foreign key (`tenant_id`, `sale_loyalty_snapshot_id`, `original_entry_id`) references `loyalty_entries` (`tenant_id`, `sale_loyalty_snapshot_id`, `id`) on delete restrict;
+
+alter table `loyalty_entries` add constraint `loyalty_entry_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

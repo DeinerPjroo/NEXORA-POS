@@ -9,6 +9,7 @@ import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import type { DeliveryContact } from '../orders/DeliveryCustomerFields'
 import { CustomerAddressEditor } from './CustomerAddressEditor'
+import { CustomerPoints } from './CustomerPoints'
 
 export type Customer = {
   id: number
@@ -319,6 +320,7 @@ function CustomerDetail({
           {customer.data.data.addresses.length === 0 && <p>Sin direcciones registradas.</p>}
         </>
       )}
+      {can('loyalty.view') && <CustomerPoints customerId={id} timezone={timezone} />}
       {can('orders.view') && (
         <>
           <h3>Pedidos vinculados</h3>
