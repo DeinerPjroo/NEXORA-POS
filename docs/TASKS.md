@@ -210,7 +210,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-A1 | COMPLETED | Libreta Admin reutilizada, contactos/archivo/filtros e historial por identidad; SQL9/123, Chromium1/22.6s, build/TS/Pint. Sin migracion | 3.5 |
 | 3.6-A2 | COMPLETED | Direcciones Admin con campos/servicio actuales, archivo/reactivacion/revisiones/reintento exacto; Chromium1/29.7s y build/TS aprobados, sin backend nuevo | 3.6-A1 |
 
-| 3.6-B | IN_PROGRESS | B1 reglas prospectivas completo; B2 acumulacion real y canje pendientes, reutilizar clientes/ventas | 3.6-A2 |
+| 3.6-B | COMPLETED | Acumulacion y canje reales verificados; despliegue local pendiente | 3.6-A2 |
 
 | 3.6-B1 | COMPLETED | Reglas explicitas/versionadas por sucursal, permisos/revision/UUID/auditoria; SQL4/78 y Chromium1/18.7s. Migracion76 local pendiente | 3.6-A2 |
 | 3.6-B2 | COMPLETED | Acumulacion/reversion y consulta real en tres canales con vinculo explicito de libreta; canje pendiente | 3.6-B1 |
@@ -218,7 +218,10 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-B2A | COMPLETED | Snapshots/ledger prospectivos, credito al saldar y reversion una vez; SQL85/1164, Chromium1/~1.1min. Migracion77 local pendiente | 3.6-B1 |
 | 3.6-B2B | COMPLETED | V?nculo en mesa/recogida, nombre servidor/revision/UUID/ACL/FK, adiciones y carreras con cobro; SQL27/404, Chromium1/40.8s; migracion78 local pendiente | 3.6-B2A |
 
-| 3.6-B3 | IN_PROGRESS | B3A condiciones explicitas/versionadas completo; B3B aplicacion en cobro y ledger pendiente | 3.6-B2 |
+| 3.6-B3 | COMPLETED | Canje integrado y devoluciones trazables, SQL117/1736 | 3.6-B2 |
 
 | 3.6-B3A | COMPLETED | Condiciones de canje schema2 opt-in, compatibilidad sin borrar reglas, SQL20/350, Chromium1/15.9s y build; migracion79 local sin confirmar | 3.6-B2 |
-| 3.6-B3B | PENDING | Aplicar canje en cotizacion/cobro/ledger y devoluciones con permisos/saldo/revisiones/UUID | 3.6-B3A |
+| 3.6-B3B | COMPLETED | Cotizacion/cobro/ledger/refundos, precision y concurrencia; Chromium1 aprobado | 3.6-B3A |
+
+| 3.6-C | COMPLETED | Programas/vigencias/historia reales, SQL16/212 con carreras, Chromium1/35.2s; migracion81 local pendiente | 3.6-B |
+| 3.6-D | PENDING | Cupones sobre ajustes financieros existentes | 3.6-C |
