@@ -95,9 +95,9 @@ export function LoyaltyPoliciesPage() {
         </p>
         <p>
           Los puntos se acreditan al saldar ventas nuevas vinculadas a la libreta por identidad
-          (actualmente domicilios). Cualquier devolución revierte todos los puntos de esa venta. Sin
-          regla vigente no se acumulan puntos. El canje sigue pendiente; no se aplican beneficios a
-          compras anteriores ni descuentos automáticos.
+          (mesas, recogidas y domicilios). Cualquier devolución revierte todos los puntos de esa
+          venta. Sin regla vigente no se acumulan puntos. El canje sigue pendiente; no se aplican
+          beneficios a compras anteriores ni descuentos automáticos.
         </p>
       </section>
       <div className="catalog-toolbar">

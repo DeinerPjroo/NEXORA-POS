@@ -1,12 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { UserRound, X } from 'lucide-react'
 import { api } from '../../lib/api'
 import { ErrorNotice, Field, Loading } from '../../components/ui'
 import { OperationNotice } from '../operations/OperationNotice'
 import { useOperation } from '../operations/useOperation'
+import { useCan } from '../auth/SessionProvider'
+import { CustomerBookPicker, type BookCustomer } from './CustomerBookPicker'
 
 type Customer = {
+  branch_id: number
+  linked_to_book: boolean
+  book_customer: BookCustomer | null
   revision: number
   customer_name: string | null
   reference: string | null
@@ -31,6 +36,9 @@ export function OrderCustomerEditor({
   onBusy: (busy: boolean) => void
 }) {
   const client = useQueryClient()
+  const can = useCan()
+  const [selectionChanged, setSelectionChanged] = useState(false)
+  const [selection, setSelection] = useState<BookCustomer | null>(null)
   const query = useQuery({
     queryKey: ['order-customer-editor', orderId],
     queryFn: ({ signal }) => api<{ data: Customer }>(`orders/${orderId}/customer`, { signal }),
@@ -104,6 +112,12 @@ export function OrderCustomerEditor({
                 customer_name: form.get('customer_name') || null,
                 reference: form.get('reference') || null,
                 reason: form.get('reason'),
+                ...(selectionChanged
+                  ? {
+                      customer_id: selection?.id ?? null,
+                      ...(selection ? { customer_revision: selection.revision } : {}),
+                    }
+                  : {}),
                 ...(data.delivery
                   ? {
                       delivery: {
@@ -126,9 +140,21 @@ export function OrderCustomerEditor({
                   name="customer_name"
                   maxLength={100}
                   defaultValue={data.customer_name ?? ''}
+                  readOnly={selectionChanged ? !!selection : data.linked_to_book}
                   autoFocus
                 />
               </Field>
+              {!data.delivery && can('customers.view') && (
+                <CustomerBookPicker
+                  branchId={data.branch_id}
+                  initial={data.book_customer}
+                  disabled={operation.locked}
+                  onChange={(c) => {
+                    setSelection(c)
+                    setSelectionChanged(true)
+                  }}
+                />
+              )}
               <Field label="Referencia del pedido">
                 <input name="reference" maxLength={80} defaultValue={data.reference ?? ''} />
               </Field>

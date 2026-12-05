@@ -61,6 +61,7 @@ import { PosPickupsPanel } from './PosPickupsPanel'
 import { PosOrdersPanel } from './PosOrdersPanel'
 import { OrderCustomerEditor } from './OrderCustomerEditor'
 import { DeliveryCustomerFields } from './DeliveryCustomerFields'
+import { CustomerBookPicker } from './CustomerBookPicker'
 import { DeliveryFeeFields } from './DeliveryFeeFields'
 import { OrderPrintActions, orderDraft } from './OrderPrintActions'
 
@@ -572,6 +573,8 @@ export function OrderComposer({
       return
     }
     const {
+      book_customer_id,
+      book_customer_revision,
       delivery_name,
       delivery_phone,
       delivery_address,
@@ -613,6 +616,14 @@ export function OrderComposer({
       branch_id: selected,
       channel,
       currency,
+      ...(book_customer_id &&
+      channel !== 'delivery' &&
+      !(terminal && channel === 'dine_in' && activeTableOrder.data?.data[0])
+        ? {
+            customer_id: Number(book_customer_id),
+            customer_revision: Number(book_customer_revision),
+          }
+        : {}),
       items: serializeCart(cart, true),
       ...(channel === 'delivery' && !appendDelivery
         ? {
@@ -1543,6 +1554,13 @@ export function OrderComposer({
                       autoComplete="off"
                     />
                   </Field>
+                  {channel !== 'delivery' && can('customers.view') && !studioPreview && (
+                    <CustomerBookPicker
+                      key={`${selected}:${channel}:${dining?.id ?? ''}:${deliveryFormEpoch}`}
+                      branchId={selected}
+                      disabled={locked}
+                    />
+                  )}
                   {!terminal && (
                     <Field label="Tipo de pedido">
                       <select

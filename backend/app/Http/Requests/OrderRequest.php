@@ -19,6 +19,9 @@ final class OrderRequest extends FormRequest
     {
         return [
             'idempotency_key' => ['required', 'uuid'], 'tenant_id' => ['prohibited'],
+            'customer_id' => [Rule::prohibitedIf(fn () => $this->input('channel') === 'delivery' || $this->filled('append_order_id')), 'nullable', 'integer', 'min:1'],
+            'customer_revision' => [Rule::prohibitedIf(fn () => $this->input('channel') === 'delivery' || $this->filled('append_order_id')), 'required_with:customer_id', 'integer', 'min:1'],
+            'customer_snapshot' => ['prohibited'],
             'append_order_id' => ['nullable', 'integer', Rule::exists('orders', 'id')->where('tenant_id', $this->user()->tenant_id)],
             'order_revision' => ['required_with:append_order_id', 'integer', 'min:1'],
             'delivery_revision' => [Rule::requiredIf(fn () => $this->filled('append_order_id') && $this->input('channel') === 'delivery'), 'integer', 'min:1'],

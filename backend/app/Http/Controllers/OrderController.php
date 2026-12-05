@@ -33,7 +33,7 @@ final class OrderController extends Controller
         Gate::authorize('orders.manage');
         $delivery = $order->channel === 'delivery' ? OrderDelivery::where('order_id', $order->id)->firstOrFail() : null;
 
-        return response()->json(['data' => ['revision' => $order->revision, 'customer_name' => $order->customer_name, 'reference' => $order->reference, 'delivery' => $delivery?->only('revision', 'recipient_name', 'phone', 'address', 'instructions', 'neighborhood', 'location_reference')]]);
+        return response()->json(['data' => ['branch_id' => $order->branch_id, 'revision' => $order->revision, 'linked_to_book' => (bool) $order->customer_id, 'book_customer' => auth()->user()->can('customers.view') ? $order->customer_snapshot : null, 'customer_name' => $order->customer_name, 'reference' => $order->reference, 'delivery' => $delivery?->only('revision', 'recipient_name', 'phone', 'address', 'instructions', 'neighborhood', 'location_reference')]]);
     }
 
     public function updateCustomer(OrderCustomerRequest $request, Order $order, UpdateOrderCustomer $service)

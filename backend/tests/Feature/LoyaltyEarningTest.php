@@ -218,6 +218,19 @@ class LoyaltyEarningTest extends TestCase
         $this->assertDatabaseCount('loyalty_entries', 0);
     }
 
+    public function test_table_and_takeaway_linked_customers_use_the_same_point_ledger(): void
+    {
+        $this->configure();
+        $this->policy();
+        foreach (['dine_in', 'takeaway'] as $channel) {
+            $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $this->branch, 'channel' => $channel, 'currency' => 'COP', 'customer_id' => $this->customer, 'customer_revision' => 1, 'items' => [['product_id' => $this->product, 'product_revision' => 1, 'expected_unit_price' => '121', 'quantity' => 1]]])->assertCreated()->json('data');
+            $sale = $this->collect($order);
+            $this->putJson('/api/v1/orders/'.$order['id'].'/customer', ['idempotency_key' => (string) Str::uuid(), 'revision' => $order['revision'] + 1, 'customer_id' => null, 'customer_name' => 'Otro', 'reference' => null, 'reason' => 'Cambio posterior'])->assertConflict();
+            $this->assertDatabaseHas('sale_loyalty_snapshots', ['sale_id' => $sale['id'], 'customer_id' => $this->customer, 'potential_points' => '8']);
+        }
+        $this->report()->assertOk()->assertJsonPath('balance', '16')->assertJsonCount(2, 'data');
+    }
+
     public function test_customer_points_are_scoped_by_permissions_tenant_and_authorized_branch(): void
     {
         $other = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'loyalty-other@example.test', 'password' => 'SeguraNexora123']);

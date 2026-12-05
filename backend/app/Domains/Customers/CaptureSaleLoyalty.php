@@ -25,7 +25,8 @@ final class CaptureSaleLoyalty
         if ($data['status'] === 'eligible') {
             abort_unless($policy->schema_version === 1 && $policy->basis === 'product_net_ex_tax' && $policy->rounding === 'floor_steps', 409, 'La regla de puntos no es compatible.');
             // Solo identidad persistida: no deducir clientes por nombre o teléfono.
-            $id = OrderDelivery::where('order_id', $sale->order_id)->value('customer_id');
+            $order = $sale->order()->firstOrFail(['id', 'channel', 'customer_id']);
+            $id = $order->channel === 'delivery' ? OrderDelivery::where('order_id', $sale->order_id)->value('customer_id') : $order->customer_id;
             $customer = $id ? Customer::where('branch_id', $sale->branch_id)->find($id) : null;
             if (! $customer || ! $customer->is_active) {
                 $data['status'] = $customer ? 'inactive_customer' : 'no_customer';

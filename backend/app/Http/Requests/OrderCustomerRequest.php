@@ -15,6 +15,9 @@ final class OrderCustomerRequest extends FormRequest
     {
         return [
             'idempotency_key' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:1'],
+            'customer_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'customer_revision' => ['required_with:customer_id', 'integer', 'min:1'],
+            'customer_snapshot' => ['prohibited'],
             'customer_name' => ['present', 'nullable', 'string', 'max:100'],
             'reference' => ['present', 'nullable', 'string', 'max:80'],
             'reason' => ['required', 'string', 'min:3', 'max:250'],

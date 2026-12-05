@@ -325,8 +325,8 @@ function CustomerDetail({
         <>
           <h3>Pedidos vinculados</h3>
           <p>
-            Domicilios registrados con este cliente de la libreta. No se relacionan pedidos por
-            coincidencia de nombre o teléfono. El estado de preparación no indica pago.
+            Pedidos de mesa, recogidas y domicilios vinculados a este cliente. No se relacionan
+            pedidos por coincidencia de nombre o teléfono. El estado de preparación no indica pago.
           </p>
           <ErrorNotice error={history.error} />
           {history.data && !history.error && (

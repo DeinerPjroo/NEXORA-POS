@@ -1543,3 +1543,11 @@ alter table `loyalty_entries` add constraint `loyalty_entry_original_fk` foreign
 
 alter table `loyalty_entries` add constraint `loyalty_entry_actor_fk` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `orders` add `customer_id` bigint unsigned null;
+
+alter table `orders` add `customer_snapshot` json null;
+
+alter table `orders` add index `order_customer_lookup`(`tenant_id`, `branch_id`, `customer_id`, `id`);
+
+alter table `orders` add constraint `order_customer_identity_fk` foreign key (`tenant_id`, `branch_id`, `customer_id`) references `customers` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+

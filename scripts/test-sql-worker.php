@@ -1,13 +1,31 @@
 <?php
 
 use App\Domains\Cash\CashOperations;
+use App\Domains\Customers\SaveLoyaltyPolicy;
+use App\Domains\Employees\PlanEmployeeShift;
+use App\Domains\Employees\RecordEmployeeAttendance;
+use App\Domains\Employees\SaveCommissionPolicy;
 use App\Domains\Identity\MultiFactor;
+use App\Domains\Inventory\InventoryCosts;
 use App\Domains\Inventory\InventoryOperations;
+use App\Domains\Inventory\ResolveConsumption;
+use App\Domains\Inventory\SaveRecipe;
+use App\Domains\Kitchen\KitchenWorkflow;
 use App\Domains\Orders\ChangeDeliveryItem;
+use App\Domains\Orders\ChangeOrderState;
 use App\Domains\Orders\CourierCollections;
 use App\Domains\Orders\CreateOrder;
 use App\Domains\Orders\SaveDeliveryDeadline;
 use App\Domains\Orders\TransferCourierCash;
+use App\Domains\Orders\UpdateOrderCustomer;
+use App\Domains\Purchasing\CancelPurchaseOrder;
+use App\Domains\Purchasing\CreatePurchaseOrder;
+use App\Domains\Purchasing\ReceivePurchaseOrder;
+use App\Domains\Purchasing\RecordSupplierCredit;
+use App\Domains\Purchasing\RecordSupplierPayment;
+use App\Domains\Purchasing\RecoverSupplierPayment;
+use App\Domains\Purchasing\RegisterSupplierPayable;
+use App\Domains\Purchasing\SaveSupplier;
 use App\Domains\Sales\AddPayments;
 use App\Domains\Sales\CollectCash;
 use App\Domains\Sales\PartialRefund;
@@ -17,11 +35,20 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\CourierCollection;
+use App\Models\EmployeeAttendance;
+use App\Models\EmployeeShift;
+use App\Models\InventoryConsumptionEntry;
 use App\Models\InventoryItem;
 use App\Models\InventoryLotReceipt;
+use App\Models\KitchenTicket;
 use App\Models\Order;
 use App\Models\OrderDelivery;
+use App\Models\PurchaseOrder;
+use App\Models\Recipe;
 use App\Models\Sale;
+use App\Models\Supplier;
+use App\Models\SupplierPayable;
+use App\Models\SupplierPayment;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Console\Kernel;
@@ -83,27 +110,27 @@ try {
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),
-                'loyalty.policy' => app(\App\Domains\Customers\SaveLoyaltyPolicy::class)->execute($actor, $data),
-                'commission.policy' => app(\App\Domains\Employees\SaveCommissionPolicy::class)->execute($actor, $data),
-                'attendance.enter' => app(\App\Domains\Employees\RecordEmployeeAttendance::class)->enter($actor, $data),
-                'attendance.leave' => app(\App\Domains\Employees\RecordEmployeeAttendance::class)->leave($actor, \App\Models\EmployeeAttendance::findOrFail($resource), $data),
-                'shift.create' => app(\App\Domains\Employees\PlanEmployeeShift::class)->create($actor, $data),
-                'shift.cancel' => app(\App\Domains\Employees\PlanEmployeeShift::class)->cancel($actor, \App\Models\EmployeeShift::findOrFail($resource), $data),
-                'supplier.recover' => app(\App\Domains\Purchasing\RecoverSupplierPayment::class)->execute($actor, \App\Models\SupplierPayment::findOrFail($resource), $data),
-                'supplier.credit' => app(\App\Domains\Purchasing\RecordSupplierCredit::class)->execute($actor, \App\Models\SupplierPayable::findOrFail($resource), $data),
-                'supplier.payment' => app(\App\Domains\Purchasing\RecordSupplierPayment::class)->execute($actor, \App\Models\SupplierPayable::findOrFail($resource), $data),
+                'loyalty.policy' => app(SaveLoyaltyPolicy::class)->execute($actor, $data),
+                'commission.policy' => app(SaveCommissionPolicy::class)->execute($actor, $data),
+                'attendance.enter' => app(RecordEmployeeAttendance::class)->enter($actor, $data),
+                'attendance.leave' => app(RecordEmployeeAttendance::class)->leave($actor, EmployeeAttendance::findOrFail($resource), $data),
+                'shift.create' => app(PlanEmployeeShift::class)->create($actor, $data),
+                'shift.cancel' => app(PlanEmployeeShift::class)->cancel($actor, EmployeeShift::findOrFail($resource), $data),
+                'supplier.recover' => app(RecoverSupplierPayment::class)->execute($actor, SupplierPayment::findOrFail($resource), $data),
+                'supplier.credit' => app(RecordSupplierCredit::class)->execute($actor, SupplierPayable::findOrFail($resource), $data),
+                'supplier.payment' => app(RecordSupplierPayment::class)->execute($actor, SupplierPayable::findOrFail($resource), $data),
                 'cash.close' => app(CashOperations::class)->close($actor, CashSession::findOrFail($resource), $data),
-                'purchase.payable' => app(\App\Domains\Purchasing\RegisterSupplierPayable::class)->execute($actor, \App\Models\PurchaseOrder::findOrFail($resource), $data),
-                'purchase.receive' => app(\App\Domains\Purchasing\ReceivePurchaseOrder::class)->execute($actor, \App\Models\PurchaseOrder::findOrFail($resource), $data),
-                'purchase.cancel' => app(\App\Domains\Purchasing\CancelPurchaseOrder::class)->execute($actor, \App\Models\PurchaseOrder::findOrFail($resource), $data),
-                'purchase.create' => app(\App\Domains\Purchasing\CreatePurchaseOrder::class)->execute($actor, $data),
-                'supplier.save' => app(\App\Domains\Purchasing\SaveSupplier::class)->execute($actor, $data, $resource ? \App\Models\Supplier::findOrFail($resource) : null),
-                'inventory.resolve' => app(\App\Domains\Inventory\ResolveConsumption::class)->execute($actor, \App\Models\InventoryConsumptionEntry::findOrFail($resource), $data),
+                'purchase.payable' => app(RegisterSupplierPayable::class)->execute($actor, PurchaseOrder::findOrFail($resource), $data),
+                'purchase.receive' => app(ReceivePurchaseOrder::class)->execute($actor, PurchaseOrder::findOrFail($resource), $data),
+                'purchase.cancel' => app(CancelPurchaseOrder::class)->execute($actor, PurchaseOrder::findOrFail($resource), $data),
+                'purchase.create' => app(CreatePurchaseOrder::class)->execute($actor, $data),
+                'supplier.save' => app(SaveSupplier::class)->execute($actor, $data, $resource ? Supplier::findOrFail($resource) : null),
+                'inventory.resolve' => app(ResolveConsumption::class)->execute($actor, InventoryConsumptionEntry::findOrFail($resource), $data),
                 'inventory.move' => app(InventoryOperations::class)->move($actor, InventoryItem::findOrFail($resource), $data),
-                'order.state' => app(\App\Domains\Orders\ChangeOrderState::class)->execute($actor, Order::findOrFail($resource), $data),
-                'kitchen.start' => app(\App\Domains\Kitchen\KitchenWorkflow::class)->transition($actor, \App\Models\KitchenTicket::findOrFail($resource), $data),
-                'inventory.cost' => app(\App\Domains\Inventory\InventoryCosts::class)->save($actor, InventoryItem::findOrFail($resource), $data),
-                'recipe.save' => app(\App\Domains\Inventory\SaveRecipe::class)->execute($actor, $data, \App\Models\Recipe::findOrFail($resource)),
+                'order.state' => app(ChangeOrderState::class)->execute($actor, Order::findOrFail($resource), $data),
+                'kitchen.start' => app(KitchenWorkflow::class)->transition($actor, KitchenTicket::findOrFail($resource), $data),
+                'inventory.cost' => app(InventoryCosts::class)->save($actor, InventoryItem::findOrFail($resource), $data),
+                'recipe.save' => app(SaveRecipe::class)->execute($actor, $data, Recipe::findOrFail($resource)),
                 'inventory.transfer' => app(InventoryOperations::class)->transfer($actor, InventoryItem::findOrFail($resource), $data),
                 'inventory.count' => app(InventoryOperations::class)->count($actor, InventoryItem::findOrFail($resource), $data),
                 'inventory.lot.receive' => app(InventoryOperations::class)->receiveLot($actor, InventoryItem::findOrFail($resource), $data),
@@ -114,6 +141,7 @@ try {
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),
+                'order.customer' => app(UpdateOrderCustomer::class)->execute($actor, Order::findOrFail($resource), $data),
                 'order.append' => app(CreateOrder::class)->execute($actor, $data),
                 'order.item.change' => app(ChangeDeliveryItem::class)->execute($actor, Order::findOrFail($resource), $data),
                 'studio.save' => app(SavePosLayout::class)->execute($actor, $data),

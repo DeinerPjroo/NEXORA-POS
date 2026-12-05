@@ -18,6 +18,10 @@ final class CreateOrder
     {
         Gate::authorize('orders.manage');
         Gate::authorize('catalog.view');
+        if (! empty($data['customer_id'])) {
+            Gate::authorize('customers.view');
+        }
+        abort_if((isset($data['customer_id']) || isset($data['customer_revision'])) && ($data['channel'] === 'delivery' || ! empty($data['append_order_id'])), 422, 'Gestiona el cliente desde la acción Cliente del pedido.');
         if ($data['dining_session_id'] ?? null) {
             Gate::authorize('dining.operate');
         }
@@ -50,7 +54,8 @@ final class CreateOrder
                 }
                 $order->save();
             } else {
-                $order = Order::create(['public_id' => (string) Str::uuid(), 'branch_id' => $plan['branch']->id, 'created_by' => $actor->id, 'currency' => $data['currency'], 'channel' => $data['channel'], 'reference' => $data['reference'] ?? null, 'customer_name' => $data['customer_name'] ?? null, 'notes' => $data['notes'] ?? null, 'subtotal' => $plan['subtotal'], 'status' => 'open', 'revision' => 1]);
+                $identity = $data['channel'] === 'delivery' ? [] : app(OrderCustomerIdentity::class)->resolve($plan['branch']->id, $data);
+                $order = Order::create(['public_id' => (string) Str::uuid(), 'branch_id' => $plan['branch']->id, 'created_by' => $actor->id, 'currency' => $data['currency'], 'channel' => $data['channel'], 'reference' => $data['reference'] ?? null, 'customer_name' => $data['customer_name'] ?? null, 'notes' => $data['notes'] ?? null, 'subtotal' => $plan['subtotal'], 'status' => 'open', 'revision' => 1, ...$identity]);
                 $previousStatus = null;
             }
             $combos = [];

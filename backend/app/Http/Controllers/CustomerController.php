@@ -59,7 +59,7 @@ final class CustomerController extends Controller
         Gate::authorize('orders.view');
         $r->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         $orders = Order::where('branch_id', $customer->branch_id)
-            ->whereHas('delivery', fn ($q) => $q->where('customer_id', $customer->id))
+            ->where(fn ($q) => $q->where('customer_id', $customer->id)->orWhereHas('delivery', fn ($delivery) => $delivery->where('customer_id', $customer->id)))
             ->latest('id')->paginate(20, ['id', 'channel', 'status', 'created_at']);
 
         // Only persisted identity links qualify; never match names or phone numbers.
