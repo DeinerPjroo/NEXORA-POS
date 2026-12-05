@@ -16,6 +16,6 @@ final class LoyaltyPolicy extends Model
 
     protected function casts(): array
     {
-        return ['revision' => 'integer', 'schema_version' => 'integer', 'is_enabled' => 'boolean', 'step_amount' => 'decimal:4', 'points_per_step' => 'integer', 'effective_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime'];
+        return ['revision' => 'integer', 'schema_version' => 'integer', 'is_enabled' => 'boolean', 'step_amount' => 'decimal:4', 'points_per_step' => 'integer', 'effective_at' => 'immutable_datetime', 'created_at' => 'immutable_datetime', 'redemption_enabled' => 'boolean', 'redemption_points' => 'decimal:0', 'redemption_amount' => 'decimal:4'];
     }
 }

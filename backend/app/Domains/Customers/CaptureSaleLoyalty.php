@@ -23,7 +23,7 @@ final class CaptureSaleLoyalty
             $data['status'] = ! $policy->is_enabled ? 'disabled' : ($policy->currency !== $sale->currency ? 'currency_mismatch' : 'eligible');
         }
         if ($data['status'] === 'eligible') {
-            abort_unless($policy->schema_version === 1 && $policy->basis === 'product_net_ex_tax' && $policy->rounding === 'floor_steps', 409, 'La regla de puntos no es compatible.');
+            abort_unless(in_array($policy->schema_version, [1, 2], true) && $policy->basis === 'product_net_ex_tax' && $policy->rounding === 'floor_steps', 409, 'La regla de puntos no es compatible.');
             // Solo identidad persistida: no deducir clientes por nombre o teléfono.
             $order = $sale->order()->firstOrFail(['id', 'channel', 'customer_id']);
             $id = $order->channel === 'delivery' ? OrderDelivery::where('order_id', $sale->order_id)->value('customer_id') : $order->customer_id;

@@ -26,6 +26,10 @@ final class LoyaltyPolicyRequest extends FormRequest
             'points_per_step' => ['required', 'integer', 'min:1', 'max:1000000'],
             'basis' => ['required', Rule::in(['product_net_ex_tax'])],
             'rounding' => ['required', Rule::in(['floor_steps'])],
+            'redemption_enabled' => ['sometimes', 'boolean'],
+            'redemption_points' => ['required_if:redemption_enabled,true', 'nullable', 'string', 'regex:/^[1-9][0-9]{0,29}$/D'],
+            'redemption_amount' => ['required_if:redemption_enabled,true', 'nullable', 'string', 'regex:/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$/D'],
+            'redemption_mode' => ['sometimes', Rule::in(['fixed_discount'])],
             'reason' => ['required', 'string', 'min:3', 'max:250'],
         ];
     }

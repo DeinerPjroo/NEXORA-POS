@@ -231,6 +231,18 @@ class LoyaltyEarningTest extends TestCase
         $this->report()->assertOk()->assertJsonPath('balance', '16')->assertJsonCount(2, 'data');
     }
 
+    public function test_configuring_redemption_never_automatically_spends_points_or_discounts_a_sale(): void
+    {
+        $this->configure();
+        $this->policy(['redemption_enabled' => true, 'redemption_points' => '50', 'redemption_amount' => '500']);
+        $sale = $this->collect($this->order());
+        $this->assertSame('121.0000', $sale['total']);
+        $this->assertSame('0.0000', $sale['discount_amount']);
+        $this->report()->assertOk()->assertJsonPath('balance', '8')->assertJsonCount(1, 'data')->assertJsonPath('data.0.kind', 'earn');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $this->cash, 'expected_amount' => '1121.0000']);
+    }
+
     public function test_customer_points_are_scoped_by_permissions_tenant_and_authorized_branch(): void
     {
         $other = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'loyalty-other@example.test', 'password' => 'SeguraNexora123']);

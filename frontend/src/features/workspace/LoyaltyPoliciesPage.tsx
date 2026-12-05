@@ -20,6 +20,9 @@ type Policy = {
   effective_at: string
   reason: string
   actor_id: number
+  redemption_enabled: boolean
+  redemption_points: string | null
+  redemption_amount: string | null
 }
 type Context = {
   branches: { id: number; name: string; is_active: boolean }[]
@@ -99,6 +102,10 @@ export function LoyaltyPoliciesPage() {
           venta. Sin regla vigente no se acumulan puntos. El canje sigue pendiente; no se aplican
           beneficios a compras anteriores ni descuentos automáticos.
         </p>
+        <p>
+          Las condiciones de canje pueden configurarse por separado. Aplicarlas en cobro aún no está
+          disponible.
+        </p>
       </section>
       <div className="catalog-toolbar">
         <Field label="Sucursal de fidelización">
@@ -135,8 +142,10 @@ export function LoyaltyPoliciesPage() {
             {q.data.active ? (
               <p>
                 <strong>
-                  {q.data.active.is_enabled ? 'Habilitada' : 'Deshabilitada'} · Revisión{' '}
-                  {q.data.active.revision}
+                  {q.data.active.is_enabled
+                    ? 'Acumulación habilitada'
+                    : 'Acumulación deshabilitada'}{' '}
+                  · Revisión {q.data.active.revision}
                 </strong>{' '}
                 · {q.data.active.points_per_step} puntos por cada{' '}
                 {formatMoney(q.data.active.step_amount, q.data.active.currency)} netos.
@@ -156,9 +165,10 @@ export function LoyaltyPoliciesPage() {
               <thead>
                 <tr>
                   <th>Revisión</th>
-                  <th>Estado</th>
+                  <th>Acumulación</th>
                   <th>Bloque neto</th>
                   <th>Puntos por bloque</th>
+                  <th>Condiciones de canje</th>
                   <th>Vigencia</th>
                   <th>Motivo y autor</th>
                 </tr>
@@ -170,6 +180,11 @@ export function LoyaltyPoliciesPage() {
                     <td>{p.is_enabled ? 'Habilitada' : 'Deshabilitada'}</td>
                     <td>{formatMoney(p.step_amount, p.currency)}</td>
                     <td>{p.points_per_step}</td>
+                    <td>
+                      {p.redemption_enabled && p.redemption_points && p.redemption_amount
+                        ? `${p.redemption_points} puntos por ${formatMoney(p.redemption_amount, p.currency)} de descuento`
+                        : 'Desactivado'}
+                    </td>
                     <td>
                       {date(p)} · {p.timezone}
                     </td>
@@ -210,6 +225,11 @@ function LoyaltyEditor({
   )
   const [points, setPoints] = useState(policy ? String(policy.points_per_step) : '')
   const [reason, setReason] = useState('')
+  const [redemptionEnabled, setRedemptionEnabled] = useState(policy?.redemption_enabled ?? false)
+  const [redemptionPoints, setRedemptionPoints] = useState(policy?.redemption_points ?? '')
+  const [redemptionAmount, setRedemptionAmount] = useState(
+    policy?.redemption_amount?.replace(/0+$/, '').replace(/\.$/, '') ?? '',
+  )
   const op = useOperation('loyalty-policies', async () => {
     await cache.invalidateQueries({ queryKey: ['loyalty-policies'] })
     onClose()
@@ -232,6 +252,10 @@ function LoyaltyEditor({
             points_per_step: Number(points),
             basis: 'product_net_ex_tax',
             rounding: 'floor_steps',
+            redemption_enabled: redemptionEnabled,
+            redemption_points: redemptionPoints || null,
+            redemption_amount: redemptionAmount || null,
+            redemption_mode: 'fixed_discount',
             reason,
           })
         }}
@@ -273,6 +297,46 @@ function LoyaltyEditor({
               onChange={(e) => setPoints(e.target.value)}
             />
           </Field>
+          <h3>Condiciones de canje</h3>
+          <small>
+            Configura un descuento fijo por bloque completo de puntos. La acumulación es
+            independiente. El canje en cobro aún no está disponible.
+          </small>
+          <label>
+            <input
+              type="checkbox"
+              checked={redemptionEnabled}
+              onChange={(e) => setRedemptionEnabled(e.target.checked)}
+            />{' '}
+            Habilitar condiciones de canje
+          </label>
+          {redemptionEnabled && (
+            <>
+              <Field label="Puntos por bloque de canje">
+                <input
+                  required
+                  inputMode="numeric"
+                  pattern="[1-9][0-9]{0,29}"
+                  maxLength={30}
+                  value={redemptionPoints}
+                  onChange={(e) => setRedemptionPoints(e.target.value)}
+                />
+              </Field>
+              <Field label={`Descuento por bloque de canje (${currency})`}>
+                <input
+                  required
+                  inputMode="decimal"
+                  pattern="[0-9]+(\.[0-9]{1,2})?"
+                  value={redemptionAmount}
+                  onChange={(e) => setRedemptionAmount(e.target.value)}
+                />
+                <small>
+                  Importe positivo, hasta dos decimales. Se aplicará mediante el descuento existente
+                  del cobro.
+                </small>
+              </Field>
+            </>
+          )}
           <Field label="Motivo de la regla de puntos">
             <textarea
               required

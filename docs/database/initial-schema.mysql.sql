@@ -1551,3 +1551,11 @@ alter table `orders` add index `order_customer_lookup`(`tenant_id`, `branch_id`,
 
 alter table `orders` add constraint `order_customer_identity_fk` foreign key (`tenant_id`, `branch_id`, `customer_id`) references `customers` (`tenant_id`, `branch_id`, `id`) on delete restrict;
 
+alter table `loyalty_policies` add `redemption_enabled` tinyint(1) not null default '0';
+
+alter table `loyalty_policies` add `redemption_points` decimal(38, 0) null;
+
+alter table `loyalty_policies` add `redemption_amount` decimal(19, 4) null;
+
+alter table `loyalty_policies` add `redemption_mode` varchar(30) not null default 'fixed_discount';
+
