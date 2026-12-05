@@ -26,7 +26,7 @@ class CouponConcurrencyTest extends SqlConcurrencyTestCase
     {
         $w = $this->work();
         $p = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $w['branch'], 'code' => 'SQL5', 'name' => 'SQL coupon', 'is_active' => true, 'reason' => 'Authorized campaign', 'expected_currency' => 'COP', 'expected_timezone' => 'America/Bogota', 'discount_amount' => '5000.00', 'minimum_subtotal' => '30000.00', 'maximum_uses' => 5, 'starts_on' => now('America/Bogota')->toDateString(), 'ends_on' => now('America/Bogota')->addDay()->toDateString(), 'channels' => ['takeaway']];
-        $job = ['operation' => 'coupon.save', 'actor_id' => $w['actor']->id, 'data' => $p];
+        $job = ['operation' => 'coupon.save', 'actor_id' => $w['actor']->id, 'resource_id' => null, 'data' => $p];
         $jobs = [$job, [...$job, 'data' => [...$p, 'idempotency_key' => (string) Str::uuid()]]];
         $r = array_column($this->race($jobs), 'accepted');
         $sorted = $r;
