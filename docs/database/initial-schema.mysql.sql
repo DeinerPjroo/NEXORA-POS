@@ -1561,3 +1561,27 @@ alter table `loyalty_policies` add `redemption_mode` varchar(30) not null defaul
 
 alter table `sales` add `loyalty_redemption` json null;
 
+create table `membership_programs` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null default '1', `code` varchar(30) not null, `name` varchar(80) not null, `description` varchar(300) null, `is_active` tinyint(1) not null default '1', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `membership_programs` add unique `membership_program_code`(`tenant_id`, `branch_id`, `code`);
+
+alter table `membership_programs` add unique `membership_program_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `membership_programs` add constraint `membership_programs_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `membership_programs` add constraint `membership_programs_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+create table `customer_memberships` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `customer_id` bigint unsigned not null, `membership_program_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `previous_id` bigint unsigned null, `customer_revision` int unsigned not null, `action` varchar(10) not null, `program_snapshot` json not null, `valid_until` date null, `timezone` varchar(64) not null, `reason` varchar(250) not null, `created_at` datetime not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `customer_memberships` add unique `membership_customer_revision`(`tenant_id`, `customer_id`, `customer_revision`);
+
+alter table `customer_memberships` add unique `membership_record_identity`(`tenant_id`, `branch_id`, `customer_id`, `id`);
+
+alter table `customer_memberships` add constraint `membership_customer_fk` foreign key (`tenant_id`, `branch_id`, `customer_id`) references `customers` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `customer_memberships` add constraint `membership_program_fk` foreign key (`tenant_id`, `branch_id`, `membership_program_id`) references `membership_programs` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `customer_memberships` add constraint `membership_previous_fk` foreign key (`tenant_id`, `branch_id`, `customer_id`, `previous_id`) references `customer_memberships` (`tenant_id`, `branch_id`, `customer_id`, `id`) on delete restrict;
+
+alter table `customer_memberships` add constraint `customer_memberships_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+

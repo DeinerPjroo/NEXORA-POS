@@ -7,6 +7,7 @@ export function adminPath(session: Session): string | null {
     ['inventory.view', '/inventario'],
     ['purchases.view', '/admin/compras'],
     ['suppliers.view', '/admin/proveedores'],
+    ['memberships.view', '/admin/clientes'],
     ['recipes.view', '/admin/recetas'],
     ['settings.view', '/configuracion'],
     ['team.view', '/equipo'],
@@ -22,6 +23,7 @@ export function adminPath(session: Session): string | null {
     entries.find(
       ([permission]) =>
         session.permissions.includes(permission) &&
+        (permission !== 'memberships.view' || session.permissions.includes('customers.view')) &&
         (permission !== 'purchases.view' || session.permissions.includes('catalog.costs')),
     )?.[1] ?? null
   )
@@ -45,6 +47,7 @@ export function homePath(session: Session): string {
     ['inventory.view', '/inventario'],
     ['purchases.view', '/admin/compras'],
     ['suppliers.view', '/admin/proveedores'],
+    ['memberships.view', '/admin/clientes'],
     ['dining.view', '/terminal/mesas'],
     ['dining.reserve', '/salones/reservas'],
     ['kitchen.view', '/terminal/cocina'],
@@ -61,7 +64,9 @@ export function homePath(session: Session): string {
   return (
     sections.find(
       ([permission]) =>
-        can(permission) && (permission !== 'purchases.view' || can('catalog.costs')),
+        can(permission) &&
+        (permission !== 'memberships.view' || can('customers.view')) &&
+        (permission !== 'purchases.view' || can('catalog.costs')),
     )?.[1] ?? '/acerca'
   )
 }

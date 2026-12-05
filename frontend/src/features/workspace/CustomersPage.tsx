@@ -10,6 +10,11 @@ import { OperationNotice } from '../operations/OperationNotice'
 import type { DeliveryContact } from '../orders/DeliveryCustomerFields'
 import { CustomerAddressEditor } from './CustomerAddressEditor'
 import { CustomerPoints } from './CustomerPoints'
+import {
+  CustomerMemberships,
+  MembershipEditor,
+  type MembershipContext,
+} from './CustomerMemberships'
 
 export type Customer = {
   id: number
@@ -269,14 +274,15 @@ function CustomerDetail({
     customer: Customer
     address: Customer['addresses'][number] | null
   } | null>(null)
+  const [membershipEditing, setMembershipEditing] = useState<MembershipContext | null>(null)
   const customer = useQuery({
     queryKey: ['customer-detail', id],
-    enabled: !editing,
+    enabled: !editing && !membershipEditing,
     queryFn: ({ signal }) => api<{ data: Customer }>(`customers/${id}`, { signal }),
   })
   const history = useQuery({
     queryKey: ['customer-history', id, page],
-    enabled: can('orders.view') && !editing,
+    enabled: can('orders.view') && !editing && !membershipEditing,
     queryFn: ({ signal }) =>
       api<CatalogPage<{ id: number; status: string; created_at: string }>>(
         `customers/${id}/history?page=${page}`,
@@ -291,6 +297,10 @@ function CustomerDetail({
     cancelled: 'Cancelado',
   }
   if (editing) return <CustomerAddressEditor {...editing} onClose={() => setEditing(null)} />
+  if (membershipEditing)
+    return (
+      <MembershipEditor context={membershipEditing} onClose={() => setMembershipEditing(null)} />
+    )
   return (
     <Modal title="Detalle del cliente" onClose={onClose}>
       <ErrorNotice error={customer.error} />
@@ -319,6 +329,9 @@ function CustomerDetail({
           ))}
           {customer.data.data.addresses.length === 0 && <p>Sin direcciones registradas.</p>}
         </>
+      )}
+      {can('memberships.view') && (
+        <CustomerMemberships customerId={id} onEdit={setMembershipEditing} />
       )}
       {can('loyalty.view') && <CustomerPoints customerId={id} timezone={timezone} />}
       {can('orders.view') && (

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Cash\CashOperations;
+use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveLoyaltyPolicy;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
@@ -35,12 +36,14 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\CourierCollection;
+use App\Models\Customer;
 use App\Models\EmployeeAttendance;
 use App\Models\EmployeeShift;
 use App\Models\InventoryConsumptionEntry;
 use App\Models\InventoryItem;
 use App\Models\InventoryLotReceipt;
 use App\Models\KitchenTicket;
+use App\Models\MembershipProgram;
 use App\Models\Order;
 use App\Models\OrderDelivery;
 use App\Models\PurchaseOrder;
@@ -141,6 +144,8 @@ try {
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),
+                'membership.program' => app(Memberships::class)->saveProgram($actor, $data, $resource ? MembershipProgram::findOrFail($resource) : null),
+                'customer.membership' => app(Memberships::class)->record($actor, Customer::findOrFail($resource), $data),
                 'order.customer' => app(UpdateOrderCustomer::class)->execute($actor, Order::findOrFail($resource), $data),
                 'order.append' => app(CreateOrder::class)->execute($actor, $data),
                 'order.item.change' => app(ChangeDeliveryItem::class)->execute($actor, Order::findOrFail($resource), $data),

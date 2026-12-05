@@ -8,6 +8,8 @@ final class PermissionCatalog
 {
     public const ALL = [
         'loyalty.redeem' => ['Canjear puntos en cobro', 'Clientes y fidelizacion'],
+        'memberships.view' => ['Consultar membresias de clientes', 'Clientes y membresias'],
+        'memberships.manage' => ['Gestionar programas y membresias', 'Clientes y membresias'],
         'loyalty.view' => ['Consultar reglas de fidelizacion', 'Clientes y fidelizacion'],
         'loyalty.manage' => ['Configurar reglas prospectivas de puntos', 'Clientes y fidelizacion'],
         'commissions.view' => ['Consultar reglas de comisiones', 'Empleados y comisiones'],
