@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Customers\SyncSaleLoyalty;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Sale;
@@ -48,6 +49,7 @@ final class RefundCash
             $sale->status = 'refunded';
             $sale->revision++;
             $sale->save();
+            app(SyncSaleLoyalty::class)->execute($actor, $sale);
             Audit::record('sale.refunded', 'Se devolvió el remanente de los pagos recibidos y se canceló el saldo pendiente.', $actor, ['sale_id' => $sale->id, 'amount' => $returnedNow, 'cancelled_balance' => $amounts['balance_due'], 'reason' => $data['reason'], 'provenance' => 'operator']);
 
             return $sale;

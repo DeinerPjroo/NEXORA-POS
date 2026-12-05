@@ -99,8 +99,8 @@ export function LoyaltyPoliciesPage() {
         <p>
           Los puntos se acreditan al saldar ventas nuevas vinculadas a la libreta por identidad
           (mesas, recogidas y domicilios). Cualquier devolución revierte todos los puntos de esa
-          venta. Sin regla vigente no se acumulan puntos. El canje sigue pendiente; no se aplican
-          beneficios a compras anteriores ni descuentos automáticos.
+          venta. Sin regla vigente no se acumulan puntos. El canje exige permiso y saldo suficiente;
+          no se aplican beneficios a compras anteriores ni descuentos automáticos.
         </p>
         <p>
           Las condiciones de canje pueden configurarse por separado. Aplicarlas en cobro aún no está
@@ -264,7 +264,8 @@ function LoyaltyEditor({
           <p>
             Los cambios rigen desde el siguiente minuto y conservan las reglas anteriores. El
             registro de puntos se realiza al saldar ventas vinculadas a la libreta. Cualquier
-            devolución revierte todos sus puntos. El canje todavía no está habilitado.
+            devolución revierte todos sus puntos. Los puntos canjeados se reintegran solo al cerrar
+            una devolución completa.
           </p>
           <label>
             <input
@@ -300,7 +301,8 @@ function LoyaltyEditor({
           <h3>Condiciones de canje</h3>
           <small>
             Configura un descuento fijo por bloque completo de puntos. La acumulación es
-            independiente. El canje en cobro aún no está disponible.
+            independiente. El canje exige permiso de cobro, descuento y canje; no se combina con
+            otro descuento.
           </small>
           <label>
             <input

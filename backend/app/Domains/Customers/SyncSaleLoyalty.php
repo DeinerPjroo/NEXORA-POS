@@ -16,6 +16,7 @@ final class SyncSaleLoyalty
     public function execute(User $actor, Sale $sale): void
     {
         abort_unless(DB::transactionLevel() > 0, 500, 'Los puntos requieren la transacción de venta.');
+        app(LoyaltyRedemption::class)->restore($actor, $sale);
         $snapshot = SaleLoyaltySnapshot::where('sale_id', $sale->id)->first();
         if (! $snapshot || $snapshot->status !== 'eligible' || bccomp($snapshot->potential_points, '0', 0) <= 0) {
             return;

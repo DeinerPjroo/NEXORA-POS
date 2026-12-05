@@ -24,6 +24,7 @@ final class SaleResource extends JsonResource
             ...app(SaleBalance::class)->amounts($this->resource),
             'revision' => $this->revision,
             'calculation_version' => $this->calculation_version,
+            'loyalty_redemption' => $this->loyalty_redemption ? collect($this->loyalty_redemption)->only('points', 'discount_amount')->all() : null,
             'delivery_charge' => $this->delivery_charge,
             'delivery_fee_total' => $this->delivery_fee_total,
             'tax_breakdown' => $this->tax_breakdown,

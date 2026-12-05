@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Customers\LoyaltyBalance;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
 use Illuminate\Http\Request;
@@ -19,11 +20,7 @@ final class CustomerLoyaltyController extends Controller
 
         return DB::transaction(function () use ($customer) {
             $query = LoyaltyEntry::where('customer_id', $customer->id)->where('branch_id', $customer->branch_id);
-            abort_if((clone $query)->count() > 50000, 422, 'El historial supera el límite de consulta.');
-            $balance = '0';
-            foreach ((clone $query)->orderBy('id')->cursor() as $entry) {
-                $balance = $entry->kind === 'earn' ? bcadd($balance, $entry->points, 0) : bcsub($balance, $entry->points, 0);
-            }
+            $balance = app(LoyaltyBalance::class)->amount($customer->id, $customer->branch_id);
 
             return JsonResource::collection((clone $query)->latest('id')->paginate(20, ['id', 'sale_id', 'kind', 'points', 'original_entry_id', 'created_at']))->additional(['balance' => $balance]);
         });

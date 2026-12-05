@@ -7,6 +7,7 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'loyalty.redeem' => ['Canjear puntos en cobro', 'Clientes y fidelizacion'],
         'loyalty.view' => ['Consultar reglas de fidelizacion', 'Clientes y fidelizacion'],
         'loyalty.manage' => ['Configurar reglas prospectivas de puntos', 'Clientes y fidelizacion'],
         'commissions.view' => ['Consultar reglas de comisiones', 'Empleados y comisiones'],

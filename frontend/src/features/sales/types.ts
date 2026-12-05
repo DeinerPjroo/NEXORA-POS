@@ -36,6 +36,7 @@ export type SalesSettings = {
   tip_tax_snapshot: TaxSnapshot | null
 }
 export type SaleQuote = {
+  loyalty_redemption?: { points: string; discount_amount: string } | null
   delivery_charge?: DeliveryCharge | null
   delivery_fee_total?: string
   tax_breakdown: TaxBreakdown | null

@@ -51,6 +51,10 @@ export function useSaleAdjustments() {
     payload,
     apply,
     reset,
+    clearDiscount: () => {
+      setDraft((value) => ({ ...value, type: 'fixed', value: '0' }))
+      setApplied((value) => ({ ...value, type: 'fixed', value: '0' }))
+    },
     ready: !dirty && (!hasTip || confirmed),
   }
 }

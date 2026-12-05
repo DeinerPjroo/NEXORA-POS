@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Customers\LoyaltyRedemption;
 use App\Domains\Sales\AddPayments;
 use App\Domains\Sales\CollectCash;
 use App\Domains\Sales\PartialRefund;
@@ -18,6 +19,7 @@ use App\Models\Order;
 use App\Models\Sale;
 use App\Models\SalesSetting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -38,9 +40,14 @@ final class SaleController extends Controller
 
     public function quote(SaleQueryRequest $request, Order $order, SaleTotals $totals)
     {
-        $amounts = $totals->calculate($order, SalesSetting::firstOrFail(), $request->validated('discount_amount', '0'), $request->validated());
+        return DB::transaction(function () use ($request, $order, $totals) {
+            $loyalty = app(LoyaltyRedemption::class);
+            $redemption = $loyalty->quote($order, $request->validated());
+            $adjusted = $loyalty->adjustments($request->validated(), $redemption);
+            $amounts = $totals->calculate($order, SalesSetting::firstOrFail(), $adjusted['discount_amount'] ?? '0', $adjusted);
 
-        return ['data' => [...$amounts, 'order_revision' => $order->revision, 'accounts_preview' => $request->has('split_count') ? app(SplitAccounts::class)->plan($amounts['total'], (int) $request->validated('split_count')) : []]];
+            return ['data' => [...$amounts, 'loyalty_redemption' => $redemption, 'order_revision' => $order->revision, 'accounts_preview' => $request->has('split_count') ? app(SplitAccounts::class)->plan($amounts['total'], (int) $request->validated('split_count')) : []]];
+        });
     }
 
     public function cashContext(Request $request)

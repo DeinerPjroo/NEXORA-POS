@@ -1559,3 +1559,5 @@ alter table `loyalty_policies` add `redemption_amount` decimal(19, 4) null;
 
 alter table `loyalty_policies` add `redemption_mode` varchar(30) not null default 'fixed_discount';
 
+alter table `sales` add `loyalty_redemption` json null;
+

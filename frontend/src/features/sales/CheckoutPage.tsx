@@ -20,6 +20,7 @@ import { SaleReceipt } from './SaleReceipt'
 import { SalePrintButton } from './SalePrintButton'
 import { PaymentMethodField, useDefaultPaymentMethod } from './PaymentMethodPicker'
 import { SaleAdjustments, useSaleAdjustments } from './SaleAdjustments'
+import { LoyaltyRedemptionControl, type RedemptionSelection } from './LoyaltyRedemptionControl'
 import type { PaymentMethod, Sale, SaleQuote, SalesSettings } from './types'
 import { useSalesCash } from './useSalesCash'
 import { TaxBreakdownDetails } from './TaxBreakdownDetails'
@@ -152,6 +153,7 @@ function CheckoutForm({
   const OptionsPanel = digital ? 'details' : 'div'
   const navigate = useNavigate()
   const adjustments = useSaleAdjustments()
+  const [redemption, setRedemption] = useState<RedemptionSelection | null>(null)
   const [cashId, setCashId] = useState('')
   const [received, setReceived] = useState('')
   const [paymentAmount, setPaymentAmount] = useState<string | null>(null)
@@ -163,6 +165,12 @@ function CheckoutForm({
   const method = chosenMethod ?? methods.data?.data[0]
   const isCash = method?.kind === 'cash'
   const quoteParams = new URLSearchParams(adjustments.params)
+  if (redemption) {
+    quoteParams.set('discount_type', 'fixed')
+    quoteParams.set('discount_amount', '0')
+    quoteParams.delete('discount_value')
+    Object.entries(redemption).forEach(([key, value]) => quoteParams.set(key, String(value)))
+  }
   if (splitCount) quoteParams.set('split_count', splitCount)
   const quote = useQuery({
     queryKey: ['sale-quote', order.id, quoteParams.toString()],
@@ -195,6 +203,8 @@ function CheckoutForm({
         'table-active-order',
         'table-orders',
         'dining-occupancy',
+        'customer-points',
+        'loyalty-redemption-context',
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     )
     if (!onCollected && can('sales.view')) navigate(`${terminal ? '/pos' : ''}/ventas/${sale.id}`)
@@ -234,6 +244,7 @@ function CheckoutForm({
       cash_session_id: selected.id,
       cash_revision: selected.revision,
       ...adjustments.payload,
+      ...(redemption ? { discount_type: 'fixed', discount_amount: '0', ...redemption } : {}),
       discount_reason: new FormData(event.currentTarget).get('discount_reason') || null,
       payment_method_id: method.id,
       method_revision: method.revision,
@@ -404,10 +415,28 @@ function CheckoutForm({
               )}
               <SaleAdjustments
                 state={adjustments}
-                canDiscount={can('sales.discount')}
+                canDiscount={can('sales.discount') && !redemption}
                 canTip={settings.tip_enabled && can('sales.tips')}
                 fetching={quote.isFetching}
               />
+              {['orders.view', 'customers.view', 'loyalty.redeem', 'sales.discount'].every(can) && (
+                <LoyaltyRedemptionControl
+                  orderId={order.id}
+                  currency={order.currency}
+                  locked={operation.locked}
+                  applied={redemption}
+                  quoted={
+                    !quote.error && !quote.isFetching ? quote.data?.data.loyalty_redemption : null
+                  }
+                  onApply={(selection) => {
+                    adjustments.clearDiscount()
+                    setRedemption(selection)
+                    setPaymentAmount(null)
+                    setReceived('')
+                    setAccountNumber('1')
+                  }}
+                />
+              )}
               <Field label="Caja para recibir el cobro">
                 <select
                   value={selected?.id ?? ''}
@@ -506,6 +535,8 @@ function CheckoutForm({
             onClick={() => {
               operation.reset()
               adjustments.reset()
+              setRedemption(null)
+              void client.invalidateQueries({ queryKey: ['loyalty-redemption-context', order.id] })
               void client.invalidateQueries({ queryKey: ['sales-settings'] })
               void quote.refetch()
               void cash.refetch()

@@ -3,6 +3,7 @@
 namespace App\Domains\Sales;
 
 use App\Domains\Customers\CaptureSaleLoyalty;
+use App\Domains\Customers\LoyaltyRedemption;
 use App\Domains\Employees\CaptureSaleCommission;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
@@ -18,6 +19,9 @@ final class CollectCash
     public function execute(User $actor, Order $order, array $data, ?int $custodyDeliveryId = null): Sale
     {
         Gate::authorize('sales.collect');
+        if (LoyaltyRedemption::requested($data)) {
+            LoyaltyRedemption::authorize();
+        }
         if ($custodyDeliveryId !== null) {
             Gate::authorize('orders.view');
             Gate::authorize('orders.manage');
@@ -39,12 +43,19 @@ final class CollectCash
             abort_unless($order->revision === (int) $data['order_revision'] && $settings->revision === (int) $data['settings_revision'], 409, 'Cambió el pedido o la configuración. Revisa el total antes de cobrar.');
             $branch = $order->branch()->lockForUpdate()->firstOrFail();
             abort_unless($branch->is_active, 409, 'La sucursal está inactiva.');
-            $totals = app(SaleTotals::class)->calculate($order, $settings, $data['discount_amount'] ?? '0', $data);
+            $at = now()->startOfSecond();
+            $loyalty = app(LoyaltyRedemption::class);
+            $redemption = $loyalty->quote($order, $data, $at);
+            $adjusted = $loyalty->adjustments($data, $redemption);
+            $totals = app(SaleTotals::class)->calculate($order, $settings, $adjusted['discount_amount'] ?? '0', $adjusted);
             abort_unless(bccomp($totals['total'], $data['expected_total'], 4) === 0, 409, 'El total cambió. Revisa el cobro.');
             $sale = Sale::create([...$totals, 'branch_id' => $branch->id, 'order_id' => $order->id, 'created_by' => $actor->id,
                 'receipt_number' => $settings->next_receipt_number, 'status' => 'paid', 'business_name' => $actor->tenant()->value('name'),
-                'branch_name' => $branch->name, 'branch_address' => $branch->address, 'discount_reason' => $data['discount_reason'] ?? null, 'tip_confirmed' => bccomp($totals['tip_amount'], '0', 4) > 0])->refresh();
-            app(CaptureSaleLoyalty::class)->execute($actor, $sale);
+                'branch_name' => $branch->name, 'branch_address' => $branch->address, 'discount_reason' => $adjusted['discount_reason'] ?? null, 'tip_confirmed' => bccomp($totals['tip_amount'], '0', 4) > 0, 'loyalty_redemption' => $redemption, 'created_at' => $at])->refresh();
+            $loyaltySnapshot = app(CaptureSaleLoyalty::class)->execute($actor, $sale, $redemption);
+            if ($redemption) {
+                $loyalty->spend($actor, $sale, $loyaltySnapshot, $redemption);
+            }
             if (isset($data['split_count'])) {
                 app(SplitAccounts::class)->create($sale, (int) $data['split_count']);
             }

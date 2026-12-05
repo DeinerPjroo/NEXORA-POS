@@ -14,11 +14,14 @@ use Illuminate\Support\Facades\DB;
 
 final class CaptureSaleLoyalty
 {
-    public function execute(User $actor, Sale $sale): SaleLoyaltySnapshot
+    public function execute(User $actor, Sale $sale, ?array $redemption = null): SaleLoyaltySnapshot
     {
         abort_unless(DB::transactionLevel() > 0, 500, 'El snapshot requiere la transacción de venta.');
         $policy = LoyaltyPolicy::where('branch_id', $sale->branch_id)->where('effective_at', '<=', $sale->created_at)->orderByDesc('revision')->first();
         $data = ['branch_id' => $sale->branch_id, 'sale_id' => $sale->id, 'actor_id' => $actor->id, 'currency' => $sale->currency, 'schema_version' => 1, 'loyalty_policy_id' => $policy?->id, 'policy_revision' => $policy?->revision, 'step_amount' => $policy?->step_amount, 'points_per_step' => $policy?->points_per_step, 'basis' => $policy?->basis, 'rounding' => $policy?->rounding, 'refund_rule' => 'reverse_all', 'status' => 'no_policy', 'captured_at' => $sale->created_at];
+        if ($redemption) {
+            $data += ['customer_id' => $redemption['customer_id'], 'customer_name' => $redemption['customer_name']];
+        }
         if ($policy) {
             $data['status'] = ! $policy->is_enabled ? 'disabled' : ($policy->currency !== $sale->currency ? 'currency_mismatch' : 'eligible');
         }

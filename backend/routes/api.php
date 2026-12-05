@@ -28,6 +28,7 @@ use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
 use App\Http\Controllers\KitchenStationController;
 use App\Http\Controllers\LoyaltyPolicyController;
+use App\Http\Controllers\LoyaltyRedemptionContextController;
 use App\Http\Controllers\MultiFactorController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\OrderController;
@@ -186,6 +187,7 @@ Route::prefix('v1')->group(function () {
         Route::put('deliveries/tariff-settings', [DeliveryTariffController::class, 'save']);
         Route::post('deliveries/policies/{deliveryPolicy}/zones', [DeliveryTariffController::class, 'zone']);
         Route::put('deliveries/policies/{deliveryPolicy}/zones/{deliveryZone}', [DeliveryTariffController::class, 'zone']);
+        Route::get('orders/{order}/loyalty-context', LoyaltyRedemptionContextController::class);
         Route::get('customers/context', [CustomerController::class, 'context']);
         Route::get('customers', [CustomerController::class, 'index']);
         Route::get('customers/{customer}/history', [CustomerController::class, 'history']);
