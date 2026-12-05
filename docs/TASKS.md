@@ -213,7 +213,9 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-B | IN_PROGRESS | B1 reglas prospectivas completo; B2 acumulacion real y canje pendientes, reutilizar clientes/ventas | 3.6-A2 |
 
 | 3.6-B1 | COMPLETED | Reglas explicitas/versionadas por sucursal, permisos/revision/UUID/auditoria; SQL4/78 y Chromium1/18.7s. Migracion76 local pendiente | 3.6-A2 |
-| 3.6-B2 | IN_PROGRESS | B2A acumulacion/reversion y consulta real completas; B2B vinculo de libreta en mesa/recogida pendiente | 3.6-B1 |
+| 3.6-B2 | COMPLETED | Acumulacion/reversion y consulta real en tres canales con vinculo explicito de libreta; canje pendiente | 3.6-B1 |
 
 | 3.6-B2A | COMPLETED | Snapshots/ledger prospectivos, credito al saldar y reversion una vez; SQL85/1164, Chromium1/~1.1min. Migracion77 local pendiente | 3.6-B1 |
-| 3.6-B2B | PENDING | Vincular libreta explicitamente en mesa/recogida reutilizando Cliente/OrderCustomer y motor de puntos | 3.6-B2A |
+| 3.6-B2B | COMPLETED | V?nculo en mesa/recogida, nombre servidor/revision/UUID/ACL/FK, adiciones y carreras con cobro; SQL27/404, Chromium1/40.8s; migracion78 local pendiente | 3.6-B2A |
+
+| 3.6-B3 | PENDING | Canje opt-in con reglas explicitas y ledger, reutilizando ajustes/cobro actuales | 3.6-B2 |
