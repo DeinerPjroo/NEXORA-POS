@@ -218,4 +218,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-B2A | COMPLETED | Snapshots/ledger prospectivos, credito al saldar y reversion una vez; SQL85/1164, Chromium1/~1.1min. Migracion77 local pendiente | 3.6-B1 |
 | 3.6-B2B | COMPLETED | V?nculo en mesa/recogida, nombre servidor/revision/UUID/ACL/FK, adiciones y carreras con cobro; SQL27/404, Chromium1/40.8s; migracion78 local pendiente | 3.6-B2A |
 
-| 3.6-B3 | PENDING | Canje opt-in con reglas explicitas y ledger, reutilizando ajustes/cobro actuales | 3.6-B2 |
+| 3.6-B3 | IN_PROGRESS | B3A condiciones explicitas/versionadas completo; B3B aplicacion en cobro y ledger pendiente | 3.6-B2 |
+
+| 3.6-B3A | COMPLETED | Condiciones de canje schema2 opt-in, compatibilidad sin borrar reglas, SQL20/350, Chromium1/15.9s y build; migracion79 local sin confirmar | 3.6-B2 |
+| 3.6-B3B | PENDING | Aplicar canje en cotizacion/cobro/ledger y devoluciones con permisos/saldo/revisiones/UUID | 3.6-B3A |
