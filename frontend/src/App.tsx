@@ -1,3 +1,4 @@
+import { CouponsPage } from './features/workspace/CouponsPage'
 import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
 import { EmployeeShiftsPage } from './features/workspace/EmployeeShiftsPage'
 import { EmployeeAttendancePage } from './features/workspace/EmployeeAttendancePage'
@@ -445,6 +446,14 @@ export default function App() {
               <PermissionBoundary permission="team.view">
                 <CommissionPoliciesPage />
               </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/cupones"
+          element={
+            <PermissionBoundary permission="coupons.view">
+              <CouponsPage />
             </PermissionBoundary>
           }
         />

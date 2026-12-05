@@ -78,6 +78,7 @@ const navigation = [
   { to: '/admin/recetas', label: 'Recetas y Costos', icon: Package, permission: 'recipes.view' },
   { to: '/sucursales', label: 'Sucursales', icon: Building2, permission: 'branches.view' },
   { to: '/equipo', label: 'Empleados y usuarios', icon: Users, permission: 'team.view' },
+  { to: '/admin/cupones', label: 'Cupones', icon: Users, permission: 'coupons.view' },
   { to: '/admin/clientes', label: 'Clientes', icon: Users, permission: 'customers.view' },
   {
     to: '/admin/fidelizacion',

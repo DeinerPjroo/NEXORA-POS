@@ -2,6 +2,7 @@
 
 use App\Domains\Cash\CashOperations;
 use App\Domains\Customers\Memberships;
+use App\Domains\Customers\SaveCoupon;
 use App\Domains\Customers\SaveLoyaltyPolicy;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
@@ -35,6 +36,7 @@ use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\CashRegister;
 use App\Models\CashSession;
+use App\Models\Coupon;
 use App\Models\CourierCollection;
 use App\Models\Customer;
 use App\Models\EmployeeAttendance;
@@ -144,6 +146,7 @@ try {
                 'courier.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail(OrderDelivery::findOrFail($resource)->order_id), [...$data, 'discount_amount' => '0'], (int) $resource),
                 'courier.settle' => app(CourierCollections::class)->settle($actor, CourierCollection::findOrFail($resource), $data),
                 'courier.refund' => app(PartialRefund::class)->execute($actor, CourierCollection::findOrFail($resource)->sale, $data, (int) $resource),
+                'coupon.save' => app(SaveCoupon::class)->execute($actor, $data, $resource ? Coupon::findOrFail($resource) : null),
                 'membership.program' => app(Memberships::class)->saveProgram($actor, $data, $resource ? MembershipProgram::findOrFail($resource) : null),
                 'customer.membership' => app(Memberships::class)->record($actor, Customer::findOrFail($resource), $data),
                 'order.customer' => app(UpdateOrderCustomer::class)->execute($actor, Order::findOrFail($resource), $data),

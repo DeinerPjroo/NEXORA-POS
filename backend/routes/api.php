@@ -8,6 +8,7 @@ use App\Http\Controllers\CommercialDashboardController;
 use App\Http\Controllers\CommissionEstimateController;
 use App\Http\Controllers\CommissionPolicyController;
 use App\Http\Controllers\ContextPriceController;
+use App\Http\Controllers\CouponController;
 use App\Http\Controllers\CourierCashController;
 use App\Http\Controllers\CourierCollectionController;
 use App\Http\Controllers\CustomerController;
@@ -193,6 +194,10 @@ Route::prefix('v1')->group(function () {
         Route::get('membership-programs', [MembershipController::class, 'programs']);
         Route::post('membership-programs', [MembershipController::class, 'saveProgram']);
         Route::put('membership-programs/{membershipProgram}', [MembershipController::class, 'saveProgram']);
+        Route::get('coupons/context', [CouponController::class, 'context']);
+        Route::get('coupons', [CouponController::class, 'index']);
+        Route::post('coupons', [CouponController::class, 'saveProgram']);
+        Route::put('coupons/{coupon}', [CouponController::class, 'saveProgram']);
         Route::get('customers/{customer}/memberships', [MembershipController::class, 'index']);
         Route::post('customers/{customer}/memberships', [MembershipController::class, 'store']);
         Route::get('customers', [CustomerController::class, 'index']);

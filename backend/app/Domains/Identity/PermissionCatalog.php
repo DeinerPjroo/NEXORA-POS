@@ -7,6 +7,8 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'coupons.view' => ['Consultar cupones', 'Clientes y cupones'],
+        'coupons.manage' => ['Gestionar cupones', 'Clientes y cupones'],
         'loyalty.redeem' => ['Canjear puntos en cobro', 'Clientes y fidelizacion'],
         'memberships.view' => ['Consultar membresias de clientes', 'Clientes y membresias'],
         'memberships.manage' => ['Gestionar programas y membresias', 'Clientes y membresias'],

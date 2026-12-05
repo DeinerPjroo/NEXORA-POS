@@ -1585,3 +1585,13 @@ alter table `customer_memberships` add constraint `membership_previous_fk` forei
 
 alter table `customer_memberships` add constraint `customer_memberships_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+create table `coupons` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `revision` int unsigned not null default '1', `code` varchar(30) not null, `name` varchar(80) not null, `description` varchar(300) null, `currency` char(3) not null, `timezone` varchar(64) not null, `discount_amount` decimal(19, 4) not null, `minimum_subtotal` decimal(19, 4) not null, `maximum_uses` int unsigned not null, `starts_on` date not null, `ends_on` date not null, `channels` json not null, `is_active` tinyint(1) not null default '1', `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `coupons` add unique `coupon_code`(`tenant_id`, `branch_id`, `code`);
+
+alter table `coupons` add unique `coupon_identity`(`tenant_id`, `branch_id`, `id`);
+
+alter table `coupons` add constraint `coupons_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `coupons` add constraint `coupons_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
