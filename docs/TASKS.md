@@ -224,4 +224,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-B3B | COMPLETED | Cotizacion/cobro/ledger/refundos, precision y concurrencia; Chromium1 aprobado | 3.6-B3A |
 
 | 3.6-C | COMPLETED | Programas/vigencias/historia reales, SQL16/212 con carreras, Chromium1/35.2s; migracion81 local pendiente | 3.6-B |
-| 3.6-D | PENDING | Cupones sobre ajustes financieros existentes | 3.6-C |
+| 3.6-D | IN_PROGRESS | Gestion D1 implementada; aplicacion en cobro D2 pendiente | 3.6-C |
+
+| 3.6-D1 | COMPLETED | Gestion por sucursal/condiciones/archivo/ACL, SQL y carrera1/9, Chromium1/39s; migracion82 local pendiente | 3.6-C |
+| 3.6-D2 | PENDING | Aplicacion real en cobro, limite de usos, snapshots y devoluciones trazables | 3.6-D1 |
