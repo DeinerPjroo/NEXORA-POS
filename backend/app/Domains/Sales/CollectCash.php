@@ -4,6 +4,7 @@ namespace App\Domains\Sales;
 
 use App\Domains\Customers\CaptureSaleLoyalty;
 use App\Domains\Customers\LoyaltyRedemption;
+use App\Domains\Customers\RedeemCoupon;
 use App\Domains\Employees\CaptureSaleCommission;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
@@ -19,6 +20,9 @@ final class CollectCash
     public function execute(User $actor, Order $order, array $data, ?int $custodyDeliveryId = null): Sale
     {
         Gate::authorize('sales.collect');
+        if (RedeemCoupon::requested($data)) {
+            RedeemCoupon::authorize();
+        }
         if (LoyaltyRedemption::requested($data)) {
             LoyaltyRedemption::authorize();
         }
@@ -47,11 +51,17 @@ final class CollectCash
             $loyalty = app(LoyaltyRedemption::class);
             $redemption = $loyalty->quote($order, $data, $at);
             $adjusted = $loyalty->adjustments($data, $redemption);
+            $couponService = app(RedeemCoupon::class);
+            $coupon = $couponService->quote($order, $data, $at, true);
+            $adjusted = $couponService->adjustments($adjusted, $coupon);
             $totals = app(SaleTotals::class)->calculate($order, $settings, $adjusted['discount_amount'] ?? '0', $adjusted);
             abort_unless(bccomp($totals['total'], $data['expected_total'], 4) === 0, 409, 'El total cambió. Revisa el cobro.');
             $sale = Sale::create([...$totals, 'branch_id' => $branch->id, 'order_id' => $order->id, 'created_by' => $actor->id,
                 'receipt_number' => $settings->next_receipt_number, 'status' => 'paid', 'business_name' => $actor->tenant()->value('name'),
-                'branch_name' => $branch->name, 'branch_address' => $branch->address, 'discount_reason' => $adjusted['discount_reason'] ?? null, 'tip_confirmed' => bccomp($totals['tip_amount'], '0', 4) > 0, 'loyalty_redemption' => $redemption, 'created_at' => $at])->refresh();
+                'branch_name' => $branch->name, 'branch_address' => $branch->address, 'discount_reason' => $adjusted['discount_reason'] ?? null, 'tip_confirmed' => bccomp($totals['tip_amount'], '0', 4) > 0, 'coupon_redemption' => $coupon, 'loyalty_redemption' => $redemption, 'created_at' => $at])->refresh();
+            if ($coupon) {
+                $couponService->record($actor, $sale, $coupon);
+            }
             $loyaltySnapshot = app(CaptureSaleLoyalty::class)->execute($actor, $sale, $redemption);
             if ($redemption) {
                 $loyalty->spend($actor, $sale, $loyaltySnapshot, $redemption);

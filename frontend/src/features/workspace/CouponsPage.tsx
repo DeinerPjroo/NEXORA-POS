@@ -68,7 +68,7 @@ export function CouponsPage() {
       <PageTitle
         eyebrow="Nexora Admin · Clientes"
         title="Cupones"
-        description="Condiciones comerciales por sucursal. La aplicación al cobro aún no está habilitada."
+        description="Condiciones comerciales por sucursal. Se aplican al cobrar con permiso de cupones. Las devoluciones no reponen usos."
         action={
           can('coupons.manage') &&
           selected &&
@@ -128,8 +128,8 @@ export function CouponsPage() {
         </div>
         <p>
           El código y las condiciones se conservan. Puedes editar el nombre o archivar el cupón;
-          para cambiar el beneficio crea otro código. No se registran usos ni descuentos desde esta
-          pantalla.
+          para cambiar el beneficio crea otro código. Los usos se registran al crear la venta en el
+          cobro.
         </p>
         <ErrorNotice error={context.error ?? q.error} />
         {q.data && !q.error && (

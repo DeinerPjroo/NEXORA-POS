@@ -153,6 +153,8 @@ function CheckoutForm({
   const OptionsPanel = digital ? 'details' : 'div'
   const navigate = useNavigate()
   const adjustments = useSaleAdjustments()
+  const [couponCode, setCouponCode] = useState<string | null>(null)
+  const [couponInput, setCouponInput] = useState('')
   const [redemption, setRedemption] = useState<RedemptionSelection | null>(null)
   const [cashId, setCashId] = useState('')
   const [received, setReceived] = useState('')
@@ -170,6 +172,12 @@ function CheckoutForm({
     quoteParams.set('discount_amount', '0')
     quoteParams.delete('discount_value')
     Object.entries(redemption).forEach(([key, value]) => quoteParams.set(key, String(value)))
+  }
+  if (couponCode) {
+    quoteParams.set('coupon_code', couponCode)
+    quoteParams.set('discount_type', 'fixed')
+    quoteParams.set('discount_amount', '0')
+    quoteParams.delete('discount_value')
   }
   if (splitCount) quoteParams.set('split_count', splitCount)
   const quote = useQuery({
@@ -244,6 +252,15 @@ function CheckoutForm({
       cash_session_id: selected.id,
       cash_revision: selected.revision,
       ...adjustments.payload,
+      ...(couponCode && quote.data.data.coupon_redemption
+        ? {
+            discount_type: 'fixed',
+            discount_amount: '0',
+            coupon_code: couponCode,
+            coupon_revision: quote.data.data.coupon_redemption.revision,
+            expected_coupon_uses: quote.data.data.coupon_redemption.expected_uses,
+          }
+        : {}),
       ...(redemption ? { discount_type: 'fixed', discount_amount: '0', ...redemption } : {}),
       discount_reason: new FormData(event.currentTarget).get('discount_reason') || null,
       payment_method_id: method.id,
@@ -431,11 +448,62 @@ function CheckoutForm({
                   onApply={(selection) => {
                     adjustments.clearDiscount()
                     setRedemption(selection)
+                    setCouponCode(null)
                     setPaymentAmount(null)
                     setReceived('')
                     setAccountNumber('1')
                   }}
                 />
+              )}
+              {['orders.view', 'sales.discount', 'coupons.redeem'].every(can) && (
+                <section aria-label="Cupón de descuento">
+                  <Field label="Código de cupón">
+                    <input
+                      disabled={operation.locked}
+                      maxLength={30}
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    />
+                  </Field>
+                  <button
+                    type="button"
+                    disabled={operation.locked || !/^[A-Z0-9_-]{1,30}$/.test(couponInput.trim())}
+                    onClick={() => {
+                      adjustments.clearDiscount()
+                      setRedemption(null)
+                      setCouponCode(couponInput.trim())
+                      setPaymentAmount(null)
+                      setReceived('')
+                      setAccountNumber('1')
+                    }}
+                  >
+                    Aplicar cupón al total
+                  </button>
+                  {couponCode && (
+                    <>
+                      <p>
+                        {!quote.error && !quote.isFetching && quote.data?.data.coupon_redemption
+                          ? `Cupón ${quote.data.data.coupon_redemption.code} · descuento ${formatMoney(quote.data.data.coupon_redemption.discount_amount, order.currency)}`
+                          : 'Cupón seleccionado · requiere cotización válida'}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={operation.locked}
+                        onClick={() => {
+                          setCouponCode(null)
+                          setPaymentAmount(null)
+                          setReceived('')
+                        }}
+                      >
+                        Quitar cupón
+                      </button>
+                    </>
+                  )}
+                  <small>
+                    No se combina con puntos ni otros descuentos. El uso se registra al crear la
+                    venta, incluso con abono. Las devoluciones no reponen el cupo.
+                  </small>
+                </section>
               )}
               <Field label="Caja para recibir el cobro">
                 <select
@@ -536,6 +604,8 @@ function CheckoutForm({
               operation.reset()
               adjustments.reset()
               setRedemption(null)
+              setCouponCode(null)
+              setCouponInput('')
               void client.invalidateQueries({ queryKey: ['loyalty-redemption-context', order.id] })
               void client.invalidateQueries({ queryKey: ['sales-settings'] })
               void quote.refetch()

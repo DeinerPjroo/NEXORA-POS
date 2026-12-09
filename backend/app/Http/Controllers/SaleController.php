@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Customers\LoyaltyRedemption;
+use App\Domains\Customers\RedeemCoupon;
 use App\Domains\Sales\AddPayments;
 use App\Domains\Sales\CollectCash;
 use App\Domains\Sales\PartialRefund;
@@ -44,9 +45,12 @@ final class SaleController extends Controller
             $loyalty = app(LoyaltyRedemption::class);
             $redemption = $loyalty->quote($order, $request->validated());
             $adjusted = $loyalty->adjustments($request->validated(), $redemption);
+            $couponService = app(RedeemCoupon::class);
+            $coupon = $couponService->quote($order, $request->validated());
+            $adjusted = $couponService->adjustments($adjusted, $coupon);
             $amounts = $totals->calculate($order, SalesSetting::firstOrFail(), $adjusted['discount_amount'] ?? '0', $adjusted);
 
-            return ['data' => [...$amounts, 'loyalty_redemption' => $redemption, 'order_revision' => $order->revision, 'accounts_preview' => $request->has('split_count') ? app(SplitAccounts::class)->plan($amounts['total'], (int) $request->validated('split_count')) : []]];
+            return ['data' => [...$amounts, 'coupon_redemption' => $coupon, 'loyalty_redemption' => $redemption, 'order_revision' => $order->revision, 'accounts_preview' => $request->has('split_count') ? app(SplitAccounts::class)->plan($amounts['total'], (int) $request->validated('split_count')) : []]];
         });
     }
 

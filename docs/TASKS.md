@@ -122,7 +122,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.3-F | COMPLETED | Consulta Terminal, capacidad base exacta, alertas/politicas por sucursal e integracion dirigida con consumo/recuperacion verificadas | 3.3-E |
 | 3.4 | COMPLETED | Alcance funcional proveedores, compras, recepciones/lotes y cuentas por pagar/pagos/notas/recuperaciones. Cierre dirigido SQL33/706, Chromium2; sin cerrar fase3/entrega estable | 3.2 |
 | 3.5 | COMPLETED | Turnos, asistencia y reglas/estimaciones de comisiones verificados; despliegue local74/75 pendiente por conexion MySQL. Sin nomina | Equipo/permisos |
-| 3.6 | IN_PROGRESS | Clientes/direcciones/historial/puntos/membresías/cupones | Ventas |
+| 3.6 | COMPLETED | Alcance funcional clientes/direcciones/historial/puntos/membresias/cupones; no cierre estable general | Ventas |
 | 3.7 | PENDING | Reportes reales y exportaciones Excel/PDF | Dominios anteriores |
 | 4 | IN_PROGRESS | Studio A/B/C/D/E/F implementados y verificados por incremento; entrega estable general aun pendiente. Conservar pendientes de otras fases | POS/dashboard y tema actual |
 | STUDIO-A | COMPLETED | PosLayoutSchema1/registro de cuatro paneles, JSON permitido, persistencia tenant/borrador/publicado y runtime POS seguro. Permisos edit/publish separados, revisión/UUID/auditoría y fallback. Nativas4/53 y SQL6/67; migración36 aplicada/DDL | Tema/POS/seguridad existentes |
@@ -224,7 +224,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-B3B | COMPLETED | Cotizacion/cobro/ledger/refundos, precision y concurrencia; Chromium1 aprobado | 3.6-B3A |
 
 | 3.6-C | COMPLETED | Programas/vigencias/historia reales, SQL16/212 con carreras, Chromium1/35.2s; migracion81 local pendiente | 3.6-B |
-| 3.6-D | IN_PROGRESS | Gestion D1 implementada; aplicacion en cobro D2 pendiente | 3.6-C |
+| 3.6-D | COMPLETED | Gestion y aplicacion real en cobro con snapshots/limite concurrente/UUID | 3.6-C |
 
 | 3.6-D1 | COMPLETED | Gestion por sucursal/condiciones/archivo/ACL, SQL y carrera1/9, Chromium1/39s; migracion82 local pendiente | 3.6-C |
-| 3.6-D2 | PENDING | Aplicacion real en cobro, limite de usos, snapshots y devoluciones trazables | 3.6-D1 |
+| 3.6-D2 | COMPLETED | SQL dirigido ACL/rollback/elegibilidad y carrera1/18; Chromium1/43.5s respuesta perdida exacta. Migracion83 aplicada | 3.6-D1 |

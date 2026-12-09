@@ -9,6 +9,11 @@ final class SaleAdjustmentRules
     public static function rules(): array
     {
         return [
+            'coupon_code' => ['sometimes', 'string', 'regex:/^[A-Z0-9_-]{1,30}$/D'],
+            'coupon_revision' => ['sometimes', 'integer', 'min:1'],
+            'expected_coupon_uses' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'coupon_redemption' => ['prohibited'],
+
             'loyalty_points' => ['sometimes', 'string', 'regex:/^(?:0|[1-9][0-9]{0,29})$/D'],
             'loyalty_policy_revision' => ['required_with:loyalty_points', 'integer', 'min:1'],
             'expected_loyalty_balance' => ['required_with:loyalty_points', 'string', 'regex:/^-?(?:0|[1-9][0-9]{0,37})$/D'],
