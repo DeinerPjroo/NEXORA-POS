@@ -6,11 +6,12 @@ use App\Domains\Catalog\CatalogSearch;
 use App\Models\Payment;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 final class PaymentHistory
 {
-    public function page(User $actor, array $data): array
+    public function query(User $actor, array $data): Builder
     {
         $query = Payment::with(['sale:id,tenant_id,branch_id,branch_name,receipt_number,currency,status,revision', 'account:id,tenant_id,label', 'refunds:id,tenant_id,payment_id,amount', 'latestReview'])
             ->when($data['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
@@ -20,7 +21,7 @@ final class PaymentHistory
             app(PaymentReviewState::class)->filter($query, $data['review_status']);
         }
         // Los timestamps SQL siguen la zona de aplicación existente, no asumir UTC.
-        $timezone = $actor->tenant->timezone;
+        $timezone = $actor->tenant()->firstOrFail()->timezone;
         foreach (['from', 'to'] as $bound) {
             if (! empty($data[$bound])) {
                 $date = CarbonImmutable::createFromFormat('!Y-m-d', $data[$bound], $timezone);
@@ -28,7 +29,14 @@ final class PaymentHistory
                 $query->where('created_at', $bound === 'to' ? '<' : '>=', $date);
             }
         }
-        $page = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($data['per_page'] ?? 20);
+
+        return $query->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    public function page(User $actor, array $data): array
+    {
+        $timezone = $actor->tenant()->firstOrFail()->timezone;
+        $page = $this->query($actor, $data)->paginate($data['per_page'] ?? 20);
 
         return ['page' => $page, 'summary' => $this->summarize($page->getCollection()), 'timezone' => $timezone];
     }

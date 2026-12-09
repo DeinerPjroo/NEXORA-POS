@@ -123,7 +123,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.4 | COMPLETED | Alcance funcional proveedores, compras, recepciones/lotes y cuentas por pagar/pagos/notas/recuperaciones. Cierre dirigido SQL33/706, Chromium2; sin cerrar fase3/entrega estable | 3.2 |
 | 3.5 | COMPLETED | Turnos, asistencia y reglas/estimaciones de comisiones verificados; despliegue local74/75 pendiente por conexion MySQL. Sin nomina | Equipo/permisos |
 | 3.6 | COMPLETED | Alcance funcional clientes/direcciones/historial/puntos/membresias/cupones; no cierre estable general | Ventas |
-| 3.7 | PENDING | Reportes reales y exportaciones Excel/PDF | Dominios anteriores |
+| 3.7 | IN_PROGRESS | A pagos/Excel completo; PDF y otros reportes pendientes | Dominios anteriores |
 | 4 | IN_PROGRESS | Studio A/B/C/D/E/F implementados y verificados por incremento; entrega estable general aun pendiente. Conservar pendientes de otras fases | POS/dashboard y tema actual |
 | STUDIO-A | COMPLETED | PosLayoutSchema1/registro de cuatro paneles, JSON permitido, persistencia tenant/borrador/publicado y runtime POS seguro. Permisos edit/publish separados, revisión/UUID/auditoría y fallback. Nativas4/53 y SQL6/67; migración36 aplicada/DDL | Tema/POS/seguridad existentes |
 | STUDIO-B | COMPLETED | Editor con componentes reales inert, selección, arrastre/flechas, resize de pedido, propiedades acotadas y guías por columnas. Chromium final~1.2min verifica edición, reintento exacto, publicación y cobro18k/teclas1024×600; build/TS/Pint/vista aprobados | STUDIO-A |
@@ -228,3 +228,6 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.6-D1 | COMPLETED | Gestion por sucursal/condiciones/archivo/ACL, SQL y carrera1/9, Chromium1/39s; migracion82 local pendiente | 3.6-C |
 | 3.6-D2 | COMPLETED | SQL dirigido ACL/rollback/elegibilidad y carrera1/18; Chromium1/43.5s respuesta perdida exacta. Migracion83 aplicada | 3.6-D1 |
+
+| 3.7-A | COMPLETED | Pagos del filtro completo/Excel literal exacto, SQL10/179 y Chromium1/34.3s, sin migracion | 3.6 |
+| 3.7-B | PENDING | PDF y ampliacion de reportes reutilizando consultas existentes | 3.7-A |

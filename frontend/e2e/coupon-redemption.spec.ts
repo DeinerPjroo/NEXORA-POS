@@ -59,7 +59,7 @@ test('Cupón en Terminal: descuento y reintento exacto sin duplicados', async ({
     tip_enabled: false,
   })
   const registers = await readApi<{ data: { id: number }[] }>(page, 'cash/registers')
-  const cash = await writeApi<{ data: { id: number } }>(
+  await writeApi<{ data: { id: number } }>(
     page,
     'POST',
     `cash/registers/${registers.data[0].id}/open`,

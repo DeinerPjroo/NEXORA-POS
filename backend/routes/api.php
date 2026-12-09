@@ -36,6 +36,7 @@ use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PaymentMethodController;
+use App\Http\Controllers\PaymentReportController;
 use App\Http\Controllers\PaymentReviewController;
 use App\Http\Controllers\ProductAvailabilityController;
 use App\Http\Controllers\ProductComboController;
@@ -267,6 +268,7 @@ Route::prefix('v1')->group(function () {
         Route::post('payment-methods', [PaymentMethodController::class, 'store']);
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
         Route::get('sales/settings', [SalesSettingController::class, 'show']);
+        Route::get('finance/payments/report', [PaymentReportController::class, 'index']);
         Route::get('finance/payments', [PaymentHistoryController::class, 'index']);
         Route::get('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'index']);
         Route::post('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'store']);

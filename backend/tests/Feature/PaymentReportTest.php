@@ -1,0 +1,122 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Identity\PermissionCatalog;
+use App\Domains\Identity\RegisterCompany;
+use App\Domains\Tenancy\TenantContext;
+use App\Models\Branch;
+use App\Models\Category;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\Role;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PaymentReportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PermissionCatalog::seed();
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+    }
+
+    private function work(string $email = 'history@example.test'): array
+    {
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Oliva', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Ana', 'email' => $email, 'password' => 'SeguraNexora123']);
+        $this->actingAs($owner);
+        [$branch, $product] = app(TenantContext::class)->run($owner->tenant_id, function () {
+            $category = Category::create(['name' => 'Menú', 'color' => '#8271FF']);
+            $product = Product::create(['name' => 'Menú', 'sku' => 'MENU', 'category_id' => $category->id, 'sale_price' => '100.01', 'is_active' => true, 'is_available' => true]);
+
+            return [Branch::firstOrFail()->id, $product->id];
+        });
+        $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $product, 'quantity' => 1, 'product_revision' => 1, 'expected_unit_price' => '100.01']]])->assertCreated()->json('data');
+        $this->putJson('/api/v1/sales/settings', ['revision' => 1, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Prueba', 'tax_rate' => '0'])->assertOk();
+        $register = $this->getJson('/api/v1/cash/registers')->json('data.0.id');
+        $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '1000', 'currency' => 'COP'])->assertCreated()->json('data');
+        $cash = $this->getJson('/api/v1/payment-methods')->json('data.0');
+        $bank = $this->postJson('/api/v1/payment-methods', ['idempotency_key' => (string) Str::uuid(), 'name' => 'Transferencia original', 'code' => 'bank', 'kind' => 'non_cash', 'is_active' => true])->assertCreated()->json('data');
+        $sale = $this->postJson('/api/v1/orders/'.$order['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'payment_amount' => '40', 'expected_total' => '100.01', 'received_amount' => '50'])->assertCreated()->json('data');
+        $sale = $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $session['id'], 'cash_revision' => 2, 'sale_revision' => 2, 'expected_balance' => '60.01', 'payments' => [['payment_method_id' => $bank['id'], 'method_revision' => 1, 'amount' => '60.01', 'received_amount' => '60.01', 'reference' => 'REF%_!LITERAL']]])->assertOk()->json('data');
+        $sale = $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $session['id'], 'cash_revision' => 3, 'sale_revision' => 3, 'expected_refundable' => '100.01', 'reason' => 'Devolución para historial', 'refunds' => [['payment_id' => $sale['payments'][0]['id'], 'amount' => '10'], ['payment_id' => $sale['payments'][1]['id'], 'amount' => '20.01', 'reference' => 'DEV-HIST']]])->assertOk()->json('data');
+
+        return compact('owner', 'branch', 'session', 'sale', 'cash', 'bank');
+    }
+
+    private function url(): string
+    {
+        $date = now('America/Bogota')->toDateString();
+
+        return '/api/v1/finance/payments/report?from='.$date.'&to='.$date;
+    }
+
+    public function test_full_filter_summary_and_xlsx_preserve_balances_and_literal_cells_without_writes(): void
+    {
+        $w = $this->work();
+        $audit = DB::table('audit_logs')->count();
+        app(TenantContext::class)->run($w['owner']->tenant_id, fn () => Payment::where('method_kind', 'non_cash')->update(['reference' => '=1+1 <& "']));
+        $r = $this->getJson($this->url().'&page=2&per_page=1')->assertOk()->assertJsonPath('count', 2)->assertJsonPath('summary.0.applied_amount', '100.0100')->assertJsonPath('summary.0.refunded_amount', '30.0100')->assertJsonPath('summary.0.net_paid_amount', '70.0000')->json();
+        $this->assertStringEndsWith('.xlsx', $r['file_name']);
+        $file = tempnam(sys_get_temp_dir(), 'nexora-xlsx-test-');
+        file_put_contents($file, base64_decode($r['spreadsheet_base64'], true));
+        try {
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($file));
+            $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertNotFalse(simplexml_load_string($sheet));
+            $this->assertStringNotContainsString('<f>', $sheet);
+            $this->assertStringContainsString('=1+1 &lt;&amp;', $sheet);
+            $this->assertStringContainsString('60.0100', $sheet);
+            foreach (['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels'] as $part) {
+                $this->assertNotFalse(simplexml_load_string($zip->getFromName($part)));
+            }
+            $zip->close();
+        } finally {
+            unlink($file);
+        }
+        $this->assertDatabaseCount('audit_logs', $audit);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseCount('sale_refunds', 2);
+        $this->getJson($this->url().'&method_kind=cash')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('summary.0.net_paid_amount', '30.0000');
+    }
+
+    public function test_dates_permissions_branch_and_tenant_remain_enforced(): void
+    {
+        $w = $this->work();
+        $this->getJson('/api/v1/finance/payments/report')->assertUnprocessable();
+        $this->getJson('/api/v1/finance/payments/report?from=2020-01-01&to=2022-01-01')->assertUnprocessable();
+        $other = $this->work('other-report@example.test');
+        $this->getJson($this->url())->assertOk()->assertJsonPath('count', 2);
+        $this->getJson($this->url().'&branch_id='.$w['branch'])->assertUnprocessable();
+        $other['owner']->all_branches = false;
+        $other['owner']->save();
+        $this->actingAs($other['owner']->fresh());
+        $this->getJson($this->url())->assertOk()->assertJsonPath('count', 0);
+        $role = app(TenantContext::class)->run($other['owner']->tenant_id, fn () => Role::create(['name' => 'Sin ventas', 'is_owner' => false]));
+        $other['owner']->role_id = $role->id;
+        $other['owner']->save();
+        $this->actingAs($other['owner']->fresh());
+        $this->getJson($this->url())->assertForbidden();
+    }
+
+    public function test_report_refuses_to_silently_truncate_more_than_two_thousand_payments(): void
+    {
+        $w = $this->work();
+        app(TenantContext::class)->run($w['owner']->tenant_id, function () {
+            $row = Payment::where('method_kind', 'non_cash')->firstOrFail()->getAttributes();
+            unset($row['id']);
+            foreach (array_chunk(array_fill(0, 1999, $row), 200) as $chunk) {
+                DB::table('payments')->insert($chunk);
+            }
+        });
+        $this->getJson($this->url())->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 2001);
+    }
+}
