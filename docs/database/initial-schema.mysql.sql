@@ -1595,3 +1595,17 @@ alter table `coupons` add constraint `coupons_tenant_id_branch_id_foreign` forei
 
 alter table `coupons` add constraint `coupons_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `sales` add `coupon_redemption` json null;
+
+create table `coupon_uses` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `coupon_id` bigint unsigned not null, `sale_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `snapshot` json not null, `created_at` datetime not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `coupon_uses` add unique `coupon_use_sale`(`tenant_id`, `sale_id`);
+
+alter table `coupon_uses` add index `coupon_use_count`(`tenant_id`, `branch_id`, `coupon_id`);
+
+alter table `coupon_uses` add constraint `coupon_use_coupon_fk` foreign key (`tenant_id`, `branch_id`, `coupon_id`) references `coupons` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `coupon_uses` add constraint `coupon_use_sale_fk` foreign key (`tenant_id`, `branch_id`, `sale_id`) references `sales` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `coupon_uses` add constraint `coupon_uses_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
