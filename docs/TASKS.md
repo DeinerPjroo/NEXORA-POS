@@ -238,4 +238,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C | IN_PROGRESS | C1 productos vendido/variantes/combos y Excel/PDF completo; C2 consolidacion pendiente | 3.7-B2 |
 
 | 3.7-C1 | COMPLETED | Productos originales/variantes/combos y devoluciones monetarias separadas, SQL10/187 y Chromium3/1.6min; sin migracion | 3.7-B2 |
-| 3.7-C2 | PENDING | Consolidacion de reportes/exportaciones operativas pendientes reutilizando dominios existentes | 3.7-C1 |
+| 3.7-C2 | IN_PROGRESS | A consumos operativos exportables completo; B cuentas por pagar pendiente | 3.7-C1 |
+
+| 3.7-C2A | COMPLETED | Consumos/mermas/recuperaciones Excel/PDF sin tocar stock, SQL7/237 y Chromium2/1.7min; sin migracion | 3.7-C1 |
+| 3.7-C2B | PENDING | Exportar cuentas por pagar desde consulta/saldos existentes, con scopes/costos protegidos | 3.7-C2A |

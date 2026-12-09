@@ -11,6 +11,7 @@ type Report = {
   payment_rows?: string[][]
   sale_rows?: string[][]
   product_rows?: string[][]
+  consumption_rows?: string[][]
   refund_columns?: string[]
   refund_rows?: string[][]
   notes?: string
@@ -28,7 +29,7 @@ type Report = {
   generated_at: string
   file_name: string
   spreadsheet_base64: string
-  summary: ({ currency: string } & Record<string, string | null>)[]
+  summary: ({ currency?: string; unit?: string } & Record<string, string | null | undefined>)[]
 }
 
 const PAYMENT_METRICS = [
@@ -57,6 +58,12 @@ const PRODUCT_METRICS = [
   ['net_paid_amount', 'Neto cobrado de ventas'],
   ['balance_due', 'Pendiente de ventas'],
 ] as const
+const CONSUMPTION_METRICS = [
+  ['consumed_quantity', 'Consumo'],
+  ['waste_quantity', 'Merma identificada'],
+  ['recovered_quantity', 'Recuperado'],
+  ['net_outflow_quantity', 'Salida neta'],
+] as const
 export function PaymentReportExport({
   params,
   ready,
@@ -64,11 +71,24 @@ export function PaymentReportExport({
 }: {
   params: string
   ready: boolean
-  domain?: 'payments' | 'sales' | 'products'
+  domain?: 'payments' | 'sales' | 'products' | 'consumption'
 }) {
-  const subject = domain === 'payments' ? 'pagos' : domain === 'sales' ? 'ventas' : 'productos'
+  const subject =
+    domain === 'payments'
+      ? 'pagos'
+      : domain === 'sales'
+        ? 'ventas'
+        : domain === 'products'
+          ? 'productos'
+          : 'insumos'
   const metrics =
-    domain === 'payments' ? PAYMENT_METRICS : domain === 'sales' ? SALE_METRICS : PRODUCT_METRICS
+    domain === 'payments'
+      ? PAYMENT_METRICS
+      : domain === 'sales'
+        ? SALE_METRICS
+        : domain === 'products'
+          ? PRODUCT_METRICS
+          : CONSUMPTION_METRICS
   const { screenBlocked, session } = useSession()
   const hidden = screenBlocked || !session
   const blocked = useRef(hidden)
@@ -102,9 +122,12 @@ export function PaymentReportExport({
     setError(null)
     setPending(true)
     try {
-      const result = await api<Report>(`finance/${domain}/report?${params}`, {
-        signal: current.signal,
-      })
+      const result = await api<Report>(
+        `${domain === 'consumption' ? 'inventory-consumption/report/export' : `finance/${domain}/report`}?${params}`,
+        {
+          signal: current.signal,
+        },
+      )
       if (!blocked.current && !current.signal.aborted) setReport(result)
     } catch (e) {
       if (!current.signal.aborted && !blocked.current) setError(e)
@@ -131,17 +154,22 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        {domain === 'products'
-          ? 'Productos y variantes por fecha de venta: hasta 2000 ventas y 20000 lineas/cabeceras. '
-          : 'Aplica un periodo desde/hasta. Incluye todas las paginas del filtro: hasta 2000 registros y '}
-        {domain === 'payments' ? '50000 devoluciones' : '50000 pagos y devoluciones'}, sin truncar
-        resultados.
+        {domain === 'consumption' ? (
+          'Reporte completo por unidad: hasta 5000 insumos, 20000 entradas y 20000 clasificaciones; no se truncan resultados.'
+        ) : (
+          <>
+            Aplica un periodo desde/hasta. Incluye todas las paginas del filtro; hasta 2000 ventas o
+            pagos y 50000 movimientos. Productos admite hasta 20000 lineas y cabeceras.
+          </>
+        )}
       </p>
       <p>
-        {domain === 'payments'
-          ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
-          : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
-        El neto no es ganancia ni confirmación bancaria.
+        {domain === 'consumption'
+          ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
+          : domain === 'payments'
+            ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+            : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        {domain !== 'consumption' && 'El neto no es ganancia ni confirmaci\u00f3n bancaria.'}
       </p>
       <button type="button" disabled={!ready || pending} onClick={() => void prepare()}>
         {pending ? 'Preparando reporte…' : 'Preparar reporte Excel'}
@@ -158,7 +186,7 @@ export function PaymentReportExport({
             <table aria-label="Resumen de todas las páginas">
               <thead>
                 <tr>
-                  <th>Moneda</th>
+                  <th>{domain === 'consumption' ? 'Unidad' : 'Moneda'}</th>
                   {metrics.map(([key, label]) => (
                     <th key={key}>{label}</th>
                   ))}
@@ -166,11 +194,15 @@ export function PaymentReportExport({
               </thead>
               <tbody>
                 {report.summary.map((s) => (
-                  <tr key={s.currency}>
-                    <td>{s.currency}</td>
+                  <tr key={s.currency ?? s.unit}>
+                    <td>{s.currency ?? s.unit}</td>
                     {metrics.map(([key]) => (
                       <td key={key}>
-                        {s[key] === null ? 'No disponible' : formatMoney(s[key]!, s.currency)}
+                        {s[key] === null
+                          ? 'No disponible'
+                          : domain === 'consumption'
+                            ? s[key]
+                            : formatMoney(s[key]!, s.currency!)}
                       </td>
                     ))}
                   </tr>
@@ -178,10 +210,10 @@ export function PaymentReportExport({
               </tbody>
             </table>
           </div>
-          {domain === 'products' && <p>{report.notes}</p>}
+          {(domain === 'products' || domain === 'consumption') && <p>{report.notes}</p>}
           {domain === 'products' && <RefundSection report={report} />}
           <p>
-            Excel conserva los importes como texto decimal exacto. Las referencias se exportan como
+            Excel conserva los valores como texto decimal exacto. Las referencias se exportan como
             texto, nunca como fórmulas.
           </p>
           <button type="button" onClick={() => setShowPrint(true)}>
@@ -235,11 +267,11 @@ function FinancialReportDocument({
         {report.notes ??
           'Fechas del pago y devoluciones acumuladas actuales. Neto no es ganancia ni confirmaci\u00f3n bancaria. Importes decimales exactos.'}
       </p>
-      <h2>Resumen por moneda</h2>
+      <h2>{subject === 'insumos' ? 'Resumen por unidad' : 'Resumen por moneda'}</h2>
       <table aria-label="Resumen imprimible">
         <thead>
           <tr>
-            <th>Moneda</th>
+            <th>{subject === 'insumos' ? 'Unidad' : 'Moneda'}</th>
             <th>Concepto</th>
             <th>Importe</th>
           </tr>
@@ -247,8 +279,8 @@ function FinancialReportDocument({
         <tbody>
           {report.summary.flatMap((s) =>
             metrics.map(([key, label]) => (
-              <tr key={s.currency + key}>
-                <td>{s.currency}</td>
+              <tr key={(s.currency ?? s.unit) + key}>
+                <td>{s.currency ?? s.unit}</td>
                 <td>{label}</td>
                 <td>{s[key] ?? 'No disponible'}</td>
               </tr>
@@ -266,15 +298,19 @@ function FinancialReportDocument({
           </tr>
         </thead>
         <tbody>
-          {(report.payment_rows ?? report.sale_rows ?? report.product_rows ?? []).map(
-            (row, rowIndex) => (
-              <tr key={rowIndex}>
-                {row.map((cell, index) => (
-                  <td key={index}>{cell}</td>
-                ))}
-              </tr>
-            ),
-          )}
+          {(
+            report.payment_rows ??
+            report.sale_rows ??
+            report.product_rows ??
+            report.consumption_rows ??
+            []
+          ).map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, index) => (
+                <td key={index}>{cell}</td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
       <RefundSection report={report} />

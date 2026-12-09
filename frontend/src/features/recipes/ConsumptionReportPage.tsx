@@ -1,3 +1,4 @@
+import { PaymentReportExport } from '../sales/PaymentReportExport'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -122,6 +123,17 @@ export function ConsumptionReportPage() {
               </span>
             </section>
           ))}
+          <PaymentReportExport
+            key={JSON.stringify(filter)}
+            domain="consumption"
+            ready={!!filter}
+            params={new URLSearchParams({
+              branch_id: String(filter!.branch),
+              from: filter!.from,
+              to: filter!.to,
+              expected_timezone: filter!.timezone,
+            }).toString()}
+          />
           <div className="table-scroll">
             <table>
               <thead>
