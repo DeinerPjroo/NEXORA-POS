@@ -3,10 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Reporting\PaymentWorkbook;
+use App\Domains\Reporting\SaleReportScope;
 use App\Domains\Sales\SaleBalance;
 use App\Http\Requests\SaleReportRequest;
-use App\Models\Sale;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class SaleReportController extends Controller
@@ -15,14 +14,7 @@ final class SaleReportController extends Controller
     {
         return DB::transaction(function () use ($request, $workbook) {
             $data = $request->validated();
-            $company = $request->user()->tenant()->firstOrFail();
-            $from = CarbonImmutable::createFromFormat('!Y-m-d', $data['from'], $company->timezone);
-            $to = CarbonImmutable::createFromFormat('!Y-m-d', $data['to'], $company->timezone);
-            abort_unless($from->diffInDays($to) <= 365, 422, 'El reporte admite hasta 366 días.');
-            $q = Sale::where('created_at', '>=', $from->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'))
-                ->where('created_at', '<', $to->addDay()->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'))
-                ->when($data['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
-                ->when($data['channel'] ?? null, fn ($q, $channel) => $q->whereHas('order', fn ($q) => $q->where('channel', $channel)));
+            [$company, $q] = app(SaleReportScope::class)->build($request->user(), $data);
             $check = (clone $q)->withCount('payments', 'refunds')->limit(2001)->get(['id']);
             abort_if($check->count() > 2000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 ventas o 50000 movimientos. Reduce el período o los filtros.');
             $sales = $q->with(['order:id,tenant_id,branch_id,channel', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderByDesc('created_at')->orderByDesc('id')->limit(2000)->get();

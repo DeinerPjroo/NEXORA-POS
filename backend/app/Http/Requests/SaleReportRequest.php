@@ -9,7 +9,7 @@ final class SaleReportRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->hasPermission('sales.view');
+        return $this->user()->hasPermission('sales.view') && (! $this->routeIs('reports.products') || $this->user()->hasPermission('orders.view'));
     }
 
     public function rules(): array

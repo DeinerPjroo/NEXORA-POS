@@ -5,7 +5,9 @@ import { PaymentReportExport } from './PaymentReportExport'
 export function SaleReportPanel({
   branchId,
   branches,
+  domain = 'sales',
 }: {
+  domain?: 'sales' | 'products'
   branchId: number | null
   branches: { id: number; name: string }[]
 }) {
@@ -26,10 +28,13 @@ export function SaleReportPanel({
   return (
     <>
       <details className="panel">
-        <summary>Reporte de ventas · Excel / PDF</summary>
+        <summary>
+          {domain === 'sales' ? 'Reporte de ventas' : 'Productos vendidos'} - Excel / PDF
+        </summary>
         <p>
-          Una fila por venta. Los totales originales se conservan incluso al devolver; pagos y
-          saldos muestran su estado acumulado actual.
+          {domain === 'sales'
+            ? 'Una fila por venta. Importes originales y saldos actuales separados.'
+            : 'Productos y variantes historicos; combos por cabecera. Cantidades originales antes de devoluciones. No se inventan unidades devueltas.'}
         </p>
         <form
           onSubmit={(e) => {
@@ -38,7 +43,7 @@ export function SaleReportPanel({
           }}
         >
           <div className="form-grid">
-            <Field label="Reporte desde">
+            <Field label={domain === 'sales' ? 'Reporte desde' : 'Productos desde'}>
               <input
                 required
                 type="date"
@@ -46,7 +51,7 @@ export function SaleReportPanel({
                 onChange={(e) => setDraft({ ...draft, from: e.target.value })}
               />
             </Field>
-            <Field label="Reporte hasta">
+            <Field label={domain === 'sales' ? 'Reporte hasta' : 'Productos hasta'}>
               <input
                 required
                 type="date"
@@ -55,7 +60,7 @@ export function SaleReportPanel({
                 onChange={(e) => setDraft({ ...draft, to: e.target.value })}
               />
             </Field>
-            <Field label="Sucursal del reporte">
+            <Field label={domain === 'sales' ? 'Sucursal del reporte' : 'Sucursal de productos'}>
               <select
                 value={draft.branch}
                 onChange={(e) => setDraft({ ...draft, branch: e.target.value })}
@@ -68,7 +73,7 @@ export function SaleReportPanel({
                 ))}
               </select>
             </Field>
-            <Field label="Canal del reporte">
+            <Field label={domain === 'sales' ? 'Canal del reporte' : 'Canal de productos'}>
               <select
                 value={draft.channel}
                 onChange={(e) => setDraft({ ...draft, channel: e.target.value })}
@@ -88,7 +93,7 @@ export function SaleReportPanel({
           key={params.toString()}
           params={params.toString()}
           ready={true}
-          domain="sales"
+          domain={domain}
         />
       )}
     </>

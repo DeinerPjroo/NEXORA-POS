@@ -71,6 +71,14 @@ export function SalesPage() {
           branches={context.data?.branches ?? []}
         />
       )}
+      {selected !== null && can('orders.view') && (
+        <SaleReportPanel
+          domain="products"
+          key={`products-${selected}`}
+          branchId={selected}
+          branches={context.data?.branches ?? []}
+        />
+      )}
       <div className="operation-toolbar">
         <OperationalBranchPicker
           branches={context.data?.branches ?? []}

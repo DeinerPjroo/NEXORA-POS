@@ -10,7 +10,7 @@ final class PaymentWorkbook
     /** Literal text cells preserve decimal precision and never evaluate formulas. */
     public function encode(array $rows, string $sheet = 'Pagos'): string
     {
-        abort_unless(in_array($sheet, ['Pagos', 'Ventas'], true), 422);
+        abort_unless(in_array($sheet, ['Pagos', 'Ventas', 'Productos'], true), 422);
         $xml = new XMLWriter;
         $xml->openMemory();
         $xml->startDocument('1.0', 'UTF-8');

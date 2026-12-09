@@ -235,4 +235,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-B1 | COMPLETED | Pagos A4/PDF navegador con mismo snapshot Excel, nativas3/67 y Chromium1/36.9s; build/TS y bloqueo aprobados | 3.7-A |
 | 3.7-B2 | COMPLETED | Ventas por periodo/sucursal/canal, snapshots/SaleBalance, Excel/PDF; SQL6+2 y Chromium ventas1/33s/pagos1/40.8s, sin migracion | 3.7-B1 |
 
-| 3.7-C | PENDING | Consolidacion de reportes y exportaciones restantes reutilizando consultas actuales; no cierre estable general | 3.7-B2 |
+| 3.7-C | IN_PROGRESS | C1 productos vendido/variantes/combos y Excel/PDF completo; C2 consolidacion pendiente | 3.7-B2 |
+
+| 3.7-C1 | COMPLETED | Productos originales/variantes/combos y devoluciones monetarias separadas, SQL10/187 y Chromium3/1.6min; sin migracion | 3.7-B2 |
+| 3.7-C2 | PENDING | Consolidacion de reportes/exportaciones operativas pendientes reutilizando dominios existentes | 3.7-C1 |

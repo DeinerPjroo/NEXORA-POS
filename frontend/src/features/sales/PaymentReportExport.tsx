@@ -10,6 +10,9 @@ type Report = {
   columns: string[]
   payment_rows?: string[][]
   sale_rows?: string[][]
+  product_rows?: string[][]
+  refund_columns?: string[]
+  refund_rows?: string[][]
   notes?: string
   filters: {
     branch_id?: number | null
@@ -25,7 +28,7 @@ type Report = {
   generated_at: string
   file_name: string
   spreadsheet_base64: string
-  summary: ({ currency: string } & Record<string, string>)[]
+  summary: ({ currency: string } & Record<string, string | null>)[]
 }
 
 const PAYMENT_METRICS = [
@@ -47,6 +50,13 @@ const SALE_METRICS = [
   ['cancelled_balance', 'Saldo cancelado'],
   ['effective_total', 'Total ajustado actual'],
 ] as const
+const PRODUCT_METRICS = [
+  ['product_net_amount', 'Base original sin impuestos'],
+  ['paid_amount', 'Pagado de ventas'],
+  ['refunded_amount', 'Devoluciones de ventas sin asignar'],
+  ['net_paid_amount', 'Neto cobrado de ventas'],
+  ['balance_due', 'Pendiente de ventas'],
+] as const
 export function PaymentReportExport({
   params,
   ready,
@@ -54,10 +64,11 @@ export function PaymentReportExport({
 }: {
   params: string
   ready: boolean
-  domain?: 'payments' | 'sales'
+  domain?: 'payments' | 'sales' | 'products'
 }) {
-  const subject = domain === 'payments' ? 'pagos' : 'ventas'
-  const metrics = domain === 'payments' ? PAYMENT_METRICS : SALE_METRICS
+  const subject = domain === 'payments' ? 'pagos' : domain === 'sales' ? 'ventas' : 'productos'
+  const metrics =
+    domain === 'payments' ? PAYMENT_METRICS : domain === 'sales' ? SALE_METRICS : PRODUCT_METRICS
   const { screenBlocked, session } = useSession()
   const hidden = screenBlocked || !session
   const blocked = useRef(hidden)
@@ -120,7 +131,9 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        Aplica un período desde/hasta. Incluye todas las páginas del filtro: hasta 2000 registros y
+        {domain === 'products'
+          ? 'Productos y variantes por fecha de venta: hasta 2000 ventas y 20000 lineas/cabeceras. '
+          : 'Aplica un periodo desde/hasta. Incluye todas las paginas del filtro: hasta 2000 registros y '}
         {domain === 'payments' ? '50000 devoluciones' : '50000 pagos y devoluciones'}, sin truncar
         resultados.
       </p>
@@ -156,13 +169,17 @@ export function PaymentReportExport({
                   <tr key={s.currency}>
                     <td>{s.currency}</td>
                     {metrics.map(([key]) => (
-                      <td key={key}>{formatMoney(s[key], s.currency)}</td>
+                      <td key={key}>
+                        {s[key] === null ? 'No disponible' : formatMoney(s[key]!, s.currency)}
+                      </td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {domain === 'products' && <p>{report.notes}</p>}
+          {domain === 'products' && <RefundSection report={report} />}
           <p>
             Excel conserva los importes como texto decimal exacto. Las referencias se exportan como
             texto, nunca como fórmulas.
@@ -233,7 +250,7 @@ function FinancialReportDocument({
               <tr key={s.currency + key}>
                 <td>{s.currency}</td>
                 <td>{label}</td>
-                <td>{s[key]}</td>
+                <td>{s[key] ?? 'No disponible'}</td>
               </tr>
             )),
           )}
@@ -249,16 +266,50 @@ function FinancialReportDocument({
           </tr>
         </thead>
         <tbody>
-          {(report.payment_rows ?? report.sale_rows ?? []).map((row) => (
-            <tr key={row[0]}>
-              {row.map((cell, index) => (
-                <td key={index}>{cell}</td>
+          {(report.payment_rows ?? report.sale_rows ?? report.product_rows ?? []).map(
+            (row, rowIndex) => (
+              <tr key={rowIndex}>
+                {row.map((cell, index) => (
+                  <td key={index}>{cell}</td>
+                ))}
+              </tr>
+            ),
+          )}
+        </tbody>
+      </table>
+      <RefundSection report={report} />
+      {report.count === 0 && <p>Sin {subject} para el filtro seleccionado.</p>}
+    </article>
+  )
+}
+
+function RefundSection({ report }: { report: Report }) {
+  if (!report.refund_rows?.length) return null
+  return (
+    <section>
+      <h2>Devoluciones monetarias por venta (sin asignar a productos)</h2>
+      <p>
+        No restar estos importes de las cantidades originales ni interpretarlos como unidades
+        devueltas.
+      </p>
+      <table className="report-details" aria-label="Devoluciones de ventas sin asignar">
+        <thead>
+          <tr>
+            {report.refund_columns?.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {report.refund_rows.map((row, index) => (
+            <tr key={index}>
+              {row.map((cell, i) => (
+                <td key={i}>{cell}</td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      {report.count === 0 && <p>Sin {subject} para el filtro seleccionado.</p>}
-    </article>
+    </section>
   )
 }

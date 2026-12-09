@@ -45,6 +45,7 @@ use App\Http\Controllers\ProductGalleryController;
 use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductModifierController;
 use App\Http\Controllers\ProductPromotionController;
+use App\Http\Controllers\ProductSoldReportController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\RecipeCostController;
@@ -269,6 +270,7 @@ Route::prefix('v1')->group(function () {
         Route::post('payment-methods', [PaymentMethodController::class, 'store']);
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
         Route::get('sales/settings', [SalesSettingController::class, 'show']);
+        Route::get('finance/products/report', [ProductSoldReportController::class, 'index'])->name('reports.products');
         Route::get('finance/sales/report', [SaleReportController::class, 'index']);
         Route::get('finance/payments/report', [PaymentReportController::class, 'index']);
         Route::get('finance/payments', [PaymentHistoryController::class, 'index']);
