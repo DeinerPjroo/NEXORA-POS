@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import { Field } from '../../components/ui'
+import { PaymentReportExport } from './PaymentReportExport'
+
+export function SaleReportPanel({
+  branchId,
+  branches,
+}: {
+  branchId: number | null
+  branches: { id: number; name: string }[]
+}) {
+  const [draft, setDraft] = useState({
+    from: '',
+    to: '',
+    channel: '',
+    branch: branchId ? String(branchId) : '',
+  })
+  const [filters, setFilters] = useState<typeof draft | null>(null)
+  const params = new URLSearchParams()
+  if (filters) {
+    params.set('from', filters.from)
+    params.set('to', filters.to)
+    if (filters.channel) params.set('channel', filters.channel)
+    if (filters.branch) params.set('branch_id', filters.branch)
+  }
+  return (
+    <>
+      <details className="panel">
+        <summary>Reporte de ventas · Excel / PDF</summary>
+        <p>
+          Una fila por venta. Los totales originales se conservan incluso al devolver; pagos y
+          saldos muestran su estado acumulado actual.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            setFilters({ ...draft })
+          }}
+        >
+          <div className="form-grid">
+            <Field label="Reporte desde">
+              <input
+                required
+                type="date"
+                value={draft.from}
+                onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+              />
+            </Field>
+            <Field label="Reporte hasta">
+              <input
+                required
+                type="date"
+                min={draft.from || undefined}
+                value={draft.to}
+                onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+              />
+            </Field>
+            <Field label="Sucursal del reporte">
+              <select
+                value={draft.branch}
+                onChange={(e) => setDraft({ ...draft, branch: e.target.value })}
+              >
+                <option value="">Todas las autorizadas</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Canal del reporte">
+              <select
+                value={draft.channel}
+                onChange={(e) => setDraft({ ...draft, channel: e.target.value })}
+              >
+                <option value="">Todos</option>
+                <option value="dine_in">Mesa</option>
+                <option value="takeaway">Recogida</option>
+                <option value="delivery">Domicilio</option>
+              </select>
+            </Field>
+          </div>
+          <button className="button-primary">Aplicar período al reporte</button>
+        </form>
+      </details>
+      {filters && (
+        <PaymentReportExport
+          key={params.toString()}
+          params={params.toString()}
+          ready={true}
+          domain="sales"
+        />
+      )}
+    </>
+  )
+}

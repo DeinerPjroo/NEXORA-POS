@@ -50,6 +50,7 @@ use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\RecipeCostController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleReportController;
 use App\Http\Controllers\SalesSettingController;
 use App\Http\Controllers\ScreenSecurityController;
 use App\Http\Controllers\StudioLayoutController;
@@ -268,6 +269,7 @@ Route::prefix('v1')->group(function () {
         Route::post('payment-methods', [PaymentMethodController::class, 'store']);
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
         Route::get('sales/settings', [SalesSettingController::class, 'show']);
+        Route::get('finance/sales/report', [SaleReportController::class, 'index']);
         Route::get('finance/payments/report', [PaymentReportController::class, 'index']);
         Route::get('finance/payments', [PaymentHistoryController::class, 'index']);
         Route::get('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'index']);

@@ -1,3 +1,4 @@
+import { SaleReportPanel } from './SaleReportPanel'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -63,6 +64,13 @@ export function SalesPage() {
           </div>
         }
       />
+      {selected !== null && (
+        <SaleReportPanel
+          key={selected}
+          branchId={selected}
+          branches={context.data?.branches ?? []}
+        />
+      )}
       <div className="operation-toolbar">
         <OperationalBranchPicker
           branches={context.data?.branches ?? []}

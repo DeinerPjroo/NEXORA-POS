@@ -8,9 +8,12 @@ import { useSession } from '../auth/SessionProvider'
 type Report = {
   company_name: string
   columns: string[]
-  payment_rows: string[][]
+  payment_rows?: string[][]
+  sale_rows?: string[][]
+  notes?: string
   filters: {
     branch_id?: number | null
+    channel?: string | null
     method_kind?: string | null
     reference?: string | null
     review_status?: string | null
@@ -22,15 +25,39 @@ type Report = {
   generated_at: string
   file_name: string
   spreadsheet_base64: string
-  summary: {
-    currency: string
-    applied_amount: string
-    refunded_amount: string
-    net_paid_amount: string
-  }[]
+  summary: ({ currency: string } & Record<string, string>)[]
 }
 
-export function PaymentReportExport({ params, ready }: { params: string; ready: boolean }) {
+const PAYMENT_METRICS = [
+  ['applied_amount', 'Aplicado'],
+  ['refunded_amount', 'Devuelto acumulado'],
+  ['net_paid_amount', 'Neto'],
+] as const
+const SALE_METRICS = [
+  ['subtotal', 'Subtotal original'],
+  ['discount_amount', 'Descuentos'],
+  ['tax_amount', 'Impuestos persistidos'],
+  ['tip_amount', 'Propinas'],
+  ['delivery_fee_total', 'Domicilios'],
+  ['total', 'Total original'],
+  ['paid_amount', 'Pagado acumulado'],
+  ['refunded_amount', 'Devuelto acumulado'],
+  ['net_paid_amount', 'Neto cobrado'],
+  ['balance_due', 'Pendiente'],
+  ['cancelled_balance', 'Saldo cancelado'],
+  ['effective_total', 'Total ajustado actual'],
+] as const
+export function PaymentReportExport({
+  params,
+  ready,
+  domain = 'payments',
+}: {
+  params: string
+  ready: boolean
+  domain?: 'payments' | 'sales'
+}) {
+  const subject = domain === 'payments' ? 'pagos' : 'ventas'
+  const metrics = domain === 'payments' ? PAYMENT_METRICS : SALE_METRICS
   const { screenBlocked, session } = useSession()
   const hidden = screenBlocked || !session
   const blocked = useRef(hidden)
@@ -64,7 +91,7 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
     setError(null)
     setPending(true)
     try {
-      const result = await api<Report>(`finance/payments/report?${params}`, {
+      const result = await api<Report>(`finance/${domain}/report?${params}`, {
         signal: current.signal,
       })
       if (!blocked.current && !current.signal.aborted) setReport(result)
@@ -90,15 +117,18 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
   }
   if (hidden) return null
   return (
-    <section className="panel" aria-label="Reporte completo de pagos">
+    <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        Aplica un período desde/hasta. Incluye todas las páginas del filtro: hasta 2000 pagos y
-        50000 devoluciones, sin truncar resultados.
+        Aplica un período desde/hasta. Incluye todas las páginas del filtro: hasta 2000 registros y
+        {domain === 'payments' ? '50000 devoluciones' : '50000 pagos y devoluciones'}, sin truncar
+        resultados.
       </p>
       <p>
-        Las fechas corresponden al pago; las devoluciones son acumuladas al consultar. El neto no es
-        ganancia ni confirmación bancaria.
+        {domain === 'payments'
+          ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+          : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        El neto no es ganancia ni confirmación bancaria.
       </p>
       <button type="button" disabled={!ready || pending} onClick={() => void prepare()}>
         {pending ? 'Preparando reporte…' : 'Preparar reporte Excel'}
@@ -107,7 +137,8 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
       {report && (
         <>
           <p>
-            {report.count} pagos · {report.from} a {report.to} · {report.timezone} · Consultado{' '}
+            {report.count} {report.count === 1 ? subject.slice(0, -1) : subject} · {report.from} a{' '}
+            {report.to} · {report.timezone} · Consultado{' '}
             {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })}
           </p>
           <div className="table-scroll">
@@ -115,18 +146,18 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
               <thead>
                 <tr>
                   <th>Moneda</th>
-                  <th>Aplicado</th>
-                  <th>Devuelto acumulado</th>
-                  <th>Neto</th>
+                  {metrics.map(([key, label]) => (
+                    <th key={key}>{label}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {report.summary.map((s) => (
                   <tr key={s.currency}>
                     <td>{s.currency}</td>
-                    <td>{formatMoney(s.applied_amount, s.currency)}</td>
-                    <td>{formatMoney(s.refunded_amount, s.currency)}</td>
-                    <td>{formatMoney(s.net_paid_amount, s.currency)}</td>
+                    {metrics.map(([key]) => (
+                      <td key={key}>{formatMoney(s[key], s.currency)}</td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -141,7 +172,7 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
           </button>
           {showPrint && (
             <ReportPrintPreview onClose={() => setShowPrint(false)}>
-              <PaymentReportDocument report={report} />
+              <FinancialReportDocument report={report} subject={subject} metrics={metrics} />
             </ReportPrintPreview>
           )}
           <button type="button" className="button-primary" onClick={download}>
@@ -153,51 +184,63 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
   )
 }
 
-function PaymentReportDocument({ report }: { report: Report }) {
+function FinancialReportDocument({
+  report,
+  subject,
+  metrics,
+}: {
+  report: Report
+  subject: string
+  metrics: ReadonlyArray<readonly [string, string]>
+}) {
   return (
     <article className="payment-report-document">
-      <h1>{report.company_name} ? Reporte de pagos</h1>
+      <h1>
+        {report.company_name} - Reporte de {subject}
+      </h1>
       <p>
-        Desde {report.from} hasta {report.to} (inclusive) ? {report.timezone}
+        Desde {report.from} hasta {report.to} (inclusive) - {report.timezone}
       </p>
       <p>
         Consultado{' '}
-        {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })} ?{' '}
-        {report.count} pagos ? Todas las p?ginas del filtro
+        {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })} -{' '}
+        {report.count} {report.count === 1 ? subject.slice(0, -1) : subject} - Todas las páginas del
+        filtro
       </p>
       <p>
-        Sucursal solicitada: {report.filters.branch_id ?? 'Todas las autorizadas'} ? Tipo de m?todo:{' '}
-        {report.filters.method_kind ?? 'Todos'} ? Revisi?n manual:{' '}
+        Sucursal solicitada: {report.filters.branch_id ?? 'Todas las autorizadas'} - Canal:{' '}
+        {report.filters.channel ?? 'Todos'} - Tipo de método:{' '}
+        {report.filters.method_kind ?? 'Todos'} - Revisión manual:{' '}
         {report.filters.review_status ?? 'Todas'}
       </p>
       <p>Referencia contiene: {report.filters.reference || 'Sin filtro'}</p>
       <p>
-        Fechas del pago y devoluciones acumuladas actuales. Neto no es ganancia ni confirmaci?n
-        bancaria. Importes decimales exactos.
+        {report.notes ??
+          'Fechas del pago y devoluciones acumuladas actuales. Neto no es ganancia ni confirmaci\u00f3n bancaria. Importes decimales exactos.'}
       </p>
       <h2>Resumen por moneda</h2>
       <table aria-label="Resumen imprimible">
         <thead>
           <tr>
             <th>Moneda</th>
-            <th>Aplicado</th>
-            <th>Devuelto acumulado</th>
-            <th>Neto</th>
+            <th>Concepto</th>
+            <th>Importe</th>
           </tr>
         </thead>
         <tbody>
-          {report.summary.map((s) => (
-            <tr key={s.currency}>
-              <td>{s.currency}</td>
-              <td>{s.applied_amount}</td>
-              <td>{s.refunded_amount}</td>
-              <td>{s.net_paid_amount}</td>
-            </tr>
-          ))}
+          {report.summary.flatMap((s) =>
+            metrics.map(([key, label]) => (
+              <tr key={s.currency + key}>
+                <td>{s.currency}</td>
+                <td>{label}</td>
+                <td>{s[key]}</td>
+              </tr>
+            )),
+          )}
         </tbody>
       </table>
-      <h2>Detalle de pagos</h2>
-      <table className="report-details" aria-label="Detalle imprimible de pagos">
+      <h2>Detalle de {subject}</h2>
+      <table className="report-details" aria-label={`Detalle imprimible de ${subject}`}>
         <thead>
           <tr>
             {report.columns.map((c) => (
@@ -206,7 +249,7 @@ function PaymentReportDocument({ report }: { report: Report }) {
           </tr>
         </thead>
         <tbody>
-          {report.payment_rows.map((row) => (
+          {(report.payment_rows ?? report.sale_rows ?? []).map((row) => (
             <tr key={row[0]}>
               {row.map((cell, index) => (
                 <td key={index}>{cell}</td>
@@ -215,7 +258,7 @@ function PaymentReportDocument({ report }: { report: Report }) {
           ))}
         </tbody>
       </table>
-      {report.count === 0 && <p>Sin pagos para el filtro seleccionado.</p>}
+      {report.count === 0 && <p>Sin {subject} para el filtro seleccionado.</p>}
     </article>
   )
 }
