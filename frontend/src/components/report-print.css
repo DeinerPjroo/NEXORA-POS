@@ -1,0 +1,82 @@
+.report-print-modal {
+  width: min(1200px, 96vw);
+  max-width: 96vw;
+}
+.report-print-preview {
+  max-height: 65dvh;
+  overflow: auto;
+  margin-top: 12px;
+  background: #e9edf2;
+  padding: 12px;
+}
+.payment-report-document {
+  box-sizing: border-box;
+  background: white;
+  color: #111;
+  font:
+    10pt/1.35 Arial,
+    sans-serif;
+  width: 277mm;
+  padding: 8mm;
+}
+.payment-report-document h1 {
+  font-size: 17pt;
+  margin: 0 0 8px;
+}
+.payment-report-document h2 {
+  font-size: 12pt;
+  margin: 12px 0 6px;
+}
+.payment-report-document p {
+  margin: 4px 0;
+}
+.payment-report-document table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font: inherit;
+  margin: 8px 0;
+}
+.payment-report-document th,
+.payment-report-document td {
+  border: 1px solid #aaa;
+  padding: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  vertical-align: top;
+  color: #111;
+  background: white;
+}
+.payment-report-document th {
+  font-weight: bold;
+  background: #edf0f4;
+}
+.payment-report-document .report-details {
+  font-size: 8pt;
+}
+.payment-report-document .report-details td:nth-last-child(-n + 3) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media print {
+  .report-print-root {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .report-print-root .payment-report-document {
+    width: 100% !important;
+    padding: 0 !important;
+  }
+  .report-print-root thead {
+    display: table-header-group;
+  }
+  .report-print-root tr {
+    break-inside: avoid;
+  }
+  .report-print-root h1,
+  .report-print-root h2 {
+    break-after: avoid;
+  }
+}

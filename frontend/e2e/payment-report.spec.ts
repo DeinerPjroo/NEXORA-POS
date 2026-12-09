@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { formatMoney } from '../src/lib/money'
 import type { Sale } from '../src/features/sales/types'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
-test('Reporte completo de pagos y descarga Excel desde otra pagina', async ({ page }, testInfo) => {
+test('Reporte de pagos: Excel y PDF aislado protegidos por bloqueo', async ({ page }, testInfo) => {
   test.setTimeout(150_000)
   await fixtureWorkspace(page, 'Oliva Historial')
   const category = await writeApi<{ id: number }>(page, 'POST', 'categories', {
@@ -80,7 +80,7 @@ test('Reporte completo de pagos y descarga Excel desde otra pagina', async ({ pa
       method_revision: 1,
       amount: index === 12 ? '0.01' : '5',
       received_amount: index === 12 ? '0.01' : '5',
-      reference: index === 0 ? 'REF%_!LITERAL' : `BANK-${index}`,
+      reference: index === 0 ? '<script>window.__reportInjected=true</script>' : `BANK-${index}`,
     })),
   })
   await writeApi(page, 'POST', `sales/${paid.data.id}/refunds`, {
@@ -127,4 +127,40 @@ test('Reporte completo de pagos y descarga Excel desde otra pagina', async ({ pa
   await file.saveAs(target)
   const bytes = await readFile(target)
   expect(bytes.subarray(0, 2).toString()).toBe('PK')
+  await report.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const preview = page.getByRole('dialog', {
+    name: 'Vista para imprimir o guardar PDF',
+    exact: true,
+  })
+  await expect(
+    preview.getByRole('table', { name: 'Detalle imprimible de pagos' }).locator('tbody tr'),
+  ).toHaveCount(14)
+  await expect(preview.getByRole('table', { name: 'Resumen imprimible' })).toContainText('89.0100')
+  await expect(preview).toContainText('<script>window.__reportInjected=true</script>')
+  expect(await page.evaluate(() => Reflect.get(window, '__reportInjected'))).toBeUndefined()
+  await page.evaluate(() => {
+    window.print = () => {
+      document.documentElement.dataset.reportPrint = 'requested'
+    }
+  })
+  await preview.getByRole('button', { name: 'Imprimir / guardar PDF', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-report-print', 'requested')
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('#root')).toBeHidden()
+  await expect(page.locator('.report-print-root')).toBeVisible()
+  const pdf = await page.pdf({ path: testInfo.outputPath('pagos.pdf'), preferCSSPageSize: true })
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  const box = pdf.toString('latin1').match(/\/MediaBox\s*\[\s*0\s+0\s+([0-9.]+)\s+([0-9.]+)\s*\]/)
+  expect(box).not.toBeNull()
+  expect(Number(box![1])).toBeGreaterThan(Number(box![2]))
+  await page.emulateMedia({ media: 'screen' })
+  await writeApi(page, 'POST', 'auth/screen/lock', {})
+  await page.evaluate(() => window.dispatchEvent(new Event('nexora:screen-locked')))
+  await expect(page.getByRole('dialog', { name: 'Pantalla bloqueada' })).toBeVisible()
+  await expect(page.locator('.report-print-root')).toHaveCount(0)
+  const denied = await page.request.get(
+    `/api/v1/finance/payments/report?from=${today}&to=${today}`,
+    { headers: { Accept: 'application/json', Origin: 'http://127.0.0.1:5199' } },
+  )
+  expect(denied.status()).toBe(423)
 })

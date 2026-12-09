@@ -230,4 +230,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-D2 | COMPLETED | SQL dirigido ACL/rollback/elegibilidad y carrera1/18; Chromium1/43.5s respuesta perdida exacta. Migracion83 aplicada | 3.6-D1 |
 
 | 3.7-A | COMPLETED | Pagos del filtro completo/Excel literal exacto, SQL10/179 y Chromium1/34.3s, sin migracion | 3.6 |
-| 3.7-B | PENDING | PDF y ampliacion de reportes reutilizando consultas existentes | 3.7-A |
+| 3.7-B | IN_PROGRESS | B1 PDF de pagos completo; B2 ventas y otros reportes pendientes | 3.7-A |
+
+| 3.7-B1 | COMPLETED | Pagos A4/PDF navegador con mismo snapshot Excel, nativas3/67 y Chromium1/36.9s; build/TS y bloqueo aprobados | 3.7-A |
+| 3.7-B2 | PENDING | Reporte de ventas y exportacion sobre importes/saldos persistidos | 3.7-B1 |

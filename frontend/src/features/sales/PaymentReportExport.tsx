@@ -1,3 +1,4 @@
+import { ReportPrintPreview } from '../../components/ReportPrintPreview'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api'
 import { ErrorNotice } from '../../components/ui'
@@ -5,6 +6,15 @@ import { formatMoney } from '../../lib/money'
 import { useSession } from '../auth/SessionProvider'
 
 type Report = {
+  company_name: string
+  columns: string[]
+  payment_rows: string[][]
+  filters: {
+    branch_id?: number | null
+    method_kind?: string | null
+    reference?: string | null
+    review_status?: string | null
+  }
   count: number
   from: string
   to: string
@@ -26,6 +36,7 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
   const blocked = useRef(hidden)
   blocked.current = hidden
   const controller = useRef<AbortController | null>(null)
+  const [showPrint, setShowPrint] = useState(false)
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [pending, setPending] = useState(false)
@@ -38,6 +49,7 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
   useEffect(() => {
     if (hidden) {
       controller.current?.abort()
+      setShowPrint(false)
       setReport(null)
       setError(null)
       setPending(false)
@@ -47,6 +59,7 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
     controller.current?.abort()
     const current = new AbortController()
     controller.current = current
+    setShowPrint(false)
     setReport(null)
     setError(null)
     setPending(true)
@@ -78,7 +91,7 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
   if (hidden) return null
   return (
     <section className="panel" aria-label="Reporte completo de pagos">
-      <h2>Reporte del filtro completo · Excel</h2>
+      <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
         Aplica un período desde/hasta. Incluye todas las páginas del filtro: hasta 2000 pagos y
         50000 devoluciones, sin truncar resultados.
@@ -123,11 +136,86 @@ export function PaymentReportExport({ params, ready }: { params: string; ready: 
             Excel conserva los importes como texto decimal exacto. Las referencias se exportan como
             texto, nunca como fórmulas.
           </p>
+          <button type="button" onClick={() => setShowPrint(true)}>
+            Ver para imprimir / PDF
+          </button>
+          {showPrint && (
+            <ReportPrintPreview onClose={() => setShowPrint(false)}>
+              <PaymentReportDocument report={report} />
+            </ReportPrintPreview>
+          )}
           <button type="button" className="button-primary" onClick={download}>
             Descargar Excel
           </button>
         </>
       )}
     </section>
+  )
+}
+
+function PaymentReportDocument({ report }: { report: Report }) {
+  return (
+    <article className="payment-report-document">
+      <h1>{report.company_name} ? Reporte de pagos</h1>
+      <p>
+        Desde {report.from} hasta {report.to} (inclusive) ? {report.timezone}
+      </p>
+      <p>
+        Consultado{' '}
+        {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })} ?{' '}
+        {report.count} pagos ? Todas las p?ginas del filtro
+      </p>
+      <p>
+        Sucursal solicitada: {report.filters.branch_id ?? 'Todas las autorizadas'} ? Tipo de m?todo:{' '}
+        {report.filters.method_kind ?? 'Todos'} ? Revisi?n manual:{' '}
+        {report.filters.review_status ?? 'Todas'}
+      </p>
+      <p>Referencia contiene: {report.filters.reference || 'Sin filtro'}</p>
+      <p>
+        Fechas del pago y devoluciones acumuladas actuales. Neto no es ganancia ni confirmaci?n
+        bancaria. Importes decimales exactos.
+      </p>
+      <h2>Resumen por moneda</h2>
+      <table aria-label="Resumen imprimible">
+        <thead>
+          <tr>
+            <th>Moneda</th>
+            <th>Aplicado</th>
+            <th>Devuelto acumulado</th>
+            <th>Neto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.summary.map((s) => (
+            <tr key={s.currency}>
+              <td>{s.currency}</td>
+              <td>{s.applied_amount}</td>
+              <td>{s.refunded_amount}</td>
+              <td>{s.net_paid_amount}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2>Detalle de pagos</h2>
+      <table className="report-details" aria-label="Detalle imprimible de pagos">
+        <thead>
+          <tr>
+            {report.columns.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {report.payment_rows.map((row) => (
+            <tr key={row[0]}>
+              {row.map((cell, index) => (
+                <td key={index}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {report.count === 0 && <p>Sin pagos para el filtro seleccionado.</p>}
+    </article>
   )
 }

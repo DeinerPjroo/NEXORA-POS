@@ -63,6 +63,11 @@ class PaymentReportTest extends TestCase
         app(TenantContext::class)->run($w['owner']->tenant_id, fn () => Payment::where('method_kind', 'non_cash')->update(['reference' => '=1+1 <& "']));
         $r = $this->getJson($this->url().'&page=2&per_page=1')->assertOk()->assertJsonPath('count', 2)->assertJsonPath('summary.0.applied_amount', '100.0100')->assertJsonPath('summary.0.refunded_amount', '30.0100')->assertJsonPath('summary.0.net_paid_amount', '70.0000')->json();
         $this->assertStringEndsWith('.xlsx', $r['file_name']);
+        $this->assertSame('Oliva', $r['company_name']);
+        $this->assertCount(12, $r['columns']);
+        $this->assertCount(2, $r['payment_rows']);
+        $this->assertSame(['60.0100', '20.0100', '40.0000'], array_slice($r['payment_rows'][0], -3));
+        $this->assertSame('=1+1 <& "', $r['payment_rows'][0][7]);
         $file = tempnam(sys_get_temp_dir(), 'nexora-xlsx-test-');
         file_put_contents($file, base64_decode($r['spreadsheet_base64'], true));
         try {
@@ -73,6 +78,14 @@ class PaymentReportTest extends TestCase
             $this->assertStringNotContainsString('<f>', $sheet);
             $this->assertStringContainsString('=1+1 &lt;&amp;', $sheet);
             $this->assertStringContainsString('60.0100', $sheet);
+            $doc = simplexml_load_string($sheet);
+            $xmlRows = [];
+            foreach ($doc->xpath('//*[local-name()="row"]') as $row) {
+                $xmlRows[] = array_map(fn ($cell) => (string) $cell, $row->xpath('.//*[local-name()="t"]'));
+            }
+            $header = array_search($r['columns'], $xmlRows, true);
+            $this->assertNotFalse($header);
+            $this->assertSame($r['payment_rows'], array_slice($xmlRows, $header + 1));
             foreach (['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels'] as $part) {
                 $this->assertNotFalse(simplexml_load_string($zip->getFromName($part)));
             }
