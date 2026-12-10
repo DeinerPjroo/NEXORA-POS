@@ -53,7 +53,7 @@ const definition: SurfaceDefinition<TablesLayout> = {
     due: 'Saldo pendiente (requiere ventas)',
     history: 'Ultima atencion cerrada en mesas libres',
     capacity: 'Mostrar personas / capacidad',
-    symbol: 'Mostrar símbolo de mesa',
+    symbol: 'Simbolo adicional en mesas ocupadas',
   },
   presets: [
     { name: 'Original', configuration: defaultTablesLayout },

@@ -36,8 +36,10 @@ test('Studio Mesas: preview real, plantilla, guardado incierto y publicación si
   await editor.getByRole('button', { name: 'Mesas Compactas', exact: true }).click()
   await expect(editor.getByLabel('Ancho de mesa', { exact: true })).toHaveValue('130')
   await expect(card).toHaveCSS('width', '130px')
-  await expect(card.locator('.digital-table-symbol')).toBeHidden()
-  await expect(card.locator('.digital-table-state')).toHaveText('Libre')
+  await expect(card.locator('.digital-table-symbol')).toBeVisible()
+  await expect(card.locator('.digital-table-total')).toHaveCount(0)
+  await expect(card.locator('.digital-table-author')).toHaveCount(0)
+  await expect(card.locator('.digital-table-state')).toHaveText('Desocupada')
   expect(
     (await readApi<{ data: { revision: number } }>(page, 'studio/tables/active')).data.revision,
   ).toBe(0)
@@ -68,7 +70,7 @@ test('Studio Mesas: preview real, plantilla, guardado incierto y publicación si
   expect((await readApi<{ data: unknown }>(page, 'studio/pos')).data).toBeNull()
   await page.goto('/terminal/mesas')
   await expect(page.locator('.digital-table')).toHaveCSS('width', '130px')
-  await expect(page.locator('.digital-table-state')).toHaveText('Libre')
+  await expect(page.locator('.digital-table-state')).toHaveText('Desocupada')
   expect(
     (await readApi<{ meta: { total: number } }>(page, 'dining-sessions?status=open')).meta.total,
   ).toBe(0)

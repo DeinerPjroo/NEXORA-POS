@@ -291,3 +291,17 @@
 .digital-floor[data-view='touch'] .digital-table-toolbar .digital-table-search {
   height: 44px;
 }
+
+.digital-floor .digital-table[data-state='available'] .digital-table-symbol,
+.digital-floor[data-studio-symbol='false']
+  .digital-table[data-state='available']
+  .digital-table-symbol {
+  display: flex;
+  flex-shrink: 0;
+  margin: auto 0;
+}
+.digital-floor .digital-table[data-state='available'] .digital-table-state {
+  align-self: center;
+  font-size: 11px;
+  font-weight: 700;
+}

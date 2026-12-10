@@ -77,7 +77,7 @@ test('Mesas: resumen uniforme, personas opcionales y sincronizacion privada entr
   ).toHaveLength(2)
   await page.goto('/terminal/mesas')
   const card = page.locator('.digital-table').filter({ hasText: 'Mesa 1' })
-  await expect(card).toContainText('Libre', { timeout: 30000 })
+  await expect(card).toContainText('Desocupada', { timeout: 30000 })
   if (process.env.NEXORA_E2E_REVERB === '1')
     await expect(page.getByRole('status').filter({ hasText: 'En vivo' })).toBeVisible({
       timeout: 30000,

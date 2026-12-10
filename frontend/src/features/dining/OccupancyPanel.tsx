@@ -405,7 +405,7 @@ export function OccupancyPanel({
 }
 
 const stateLabels = {
-  available: 'Libre',
+  available: 'Desocupada',
   occupied: 'Ocupada',
   paid: 'Pagada · pendiente de liberar',
   billing: 'Cuenta pendiente',
@@ -434,6 +434,7 @@ function DigitalTable({
   clock: number
 }) {
   const { table, session, history } = entry
+  const free = entry.state === 'available'
   const options = layout?.options
   const authors = session?.authors ?? []
   const totalText = (g: Total) =>
@@ -498,51 +499,62 @@ function DigitalTable({
       >
         <span className="digital-table-top">
           <strong title={table.name}>
-            {layout?.options.symbol && <LayoutGrid size={14} />} {table.name}
+            {!free && layout?.options.symbol && <LayoutGrid size={14} />} {table.name}
           </strong>
           <span className="digital-state-dot" />
         </span>
+        {free && (
+          <span className="digital-table-symbol" aria-hidden="true">
+            <i />
+            <b>{table.name.match(/\d+/)?.[0]?.padStart(2, '0') ?? <LayoutGrid size={22} />}</b>
+            <i />
+          </span>
+        )}
         <span className="digital-table-state">{stateLabels[entry.state]}</span>
-        <span className="digital-table-total">
-          {session
-            ? session.totals.length
-              ? session.totals.map((g) => (
-                  <strong key={g.currency}>
-                    {totalText(g)}
-                    {g.estimated && (
-                      <small title="Total estimado" aria-label="estimado">
-                        {' '}
-                        est.
-                      </small>
-                    )}
-                  </strong>
-                ))
-              : canSeeOrders
-                ? 'Sin productos'
-                : 'Importe restringido'
-            : 'Sin pedido activo'}
-        </span>
-        <span
-          className="digital-table-author"
-          title={authors.map((a) => a.name).join(', ') || session?.opener_name}
-        >
-          {session
-            ? authors.length
-              ? `Registro: ${authors.map((a) => a.name).join(', ')}`
-              : `Abrio mesa: ${session.opener_name}`
-            : 'Lista para una nueva atencion'}
-        </span>
-        <span className="digital-table-facts">
-          {(layout?.field_order ?? ['capacity'])
-            .filter((key) => options?.[key as keyof typeof options] ?? key === 'capacity')
-            .map((key) =>
-              fields[key] ? (
-                <span key={key} title={String(fields[key])}>
-                  {fields[key]}
-                </span>
-              ) : null,
-            )}
-        </span>
+        {!free && (
+          <>
+            <span className="digital-table-total">
+              {session
+                ? session.totals.length
+                  ? session.totals.map((g) => (
+                      <strong key={g.currency}>
+                        {totalText(g)}
+                        {g.estimated && (
+                          <small title="Total estimado" aria-label="estimado">
+                            {' '}
+                            est.
+                          </small>
+                        )}
+                      </strong>
+                    ))
+                  : canSeeOrders
+                    ? 'Sin productos'
+                    : 'Importe restringido'
+                : 'Sin pedido activo'}
+            </span>
+            <span
+              className="digital-table-author"
+              title={authors.map((a) => a.name).join(', ') || session?.opener_name}
+            >
+              {session
+                ? authors.length
+                  ? `Registro: ${authors.map((a) => a.name).join(', ')}`
+                  : `Abrio mesa: ${session.opener_name}`
+                : 'Lista para una nueva atencion'}
+            </span>
+            <span className="digital-table-facts">
+              {(layout?.field_order ?? ['capacity'])
+                .filter((key) => options?.[key as keyof typeof options] ?? key === 'capacity')
+                .map((key) =>
+                  fields[key] ? (
+                    <span key={key} title={String(fields[key])}>
+                      {fields[key]}
+                    </span>
+                  ) : null,
+                )}
+            </span>
+          </>
+        )}
       </button>
       {onRelease && (
         <button
