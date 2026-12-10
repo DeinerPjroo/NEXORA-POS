@@ -254,9 +254,11 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.OP-QTY-POPUP | COMPLETED | Cantidades emergentes al tocar linea, catalogo sin teclado fijo; cobro conserva teclado, Chromium1/42.7s y build/TS/Prettier/vista | Terminal existente |
 
-| 3.7-C3A | IN_PROGRESS | Costos de produccion: primer listado de recetas/subrecetas/variantes y desglose; faltan cobertura sin receta, modificadores, precio/costo e historia consolidada | 3.7-C2 |
+| 3.7-C3A | IN_PROGRESS | Costos de produccion: primer listado de recetas/subrecetas/variantes y desglose; cobertura sin receta completada; faltan modificadores, precio/costo e historia consolidada | 3.7-C2 |
 | 3.7-C3B | PENDING | Rentabilidad estimada sobre ingreso neto persistido, devoluciones y costos con base explicita | 3.7-C3A |
 | 3.7-C3C | PENDING | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
 | 3.7-C4 | PENDING | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
 
 | 3.7-C3A1 | COMPLETED | Recetas/subrecetas y variantes: desglose/ranking estimado por sucursal y fecha, Excel/PDF compartidos; SQL7/119 y Chromium reporte1+regresion Terminal2, build/TS | Costos existentes |
+
+| 3.7-C3A2 | COMPLETED | Cobertura sin receta activa por producto/variante exacta, estado y exportacion; SQL9/149, Chromium1/30.5s, TS/format/vista | 3.7-C3A1 |

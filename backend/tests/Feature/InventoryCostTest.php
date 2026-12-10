@@ -8,8 +8,10 @@ use App\Domains\Inventory\RecipeCosting;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\Category;
 use App\Models\InventoryItem;
 use App\Models\Permission;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -118,6 +120,47 @@ class InventoryCostTest extends TestCase
         $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
         $this->actingAs($employee->fresh())->getJson($url)->assertNotFound();
         $this->actingAs($employee->fresh())->getJson(str_replace('as_of=2026-11-30', 'as_of=invalid', $url))->assertUnprocessable();
+    }
+
+    public function test_production_coverage_uses_exact_variant_and_keeps_missing_cost_null(): void
+    {
+        [$version, $product] = $this->recipe();
+        $variant = $this->postJson('/api/v1/products/'.$product.'/variants', ['product_revision' => 1, 'currency' => 'COP', 'name' => 'Familiar', 'sku' => 'PIZZA-FAM', 'sale_price' => '30000', 'is_active' => true, 'is_available' => true])->assertCreated()->json('data.id');
+        $url = '/api/v1/recipe-costs/production/report?branch_id='.$this->branch.'&as_of=2026-11-30&kind=missing';
+        // An active base recipe must never hide an unmapped variant.
+        $this->getJson($url)->assertOk()->assertJsonPath('count', 1)->assertJsonPath('data.0.variant_id', $variant)->assertJsonPath('data.0.issue', 'Sin receta')->assertJsonPath('data.0.total_cost', null)->assertJsonPath('data.0.recipe_id', null);
+        $this->getJson($url.'&status=complete')->assertOk()->assertJsonPath('count', 0);
+        $export = $this->getJson($url.'&export=1')->assertOk()->assertJsonPath('activity_rows.0.10', 'Sin receta')->assertJsonPath('activity_rows.0.6', 'Desconocido / incompleto')->json();
+        $this->assertSame((string) $variant, $export['activity_rows'][0][12]);
+        $category = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Product::findOrFail($product)->category_id);
+        $plain = $this->postJson('/api/v1/products', ['category_id' => $category, 'name' => 'Sin receta base', 'sku' => 'SIN-RECETA', 'sale_price' => '1000', 'currency' => 'COP', 'is_active' => true, 'is_available' => true])->assertCreated()->json('data.id');
+        $this->getJson($url)->assertOk()->assertJsonPath('count', 2);
+        $this->postJson('/api/v1/recipes', ['idempotency_key' => (string) Str::uuid(), 'revision' => 0, 'kind' => 'product', 'product_id' => $plain, 'product_revision' => 1, 'name' => 'Receta inactiva', 'yield_quantity' => '1', 'yield_unit' => 'unit', 'portions' => 1, 'waste_percent' => '0', 'is_active' => false, 'reason' => 'Configuracion de prueba', 'ingredients' => [['inventory_item_id' => $this->item, 'quantity' => '1', 'unit' => 'kg']]])->assertCreated();
+        $result = $this->getJson($url)->assertOk()->json('data');
+        $row = collect($result)->firstWhere('product_id', $plain);
+        $this->assertSame('Receta inactiva', $row['issue']);
+        $this->assertNull($row['total_cost']);
+        $this->assertNotNull($row['recipe_id']);
+        $this->assertDatabaseCount('inventory_movements', 0);
+    }
+
+    public function test_production_coverage_requires_catalog_permission_and_rejects_oversize(): void
+    {
+        app(TenantContext::class)->run($this->owner->tenant_id, function () {
+            $category = Category::create(['name' => 'Cobertura', 'color' => '#7258df', 'is_active' => true]);
+            for ($index = 0; $index < 501; $index++) {
+                Product::create(['category_id' => $category->id, 'name' => 'Producto '.$index, 'sku' => 'COV-'.$index, 'sale_price' => '1000', 'is_active' => true, 'kind' => 'regular']);
+            }
+        });
+        $url = '/api/v1/recipe-costs/production/report?branch_id='.$this->branch.'&as_of=2026-11-30&kind=missing';
+        $this->getJson($url)->assertUnprocessable();
+        $this->getJson($url.'&export=1')->assertUnprocessable();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Costos sin catalogo']));
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertForbidden();
+        $this->getJson($url.'&export=1')->assertForbidden();
     }
 
     private function recipe(): array

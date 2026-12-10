@@ -12,6 +12,29 @@ test('Reporte de recetas: consulta completa, desglose y exportaciones compartida
     business_date: string
   }>(page, 'recipe-costs/context')
   const branch = context.branches[0].id
+  const category = await writeApi<{ id: number }>(page, 'POST', 'categories', {
+    name: 'Cobertura',
+    color: '#7258df',
+    is_active: true,
+  })
+  const { data: product } = await writeApi<{ data: { id: number } }>(page, 'POST', 'products', {
+    name: 'Pizza sin receta',
+    sku: 'SIN-REC',
+    category_id: category.id,
+    sale_price: '18000',
+    currency: 'COP',
+    is_active: true,
+    is_available: true,
+  })
+  await writeApi(page, 'POST', `products/${product.id}/variants`, {
+    product_revision: 1,
+    currency: 'COP',
+    name: 'Familiar',
+    sku: 'SIN-REC-FAM',
+    sale_price: '30000',
+    is_active: true,
+    is_available: true,
+  })
   const { data: item } = await writeApi<{ data: { id: number } }>(page, 'POST', 'inventory/items', {
     idempotency_key: crypto.randomUUID(),
     name: 'Harina reporte',
@@ -62,6 +85,18 @@ test('Reporte de recetas: consulta completa, desglose y exportaciones compartida
   expect(download.suggestedFilename()).toMatch(/nexora-costos-.*\.xlsx$/)
   await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
   await expect(page.locator('.operational-print-root')).toContainText('10000.0000')
+  await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  await page.getByLabel('Tipo', { exact: true }).selectOption('missing')
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click()
+  const missing = page.getByRole('row').filter({ hasText: 'Pizza sin receta' })
+  await expect(missing).toHaveCount(1)
+  await expect(missing).toContainText('Familiar')
+  await expect(missing).toContainText('Sin receta')
+  await expect(missing).toContainText('Incompleto')
+  await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  await expect(page.locator('.operational-print-root')).toContainText('Sin receta')
+  await expect(page.locator('.operational-print-root')).toContainText('Familiar')
   await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
   await page.screenshot({ path: 'test-results/production-cost-report.png', fullPage: true })
 })

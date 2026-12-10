@@ -195,7 +195,11 @@ export function PaymentReportExport({
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
         {domain === 'production' ? (
-          'Hasta 200 recetas por tipo, todas las filas del filtro. Costos estimados con recetas actuales; sin totalizar rendimientos diferentes.'
+          new URLSearchParams(params).get('kind') === 'missing' ? (
+            'Cobertura completa: hasta 500 productos y 2000 variantes activas, sin truncar ni asignar costo cero a lo desconocido.'
+          ) : (
+            'Hasta 200 recetas por tipo, todas las filas del filtro. Costos estimados con recetas actuales; sin totalizar rendimientos diferentes.'
+          )
         ) : domain === 'expenses' || domain === 'cancellations' ? (
           'Periodo por fecha del movimiento/evento, hasta 366 dias y 5000 registros completos; sin truncar.'
         ) : domain === 'payables' ? (
@@ -211,7 +215,9 @@ export function PaymentReportExport({
       </p>
       <p>
         {domain === 'production'
-          ? 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
+          ? new URLSearchParams(params).get('kind') === 'missing'
+            ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
+            : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
           : domain === 'expenses'
             ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
             : domain === 'cancellations'
@@ -238,7 +244,7 @@ export function PaymentReportExport({
             {report.count}{' '}
             {report.count === 1
               ? domain === 'production'
-                ? 'receta'
+                ? 'registro'
                 : subject === 'cancelaciones'
                   ? 'cancelación'
                   : subject.slice(0, -1)

@@ -7,12 +7,17 @@ import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import { PaymentReportExport } from '../sales/PaymentReportExport'
 import { useCostContext, type CostResult } from './RecipeCostEstimate'
 import { formatMoney } from '../../lib/money'
+import { useCan } from '../auth/SessionProvider'
 import './production-cost-report.css'
 
 type Result = {
-  data: (CostResult & {
-    recipe_id: number
-    recipe_version: number
+  data: (Omit<CostResult, 'yield_quantity' | 'yield_unit'> & {
+    yield_quantity: string | null
+    yield_unit: string | null
+    recipe_id: number | null
+    recipe_version: number | null
+    row_key?: string
+    issue?: string
     name: string
     product_name: string | null
     variant_name: string | null
@@ -23,6 +28,7 @@ type Result = {
 }
 
 export function ProductionCostReportPage() {
+  const can = useCan()
   const context = useCostContext()
   const [branch, setBranch] = useState<number | null>(null)
   const [date, setDate] = useState<string | null>(null)
@@ -98,6 +104,7 @@ export function ProductionCostReportPage() {
           >
             <option value="product">Recetas de productos y variantes</option>
             <option value="virtual">Subrecetas</option>
+            {can('catalog.view') && <option value="missing">Cobertura sin receta activa</option>}
           </select>
         </Field>
         <Field label="Costeo">
@@ -122,11 +129,16 @@ export function ProductionCostReportPage() {
         <>
           <p>
             {query.data.context.branch_name} · {query.data.context.as_of} · {query.data.count}{' '}
-            recetas · {query.data.complete_count} completas
+            registros · {query.data.complete_count} con costo completo
           </p>
           <p className="recipe-cost-note">
-            {query.data.context.basis} Orden por mayor costo del lote completo; rendimientos
-            diferentes no son directamente comparables.
+            {query.data.context.basis}{' '}
+            {kind !== 'missing' && (
+              <>
+                Orden por mayor costo del lote completo; rendimientos diferentes no son directamente
+                comparables.
+              </>
+            )}
           </p>
           <div className="table-scroll">
             <table>
@@ -134,6 +146,7 @@ export function ProductionCostReportPage() {
                 <tr>
                   <th>Receta / producto</th>
                   <th>Versión</th>
+                  <th>Estado</th>
                   <th>Costo del lote</th>
                   <th>Por porción</th>
                   <th>Rendimiento</th>
@@ -142,37 +155,42 @@ export function ProductionCostReportPage() {
               </thead>
               <tbody>
                 {query.data.data.map((row) => (
-                  <tr key={row.recipe_id}>
+                  <tr key={row.row_key ?? row.recipe_id}>
                     <td>
                       <strong>{row.name}</strong>
                       <br />
                       {row.product_name} {row.variant_name}
                     </td>
-                    <td>{row.recipe_version}</td>
+                    <td>{row.recipe_version ?? '—'}</td>
+                    <td>{row.issue ?? (row.complete ? 'Completo' : 'Costos incompletos')}</td>
                     <td>{money(row.total_cost)}</td>
                     <td>{money(row.cost_per_portion)}</td>
                     <td>
-                      {row.yield_quantity} {row.yield_unit}
+                      {row.yield_quantity ?? '—'} {row.yield_unit}
                     </td>
                     <td>
-                      <details>
-                        <summary>Ver desglose ({row.ingredients.length})</summary>
-                        <ul>
-                          {row.ingredients.map((ingredient) => (
-                            <li key={ingredient.inventory_item_id}>
-                              {ingredient.name}: {ingredient.quantity} {ingredient.unit} ·{' '}
-                              {money(ingredient.cost)}
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
+                      {row.ingredients.length > 0 ? (
+                        <details>
+                          <summary>Ver desglose ({row.ingredients.length})</summary>
+                          <ul>
+                            {row.ingredients.map((ingredient) => (
+                              <li key={ingredient.inventory_item_id}>
+                                {ingredient.name}: {ingredient.quantity} {ingredient.unit} ·{' '}
+                                {money(ingredient.cost)}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {!query.data.count && <p>No hay recetas activas para estos filtros.</p>}
+          {!query.data.count && <p>No hay registros para estos filtros.</p>}
           <PaymentReportExport
             key={filter}
             domain="production"
