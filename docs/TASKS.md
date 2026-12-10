@@ -255,8 +255,8 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.OP-QTY-POPUP | COMPLETED | Cantidades emergentes al tocar linea, catalogo sin teclado fijo; cobro conserva teclado, Chromium1/42.7s y build/TS/Prettier/vista | Terminal existente |
 
 | 3.7-C3A | COMPLETED | Costos estimados, variantes/subrecetas/opciones, Food Cost, cobertura, historia registrada, filtros y ranking por porcion, Excel/PDF; alcance funcional local, fase3 abierta | 3.7-C2 |
-| 3.7-C3B | IN_PROGRESS | Rentabilidad estimada sobre ingreso neto persistido, devoluciones y costos con base explicita | 3.7-C3A |
-| 3.7-C3C | PENDING | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
+| 3.7-C3B | COMPLETED | Margen estimado elegible/filtro completo, cobertura financiera y exclusiones separadas, filtros historicos y comparacion periodos/sucursales, Excel/PDF; no utilidad neta/costo historico | 3.7-C3A |
+| 3.7-C3C | IN_PROGRESS | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
 | 3.7-C4 | PENDING | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
 
 | 3.7-C3A1 | COMPLETED | Recetas/subrecetas y variantes: desglose/ranking estimado por sucursal y fecha, Excel/PDF compartidos; SQL7/119 y Chromium reporte1+regresion Terminal2, build/TS | Costos existentes |
@@ -276,3 +276,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3B1 | COMPLETED | Periodo completo, ranking/pagina por productos y cobertura financiera separada, excluidas contadas sin asignar devoluciones ficticias; SQL7/228+2/53, Chromium1/50.1s y build/TS/format/vista | 3.7-C3A |
 
 | 3.7-C3B2 | COMPLETED | Excel/PDF filtro completo y exclusiones trazables por venta, cobertura separada; SQL7/254+1/30, Chromium1/40.4s y build/TS/format/vista | 3.7-C3B1 |
+
+| 3.7-C3B3 | COMPLETED | Filtros historicos sin redistribuir importes, comparacion periodos/sucursales y exportaciones; SQL9/305+1/35+1/39, Chromium1/59.6s y build/TS/format/vista; completaC3B funcional | 3.7-C3B2 |

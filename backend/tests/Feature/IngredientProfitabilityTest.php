@@ -9,6 +9,7 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
 use App\Models\CashSession;
 use App\Models\InventoryItem;
+use App\Models\OrderItem;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
@@ -16,6 +17,7 @@ use App\Models\Sale;
 use App\Models\SalesSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -110,6 +112,57 @@ class IngredientProfitabilityTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 0);
     }
 
+    public function test_historical_filters_keep_allocated_revenue_and_compare_periods_without_reclassification(): void
+    {
+        $this->configure();
+        $this->scope(fn () => Product::findOrFail($this->product)->update(['sale_price' => '100']));
+        $child = $this->postJson('/api/v1/categories', ['name' => 'Hija historica', 'parent_id' => $this->category, 'parent_revision' => 1, 'color' => '#7258df', 'is_active' => true])->assertCreated()->json('id');
+        $second = $this->product('Bebida comparada', 'COMPARE-SECOND', '100');
+        $this->scope(fn () => Product::findOrFail($second)->update(['category_id' => $child]));
+        $lines = [['product_id' => $this->product, 'product_revision' => 1, 'expected_unit_price' => '100', 'quantity' => 1], ['product_id' => $second, 'product_revision' => 1, 'expected_unit_price' => '100', 'quantity' => 1]];
+        $this->travelTo(Carbon::parse('2026-11-29 12:00:00'));
+        $this->collect($this->order([], $lines));
+        $this->travelTo(Carbon::parse('2026-11-30 12:00:00'));
+        $order = $this->order([], $lines);
+        $this->collect($order, ['discount_amount' => '20']);
+        $this->scope(fn () => Product::findOrFail($this->product)->update(['category_id' => $child, 'name' => 'Nombre actual distinto']));
+        $url = '/api/v1/recipe-costs/profitability?scope=filter&branch_id='.$this->branch.'&from=2026-11-30&to=2026-11-30&cost_as_of=2026-11-30';
+        $filter = $url.'&product_id='.$this->product.'&category_id='.$this->category;
+        $this->getJson($filter)->assertOk()->assertJsonPath('data.0.name', 'Pizza')->assertJsonPath('summary.net_revenue', '90.0000')->assertJsonPath('summary.ingredient_cost', '30.0000')->assertJsonPath('financial_scope.paid_amount', '180.0000');
+        $this->getJson($url.'&category_id='.$child)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.product_id', $second);
+        $compare = $filter.'&compare_from=2026-11-29&compare_to=2026-11-29';
+        $this->getJson($compare)->assertOk()->assertJsonPath('comparison.summary.net_revenue', '100.0000')->assertJsonPath('comparison.delta.net_revenue', '-10.0000')->assertJsonPath('comparison.delta.ingredient_margin', '-10.0000')->assertJsonPath('comparison.delta.food_cost_percent', '3.33')->assertJsonPath('comparison.financial_scope.paid_amount', '200.0000');
+        $export = $this->getJson($compare.'&export=1')->assertOk()->json();
+        $this->assertStringContainsString('Comparacion de margen estimado', $export['sections'][3]['title']);
+        $this->assertSame('-10.0000', $export['sections'][3]['rows'][0][3]);
+        $this->getJson($filter.'&compare_from=2026-11-29')->assertUnprocessable();
+        $this->getJson($filter.'&compare_from=2026-01-01&compare_to=2026-11-29')->assertUnprocessable();
+        $this->scope(function () use ($order) {
+            $item = OrderItem::where('order_id', $order['id'])->where('product_id', $this->product)->firstOrFail();
+            $snapshot = $item->price_snapshot;
+            unset($snapshot['catalog_category']);
+            DB::table('order_items')->where('id', $item->id)->update(['price_snapshot' => json_encode($snapshot)]);
+        });
+        $this->getJson($filter)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url.'&product_id='.$this->product)->assertOk()->assertJsonPath('summary.net_revenue', '90.0000');
+    }
+
+    public function test_comparison_branch_and_filter_permissions_are_enforced(): void
+    {
+        $other = $this->scope(fn () => Branch::create(['name' => 'Comparada restringida', 'code' => 'COMPARE-RESTRICTED', 'is_active' => true])->id);
+        DB::table('employee_branches')->insert(['tenant_id' => $this->owner->tenant_id, 'user_id' => $this->owner->id, 'branch_id' => $this->branch]);
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->report('&scope=filter')->assertOk();
+        $this->report('&scope=filter&compare_from=2026-11-01&compare_to=2026-11-30&compare_branch_id='.$other)->assertNotFound();
+        $role = $this->scope(fn () => Role::create(['name' => 'Reportes sin catalogo']));
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'catalog.costs', 'orders.view', 'sales.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->report('&scope=filter&product_id='.$this->product)->assertForbidden();
+    }
+
     public function test_product_tax_snapshots_exclude_additional_and_included_taxes(): void
     {
         $this->configure(['tax_mode' => 'product']);
@@ -144,6 +197,8 @@ class IngredientProfitabilityTest extends TestCase
         $order = $this->order([], [[...$input['items'][0], 'product_revision' => $preview['product_revision'], 'expected_unit_price' => $preview['expected_unit_price'], 'components' => array_map(fn ($c) => array_intersect_key($c, array_flip(['component_id', 'unit_index', 'product_revision', 'expected_tax_revision'])), $preview['components'])]]);
         $this->collect($order);
         $this->report()->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.kind', 'combo')->assertJsonPath('data.0.quantity', 3)->assertJsonPath('data.0.net_revenue', '300.0000')->assertJsonPath('data.0.ingredient_cost', '180.0000')->assertJsonPath('data.0.food_cost_percent', '60.00');
+        $this->report('&scope=filter&product_id='.$root.'&category_id='.$this->category)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.quantity', 3)->assertJsonPath('summary.net_revenue', '300.0000')->assertJsonPath('summary.ingredient_cost', '180.0000');
+        $this->report('&scope=filter&product_id='.$this->product)->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('financial_scope.sales_count', 0);
         $this->postJson('/api/v1/recipe-costs/items/'.$this->item, ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $this->branch, 'revision' => 1, 'unit_cost' => null, 'currency' => 'COP', 'expected_timezone' => $this->owner->tenant()->firstOrFail()->timezone, 'effective_on' => '2000-01-01', 'source' => 'Fuente no disponible', 'reason' => 'Costo desconocido'])->assertCreated();
         $this->report()->assertOk()->assertJsonPath('data.0.net_revenue', '300.0000')->assertJsonPath('summary.net_revenue', '300.0000')->assertJsonPath('data.0.ingredient_margin', null)->assertJsonPath('summary.food_cost_percent', null);
     }

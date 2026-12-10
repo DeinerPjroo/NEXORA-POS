@@ -9,18 +9,22 @@ export function ComboProductPicker({
   onPick,
   onClose,
   title = 'Elegir producto del componente',
+  includeArchived = false,
+  includeCombos = false,
 }: {
   onPick: (product: Product) => void
   onClose: () => void
   title?: string
+  includeArchived?: boolean
+  includeCombos?: boolean
 }) {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [instance] = useState(() => crypto.randomUUID())
   const text = useDebounce(search)
   const params = new URLSearchParams({
-    kind: 'regular',
-    status: 'active',
+    ...(!includeCombos ? { kind: 'regular' } : {}),
+    ...(!includeArchived ? { status: 'active' } : {}),
     per_page: '10',
     page: String(page),
     search: text,

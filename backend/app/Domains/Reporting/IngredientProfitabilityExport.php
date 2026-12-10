@@ -26,8 +26,28 @@ final class IngredientProfitabilityExport
         if ($report['issues'] !== []) {
             $sections[] = ['title' => 'Incidencias de calculo', 'columns' => ['Venta ID', 'Detalle'], 'rows' => array_map(fn ($row) => [(string) $row['sale_id'], $row['reason']], $report['issues'])];
         }
+        if (isset($report['comparison'])) {
+            $comparison = $report['comparison'];
+            $contextOther = $comparison['context'];
+            $comparisonRows = [];
+            foreach (['net_revenue' => 'Ingreso neto elegible', 'ingredient_cost' => 'Ingredientes estimados', 'ingredient_margin' => 'Margen estimado', 'food_cost_percent' => 'Food Cost'] as $key => $label) {
+                $comparisonRows[] = [$label, $key === 'food_cost_percent' ? $percent($report['summary'][$key]) : $value($report['summary'][$key]), $key === 'food_cost_percent' ? $percent($comparison['summary'][$key]) : $value($comparison['summary'][$key]), $key === 'food_cost_percent' ? $percent($comparison['delta'][$key]) : $value($comparison['delta'][$key]), $key === 'food_cost_percent' ? '%; diferencia en pp' : $currency];
+            }
+            $sections[] = ['title' => 'Comparacion de margen estimado: '.$contextOther['branch_name'].' · '.$contextOther['from'].' a '.$contextOther['to'], 'columns' => ['Concepto', 'Principal', 'Comparado', 'Principal menos comparado', 'Unidad'], 'rows' => $comparisonRows];
+            $otherCoverage = [];
+            foreach (['sales_count' => 'Ventas', 'eligible_sales' => 'Elegibles', 'excluded_sales' => 'Excluidas'] as $key => $label) {
+                $otherCoverage[] = [$label, (string) $comparison['financial_scope'][$key], 'ventas'];
+            }
+            foreach (['discount_amount' => 'Descuentos originales', 'paid_amount' => 'Pagos registrados', 'refunded_amount' => 'Devoluciones acumuladas', 'net_paid_amount' => 'Neto de pagos', 'balance_due' => 'Saldo pendiente', 'cancelled_balance' => 'Saldo cancelado'] as $key => $label) {
+                $otherCoverage[] = [$label, $comparison['financial_scope'][$key], $currency];
+            }
+            $sections[] = ['title' => 'Cobertura financiera del periodo comparado', 'columns' => ['Concepto', 'Importe / cantidad', 'Unidad'], 'rows' => $otherCoverage];
+        }
         $generated = now()->toIso8601String();
         $notes = $context['basis'].' Sucursal: '.$context['branch_name'].'. Costos vigentes al cierre de '.$context['cost_as_of'].'. Cada seccion tiene su propio alcance; no sumar cobertura financiera al ingreso de productos. Preparar consulta nuevamente datos registrados; no modifica ventas/costos ni crea historia.';
+        if (isset($report['comparison'])) {
+            $notes .= ' '.$report['comparison']['basis'].' Comparado: '.$report['comparison']['context']['branch_name'].' '.$report['comparison']['context']['from'].' a '.$report['comparison']['context']['to'].'. No sumar periodos solapados.';
+        }
         $sheet = [[$context['company_name'], 'Rentabilidad estimada'], ['Sucursal', $context['branch_name'], 'Desde venta', $context['from'], 'Hasta venta inclusive', $context['to'], 'Zona', $context['timezone']], ['Vigencia costos', $context['cost_as_of'], 'Generado', $generated], [$notes], $columns, ...$rows];
         foreach ($sections as $section) {
             $sheet = [...$sheet, [], [$section['title']], $section['columns'], ...$section['rows']];

@@ -142,6 +142,30 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
   ).toContainText('2 ventas')
   await expect(metrics).toContainText('100,00')
   await expect(metrics).toContainText('70,00')
+  await page.getByRole('button', { name: 'Categoría: Todas', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Elige una categoría', exact: true })
+    .getByRole('button', { name: 'Carta', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Producto: Todos', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Filtrar producto o combo', exact: true })
+    .getByRole('button', { name: /Pizza de prueba/ })
+    .click()
+  await expect(metrics).toContainText('70,00')
+  await page
+    .getByRole('checkbox', { name: 'Comparar otro periodo o sucursal', exact: true })
+    .check()
+  await page
+    .getByLabel('Comparar ventas desde', { exact: true })
+    .fill(await page.getByLabel('Ventas desde', { exact: true }).inputValue())
+  await page
+    .getByLabel('Comparar ventas hasta', { exact: true })
+    .fill(await page.getByLabel('Ventas hasta', { exact: true }).inputValue())
+  const comparison = page.getByRole('region', { name: 'Comparacion de periodos', exact: true })
+  await expect(
+    comparison.getByRole('row').filter({ hasText: 'Margen estimado' }).getByRole('cell').last(),
+  ).toContainText('0,00')
   await page.getByRole('button', { name: 'Ver ventas excluidas (1)', exact: true }).click()
   await expect(
     page.getByRole('table', { name: 'Ventas excluidas del margen', exact: true }),
@@ -162,7 +186,9 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
     'Ventas excluidas del margen estimado',
   )
   await expect(page.locator('.operational-print-root')).toContainText('Saldo distinto de cero')
+  await expect(page.locator('.operational-print-root')).toContainText('Principal menos comparado')
   await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  await comparison.scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'test-results/ingredient-profitability-desktop.png' })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect

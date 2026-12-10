@@ -9,6 +9,10 @@ import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import { useCostContext } from './RecipeCostEstimate'
 import { formatMoney } from '../../lib/money'
 import { PaymentReportExport } from '../sales/PaymentReportExport'
+import { useCan } from '../auth/SessionProvider'
+import { CategoryPicker } from '../catalog/CategoryPicker'
+import { ComboProductPicker } from '../catalog/ComboProductPicker'
+import type { CategorySummary } from '../catalog/types'
 import './recipes.css'
 import './production-cost-report.css'
 
@@ -43,6 +47,16 @@ type Row = Metrics & {
   missing_lines: number
 }
 type Result = CatalogPage<Row> & {
+  comparison?: {
+    context: { branch_name: string; from: string; to: string }
+    summary: Metrics
+    financial_scope: { sales_count: number; eligible_sales: number; excluded_sales: number }
+    delta: Pick<
+      Metrics,
+      'net_revenue' | 'ingredient_cost' | 'ingredient_margin' | 'food_cost_percent'
+    >
+    basis: string
+  }
   exclusions: ExcludedSale[]
   financial_scope?: {
     sales_count: number
@@ -68,6 +82,14 @@ type Result = CatalogPage<Row> & {
   issues: { sale_id: number; reason: string }[]
 }
 export function IngredientProfitabilityPage() {
+  const can = useCan()
+  const [category, setCategory] = useState<CategorySummary | null>(null)
+  const [product, setProduct] = useState<{ id: number; name: string } | null>(null)
+  const [pickingProduct, setPickingProduct] = useState(false)
+  const [comparing, setComparing] = useState(false)
+  const [compareFrom, setCompareFrom] = useState('')
+  const [compareTo, setCompareTo] = useState('')
+  const [compareBranch, setCompareBranch] = useState<number | null>(null)
   const context = useCostContext()
   const today = context.data?.business_date ?? ''
   const [branch, setBranch] = useState<number | null>(null)
@@ -80,17 +102,31 @@ export function IngredientProfitabilityPage() {
   const costAsOf = costDate ?? today
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState('margin_desc')
-  const params = new URLSearchParams({
+  const requestParams = new URLSearchParams({
     scope: 'filter',
     branch_id: String(selected),
     from,
     to,
     cost_as_of: costAsOf,
     sort,
-  }).toString()
+  })
+  if (can('catalog.view')) {
+    if (product) requestParams.set('product_id', String(product.id))
+    if (category) requestParams.set('category_id', String(category.id))
+  }
+  if (comparing) {
+    requestParams.set('compare_from', compareFrom)
+    requestParams.set('compare_to', compareTo)
+    requestParams.set('compare_branch_id', String(compareBranch ?? selected))
+  }
+  const params = requestParams.toString()
   const q = useQuery({
-    queryKey: ['ingredient-profitability', 'filter', selected, from, to, costAsOf, page, sort],
-    enabled: !!selected && [from, to, costAsOf].every((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)),
+    queryKey: ['ingredient-profitability', 'filter', params, page],
+    enabled:
+      !!selected &&
+      [from, to, costAsOf, ...(comparing ? [compareFrom, compareTo] : [])].every((v) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(v),
+      ),
     queryFn: ({ signal }) =>
       api<Result>(`recipe-costs/profitability?${params}&page=${page}`, { signal }),
   })
@@ -150,6 +186,85 @@ export function IngredientProfitabilityPage() {
         </Field>
       </div>
       <ErrorNotice error={context.error ?? q.error} />
+      {can('catalog.view') && (
+        <div className="catalog-toolbar">
+          <CategoryPicker
+            value={category}
+            allowAll
+            onChange={(value) => {
+              setCategory(value)
+              setPage(1)
+            }}
+          />
+          <button className="button" onClick={() => setPickingProduct(true)}>
+            Producto: {product?.name ?? 'Todos'}
+          </button>
+          {product && (
+            <button
+              onClick={() => {
+                setProduct(null)
+                setPage(1)
+              }}
+            >
+              Quitar filtro de producto
+            </button>
+          )}
+          <small>
+            Categoria por ID guardado, sin heredar hijas. Ventas antiguas sin categoria registrada
+            no coinciden con ese filtro.
+          </small>
+        </div>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={comparing}
+          onChange={(event) => {
+            setComparing(event.target.checked)
+            setPage(1)
+          }}
+        />{' '}
+        Comparar otro periodo o sucursal
+      </label>
+      {comparing && (
+        <div className="recipe-profit-filters">
+          <OperationalBranchPicker
+            branches={context.data?.branches ?? []}
+            value={compareBranch ?? selected}
+            onChange={(id) => {
+              setCompareBranch(id)
+              setPage(1)
+            }}
+          />
+          <Field label="Comparar ventas desde">
+            <input
+              type="date"
+              required
+              value={compareFrom}
+              onChange={(event) => {
+                setCompareFrom(event.target.value)
+                setPage(1)
+              }}
+            />
+          </Field>
+          <Field label="Comparar ventas hasta">
+            <input
+              type="date"
+              required
+              min={compareFrom}
+              value={compareTo}
+              onChange={(event) => {
+                setCompareTo(event.target.value)
+                setPage(1)
+              }}
+            />
+          </Field>
+          <p>
+            Misma fecha de costos para ambos periodos; importes y recetas actuales, sin costo
+            historico.
+          </p>
+        </div>
+      )}
       <div className="recipe-profit-scope">
         <strong>Margen estimado · ventas saldadas sin devoluciones del periodo completo</strong>
         <p>
@@ -199,6 +314,66 @@ export function IngredientProfitabilityPage() {
             </section>
           )}
           <h2>Margen estimado de ventas elegibles</h2>
+          {q.data.comparison && (
+            <section aria-label="Comparacion de periodos">
+              <h3>Comparación de margen estimado</h3>
+              <p>
+                Comparado: {q.data.comparison.context.branch_name} ·{' '}
+                {q.data.comparison.context.from} a {q.data.comparison.context.to} ·{' '}
+                {q.data.comparison.financial_scope.eligible_sales} de{' '}
+                {q.data.comparison.financial_scope.sales_count} ventas elegibles ·{' '}
+                {q.data.comparison.financial_scope.excluded_sales} excluidas.
+              </p>
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Concepto</th>
+                      <th>Periodo principal</th>
+                      <th>Periodo comparado</th>
+                      <th>Diferencia</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(
+                      [
+                        ['net_revenue', 'Ingreso neto elegible'],
+                        ['ingredient_cost', 'Ingredientes estimados'],
+                        ['ingredient_margin', 'Margen estimado'],
+                        ['food_cost_percent', 'Food Cost'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <tr key={key}>
+                        <td>{label}</td>
+                        <td>
+                          {key === 'food_cost_percent'
+                            ? q.data!.summary[key] == null
+                              ? 'No disponible'
+                              : `${q.data!.summary[key]}%`
+                            : money(q.data!.summary[key])}
+                        </td>
+                        <td>
+                          {key === 'food_cost_percent'
+                            ? q.data!.comparison!.summary[key] == null
+                              ? 'No disponible'
+                              : `${q.data!.comparison!.summary[key]}%`
+                            : money(q.data!.comparison!.summary[key])}
+                        </td>
+                        <td>
+                          {key === 'food_cost_percent'
+                            ? q.data!.comparison!.delta[key] == null
+                              ? 'No disponible'
+                              : `${q.data!.comparison!.delta[key]} pp`
+                            : money(q.data!.comparison!.delta[key])}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>{q.data.comparison.basis}</p>
+            </section>
+          )}
           <div className="recipe-profit-metrics">
             <section>
               <small>Ingreso neto de productos elegibles</small>
@@ -308,6 +483,19 @@ export function IngredientProfitabilityPage() {
             />
           </div>
         </>
+      )}
+      {pickingProduct && (
+        <ComboProductPicker
+          title="Filtrar producto o combo"
+          includeArchived
+          includeCombos
+          onClose={() => setPickingProduct(false)}
+          onPick={(value) => {
+            setProduct({ id: value.id, name: value.name })
+            setPickingProduct(false)
+            setPage(1)
+          }}
+        />
       )}
     </>
   )

@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3B3/C3B COMPLETED funcionalmente, sustituye pendientes B inferiores. Filtros producto/combos y categoria por snapshot exacto version1/ID entero, sin heredar hijas/reclasificar historia ni reasignar descuentos de la venta. Margen solo lineas coincidentes elegibles; cobertura financiera importes integrales de ventas coincidentes. Comparacion usa mismo motor dos periodos/sucursales autorizadas en snapshot de lectura, misma moneda/fecha de costos; diferencias firmadas, Food Cost en pp y null preservado. XLSX/A4 incluye comparacion y alcances. No es utilidad neta/costo historico ni asignacion ficticia de devoluciones. SeguirC3C inventarios sin valuacion inventada y C4 Analytics; fase3/Studio/estabilizacion abiertas.
+
+
 - Reportes3.7-C3B2: exportacion exige scope=filter y reutiliza calculo/XLSX/A4, sin truncar ni exportar pagina como periodo. Secciones separadas margen elegible/cobertura financiera total/exclusiones por venta-pedido-estado-motivo/importes; nunca asignar devoluciones a productos. UI exclusiones pagina20 local, sin contactos ni consultas ocultas. Sin denominador porcentaje No disponible, no0; permisos/scopes/limites de C3B1 conservados. SeguirC3B3 filtros/comparacion periodos, C3B/fase3/Studio abiertas.
 
 

@@ -9,8 +9,10 @@ use App\Domains\Sales\SaleBalance;
 use App\Domains\Sales\SaleProductRevenue;
 use App\Domains\Sales\SaleTotals;
 use App\Models\Branch;
+use App\Models\Category;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleRefund;
 use App\Models\User;
@@ -26,9 +28,18 @@ final class IngredientProfitability
         Gate::authorize('catalog.costs');
         Gate::authorize('sales.view');
         Gate::authorize('orders.view');
+        if (isset($data['product_id']) || isset($data['category_id'])) {
+            Gate::authorize('catalog.view');
+        }
 
         return DB::transaction(function () use ($actor, $data) {
             $branch = Branch::findOrFail($data['branch_id']);
+            if (isset($data['product_id'])) {
+                Product::findOrFail($data['product_id']);
+            }
+            if (isset($data['category_id'])) {
+                Category::findOrFail($data['category_id']);
+            }
             $company = $actor->tenant()->firstOrFail();
             $from = CarbonImmutable::createFromFormat('!Y-m-d', $data['from'], $company->timezone);
             $to = CarbonImmutable::createFromFormat('!Y-m-d', $data['to'], $company->timezone);
@@ -37,8 +48,24 @@ final class IngredientProfitability
             $at = CarbonImmutable::createFromFormat('!Y-m-d', $costDate, $company->timezone)->endOfDay();
             $currency = $data['currency'] ?? $company->currency;
             $full = ($data['scope'] ?? 'page') === 'filter';
+            abort_if(! $full && (isset($data['product_id']) || isset($data['category_id'])), 422, 'Los filtros de producto/categoria requieren el periodo completo.');
             abort_if(($data['export'] ?? false) && ! $full, 422, 'La exportacion requiere scope=filter; no exporta muestras como periodos completos.');
             $query = Sale::where('branch_id', $branch->id)->where('currency', $currency)->where('created_at', '>=', $from->setTimezone(config('app.timezone')))->where('created_at', '<', $to->addDay()->setTimezone(config('app.timezone')));
+            if (isset($data['product_id']) || isset($data['category_id'])) {
+                $filter = function ($q, bool $combo) use ($data) {
+                    if (isset($data['product_id'])) {
+                        $q->where('product_id', (int) $data['product_id']);
+                    }
+                    if (isset($data['category_id'])) {
+                        $path = $combo ? 'snapshot->price_context->catalog_category' : 'price_snapshot->catalog_category';
+                        $q->where($path.'->version', 1)->where($path.'->id', (int) $data['category_id']);
+                    }
+                };
+                $query->whereHas('order', fn ($q) => $q->where(fn ($q) => $q->whereHas('items', function ($q) use ($filter) {
+                    $q->whereNull('order_combo_id');
+                    $filter($q, false);
+                })->orWhereHas('combos', fn ($q) => $filter($q, true))));
+            }
             $financial = null;
             $exclusions = [];
             if ($full) {
@@ -107,6 +134,15 @@ final class IngredientProfitability
                 foreach ($plan['lines'] as $line) {
                     $item = $items->get($line['order_item_id']);
                     $combo = $item->order_combo_id ? $combos->get($item->order_combo_id) : null;
+                    if (isset($data['product_id']) && (int) ($combo?->product_id ?? $item->product_id) !== (int) $data['product_id']) {
+                        continue;
+                    }
+                    if (isset($data['category_id'])) {
+                        $category = $combo ? ($combo->snapshot['price_context']['catalog_category'] ?? null) : ($item->price_snapshot['catalog_category'] ?? null);
+                        if (! is_array($category) || ($category['version'] ?? null) !== 1 || ($category['id'] ?? null) !== (int) $data['category_id']) {
+                            continue;
+                        }
+                    }
                     $key = ($combo ? 'combo:' : 'regular:').($combo?->product_id ?? $item->product_id).':'.($combo ? 0 : ($item->variant_id ?? 0));
                     $groups[$key] ??= ['product_id' => $combo?->product_id ?? $item->product_id, 'variant_id' => $combo ? null : $item->variant_id, 'name' => $combo?->product_name ?? $item->product_name, 'variant_name' => $combo ? null : $item->variant_name, 'kind' => $combo ? 'combo' : 'regular', 'quantity' => 0, 'sales' => [], 'net_revenue' => '0.0000', 'raw_cost' => '0', 'cost_complete' => true, 'revenue_complete' => true, 'missing_lines' => 0];
                     $g = &$groups[$key];
@@ -174,6 +210,7 @@ final class IngredientProfitability
             }
 
             $basis = $full ? 'Margen estimado SOLO de ventas saldadas sin devoluciones del filtro completo; pagina y ranking por producto. Resumen financiero separado de TODAS las ventas registradas en el periodo por fecha de venta, pagos/devoluciones acumulados actuales (no por fecha de movimiento). Descuentos originales ya incluidos en el ingreso neto, no restarlos otra vez. Devoluciones sin asignacion de producto: no se reparten ni se restan del margen de otras ventas. ' : 'Ventas saldadas sin devoluciones de la pagina. ';
+            $basis .= 'Filtros producto ID '.($data['product_id'] ?? 'Todos').', categoria registrada ID '.($data['category_id'] ?? 'Todas').'. Categoria por snapshot exacto, sin heredar hijas ni reclasificar ventas antiguas con catalogo actual. Margen: solo lineas coincidentes; cobertura financiera: importes INTEGRALES de ventas que contienen esas lineas, no importes asignados al producto. ';
 
             return ['data' => $rows, 'meta' => $meta, 'context' => ['company_name' => $company->name, 'branch_id' => $branch->id, 'branch_name' => $branch->name, 'currency' => $currency, 'timezone' => $company->timezone, 'from' => $data['from'], 'to' => $data['to'], 'sort' => $data['sort'] ?? 'margin_desc', 'cost_as_of' => $costDate, 'sales_on_page' => $sales->count(), 'scope' => $full ? 'filter' : 'page', 'basis' => $basis.'Ingreso neto persistido, sin impuestos, propina ni envio; ingredientes estimados con recetas actuales y costos de la fecha elegida. No es utilidad neta ni costo historico de preparacion.'], 'summary' => $summary, 'issues' => $issues, 'financial_scope' => $financial, 'exclusions' => $exclusions];
         });
