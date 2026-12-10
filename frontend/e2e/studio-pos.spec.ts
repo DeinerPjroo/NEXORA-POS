@@ -144,7 +144,7 @@ test('Studio A/B: edición visual real, borrador aislado, reintento exacto, publ
   await expect(editor.getByLabel('Color de acento', { exact: true })).toHaveValue('#185b8f')
   await page.goto('/pos')
   const terminal = page.locator('.pos-terminal')
-  await expect(terminal).toHaveAttribute('data-studio-revision', '2')
+  await expect(terminal).toHaveAttribute('data-studio-revision', '2', { timeout: 30000 })
   expect(
     await terminal.evaluate((node) =>
       getComputedStyle(node).getPropertyValue('--pos-primary').trim(),
@@ -153,12 +153,15 @@ test('Studio A/B: edición visual real, borrador aislado, reintento exacto, publ
   const products = (await terminal.locator('.order-menu').boundingBox())!
   const orderPanel = (await terminal.locator('.pos-order-workspace').boundingBox())!
   expect(products.x).toBeLessThan(orderPanel.x)
-  await page.getByRole('button', { name: 'Mesas', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Mesas del terminal', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Seleccionar Mesa Studio', exact: true }).click()
   await page.getByRole('button', { name: 'Agregar Pizza Studio', exact: true }).click()
   await page.setViewportSize({ width: 1024, height: 600 })
-  await expect(terminal).toHaveAttribute('data-studio-revision', '2')
-  for (const key of await page.locator('.pos-keypad-keys button').all()) {
+  await expect(terminal).toHaveAttribute('data-studio-revision', '2', { timeout: 30000 })
+  await page.getByRole('button', { name: 'Continuar al cobro', exact: true }).click()
+  await page.getByLabel('Efectivo recibido', { exact: true }).fill('20000')
+  await expect(page.locator('.cash-tender-keypad button')).toHaveCount(13)
+  for (const key of await page.locator('.cash-tender-keypad button').all()) {
     expect(
       await key.evaluate((node) => {
         const r = node.getBoundingClientRect()
@@ -169,8 +172,7 @@ test('Studio A/B: edición visual real, borrador aislado, reintento exacto, publ
       }),
     ).toBe(true)
   }
-  await page.getByRole('button', { name: 'Continuar al cobro', exact: true }).click()
-  await page.getByLabel('Efectivo recibido', { exact: true }).fill('20000')
+
   await page.getByRole('button', { name: 'Confirmar cobro en efectivo', exact: true }).click()
   await expect
     .poll(

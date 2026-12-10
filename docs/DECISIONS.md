@@ -171,3 +171,10 @@ La devolución parcial se asigna al payment original y tiene límite acumulado, 
 Devolver reduce tanto el importe neto de la venta como lo recibido neto: no aumenta deuda. balance_due permanece total − paid mientras esté abierta; net_paid = paid − refunded. Devolver todos los abonos no cancela la deuda restante; el cierre completo explícito sí la cancela y devuelve solo remanentes. Si ya no queda dinero que devolver, valida/avanza sesión sin filas financieras cero. RefundCash antiguo permanece compatible.
 
 Una prueba de navegador detectó revisión de caja reutilizada desde la caché de 15 segundos al abrir devolución después de un abono. useSalesCash obtiene snapshot por formulario, sin actualización de fondo ni reutilización entre operaciones; un conflicto real sigue exigiendo revisión explícita y el envío incierto permanece congelado.
+
+
+## Nexora Cloud: separacion de plataforma (2026-12-10)
+
+Tras Analytics y la estabilizacion dirigida del nucleo/Studio, fase5 comienza por identidad de plataforma. /cloud y /api/v1/cloud tendran guard/proveedor, usuarios, sesiones/cookie/CSRF y auditoria propios usando Laravel Auth/Hash/Session/RateLimiter existentes. Un owner de restaurante no es un usuario Cloud; no copiar hashes/credenciales ni ofrecer registro publico de superadministradores. Bootstrap de propietario por consola con contrasena oculta, sin credenciales por defecto. Guardas y cache frontend separadas; ningun endpoint Cloud usa ResolveTenant ni cambia al usuario empresarial.
+
+5-B reutilizara Tenant/Branch solo para metadata empresarial autorizada; no permitira acceso indiscriminado a pedidos/clientes. Planes/subscripciones/licencias y habilitacion de modulos seran dominios comerciales separados de ventas/caja. Los permisos internos siempre se intersectan con habilitaciones comerciales; una reduccion no elimina historia ni interrumpe cajas/pedidos activos. No hay precios definitivos, cobros/pasarelas reales, suspension automatica ni fase6 autorizados. Soporte futuro requiere alcance, motivo, autorizacion, caducidad y auditoria; sin impersonacion general por defecto.

@@ -242,7 +242,7 @@ export function OrderComposer({
   infiniteParams.set('per_page', '30')
   const menuKey = infiniteParams.toString()
   const infiniteProducts = useInfiniteQuery({
-    queryKey: ['products', 'terminal-scroll', menuKey],
+    queryKey: ['products', 'order-menu', 'infinite', menuKey],
     initialPageParam: 1,
     queryFn: ({ signal, pageParam }) =>
       api<CatalogPage<Product>>(`products?${menuKey}&page=${pageParam}`, { signal }),
