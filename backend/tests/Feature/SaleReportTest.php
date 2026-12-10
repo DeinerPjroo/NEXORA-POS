@@ -200,6 +200,19 @@ class SaleReportTest extends TestCase
         $this->getJson($this->url().'&group_by=employee')->assertOk()->assertJsonPath('count', 0)->assertJsonCount(0, 'sale_rows');
     }
 
+    public function test_discount_report_filters_persisted_discounts_without_changing_other_sales(): void
+    {
+        $w = $this->work();
+        $product = app(TenantContext::class)->run($w['owner']->tenant_id, fn () => Product::firstOrFail());
+        $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $w['branch'], 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $product->id, 'product_revision' => 1, 'expected_unit_price' => '100.01', 'quantity' => 1]]])->assertCreated()->json('data.id');
+        $revision = DB::table('cash_sessions')->where('id', $w['session']['id'])->value('revision');
+        $this->postJson('/api/v1/orders/'.$order.'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $w['session']['id'], 'cash_revision' => $revision, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '10', 'discount_reason' => 'Descuento registrado', 'expected_total' => '90.01', 'received_amount' => '90.01'])->assertCreated();
+        $this->getJson($this->url().'&discounts_only=1')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('summary.0.discount_amount', '10.0000')->assertJsonPath('summary.0.total', '90.0100')->assertJsonPath('sale_rows.0.13', '10.0000')->assertJsonPath('sale_rows.0.14', 'Descuento registrado');
+        $this->getJson($this->url().'&discounts_only=1&group_by=employee')->assertOk()->assertJsonPath('sale_rows.0.11', '10.0000');
+        $this->getJson($this->url())->assertOk()->assertJsonPath('count', 2)->assertJsonPath('summary.0.refunded_amount', '30.0100');
+        $this->getJson($this->url().'&discounts_only=invalid')->assertUnprocessable();
+    }
+
     // Prime historical fixtures only: runtime sales remain immutable.
     public function test_included_tax_is_reported_from_snapshot_without_adding_it_to_total_again(): void
     {

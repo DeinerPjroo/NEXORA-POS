@@ -13,10 +13,12 @@ type Report = {
   product_rows?: string[][]
   consumption_rows?: string[][]
   payable_rows?: string[][]
+  activity_rows?: string[][]
   refund_columns?: string[]
   refund_rows?: string[][]
   notes?: string
   filters: {
+    discounts_only?: boolean | string
     group_by?: string
     state?: string
     search?: string
@@ -83,30 +85,39 @@ export function PaymentReportExport({
 }: {
   params: string
   ready: boolean
-  domain?: 'payments' | 'sales' | 'products' | 'consumption' | 'payables'
+  domain?:
+    'payments' | 'sales' | 'products' | 'consumption' | 'payables' | 'expenses' | 'cancellations'
 }) {
   const subject =
-    domain === 'payments'
-      ? 'pagos'
-      : domain === 'sales'
-        ? 'ventas'
-        : domain === 'products'
-          ? new URLSearchParams(params).get('group_by') === 'category'
-            ? 'categorías'
-            : 'productos'
-          : domain === 'consumption'
-            ? 'insumos'
-            : 'documentos'
+    domain === 'expenses'
+      ? 'egresos'
+      : domain === 'cancellations'
+        ? 'cancelaciones'
+        : domain === 'payments'
+          ? 'pagos'
+          : domain === 'sales'
+            ? 'ventas'
+            : domain === 'products'
+              ? new URLSearchParams(params).get('group_by') === 'category'
+                ? 'categorías'
+                : 'productos'
+              : domain === 'consumption'
+                ? 'insumos'
+                : 'documentos'
   const metrics =
-    domain === 'payments'
-      ? PAYMENT_METRICS
-      : domain === 'sales'
-        ? SALE_METRICS
-        : domain === 'products'
-          ? PRODUCT_METRICS
-          : domain === 'consumption'
-            ? CONSUMPTION_METRICS
-            : PAYABLE_METRICS
+    domain === 'expenses'
+      ? ([['expense_amount', 'Salidas de efectivo']] as const)
+      : domain === 'cancellations'
+        ? []
+        : domain === 'payments'
+          ? PAYMENT_METRICS
+          : domain === 'sales'
+            ? SALE_METRICS
+            : domain === 'products'
+              ? PRODUCT_METRICS
+              : domain === 'consumption'
+                ? CONSUMPTION_METRICS
+                : PAYABLE_METRICS
   const { screenBlocked, session } = useSession()
   const hidden = screenBlocked || !session
   const blocked = useRef(hidden)
@@ -172,7 +183,9 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        {domain === 'payables' ? (
+        {domain === 'expenses' || domain === 'cancellations' ? (
+          'Periodo por fecha del movimiento/evento, hasta 366 dias y 5000 registros completos; sin truncar.'
+        ) : domain === 'payables' ? (
           'Todo el filtro actual: hasta 5000 documentos y limites de movimientos existentes; sin truncar resultados.'
         ) : domain === 'consumption' ? (
           'Reporte completo por unidad: hasta 5000 insumos, 20000 entradas y 20000 clasificaciones; no se truncan resultados.'
@@ -184,14 +197,20 @@ export function PaymentReportExport({
         )}
       </p>
       <p>
-        {domain === 'payables'
-          ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
-          : domain === 'consumption'
-            ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
-            : domain === 'payments'
-              ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
-              : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
-        {domain !== 'consumption' && 'El neto no es ganancia ni confirmaci\u00f3n bancaria.'}
+        {domain === 'expenses'
+          ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
+          : domain === 'cancellations'
+            ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
+            : domain === 'payables'
+              ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
+              : domain === 'consumption'
+                ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
+                : domain === 'payments'
+                  ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+                  : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        {domain !== 'consumption' &&
+          domain !== 'cancellations' &&
+          'El neto no es ganancia ni confirmaci\u00f3n bancaria.'}
       </p>
       <button type="button" disabled={!ready || pending} onClick={() => void prepare()}>
         {pending ? 'Preparando reporte…' : 'Preparar reporte Excel'}
@@ -200,39 +219,49 @@ export function PaymentReportExport({
       {report && (
         <>
           <p>
-            {report.count} {report.count === 1 ? subject.slice(0, -1) : subject} · {report.from} a{' '}
-            {report.to} · {report.timezone} · Consultado{' '}
+            {report.count}{' '}
+            {report.count === 1
+              ? subject === 'cancelaciones'
+                ? 'cancelación'
+                : subject.slice(0, -1)
+              : subject}{' '}
+            · {report.from} a {report.to} · {report.timezone} · Consultado{' '}
             {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })}
           </p>
-          <div className="table-scroll">
-            <table aria-label="Resumen de todas las páginas">
-              <thead>
-                <tr>
-                  <th>{domain === 'consumption' ? 'Unidad' : 'Moneda'}</th>
-                  {metrics.map(([key, label]) => (
-                    <th key={key}>{label}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {report.summary.map((s) => (
-                  <tr key={s.currency ?? s.unit}>
-                    <td>{s.currency ?? s.unit}</td>
-                    {metrics.map(([key]) => (
-                      <td key={key}>
-                        {s[key] === null
-                          ? 'No disponible'
-                          : domain === 'consumption'
-                            ? s[key]
-                            : formatMoney(s[key]!, s.currency!)}
-                      </td>
+          {report.summary.length > 0 && (
+            <div className="table-scroll">
+              <table aria-label="Resumen de todas las páginas">
+                <thead>
+                  <tr>
+                    <th>{domain === 'consumption' ? 'Unidad' : 'Moneda'}</th>
+                    {metrics.map(([key, label]) => (
+                      <th key={key}>{label}</th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {(domain === 'products' ||
+                </thead>
+                <tbody>
+                  {report.summary.map((s) => (
+                    <tr key={s.currency ?? s.unit}>
+                      <td>{s.currency ?? s.unit}</td>
+                      {metrics.map(([key]) => (
+                        <td key={key}>
+                          {s[key] === null
+                            ? 'No disponible'
+                            : domain === 'consumption'
+                              ? s[key]
+                              : formatMoney(s[key]!, s.currency!)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {(domain === 'expenses' ||
+            domain === 'cancellations' ||
+            report.filters.discounts_only ||
+            domain === 'products' ||
             domain === 'consumption' ||
             domain === 'payables' ||
             report.filters.group_by === 'employee') && <p>{report.notes}</p>}
@@ -279,8 +308,13 @@ function FinancialReportDocument({
       <p>
         Consultado{' '}
         {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })} -{' '}
-        {report.count} {report.count === 1 ? subject.slice(0, -1) : subject} - Todas las páginas del
-        filtro
+        {report.count}{' '}
+        {report.count === 1
+          ? subject === 'cancelaciones'
+            ? 'cancelación'
+            : subject.slice(0, -1)
+          : subject}{' '}
+        - Todas las páginas del filtro
       </p>
       <p>
         Sucursal solicitada: {report.filters.branch_id ?? 'Todas las autorizadas'} - Canal:{' '}
@@ -299,27 +333,32 @@ function FinancialReportDocument({
         {report.notes ??
           'Fechas del pago y devoluciones acumuladas actuales. Neto no es ganancia ni confirmaci\u00f3n bancaria. Importes decimales exactos.'}
       </p>
-      <h2>{subject === 'insumos' ? 'Resumen por unidad' : 'Resumen por moneda'}</h2>
-      <table aria-label="Resumen imprimible">
-        <thead>
-          <tr>
-            <th>{subject === 'insumos' ? 'Unidad' : 'Moneda'}</th>
-            <th>Concepto</th>
-            <th>Importe</th>
-          </tr>
-        </thead>
-        <tbody>
-          {report.summary.flatMap((s) =>
-            metrics.map(([key, label]) => (
-              <tr key={(s.currency ?? s.unit) + key}>
-                <td>{s.currency ?? s.unit}</td>
-                <td>{label}</td>
-                <td>{s[key] ?? 'No disponible'}</td>
+      {report.summary.length > 0 && (
+        <>
+          {' '}
+          <h2>{subject === 'insumos' ? 'Resumen por unidad' : 'Resumen por moneda'}</h2>
+          <table aria-label="Resumen imprimible">
+            <thead>
+              <tr>
+                <th>{subject === 'insumos' ? 'Unidad' : 'Moneda'}</th>
+                <th>Concepto</th>
+                <th>Importe</th>
               </tr>
-            )),
-          )}
-        </tbody>
-      </table>
+            </thead>
+            <tbody>
+              {report.summary.flatMap((s) =>
+                metrics.map(([key, label]) => (
+                  <tr key={(s.currency ?? s.unit) + key}>
+                    <td>{s.currency ?? s.unit}</td>
+                    <td>{label}</td>
+                    <td>{s[key] ?? 'No disponible'}</td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </>
+      )}
       <h2>Detalle de {subject}</h2>
       <table className="report-details" aria-label={`Detalle imprimible de ${subject}`}>
         <thead>
@@ -335,6 +374,7 @@ function FinancialReportDocument({
             report.sale_rows ??
             report.product_rows ??
             report.consumption_rows ??
+            report.activity_rows ??
             report.payable_rows ??
             []
           ).map((row, rowIndex) => (

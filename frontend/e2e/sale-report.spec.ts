@@ -159,6 +159,50 @@ test('Reporte de ventas sin duplicar pagos: filtros, Excel y PDF', async ({ page
   })
   expect(groupedPdf.subarray(0, 5).toString()).toBe('%PDF-')
   await preview.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  const nextOrder = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: registers.data[0].branch_id,
+    channel: 'takeaway',
+    currency: 'COP',
+    items: [
+      {
+        product_id: product.data.id,
+        product_revision: 1,
+        quantity: 1,
+        expected_unit_price: '100.01',
+      },
+    ],
+  })
+  const currentCash = await readApi<{ data: { revision: number } }>(
+    page,
+    `cash/sessions/${session.data.id}`,
+  )
+  await writeApi(page, 'POST', `orders/${nextOrder.data.id}/collect`, {
+    idempotency_key: crypto.randomUUID(),
+    cash_session_id: session.data.id,
+    cash_revision: currentCash.data.revision,
+    order_revision: 1,
+    settings_revision: 2,
+    discount_amount: '10',
+    discount_reason: 'Descuento registrado',
+    expected_total: '90.01',
+    received_amount: '90.01',
+  })
+  await page.getByLabel('Agrupar ventas', { exact: true }).selectOption('')
+  await page.getByLabel('Solo ventas con descuento', { exact: true }).check()
+  await page.getByRole('button', { name: 'Aplicar período al reporte', exact: true }).click()
+  await report.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  const discountedDownload = page.waitForEvent('download')
+  await report.getByRole('button', { name: 'Descargar Excel', exact: true }).click()
+  expect((await discountedDownload).suggestedFilename()).toBe(
+    `nexora-descuentos-${today}-${today}.xlsx`,
+  )
+  await report.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const discounted = preview.getByRole('table', { name: 'Detalle imprimible de ventas' })
+  await expect(discounted.locator('tbody tr')).toHaveCount(1)
+  await expect(discounted).toContainText('Descuento registrado')
+  await expect(discounted).toContainText('10.0000')
+  await preview.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
   await page.getByLabel('Canal del reporte', { exact: true }).selectOption('delivery')
   await page.getByRole('button', { name: 'Aplicar período al reporte', exact: true }).click()
   await report.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()

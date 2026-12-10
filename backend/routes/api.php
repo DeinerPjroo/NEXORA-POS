@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CashController;
@@ -273,6 +274,8 @@ Route::prefix('v1')->group(function () {
         Route::post('payment-methods', [PaymentMethodController::class, 'store']);
         Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
         Route::get('sales/settings', [SalesSettingController::class, 'show']);
+        Route::get('finance/expenses/report', [ActivityReportController::class, 'index'])->name('reports.expenses');
+        Route::get('finance/cancellations/report', [ActivityReportController::class, 'index'])->name('reports.cancellations');
         Route::get('finance/products/report', [ProductSoldReportController::class, 'index'])->name('reports.products');
         Route::get('finance/sales/report', [SaleReportController::class, 'index']);
         Route::get('finance/payments/report', [PaymentReportController::class, 'index']);

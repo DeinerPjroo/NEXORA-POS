@@ -235,13 +235,15 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-B1 | COMPLETED | Pagos A4/PDF navegador con mismo snapshot Excel, nativas3/67 y Chromium1/36.9s; build/TS y bloqueo aprobados | 3.7-A |
 | 3.7-B2 | COMPLETED | Ventas por periodo/sucursal/canal, snapshots/SaleBalance, Excel/PDF; SQL6+2 y Chromium ventas1/33s/pagos1/40.8s, sin migracion | 3.7-B1 |
 
-| 3.7-C | IN_PROGRESS | C1 productos vendido/variantes/combos y Excel/PDF completo; C2 consolidacion pendiente | 3.7-B2 |
+| 3.7-C | IN_PROGRESS | C1 productos/C2 reportes operativos completos; C3 costos e inventarios pendientes | 3.7-B2 |
 
 | 3.7-C1 | COMPLETED | Productos originales/variantes/combos y devoluciones monetarias separadas, SQL10/187 y Chromium3/1.6min; sin migracion | 3.7-B2 |
-| 3.7-C2 | IN_PROGRESS | A consumos/B cuentas por pagar/C empleados-categorias completos; D gastos/cancelaciones/descuentos pendientes | 3.7-C1 |
+| 3.7-C2 | COMPLETED | A consumos/B cuentas por pagar/C empleados-categorias/D egresos-cancelaciones-descuentos funcionales;3.7/fase3 abiertos | 3.7-C1 |
 
 | 3.7-C2A | COMPLETED | Consumos/mermas/recuperaciones Excel/PDF sin tocar stock, SQL7/237 y Chromium2/1.7min; sin migracion | 3.7-C1 |
 | 3.7-C2B | COMPLETED | Cuentas por pagar Excel/PDF, balances separados por moneda, nativas5/121 y SQL5/121, Chromium cuentas32.4s/pagos37.1s; sin migracion | 3.7-C2A |
 
 | 3.7-C2C | COMPLETED | Ventas por empleado y categoria historica, Excel/PDF compartidos; SQL ventas7+ACL1/14 y categorias/combos/precios11/240, Chromium2 dirigidos; sin migracion/backfill | 3.7-C2B |
-| 3.7-C2D | PENDING | Reportes de gastos/cancelaciones/descuentos desde operaciones y permisos actuales | 3.7-C2C |
+| 3.7-C2D | COMPLETED | Egresos de caja/cancelaciones reales/descuentos, Excel/PDF; SQL Activity5+descuento1/21+regresion8/150, Chromium2 dirigidos; sin migracion | 3.7-C2C |
+
+| 3.7-C3 | PENDING | Reportes de costos, utilidades estimadas e inventarios sobre consultas existentes; sin atribuir estimaciones a historia real | 3.7-C2 |

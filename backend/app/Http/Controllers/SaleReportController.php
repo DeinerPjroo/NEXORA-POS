@@ -16,6 +16,10 @@ final class SaleReportController extends Controller
         return DB::transaction(function () use ($request, $workbook) {
             $data = $request->validated();
             [$company, $q] = app(SaleReportScope::class)->build($request->user(), $data);
+            $discountsOnly = (bool) ($data['discounts_only'] ?? false);
+            if ($discountsOnly) {
+                $q->where('discount_amount', '>', '0');
+            }
             $check = (clone $q)->withCount('payments', 'refunds')->limit(2001)->get(['id']);
             abort_if($check->count() > 2000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 ventas o 50000 movimientos. Reduce el período o los filtros.');
             $sales = $q->with(['order:id,tenant_id,branch_id,channel', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderByDesc('created_at')->orderByDesc('id')->limit(2000)->get();
@@ -51,6 +55,20 @@ final class SaleReportController extends Controller
                 $details = array_map(fn ($g) => [$g['employee_id'], $g['name'], $g['currency'], (string) $g['count'], ...array_map(fn ($k) => $g[$k], ['total', 'paid_amount', 'refunded_amount', 'net_paid_amount', 'balance_due', 'cancelled_balance', 'effective_total'])], array_values($employees));
                 $notes .= ' Agrupado por empleado que registro la venta (sale.created_by), no por mesero, creador del pedido ni autor de abonos posteriores. Nombres actuales, identidad historica por ID; incluye empleados desactivados. No representa comisiones, asistencia ni rendimiento laboral.';
             }
+            if ($discountsOnly) {
+                $columns[] = 'Descuento de venta registrado';
+                if (! $byEmployee) {
+                    $columns[] = 'Motivo del descuento';
+                }
+                foreach ($details as $index => &$line) {
+                    $line[] = $byEmployee ? array_values($employees)[$index]['discount_amount'] : $sales[$index]->discount_amount;
+                    if (! $byEmployee) {
+                        $line[] = $sales[$index]->discount_reason ?? 'Sin motivo registrado';
+                    }
+                }
+                unset($line);
+                $notes .= ' Solo ventas con discount_amount positivo. Descuento de venta persistido; no suma rebajas ya incluidas en precios de catalogo/promociones ni descuenta otra vez devoluciones.';
+            }
             $summary = array_values($summary);
             $at = now()->toIso8601String();
             $rows = [[$company->name.' · Reporte de ventas'], ['Desde', $data['from'], 'Hasta (inclusive)', $data['to'], 'Zona', $company->timezone], ['Consultado', $at], ['Sucursal solicitada', $data['branch_id'] ?? 'Todas las autorizadas', 'Canal', $data['channel'] ?? 'Todos'], [$notes], ['Importes como texto decimal exacto; las ventas devueltas conservan sus totales originales.']];
@@ -67,7 +85,7 @@ final class SaleReportController extends Controller
                 $rows[] = $line;
             }
 
-            return ['company_name' => $company->name, 'count' => $sales->count(), 'summary' => $summary, 'columns' => $columns, 'sale_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'channel', 'group_by'])), 'from' => $data['from'], 'to' => $data['to'], 'timezone' => $company->timezone, 'generated_at' => $at, 'notes' => $notes, 'file_name' => ($byEmployee ? 'nexora-ventas-empleados-' : 'nexora-ventas-').$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows, 'Ventas')];
+            return ['company_name' => $company->name, 'count' => $sales->count(), 'summary' => $summary, 'columns' => $columns, 'sale_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'channel', 'group_by', 'discounts_only'])), 'from' => $data['from'], 'to' => $data['to'], 'timezone' => $company->timezone, 'generated_at' => $at, 'notes' => $notes, 'file_name' => ($discountsOnly ? 'nexora-descuentos-' : ($byEmployee ? 'nexora-ventas-empleados-' : 'nexora-ventas-')).$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows, 'Ventas')];
         });
     }
 }

@@ -73,6 +73,14 @@ export function SalesPage() {
       )}
       {selected !== null && can('orders.view') && (
         <SaleReportPanel
+          domain="cancellations"
+          branchId={selected}
+          branches={context.data?.branches ?? []}
+          key={`cancellations-${selected}`}
+        />
+      )}
+      {selected !== null && can('orders.view') && (
+        <SaleReportPanel
           domain="products"
           key={`products-${selected}`}
           branchId={selected}

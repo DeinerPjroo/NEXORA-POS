@@ -8,7 +8,7 @@ export function SaleReportPanel({
   branches,
   domain = 'sales',
 }: {
-  domain?: 'sales' | 'products'
+  domain?: 'sales' | 'products' | 'expenses' | 'cancellations'
   branchId: number | null
   branches: { id: number; name: string }[]
 }) {
@@ -18,6 +18,7 @@ export function SaleReportPanel({
     to: '',
     channel: '',
     groupBy: '',
+    discountsOnly: false,
     branch: branchId ? String(branchId) : '',
   })
   const [filters, setFilters] = useState<typeof draft | null>(null)
@@ -25,20 +26,35 @@ export function SaleReportPanel({
   if (filters) {
     params.set('from', filters.from)
     params.set('to', filters.to)
+    if (filters.discountsOnly) params.set('discounts_only', '1')
     if (filters.groupBy) params.set('group_by', filters.groupBy)
     if (filters.channel) params.set('channel', filters.channel)
     if (filters.branch) params.set('branch_id', filters.branch)
   }
+  const title = {
+    sales: 'Reporte de ventas',
+    products: 'Productos vendidos',
+    expenses: 'Egresos de caja',
+    cancellations: 'Pedidos cancelados',
+  }[domain]
+  const periodLabel = {
+    sales: 'Reporte',
+    products: 'Productos',
+    expenses: 'Egresos',
+    cancellations: 'Cancelaciones',
+  }[domain]
   return (
     <>
       <details className="panel">
-        <summary>
-          {domain === 'sales' ? 'Reporte de ventas' : 'Productos vendidos'} - Excel / PDF
-        </summary>
+        <summary>{title} - Excel / PDF</summary>
         <p>
-          {domain === 'sales'
-            ? 'Una fila por venta. Importes originales y saldos actuales separados.'
-            : 'Productos y variantes historicos; combos por cabecera. Cantidades originales antes de devoluciones. No se inventan unidades devueltas.'}
+          {domain === 'expenses'
+            ? 'Salidas de efectivo registradas; no equivalen a gasto contable. No incluye pagos no efectivos.'
+            : domain === 'cancellations'
+              ? 'Cancelaciones completas por fecha del evento real; sin estimar perdidas ni devoluciones.'
+              : domain === 'sales'
+                ? 'Una fila por venta. Importes originales y saldos actuales separados.'
+                : 'Productos y variantes historicos; combos por cabecera. Cantidades originales antes de devoluciones. No se inventan unidades devueltas.'}
         </p>
         <form
           onSubmit={(e) => {
@@ -58,6 +74,15 @@ export function SaleReportPanel({
                 </select>
               </Field>
             )}
+            {domain === 'sales' && (
+              <Field label="Solo ventas con descuento">
+                <input
+                  type="checkbox"
+                  checked={draft.discountsOnly}
+                  onChange={(e) => setDraft({ ...draft, discountsOnly: e.target.checked })}
+                />
+              </Field>
+            )}
             {domain === 'products' && (
               <Field label="Agrupar productos">
                 <select
@@ -69,7 +94,7 @@ export function SaleReportPanel({
                 </select>
               </Field>
             )}
-            <Field label={domain === 'sales' ? 'Reporte desde' : 'Productos desde'}>
+            <Field label={`${periodLabel} desde`}>
               <input
                 required
                 type="date"
@@ -77,7 +102,7 @@ export function SaleReportPanel({
                 onChange={(e) => setDraft({ ...draft, from: e.target.value })}
               />
             </Field>
-            <Field label={domain === 'sales' ? 'Reporte hasta' : 'Productos hasta'}>
+            <Field label={`${periodLabel} hasta`}>
               <input
                 required
                 type="date"
@@ -86,7 +111,7 @@ export function SaleReportPanel({
                 onChange={(e) => setDraft({ ...draft, to: e.target.value })}
               />
             </Field>
-            <Field label={domain === 'sales' ? 'Sucursal del reporte' : 'Sucursal de productos'}>
+            <Field label={domain === 'products' ? 'Sucursal de productos' : 'Sucursal del reporte'}>
               <select
                 value={draft.branch}
                 onChange={(e) => setDraft({ ...draft, branch: e.target.value })}
@@ -99,17 +124,27 @@ export function SaleReportPanel({
                 ))}
               </select>
             </Field>
-            <Field label={domain === 'sales' ? 'Canal del reporte' : 'Canal de productos'}>
-              <select
-                value={draft.channel}
-                onChange={(e) => setDraft({ ...draft, channel: e.target.value })}
+            {domain !== 'expenses' && (
+              <Field
+                label={
+                  domain === 'products'
+                    ? 'Canal de productos'
+                    : domain === 'cancellations'
+                      ? 'Canal de cancelaciones'
+                      : 'Canal del reporte'
+                }
               >
-                <option value="">Todos</option>
-                <option value="dine_in">Mesa</option>
-                <option value="takeaway">Recogida</option>
-                <option value="delivery">Domicilio</option>
-              </select>
-            </Field>
+                <select
+                  value={draft.channel}
+                  onChange={(e) => setDraft({ ...draft, channel: e.target.value })}
+                >
+                  <option value="">Todos</option>
+                  <option value="dine_in">Mesa</option>
+                  <option value="takeaway">Recogida</option>
+                  <option value="delivery">Domicilio</option>
+                </select>
+              </Field>
+            )}
           </div>
           <button className="button-primary">Aplicar período al reporte</button>
         </form>
