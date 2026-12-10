@@ -1,3 +1,5 @@
+Paletas: prueba visual independiente en /previews/nexora-colores.html con cinco opciones interactivas. Datos ilustrativos, no aplica preferencias reales. Chromium: cinco selectores y ancho movil390px aprobados; vista desktop revisada. Pendiente eleccion del usuario antes de cambiar identidad global.
+
 Terminal topbar: navegacion con iconos, activo violeta, operador y controles compactos. TypeScript aprobado; Chromium terminal-environment 1/1 y vista desktop revisada. Sin cambios de permisos/rutas.
 
 # Continuidad de Nexora POS
