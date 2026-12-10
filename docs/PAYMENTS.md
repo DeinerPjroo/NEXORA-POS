@@ -1,3 +1,6 @@
+# Pagos
+
+- Estabilizacion3.DEL-4 verificada: SQL21/279 + Chromium2; cobro inicial completo efectivo/custodia/rendicion/devolucion existentes. Sustituye pendientes historicos4B2/4C de secciones inferiores. No admite abonos/division/ajustes en ruta courier; no implica cobro bancario verificado ni permiso automatico al repartidor.
 # Abonos y pagos mixtos manuales (0.7)
 
 Desde 3.DEL-4B2, el cobro inicial completo en efectivo recibido por repartidor reutiliza CollectCash/RecordPayments, con provenance=courier_cash y cash_session_id/cash_movement_id null. CourierCollection conserva el destino; rendir parcial o totalmente crea ingreso de caja y registro append-only, sin otro pago. Esta ruta no admite abonos, ajustes ni division; los flujos ordinarios conservan su comportamiento. Se requiere confirmacion fisica y autorizacion de gestor/cobro; el rol Repartidor no cobra por defecto.

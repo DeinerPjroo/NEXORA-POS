@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Estabilizacion3.DEL-4 completa en alcance implementado (SQL21/279,Chromium2): cobro inicial completo efectivo por gestor,custodia/rendicion/devolucion. Limites de abonos/division/ajustes de ruta courier siguen explicitamente fuera; no ampliar sin implementar kernel/guardas. Parent Domicilios/fase3 no cerrados por esta evidencia. DBprivada3318 verificada en lectura:87/87 migraciones,0pendientes,74/84presentes,force_recovery0. Antiguo bloqueo74 sustituido solo para3318; no reparar3306 ni tocar conexiones ajenas.
+
+
 - Analytics3.7-C4/3.7 completo funcionalmente: centro /admin/analytics usa registro de accesos/permisos existentes, sin consultar reportes al explorar. Diferenciar consultas operativas y reportes exportables; reutilizar filtros/caja/calculos/stock existentes, ninguna metrica ficticia ni utilidad neta a partir de margen estimado. SaleReportPanel conserva defaults fuera del centro; descuentos iniciales opt-in. Seguir estabilizacion dirigida/3.DEL-4/esquema3318/Studio antes de Cloud5; fases3/4 no cerradas.
 
 
