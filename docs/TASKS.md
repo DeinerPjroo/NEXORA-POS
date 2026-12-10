@@ -274,3 +274,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3A7 | COMPLETED | Filtros producto/categoria y ranking exacto por porcion, exportacion misma consulta; SQL12/236, Chromium1/36.0s, build/TS/format/vista; completa padreC3A funcional | 3.7-C3A6 |
 
 | 3.7-C3B1 | COMPLETED | Periodo completo, ranking/pagina por productos y cobertura financiera separada, excluidas contadas sin asignar devoluciones ficticias; SQL7/228+2/53, Chromium1/50.1s y build/TS/format/vista | 3.7-C3A |
+
+| 3.7-C3B2 | COMPLETED | Excel/PDF filtro completo y exclusiones trazables por venta, cobertura separada; SQL7/254+1/30, Chromium1/40.4s y build/TS/format/vista | 3.7-C3B1 |

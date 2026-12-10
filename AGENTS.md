@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3B2: exportacion exige scope=filter y reutiliza calculo/XLSX/A4, sin truncar ni exportar pagina como periodo. Secciones separadas margen elegible/cobertura financiera total/exclusiones por venta-pedido-estado-motivo/importes; nunca asignar devoluciones a productos. UI exclusiones pagina20 local, sin contactos ni consultas ocultas. Sin denominador porcentaje No disponible, no0; permisos/scopes/limites de C3B1 conservados. SeguirC3B3 filtros/comparacion periodos, C3B/fase3/Studio abiertas.
+
+
 - Reportes3.7-C3B1: IngredientProfitability scope=filter en UI calcula ranking/totales de todo el periodo elegible y pagina20 productos; API legacy page permanece. Margen SOLO saldadas sin devoluciones; cobertura financiera TODAS las ventas del filtro por fecha de venta, pagos/devoluciones acumulados y saldos separados, no descontar descuentos dos veces ni asignar devoluciones por producto sin datos. Recetas actuales/costos elegidos no son costo historico/utilidad neta. Max93dias/2000ventas/20000lineas/50000pagos+devoluciones, sin truncar ni write lock. SeguirC3B2 exportacion/trazabilidad y pendientes C3B, fase3/Studio abiertas; sustituye limite de muestra20 de UI3.3-C2 sin cambiar su API legacy.
 
 

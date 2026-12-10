@@ -6,6 +6,7 @@ import { formatMoney } from '../../lib/money'
 import { useSession } from '../auth/SessionProvider'
 
 type Report = {
+  sections?: { title: string; columns: string[]; rows: string[][] }[]
   company_name: string
   columns: string[]
   payment_rows?: string[][]
@@ -98,29 +99,32 @@ export function PaymentReportExport({
     | 'expenses'
     | 'cancellations'
     | 'production'
+    | 'profitability'
 }) {
   const subject =
-    domain === 'production'
-      ? costHistory
-        ? 'costos registrados'
-        : 'costos estimados'
-      : domain === 'expenses'
-        ? 'egresos'
-        : domain === 'cancellations'
-          ? 'cancelaciones'
-          : domain === 'payments'
-            ? 'pagos'
-            : domain === 'sales'
-              ? 'ventas'
-              : domain === 'products'
-                ? new URLSearchParams(params).get('group_by') === 'category'
-                  ? 'categorías'
-                  : 'productos'
-                : domain === 'consumption'
-                  ? 'insumos'
-                  : 'documentos'
+    domain === 'profitability'
+      ? 'rentabilidad estimada'
+      : domain === 'production'
+        ? costHistory
+          ? 'costos registrados'
+          : 'costos estimados'
+        : domain === 'expenses'
+          ? 'egresos'
+          : domain === 'cancellations'
+            ? 'cancelaciones'
+            : domain === 'payments'
+              ? 'pagos'
+              : domain === 'sales'
+                ? 'ventas'
+                : domain === 'products'
+                  ? new URLSearchParams(params).get('group_by') === 'category'
+                    ? 'categorías'
+                    : 'productos'
+                  : domain === 'consumption'
+                    ? 'insumos'
+                    : 'documentos'
   const metrics =
-    domain === 'production'
+    domain === 'production' || domain === 'profitability'
       ? []
       : domain === 'expenses'
         ? ([['expense_amount', 'Salidas de efectivo']] as const)
@@ -169,7 +173,7 @@ export function PaymentReportExport({
     setPending(true)
     try {
       const result = await api<Report>(
-        `${domain === 'production' ? (costHistory ? 'recipe-costs/history/report' : recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
+        `${domain === 'profitability' ? 'recipe-costs/profitability' : domain === 'production' ? (costHistory ? 'recipe-costs/history/report' : recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
         {
           signal: current.signal,
         },
@@ -200,7 +204,9 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        {domain === 'production' ? (
+        {domain === 'profitability' ? (
+          'Hasta 93 dias, 2000 ventas, 20000 lineas y 50000 pagos/devoluciones. Todas las paginas del filtro, sin truncar; margen elegible y cobertura financiera separados.'
+        ) : domain === 'production' ? (
           costHistory ? (
             'Hasta 5000 registros y 366 dias, todas las paginas del filtro. Sin sumar costos unitarios ni reconstruir costos historicos de preparacion.'
           ) : recipeVersion ? (
@@ -224,23 +230,25 @@ export function PaymentReportExport({
         )}
       </p>
       <p>
-        {domain === 'production'
-          ? costHistory
-            ? 'Periodo por fecha de registro; vigencia original de cada referencia en columna separada.'
-            : new URLSearchParams(params).get('kind') === 'missing'
-              ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
-              : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
-          : domain === 'expenses'
-            ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
-            : domain === 'cancellations'
-              ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
-              : domain === 'payables'
-                ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
-                : domain === 'consumption'
-                  ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
-                  : domain === 'payments'
-                    ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
-                    : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        {domain === 'profitability'
+          ? 'Recetas actuales y costos de la fecha elegida; no es costo historico ni utilidad neta. Las ventas excluidas se exportan con su motivo sin asignar devoluciones a productos.'
+          : domain === 'production'
+            ? costHistory
+              ? 'Periodo por fecha de registro; vigencia original de cada referencia en columna separada.'
+              : new URLSearchParams(params).get('kind') === 'missing'
+                ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
+                : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
+            : domain === 'expenses'
+              ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
+              : domain === 'cancellations'
+                ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
+                : domain === 'payables'
+                  ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
+                  : domain === 'consumption'
+                    ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
+                    : domain === 'payments'
+                      ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+                      : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
         {domain !== 'consumption' &&
           domain !== 'production' &&
           domain !== 'cancellations' &&
@@ -255,7 +263,7 @@ export function PaymentReportExport({
           <p>
             {report.count}{' '}
             {report.count === 1
-              ? domain === 'production'
+              ? domain === 'production' || domain === 'profitability'
                 ? 'registro'
                 : subject === 'cancelaciones'
                   ? 'cancelación'
@@ -294,7 +302,8 @@ export function PaymentReportExport({
               </table>
             </div>
           )}
-          {(domain === 'production' ||
+          {(domain === 'profitability' ||
+            domain === 'production' ||
             domain === 'expenses' ||
             domain === 'cancellations' ||
             report.filters.discounts_only ||
@@ -303,6 +312,15 @@ export function PaymentReportExport({
             domain === 'payables' ||
             report.filters.group_by === 'employee') && <p>{report.notes}</p>}
           {domain === 'products' && <RefundSection report={report} />}
+          {report.sections && (
+            <ul>
+              {report.sections.map((section) => (
+                <li key={section.title}>
+                  {section.title}: {section.rows.length} registros.
+                </li>
+              ))}
+            </ul>
+          )}
           <p>
             Excel conserva los valores como texto decimal exacto. Las referencias se exportan como
             texto, nunca como fórmulas.
@@ -424,6 +442,30 @@ function FinancialReportDocument({
         </tbody>
       </table>
       <RefundSection report={report} />
+      {report.sections?.map((section) => (
+        <section key={section.title}>
+          <h2>{section.title}</h2>
+          <table>
+            <thead>
+              <tr>
+                {section.columns.map((column) => (
+                  <th key={column}>{column}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {section.rows.map((row, index) => (
+                <tr key={index}>
+                  {row.map((cell, column) => (
+                    <td key={column}>{cell}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!section.rows.length && <p>Sin registros.</p>}
+        </section>
+      ))}
       {report.count === 0 && <p>Sin {subject} para el filtro seleccionado.</p>}
     </article>
   )

@@ -95,6 +95,35 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
     expected_total: '110',
     received_amount: '110',
   })
+  const { data: pendingOrder } = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: branch,
+    currency: 'COP',
+    channel: 'takeaway',
+    items: [
+      { product_id: product.id, product_revision: 1, quantity: 1, expected_unit_price: '110' },
+    ],
+  })
+  const currentCash = await readApi<{ data: { revision: number } }>(
+    page,
+    `cash/sessions/${cash.id}`,
+  )
+  const { data: pendingSale } = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${pendingOrder.id}/collect`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      order_revision: 1,
+      settings_revision: 2,
+      cash_session_id: cash.id,
+      cash_revision: currentCash.data.revision,
+      discount_amount: '0',
+      expected_total: '110',
+      received_amount: '10',
+      payment_amount: '10',
+    },
+  )
   await page.goto('/admin/recetas')
   await page.getByRole('link', { name: 'Márgenes y Food Cost', exact: true }).click()
   await expect(
@@ -110,9 +139,30 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
   const metrics = page.locator('.recipe-profit-metrics').last()
   await expect(
     page.getByRole('region', { name: 'Cobertura financiera del periodo', exact: true }),
-  ).toContainText('1 ventas')
+  ).toContainText('2 ventas')
   await expect(metrics).toContainText('100,00')
   await expect(metrics).toContainText('70,00')
+  await page.getByRole('button', { name: 'Ver ventas excluidas (1)', exact: true }).click()
+  await expect(
+    page.getByRole('table', { name: 'Ventas excluidas del margen', exact: true }),
+  ).toContainText(`#${pendingSale.id}`)
+  await expect(
+    page.getByRole('table', { name: 'Ventas excluidas del margen', exact: true }),
+  ).toContainText('Abonada')
+  await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Descargar Excel', exact: true }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/nexora-rentabilidad-.*\.xlsx$/)
+  await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  await expect(page.locator('.operational-print-root')).toContainText('100.0000')
+  await expect(page.locator('.operational-print-root')).toContainText('70.0000')
+  await expect(page.locator('.operational-print-root')).toContainText(
+    'Ventas excluidas del margen estimado',
+  )
+  await expect(page.locator('.operational-print-root')).toContainText('Saldo distinto de cero')
+  await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
   await page.screenshot({ path: 'test-results/ingredient-profitability-desktop.png' })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect

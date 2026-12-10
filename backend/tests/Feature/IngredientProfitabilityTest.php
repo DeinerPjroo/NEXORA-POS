@@ -162,6 +162,23 @@ class IngredientProfitabilityTest extends TestCase
         $this->report('&page=2')->assertOk()->assertJsonPath('context.sales_on_page', 1)->assertJsonPath('summary.net_revenue', '121.0000');
         $full = $this->report('&scope=filter')->assertOk()->assertJsonPath('context.scope', 'filter')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.quantity', 21)->assertJsonPath('summary.net_revenue', '2541.0000')->assertJsonPath('financial_scope.sales_count', 23)->assertJsonPath('financial_scope.eligible_sales', 21)->assertJsonPath('financial_scope.excluded_sales', 2)->assertJsonPath('financial_scope.refunded_sales', 1)->assertJsonPath('financial_scope.pending_sales', 1)->assertJsonPath('financial_scope.refunded_amount', '121.0000')->assertJsonPath('financial_scope.paid_amount', '2672.0000')->assertJsonPath('financial_scope.net_paid_amount', '2551.0000')->assertJsonPath('financial_scope.balance_due', '111.0000')->json();
         $this->report('&scope=filter&page=2')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('summary.net_revenue', $full['summary']['net_revenue'])->assertJsonPath('financial_scope.net_paid_amount', $full['financial_scope']['net_paid_amount']);
+        $this->assertCount(2, $full['exclusions']);
+        $this->assertContains($pending['id'], array_column($full['exclusions'], 'sale_id'));
+        $this->assertContains($refunded['id'], array_column($full['exclusions'], 'sale_id'));
+        $export = $this->report('&scope=filter&page=99&export=1')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('activity_rows.0.5', '21')->assertJsonPath('sections.0.rows.0.1', '2541.0000')->assertJsonCount(2, 'sections.2.rows')->assertJsonPath('summary', [])->json();
+        $path = tempnam(sys_get_temp_dir(), 'profit-export-test-');
+        try {
+            file_put_contents($path, base64_decode($export['spreadsheet_base64'], true));
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($path));
+            $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertStringContainsString('2541.0000', $xml);
+            $this->assertStringContainsString('Ventas excluidas del margen estimado', $xml);
+            $zip->close();
+        } finally {
+            unlink($path);
+        }
+        $this->report('&export=1')->assertUnprocessable();
     }
 
     public function test_zero_revenue_negative_margin_and_permissions_scopes(): void
@@ -170,11 +187,13 @@ class IngredientProfitabilityTest extends TestCase
         $this->collect($this->order(), ['discount_amount' => '121', 'tip_amount' => '5']);
         $this->report()->assertOk()->assertJsonPath('data.0.net_revenue', '0.0000')->assertJsonPath('data.0.ingredient_margin', '-30.0000')->assertJsonPath('data.0.food_cost_percent', null);
         $this->report('&scope=filter')->assertOk()->assertJsonPath('summary.ingredient_margin', '-30.0000')->assertJsonPath('summary.food_cost_percent', null);
+        $this->report('&scope=filter&export=1')->assertOk()->assertJsonPath('activity_rows.0.11', 'No disponible')->assertJsonPath('sections.0.rows.0.4', 'No disponible');
         $this->getJson('/api/v1/recipe-costs/profitability?branch_id='.$this->branch.'&from=2026-01-01&to=2026-11-30')->assertUnprocessable();
         $other = app(RegisterCompany::class)->execute(['company_name' => 'Otra', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'profit-other@example.test', 'password' => 'SeguraNexora123']);
         $this->actingAs($other);
         $this->report()->assertNotFound();
         $this->report('&scope=filter')->assertNotFound();
+        $this->report('&scope=filter&export=1')->assertNotFound();
         $this->owner->all_branches = false;
         $this->owner->save();
         $this->actingAs($this->owner->fresh());
@@ -189,6 +208,7 @@ class IngredientProfitabilityTest extends TestCase
         $this->actingAs($this->owner->fresh());
         $this->report()->assertForbidden();
         $this->report('&scope=filter')->assertForbidden();
+        $this->report('&scope=filter&export=1')->assertForbidden();
         $role->permissions()->detach();
         $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'orders.view', 'sales.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
         $this->actingAs($this->owner->fresh());

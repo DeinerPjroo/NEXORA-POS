@@ -8,7 +8,20 @@ import type { CatalogPage } from '../catalog/types'
 import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import { useCostContext } from './RecipeCostEstimate'
 import { formatMoney } from '../../lib/money'
+import { PaymentReportExport } from '../sales/PaymentReportExport'
 import './recipes.css'
+import './production-cost-report.css'
+
+type ExcludedSale = {
+  sale_id: number
+  order_id: number
+  status: string
+  reason: string
+  paid_amount: string
+  refunded_amount: string
+  balance_due: string
+  cancelled_balance: string
+}
 type Metrics = {
   net_revenue: string | null
   ingredient_cost: string | null
@@ -30,6 +43,7 @@ type Row = Metrics & {
   missing_lines: number
 }
 type Result = CatalogPage<Row> & {
+  exclusions: ExcludedSale[]
   financial_scope?: {
     sales_count: number
     eligible_sales: number
@@ -66,14 +80,19 @@ export function IngredientProfitabilityPage() {
   const costAsOf = costDate ?? today
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState('margin_desc')
+  const params = new URLSearchParams({
+    scope: 'filter',
+    branch_id: String(selected),
+    from,
+    to,
+    cost_as_of: costAsOf,
+    sort,
+  }).toString()
   const q = useQuery({
     queryKey: ['ingredient-profitability', 'filter', selected, from, to, costAsOf, page, sort],
     enabled: !!selected && [from, to, costAsOf].every((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)),
     queryFn: ({ signal }) =>
-      api<Result>(
-        `recipe-costs/profitability?scope=filter&branch_id=${selected}&from=${from}&to=${to}&cost_as_of=${costAsOf}&page=${page}&sort=${sort}`,
-        { signal },
-      ),
+      api<Result>(`recipe-costs/profitability?${params}&page=${page}`, { signal }),
   })
   const currency = q.data?.context.currency ?? context.data?.currency ?? 'COP'
   const money = (v: string | null | undefined) =>
@@ -277,8 +296,95 @@ export function IngredientProfitabilityPage() {
             productos; saldos pendientes y ventas con devoluciones no entran en esta comparación.
           </p>
           <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />
+          {q.data.exclusions.length > 0 && (
+            <ExcludedSales key={params} entries={q.data.exclusions} currency={currency} />
+          )}
+          <div className="recipe-cost-export">
+            <PaymentReportExport
+              key={params}
+              params={`${params}&export=1`}
+              domain="profitability"
+              ready={!q.isFetching}
+            />
+          </div>
         </>
       )}
     </>
+  )
+}
+
+function ExcludedSales({ entries, currency }: { entries: ExcludedSale[]; currency: string }) {
+  const [open, setOpen] = useState(false)
+  const [page, setPage] = useState(1)
+  const start = (page - 1) * 20
+  return (
+    <section>
+      <button
+        type="button"
+        className="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        Ver ventas excluidas ({entries.length})
+      </button>
+      {open && (
+        <>
+          <p>
+            Se excluyen del margen, pero permanecen en la cobertura financiera. No se asignan
+            devoluciones a productos.
+          </p>
+          <div className="table-scroll">
+            <table aria-label="Ventas excluidas del margen">
+              <thead>
+                <tr>
+                  <th>Venta / pedido</th>
+                  <th>Estado registrado</th>
+                  <th>Motivo</th>
+                  <th>Pagos registrados</th>
+                  <th>Devoluciones</th>
+                  <th>Pendiente</th>
+                  <th>Saldo cancelado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.slice(start, start + 20).map((row) => (
+                  <tr key={row.sale_id}>
+                    <td>
+                      #{row.sale_id} / #{row.order_id}
+                    </td>
+                    <td>
+                      {(
+                        {
+                          pending: 'Pendiente',
+                          partially_paid: 'Abonada',
+                          paid: 'Saldada',
+                          refunded: 'Reembolsada / cancelada',
+                        } as Record<string, string>
+                      )[row.status] ?? row.status}
+                    </td>
+                    <td>{row.reason}</td>
+                    <td>{formatMoney(row.paid_amount, currency)}</td>
+                    <td>{formatMoney(row.refunded_amount, currency)}</td>
+                    <td>{formatMoney(row.balance_due, currency)}</td>
+                    <td>{formatMoney(row.cancelled_balance, currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            meta={{
+              current_page: page,
+              last_page: Math.max(1, Math.ceil(entries.length / 20)),
+              total: entries.length,
+              from: start + 1,
+              to: Math.min(start + 20, entries.length),
+            }}
+            onPage={setPage}
+            pending={false}
+          />
+        </>
+      )}
+    </section>
   )
 }

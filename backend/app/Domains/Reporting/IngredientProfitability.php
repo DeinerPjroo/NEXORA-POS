@@ -37,8 +37,10 @@ final class IngredientProfitability
             $at = CarbonImmutable::createFromFormat('!Y-m-d', $costDate, $company->timezone)->endOfDay();
             $currency = $data['currency'] ?? $company->currency;
             $full = ($data['scope'] ?? 'page') === 'filter';
+            abort_if(($data['export'] ?? false) && ! $full, 422, 'La exportacion requiere scope=filter; no exporta muestras como periodos completos.');
             $query = Sale::where('branch_id', $branch->id)->where('currency', $currency)->where('created_at', '>=', $from->setTimezone(config('app.timezone')))->where('created_at', '<', $to->addDay()->setTimezone(config('app.timezone')));
             $financial = null;
+            $exclusions = [];
             if ($full) {
                 $all = (clone $query)->orderByDesc('id')->limit(2001)->get();
                 abort_if($all->count() > 2000, 422, 'El filtro supera 2000 ventas; reduce el periodo. No se truncan resultados.');
@@ -55,6 +57,19 @@ final class IngredientProfitability
                     $financial['discount_amount'] = bcadd($financial['discount_amount'], $sale->discount_amount, 4);
                     $financial['refunded_sales'] += bccomp($balance['refunded_amount'], '0', 4) > 0 ? 1 : 0;
                     $financial['pending_sales'] += bccomp($balance['balance_due'], '0', 4) > 0 ? 1 : 0;
+                    $reasons = [];
+                    if ($sale->status !== 'paid') {
+                        $reasons[] = 'Estado no elegible para margen';
+                    }
+                    if ($sale->refunds->isNotEmpty()) {
+                        $reasons[] = 'Con devoluciones registradas';
+                    }
+                    if (bccomp($balance['balance_due'], '0', 4) !== 0) {
+                        $reasons[] = 'Saldo distinto de cero';
+                    }
+                    if ($reasons !== []) {
+                        $exclusions[] = ['sale_id' => $sale->id, 'order_id' => $sale->order_id, 'status' => $sale->status, 'reason' => implode('; ', $reasons), ...$balance];
+                    }
                 }
                 $sales = $all->filter(fn ($sale) => $sale->status === 'paid' && $sale->refunds->isEmpty());
             } else {
@@ -151,14 +166,16 @@ final class IngredientProfitability
                 $start = ($meta['current_page'] - 1) * 20;
                 $meta['from'] = $start < count($rows) ? $start + 1 : null;
                 $meta['to'] = $start < count($rows) ? min($start + 20, count($rows)) : null;
-                $rows = array_slice($rows, $start, 20);
+                if (! ($data['export'] ?? false)) {
+                    $rows = array_slice($rows, $start, 20);
+                }
                 $financial['eligible_sales'] = count(array_filter($plans, fn ($plan) => $plan !== null));
                 $financial['excluded_sales'] = $financial['sales_count'] - $financial['eligible_sales'];
             }
 
             $basis = $full ? 'Margen estimado SOLO de ventas saldadas sin devoluciones del filtro completo; pagina y ranking por producto. Resumen financiero separado de TODAS las ventas registradas en el periodo por fecha de venta, pagos/devoluciones acumulados actuales (no por fecha de movimiento). Descuentos originales ya incluidos en el ingreso neto, no restarlos otra vez. Devoluciones sin asignacion de producto: no se reparten ni se restan del margen de otras ventas. ' : 'Ventas saldadas sin devoluciones de la pagina. ';
 
-            return ['data' => $rows, 'meta' => $meta, 'context' => ['branch_id' => $branch->id, 'currency' => $currency, 'timezone' => $company->timezone, 'from' => $data['from'], 'to' => $data['to'], 'cost_as_of' => $costDate, 'sales_on_page' => $sales->count(), 'scope' => $full ? 'filter' : 'page', 'basis' => $basis.'Ingreso neto persistido, sin impuestos, propina ni envio; ingredientes estimados con recetas actuales y costos de la fecha elegida. No es utilidad neta ni costo historico de preparacion.'], 'summary' => $summary, 'issues' => $issues, 'financial_scope' => $financial];
+            return ['data' => $rows, 'meta' => $meta, 'context' => ['company_name' => $company->name, 'branch_id' => $branch->id, 'branch_name' => $branch->name, 'currency' => $currency, 'timezone' => $company->timezone, 'from' => $data['from'], 'to' => $data['to'], 'sort' => $data['sort'] ?? 'margin_desc', 'cost_as_of' => $costDate, 'sales_on_page' => $sales->count(), 'scope' => $full ? 'filter' : 'page', 'basis' => $basis.'Ingreso neto persistido, sin impuestos, propina ni envio; ingredientes estimados con recetas actuales y costos de la fecha elegida. No es utilidad neta ni costo historico de preparacion.'], 'summary' => $summary, 'issues' => $issues, 'financial_scope' => $financial, 'exclusions' => $exclusions];
         });
     }
 
