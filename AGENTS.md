@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Entrada Terminal /pos sin atencion explicita: mostrar selector de mesas automaticamente y sin mesa activa; recogida/domicilio/preview Studio conservan entrada propia. Ocultar barras de scroll solo durante Terminal, incluso portales, sin bloquear desplazamiento ni reservar gutter.
+
+
 - Mesas inline POS: distribuir columnas sobre todo el ancho disponible, sin franja por max-width de Studio. Ancho de tarjeta como referencia para reparto automatico, columnas explicitas respetadas, alturas/tarjetas uniformes y scroll interno. Aplicar solo al selector inline, no cambiar geometria del plano ni medidas de Terminal/preview Studio independientes.
 
 

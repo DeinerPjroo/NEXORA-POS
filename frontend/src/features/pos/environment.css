@@ -788,3 +788,16 @@ body.terminal-active {
 .terminal-environment {
   --secondary: #1769cb;
 }
+
+/* Hide only scrollbar chrome; all existing scroll containers and input methods remain. */
+body.terminal-active,
+body.terminal-active * {
+  scrollbar-width: none !important;
+  scrollbar-gutter: auto !important;
+}
+body.terminal-active::-webkit-scrollbar,
+body.terminal-active *::-webkit-scrollbar {
+  display: none !important;
+  width: 0;
+  height: 0;
+}

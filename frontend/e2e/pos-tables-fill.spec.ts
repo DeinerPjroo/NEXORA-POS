@@ -56,9 +56,11 @@ test('Mesas inline aprovechan todo el ancho con columnas automaticas y Studio', 
     })
   }
   await page.goto('/pos')
-  await page.getByRole('button', { name: 'Mesas', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Mesas del terminal', exact: true })
+  await expect(panel).toBeVisible()
   const grid = panel.locator('.dining-occupancy-grid')
+  expect(await grid.evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe('none')
+  expect(await panel.evaluate((el) => getComputedStyle(el).scrollbarGutter)).toBe('auto')
   await expect(grid.locator('.digital-table')).toHaveCount(6)
   await expectFilled(grid)
   await expect(grid.locator('.digital-table-state').first()).toHaveText('Desocupada')
@@ -76,8 +78,9 @@ test('Mesas inline aprovechan todo el ancho con columnas automaticas y Studio', 
     revision: 1,
   })
   await page.reload()
-  await page.getByRole('button', { name: 'Mesas', exact: true }).click()
-  await expect(panel.locator('.digital-floor')).toHaveAttribute('data-fixed-columns', 'true')
+  await expect(panel.locator('.digital-floor')).toHaveAttribute('data-fixed-columns', 'true', {
+    timeout: 30000,
+  })
   await expectFilled(grid)
   expect((await grid.locator('.digital-table').first().boundingBox())!.height).toBeLessThanOrEqual(
     150,

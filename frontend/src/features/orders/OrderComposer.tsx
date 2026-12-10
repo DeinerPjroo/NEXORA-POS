@@ -114,7 +114,14 @@ export function OrderComposer({
   const [details, setDetails] = useState<false | 'client' | 'notes'>(false)
   const [menuPreview, setMenuPreview] = useState<Product | null>(null)
   const browsingMenu = terminal && channel === 'dine_in' && !dining
-  const [tablesOpen, setTablesOpen] = useState(false)
+  const [tablesOpen, setTablesOpen] = useState(
+    () =>
+      terminal &&
+      !studioPreview &&
+      !initialDining &&
+      !initialOrder &&
+      (!initialChannel || initialChannel === 'dine_in'),
+  )
   const [pickupsOpen, setPickupsOpen] = useState(false)
   const [ordersOpen, setOrdersOpen] = useState(false)
   const [ordersCheckoutId, setOrdersCheckoutId] = useState<number | null>(null)
@@ -151,7 +158,15 @@ export function OrderComposer({
   const [photos, setPhotos] = useState<boolean | null>(null)
   const [activeLine, setActiveLine] = useState<string | null>(null)
   const terminalRoot = useRef<HTMLDivElement>(null)
-  const [panel, setPanel] = useState<'menu' | 'cart'>('menu')
+  const [panel, setPanel] = useState<'menu' | 'cart'>(() =>
+    terminal &&
+    !studioPreview &&
+    !initialDining &&
+    !initialOrder &&
+    (!initialChannel || initialChannel === 'dine_in')
+      ? 'cart'
+      : 'menu',
+  )
   const searchInput = useRef<HTMLInputElement>(null)
   const submitButton = useRef<HTMLButtonElement>(null)
   const [search, setSearch] = useState('')
