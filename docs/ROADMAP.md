@@ -13,7 +13,7 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 
 ## Prioridad vigente (2026-12-10)
 
-3.7-C3A costos de produccion -> C3B rentabilidad estimada -> C3C inventario -> C4 Nexora Analytics. Despues estabilizacion dirigida de fase3 (incluido alcance pendiente3.DEL-4), revision de esquema/migraciones solo en instancia aislada3318 y estabilizacion Studio. Fases3/4 abiertas; Nexora Cloud fase5 solo plan posterior, sin activar cobros, pasarelas ni suspensiones. Conservar interfaces actuales de Terminal y mejoras de mesas/cantidades.
+3.7-C3A costos de produccion COMPLETED funcionalmente; prioridad actual C3B rentabilidad estimada -> C3C inventario -> C4 Nexora Analytics. Despues estabilizacion dirigida de fase3 (incluido alcance pendiente3.DEL-4), revision de esquema/migraciones solo en instancia aislada3318 y estabilizacion Studio. Fases3/4 abiertas; Nexora Cloud fase5 solo plan posterior, sin activar cobros, pasarelas ni suspensiones. Conservar interfaces actuales de Terminal y mejoras de mesas/cantidades.
 
 ## Siguiente incremento (referencias historicas)
 

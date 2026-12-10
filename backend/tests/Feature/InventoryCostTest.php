@@ -205,6 +205,36 @@ class InventoryCostTest extends TestCase
         $this->getJson($url.'&export=1')->assertForbidden();
     }
 
+    public function test_production_filters_apply_before_ranking_and_preserve_incomplete_costs(): void
+    {
+        [$base, $original] = $this->recipe();
+        $this->postJson($this->url(), $this->body())->assertCreated();
+        $this->postJson($this->url($this->oil), $this->body(['unit_cost' => '5000']))->assertCreated();
+        $parent = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Product::findOrFail($original)->category_id);
+        $child = $this->postJson('/api/v1/categories', ['name' => 'Hija costos', 'color' => '#7258df', 'is_active' => true, 'parent_id' => $parent, 'parent_revision' => 1])->assertCreated()->json('id');
+        $makeProduct = fn ($name, $sku) => $this->postJson('/api/v1/products', ['name' => $name, 'sku' => $sku, 'category_id' => $child, 'sale_price' => '10000', 'currency' => 'COP', 'is_active' => true, 'is_available' => true])->assertCreated()->json('data.id');
+        $second = $makeProduct('Porcion mas costosa', 'PORTION-2');
+        $third = $makeProduct('Costo desconocido', 'PORTION-3');
+        $unknown = app(TenantContext::class)->run($this->owner->tenant_id, fn () => InventoryItem::create(['name' => 'Sin costo', 'code' => 'SIN-COSTO-RANK', 'unit' => 'kg'])->id);
+        foreach ([[$second, $this->item, '0.1'], [$third, $unknown, '1']] as [$product, $ingredient, $quantity]) {
+            $this->postJson('/api/v1/recipes', ['idempotency_key' => (string) Str::uuid(), 'kind' => 'product', 'revision' => 0, 'product_id' => $product, 'product_revision' => 1, 'name' => 'Receta '.$product, 'yield_quantity' => '1', 'yield_unit' => 'unit', 'portions' => 1, 'waste_percent' => '0', 'is_active' => true, 'reason' => 'Receta de prueba', 'ingredients' => [['inventory_item_id' => $ingredient, 'quantity' => $quantity, 'unit' => 'kg']]])->assertCreated();
+        }
+        $url = '/api/v1/recipe-costs/production/report?branch_id='.$this->branch.'&as_of=2026-11-30&kind=product';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.product_id', $original);
+        $this->getJson($url.'&sort=portion_desc')->assertOk()->assertJsonPath('data.0.product_id', $second)->assertJsonPath('data.0.cost_per_portion', '1000.0000')->assertJsonPath('data.2.product_id', $third)->assertJsonPath('data.2.cost_per_portion', null);
+        $this->getJson($url.'&sort=portion_asc')->assertOk()->assertJsonPath('data.0.product_id', $original)->assertJsonPath('data.2.product_id', $third);
+        $this->getJson($url.'&category_id='.$parent)->assertOk()->assertJsonPath('count', 3);
+        $this->getJson($url.'&category_id='.$child.'&sort=portion_desc&export=1')->assertOk()->assertJsonPath('count', 2)->assertJsonPath('activity_rows.0.3', 'Porcion mas costosa');
+        $this->getJson($url.'&product_id='.$second)->assertOk()->assertJsonPath('count', 1);
+        $this->getJson($url.'&product_id='.$original.'&category_id='.$child)->assertOk()->assertJsonPath('count', 0);
+        $missing = $makeProduct('Falta receta', 'FILTER-MISSING');
+        $this->getJson(str_replace('kind=product', 'kind=missing', $url).'&product_id='.$missing.'&category_id='.$parent)->assertOk()->assertJsonPath('count', 1)->assertJsonPath('data.0.product_id', $missing);
+        $this->getJson(str_replace('kind=product', 'kind=virtual', $url).'&product_id='.$second)->assertUnprocessable();
+        $other = app(RegisterCompany::class)->execute(['company_name' => 'Filtros ajenos', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'cost-filter-other@example.test', 'password' => 'SeguraNexora123']);
+        $foreign = app(TenantContext::class)->run($other->tenant_id, fn () => Category::create(['name' => 'Ajena', 'color' => '#7258df', 'is_active' => true])->id);
+        $this->getJson($url.'&category_id='.$foreign)->assertNotFound();
+    }
+
     private function recipe(): array
     {
         $category = $this->postJson('/api/v1/categories', ['name' => 'Carta', 'color' => '#7258df', 'is_active' => true])->assertCreated()->json('id');

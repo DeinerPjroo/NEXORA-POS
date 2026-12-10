@@ -1,3 +1,21 @@
+.production-cost-report .production-cost-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.production-cost-filters > * {
+  min-width: 0;
+}
+.production-cost-filters .category-picker {
+  width: 100%;
+}
+.production-cost-filters select {
+  width: 100%;
+}
+.production-cost-filters > button {
+  min-height: 44px;
+}
 .production-cost-report .panel,
 .recipe-cost-export .panel {
   padding: 18px;

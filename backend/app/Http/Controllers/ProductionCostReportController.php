@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Domains\Inventory\RecipeCosting;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Models\Branch;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Recipe;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -25,17 +27,26 @@ final class ProductionCostReportController extends Controller
             'kind' => ['required', 'in:product,virtual,missing'],
             'status' => ['sometimes', 'in:all,complete,incomplete'],
             'export' => ['sometimes', 'boolean'],
+            'product_id' => ['sometimes', 'integer', 'min:1'],
+            'category_id' => ['sometimes', 'integer', 'min:1'],
+            'sort' => ['sometimes', 'in:batch_desc,portion_desc,portion_asc'],
         ]);
-        if ($data['kind'] === 'missing') {
+        if ($data['kind'] === 'missing' || isset($data['product_id']) || isset($data['category_id'])) {
             Gate::authorize('catalog.view');
         }
 
         return DB::transaction(function () use ($request, $data, $costing, $workbook) {
             $branch = Branch::findOrFail($data['branch_id']);
+            $product = isset($data['product_id']) ? Product::findOrFail($data['product_id']) : null;
+            $category = isset($data['category_id']) ? Category::findOrFail($data['category_id']) : null;
+            $sort = $data['sort'] ?? 'batch_desc';
+            abort_if($data['kind'] === 'virtual' && ($product || $category || $sort !== 'batch_desc'), 422, 'Las subrecetas no se filtran por producto/categoria ni se comparan por porcion de producto.');
             $company = $request->user()->tenant()->firstOrFail();
             $at = CarbonImmutable::createFromFormat('!Y-m-d', $data['as_of'], $company->timezone)->endOfDay();
-            $recipes = Recipe::where('kind', $data['kind'])->with(['current.ingredients', 'current.components', 'product:id,name', 'variant:id,name'])->orderBy('id')->limit(201)->get();
-            abort_if($recipes->count() > 200, 422, 'El reporte admite hasta 200 recetas por tipo; no se truncan resultados.');
+            $recipes = Recipe::where('kind', $data['kind'])->whereHas('current', fn ($q) => $q->where('is_active', true))
+                ->when($product || $category, fn ($q) => $q->whereIn('product_id', $this->products($data)->select('id')))
+                ->with(['current.ingredients', 'current.components', 'product:id,name', 'variant:id,name'])->orderBy('id')->limit(201)->get();
+            abort_if($recipes->count() > 200, 422, 'El filtro supera 200 recetas activas. Filtra por producto/categoria; no se truncan resultados.');
             $rows = [];
             foreach ($recipes as $recipe) {
                 $version = $recipe->current;
@@ -49,17 +60,25 @@ final class ProductionCostReportController extends Controller
                 $rows[] = [...$cost, 'recipe_id' => $recipe->id, 'product_id' => $recipe->product_id, 'variant_id' => $recipe->variant_id, 'name' => $version->name, 'product_name' => $recipe->product?->name, 'variant_name' => $recipe->variant?->name];
             }
             if ($data['kind'] === 'missing') {
-                $rows = $this->missingRecipes($company->currency);
+                $rows = $this->missingRecipes($company->currency, $data);
                 if (($data['status'] ?? 'all') === 'complete') {
                     $rows = [];
                 }
             }
             // Unknown costs remain null and follow known costs; compare exact decimals.
-            usort($rows, fn ($a, $b) => ($a['complete'] !== $b['complete']) ? ($a['complete'] ? -1 : 1) : (bccomp($b['total_cost'] ?? '0', $a['total_cost'] ?? '0', 4) ?: $a['recipe_id'] <=> $b['recipe_id']));
+            $field = $sort === 'batch_desc' ? 'total_cost' : 'cost_per_portion';
+            usort($rows, function ($a, $b) use ($field, $sort) {
+                if ($a[$field] === null || $b[$field] === null) {
+                    return ($a[$field] === null) <=> ($b[$field] === null);
+                }
+
+                return ($sort === 'portion_asc' ? 1 : -1) * bccomp($a[$field], $b[$field], 4) ?: $a['recipe_id'] <=> $b['recipe_id'];
+            });
             $notes = $data['kind'] === 'missing'
                 ? 'Cobertura actual de productos regulares activos: variantes activas si el producto tiene variantes, base solo si nunca tiene variantes. Sin receta o con ultima version inactiva; sin heredar receta base a variantes. Excluye combos y productos/variantes archivados; no evalua horarios ni disponibilidad comercial por canal. La fecha de costos no reconstruye catalogo ni recetas historicas. Importes desconocidos, nunca costo cero.'
                 : 'Estimacion con versiones actualmente activas y costos de insumos vigentes al cierre de la fecha elegida. La fecha no reconstruye recetas historicas. Lote completo de receta; porcion y unidad de rendimiento separados. Sin modificadores seleccionados, costos laborales, valoracion de existencias ni utilidad neta. Incompleto no significa cero. Productos sin receta disponibles en el tipo Cobertura sin receta activa.';
-            $result = ['data' => $rows, 'context' => ['branch_id' => $branch->id, 'branch_name' => $branch->name, 'currency' => $company->currency, 'timezone' => $company->timezone, 'as_of' => $data['as_of'], 'basis' => $notes], 'count' => count($rows), 'complete_count' => count(array_filter($rows, fn ($r) => $r['complete']))];
+            $notes .= ' Filtros de catalogo actual: producto '.($product ? $product->name.' (ID '.$product->id.')' : 'Todos').'; categoria '.($category ? $category->name.' (ID '.$category->id.', incluye hijas)' : 'Todas').'; orden '.$sort.'. La porcion es la definida en cada receta, no una medida nutricional estandar.';
+            $result = ['data' => $rows, 'context' => ['branch_id' => $branch->id, 'branch_name' => $branch->name, 'currency' => $company->currency, 'timezone' => $company->timezone, 'as_of' => $data['as_of'], 'sort' => $sort, 'basis' => $notes], 'count' => count($rows), 'complete_count' => count(array_filter($rows, fn ($r) => $r['complete']))];
             if (! ($data['export'] ?? false)) {
                 return $result;
             }
@@ -72,9 +91,15 @@ final class ProductionCostReportController extends Controller
         });
     }
 
-    private function missingRecipes(string $currency): array
+    private function products(array $data): Builder
     {
-        $products = Product::where('kind', 'regular')->where('is_active', true)->withCount('variants')->orderBy('id')->limit(501)->get(['id', 'name']);
+        return Product::query()->when($data['product_id'] ?? null, fn ($q, $id) => $q->whereKey($id))
+            ->when($data['category_id'] ?? null, fn ($q, $id) => $q->where(fn ($q) => $q->where('category_id', $id)->orWhereHas('category', fn ($q) => $q->where('parent_id', $id))));
+    }
+
+    private function missingRecipes(string $currency, array $data): array
+    {
+        $products = $this->products($data)->where('kind', 'regular')->where('is_active', true)->withCount('variants')->orderBy('id')->limit(501)->get(['id', 'name']);
         abort_if($products->count() > 500, 422, 'La cobertura admite hasta 500 productos activos; no se truncan resultados.');
         $variants = ProductVariant::whereIn('product_id', $products->modelKeys())->where('is_active', true)->orderBy('id')->limit(2001)->get(['id', 'product_id', 'name']);
         abort_if($variants->count() > 2000, 422, 'La cobertura admite hasta 2000 variantes activas; no se truncan resultados.');

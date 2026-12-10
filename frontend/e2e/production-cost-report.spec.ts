@@ -54,6 +54,30 @@ test('Reporte de recetas: consulta completa, desglose y exportaciones compartida
     reason: 'Receta de prueba',
     ingredients: [{ inventory_item_id: item.id, quantity: '1', unit: 'kg' }],
   })
+  const { data: priced } = await writeApi<{ data: { id: number } }>(page, 'POST', 'products', {
+    name: 'Pizza con receta',
+    sku: 'CON-REC',
+    category_id: category.id,
+    sale_price: '18000',
+    currency: 'COP',
+    is_active: true,
+    is_available: true,
+  })
+  await writeApi(page, 'POST', 'recipes', {
+    idempotency_key: crypto.randomUUID(),
+    kind: 'product',
+    revision: 0,
+    product_id: priced.id,
+    product_revision: 1,
+    name: 'Pizza porciones',
+    yield_quantity: '2',
+    yield_unit: 'unit',
+    portions: 2,
+    waste_percent: '0',
+    is_active: true,
+    reason: 'Receta de prueba',
+    ingredients: [{ inventory_item_id: item.id, quantity: '1', unit: 'kg' }],
+  })
   await page.goto('/admin/recetas/costos')
   await page.getByRole('link', { name: 'Reporte de costos de producción' }).click()
   await page.getByLabel('Tipo', { exact: true }).selectOption('virtual')
@@ -86,6 +110,26 @@ test('Reporte de recetas: consulta completa, desglose y exportaciones compartida
   await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
   await expect(page.locator('.operational-print-root')).toContainText('10000.0000')
   await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  await page.getByLabel('Tipo', { exact: true }).selectOption('product')
+  await page.getByRole('button', { name: 'Categoría: Todas', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Elige una categoría', exact: true })
+    .getByRole('button', { name: 'Cobertura', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Producto: Todos', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Filtrar por producto activo', exact: true })
+    .getByRole('button', { name: /Pizza con receta/ })
+    .click()
+  await page.getByLabel('Orden del reporte', { exact: true }).selectOption('portion_asc')
+  await page.getByRole('button', { name: 'Consultar', exact: true }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'Pizza porciones' })).toContainText('5.000')
+  await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  await expect(page.locator('.operational-print-root')).toContainText('portion_asc')
+  await expect(page.locator('.operational-print-root')).toContainText('Pizza con receta')
+  await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  await page.getByRole('button', { name: 'Quitar filtro de producto', exact: true }).click()
   await page.getByLabel('Tipo', { exact: true }).selectOption('missing')
   await page.getByRole('button', { name: 'Consultar', exact: true }).click()
   const missing = page.getByRole('row').filter({ hasText: 'Pizza sin receta' })

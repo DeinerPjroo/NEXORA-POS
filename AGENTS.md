@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3A7/C3A COMPLETED funcionalmente: sustituye pendientes C3A inferiores. Filtros de catalogo actual por producto/categoria (incluye hijas) antes de limites, catalog.view adicional y scopes; exportacion mismo filtro. Ranking BCMath por porcion definida asc/desc o lote, desconocidos al final; no estandarizar porciones ni sumar unidades/rendimientos. Subrecetas no admiten filtros producto/categoria ni ranking por porcion de producto. SeguirC3B rentabilidad sobre ingreso neto persistido/descuentos/devoluciones y costos explicitamente identificados, sin inventar historia/utilidad neta; despues C3C/C4. Fase3/Studio y estabilizacion abiertas.
+
+
 - Reportes3.7-C3A6: historial InventoryItemCost filtra fecha real de registro por dias completos en zona empresa; vigencia/zona originales separadas. Usa snapshots, no nombres actuales ni costos historicos de recetas/preparaciones inventados. recipes.view+catalog.costs/scopes, pagina20/conteos completos, max366dias/5000 registros y exportacion completa sin sumar unitarios. Sin Tenant write lock ni mutaciones. Seguir consolidacion dirigida C3A (filtros producto/categoria y ranking comparable por porcion), despues C3B/C3C/C4; fases3/4 abiertas.
 
 

@@ -8,6 +8,9 @@ import { PaymentReportExport } from '../sales/PaymentReportExport'
 import { RecipeCostEstimate, useCostContext, type CostResult } from './RecipeCostEstimate'
 import { formatMoney } from '../../lib/money'
 import { useCan } from '../auth/SessionProvider'
+import { CategoryPicker } from '../catalog/CategoryPicker'
+import { ComboProductPicker } from '../catalog/ComboProductPicker'
+import type { CategorySummary } from '../catalog/types'
 import './production-cost-report.css'
 
 type Result = {
@@ -26,7 +29,7 @@ type Result = {
   })[]
   count: number
   complete_count: number
-  context: { currency: string; basis: string; branch_name: string; as_of: string }
+  context: { currency: string; basis: string; branch_name: string; as_of: string; sort: string }
 }
 
 export function ProductionCostReportPage() {
@@ -42,6 +45,10 @@ export function ProductionCostReportPage() {
   const [branch, setBranch] = useState<number | null>(null)
   const [date, setDate] = useState<string | null>(null)
   const [kind, setKind] = useState('product')
+  const [category, setCategory] = useState<CategorySummary | null>(null)
+  const [product, setProduct] = useState<{ id: number; name: string } | null>(null)
+  const [pickingProduct, setPickingProduct] = useState(false)
+  const [sort, setSort] = useState('portion_desc')
   const [status, setStatus] = useState('all')
   const [filter, setFilter] = useState<string | null>(null)
   const selected = branch ?? context.data?.branches[0]?.id ?? null
@@ -69,16 +76,22 @@ export function ProductionCostReportPage() {
         }
       />
       <form
-        className="catalog-toolbar"
+        className="catalog-toolbar production-cost-filters"
         onSubmit={(event) => {
           event.preventDefault()
           if (selected && asOf) {
-            const next = new URLSearchParams({
+            const params = new URLSearchParams({
               branch_id: String(selected),
               as_of: asOf,
               kind,
               status,
-            }).toString()
+              sort,
+            })
+            if (kind !== 'virtual' && can('catalog.view')) {
+              if (product) params.set('product_id', String(product.id))
+              if (category) params.set('category_id', String(category.id))
+            }
+            const next = params.toString()
             if (next === filter) void query.refetch()
             else setFilter(next)
           }
@@ -108,6 +121,7 @@ export function ProductionCostReportPage() {
             value={kind}
             onChange={(event) => {
               setKind(event.target.value)
+              setSort(event.target.value === 'product' ? 'portion_desc' : 'batch_desc')
               clear()
             }}
           >
@@ -116,6 +130,47 @@ export function ProductionCostReportPage() {
             {can('catalog.view') && <option value="missing">Cobertura sin receta activa</option>}
           </select>
         </Field>
+        {kind !== 'virtual' && can('catalog.view') && (
+          <>
+            <CategoryPicker
+              value={category}
+              allowAll
+              onChange={(value) => {
+                setCategory(value)
+                clear()
+              }}
+            />
+            <button type="button" className="button" onClick={() => setPickingProduct(true)}>
+              Producto: {product?.name ?? 'Todos'}
+            </button>
+            {product && (
+              <button
+                type="button"
+                onClick={() => {
+                  setProduct(null)
+                  clear()
+                }}
+              >
+                Quitar filtro de producto
+              </button>
+            )}
+          </>
+        )}
+        {kind === 'product' && (
+          <Field label="Orden del reporte">
+            <select
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value)
+                clear()
+              }}
+            >
+              <option value="portion_desc">Mayor costo por porción</option>
+              <option value="portion_asc">Menor costo por porción</option>
+              <option value="batch_desc">Mayor costo del lote completo</option>
+            </select>
+          </Field>
+        )}
         <Field label="Costeo">
           <select
             value={status}
@@ -144,8 +199,9 @@ export function ProductionCostReportPage() {
             {query.data.context.basis}{' '}
             {kind !== 'missing' && (
               <>
-                Orden por mayor costo del lote completo; rendimientos diferentes no son directamente
-                comparables.
+                {query.data.context.sort === 'batch_desc'
+                  ? 'Orden por mayor costo del lote completo; rendimientos diferentes no son directamente comparables.'
+                  : 'Orden por costo de una porción definida en cada receta. Los costos incompletos aparecen al final.'}
               </>
             )}
           </p>
@@ -226,6 +282,17 @@ export function ProductionCostReportPage() {
         </>
       )}
       {costing && <RecipeCostEstimate {...costing} onClose={() => setCosting(null)} />}
+      {pickingProduct && (
+        <ComboProductPicker
+          title="Filtrar por producto activo"
+          onClose={() => setPickingProduct(false)}
+          onPick={(value) => {
+            setProduct({ id: value.id, name: value.name })
+            setPickingProduct(false)
+            clear()
+          }}
+        />
+      )}
     </section>
   )
 }
