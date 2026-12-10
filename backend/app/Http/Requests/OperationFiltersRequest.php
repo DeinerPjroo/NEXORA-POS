@@ -19,6 +19,8 @@ final class OperationFiltersRequest extends FormRequest
             'branch_id' => ['sometimes', 'integer', Rule::exists('branches', 'id')->where('tenant_id', app(TenantContext::class)->id())],
             'channel' => ['sometimes', 'in:dine_in,takeaway,delivery'],
             'status' => ['sometimes', Rule::in($this->is('api/v1/cash/*') ? ['open', 'closed'] : ['open', 'preparing', 'ready', 'delivered', 'cancelled'])],
+            'customer_name' => ['sometimes', 'string', 'max:150'],
+            'active_only' => ['sometimes', 'boolean'],
             'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ];
     }

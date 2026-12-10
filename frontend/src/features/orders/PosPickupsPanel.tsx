@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { formatMoney } from '../../lib/money'
 import { ErrorNotice, Loading } from '../../components/ui'
-import { Pagination } from '../catalog/catalog-ui'
+import { Pagination, useDebounce } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { orderStates, type Order } from '../operations/types'
 import { OrderIdentity, orderChannels } from './OrderIdentity'
@@ -25,13 +25,24 @@ export function PosPickupsPanel({
 }) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
+  const [search, setSearch] = useState('')
+  const customerName = useDebounce(search.trim())
   const [channel, setChannel] = useState<Order['channel'] | ''>(initialChannel ?? '')
   const filterChannel = allOrders ? channel : 'takeaway'
   const query = useQuery({
-    queryKey: ['orders', 'pos-pickups', branchId, status, page, allOrders, filterChannel],
+    queryKey: [
+      'orders',
+      'pos-pickups',
+      branchId,
+      status,
+      page,
+      allOrders,
+      filterChannel,
+      customerName,
+    ],
     queryFn: ({ signal }) =>
       api<CatalogPage<Order>>(
-        `orders?${filterChannel ? `channel=${filterChannel}&` : ''}branch_id=${branchId}${status ? `&status=${status}` : ''}&page=${page}&per_page=12`,
+        `orders?${filterChannel ? `channel=${filterChannel}&` : ''}branch_id=${branchId}${status === 'active' ? '&active_only=1' : status ? `&status=${status}` : ''}${customerName ? `&customer_name=${encodeURIComponent(customerName)}` : ''}&page=${page}&per_page=12`,
         { signal },
       ),
     enabled: active,
@@ -78,21 +89,42 @@ export function PosPickupsPanel({
             ))}
           </div>
         )}
-        <select
-          aria-label={allOrders ? 'Estado de pedidos' : 'Estado de recogidas'}
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value)
-            setPage(1)
-          }}
+        <div
+          className="pos-pickup-status-filters"
+          role="group"
+          aria-label="Filtrar estado del pedido"
         >
-          <option value="">Todos los estados</option>
-          {Object.entries(orderStates).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+          {Object.entries({ '': 'Todos', active: 'Activos', ...orderStates }).map(
+            ([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                data-status={value || 'all'}
+                aria-pressed={status === value}
+                onClick={() => {
+                  setStatus(value)
+                  setPage(1)
+                }}
+              >
+                <span aria-hidden="true" />
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+        <label className="pos-pickup-search">
+          <span>Buscar cliente</span>
+          <input
+            type="search"
+            value={search}
+            placeholder="Nombre del cliente del pedido"
+            maxLength={150}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+          />
+        </label>
         <ErrorNotice error={query.error} />
         {query.error && (
           <button type="button" onClick={() => void query.refetch()}>
@@ -115,7 +147,10 @@ export function PosPickupsPanel({
                     onClick={() => onSelect(order.id)}
                   >
                     <span className="order-card-meta">
-                      #{order.id} · {orderStates[order.status]}
+                      #{order.id}{' '}
+                      <span className="pos-pickup-state" data-status={order.status}>
+                        {orderStates[order.status]}
+                      </span>
                     </span>
                     <OrderIdentity order={order} />
                     {order.reference && <small>Referencia: {order.reference}</small>}

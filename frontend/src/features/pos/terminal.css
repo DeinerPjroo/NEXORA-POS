@@ -1263,3 +1263,72 @@ body.pos-active {
   font-size: 12px;
   color: var(--muted);
 }
+
+.pos-pickup-status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.pos-pickup-status-filters button,
+.pos-pickup-state {
+  --state-color: var(--pos-primary, #1769cb);
+}
+.pos-pickups [data-status='open'] {
+  --state-color: #a86910;
+}
+.pos-pickups [data-status='preparing'] {
+  --state-color: #9a5a24;
+}
+.pos-pickups [data-status='ready'] {
+  --state-color: #087f75;
+}
+.pos-pickups [data-status='delivered'] {
+  --state-color: #267446;
+}
+.pos-pickups [data-status='cancelled'] {
+  --state-color: #b83b51;
+}
+.pos-pickup-status-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  min-height: 40px;
+}
+.pos-pickup-status-filters button > span {
+  width: 7px;
+  height: 7px;
+  background: var(--state-color);
+  border-radius: 50%;
+}
+.pos-pickup-status-filters button[aria-pressed='true'] {
+  border-color: var(--state-color);
+  background: color-mix(in srgb, var(--state-color) 12%, var(--surface));
+  box-shadow: inset 0 -2px var(--state-color);
+  font-weight: 800;
+}
+.pos-pickup-search {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pos-pickup-search input {
+  min-height: 42px;
+  width: 100%;
+}
+.pos-pickup-state {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--state-color) 12%, var(--surface));
+  color: var(--text);
+  border-left: 3px solid var(--state-color);
+  font-weight: 700;
+}

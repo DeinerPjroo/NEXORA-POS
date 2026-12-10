@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Catalog\CatalogSearch;
 use App\Domains\Kitchen\CorrectPreparation;
 use App\Domains\Orders\ChangeDeliveryItem;
 use App\Domains\Orders\ChangeOrderState;
@@ -51,7 +52,9 @@ final class OrderController extends Controller
         $query = Order::with('branch', 'sale', 'delivery')->withCount('items')
             ->when($request->validated('channel'), fn ($q, $channel) => $q->where('channel', $channel))
             ->when($request->validated('branch_id'), fn ($q, $id) => $q->where('branch_id', $id))
-            ->when($request->validated('status'), fn ($q, $state) => $q->where('status', $state));
+            ->when($request->validated('status'), fn ($q, $state) => $q->where('status', $state))
+            ->when($request->validated('active_only'), fn ($q) => $q->whereIn('status', ['open', 'preparing', 'ready']))
+            ->when($request->validated('customer_name'), fn ($q, $name) => $q->whereRaw("customer_name LIKE ? ESCAPE '!'", [CatalogSearch::pattern(trim($name))]));
 
         return OrderResource::collection($query->latest('id')->paginate($request->validated('per_page', 20)));
     }

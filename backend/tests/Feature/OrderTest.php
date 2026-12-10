@@ -47,6 +47,24 @@ class OrderTest extends TestCase
         return ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $workspace['branch'], 'channel' => 'takeaway', 'currency' => 'COP', 'reference' => 'Pedido Ana', 'items' => [['product_id' => $workspace['product']->id, 'quantity' => 3, 'product_revision' => 1, 'expected_unit_price' => $workspace['product']->sale_price]], ...$changes];
     }
 
+    public function test_customer_search_and_active_filters_preserve_tenant_channel_and_status_scope(): void
+    {
+        $owner = $this->owner();
+        $work = $this->workspace($owner);
+        $first = $this->postJson('/api/v1/orders', $this->payload($work, ['customer_name' => 'Laura_100%']))->assertCreated()->json('data.id');
+        $second = $this->postJson('/api/v1/orders', $this->payload($work, ['customer_name' => 'Laura otra']))->assertCreated()->json('data.id');
+        DB::table('orders')->where('id', $second)->update(['status' => 'delivered']);
+        $this->getJson('/api/v1/orders?channel=takeaway&active_only=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first);
+        $this->getJson('/api/v1/orders?status=delivered&customer_name=Laura')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second);
+        $this->getJson('/api/v1/orders?customer_name='.urlencode('_100%'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $first);
+        $this->getJson('/api/v1/orders?channel=dine_in&customer_name=Laura')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/orders?active_only=invalid')->assertUnprocessable();
+        $this->getJson('/api/v1/orders?customer_name='.str_repeat('a', 151))->assertUnprocessable();
+        $other = $this->owner('other-search@example.test');
+        $this->workspace($other);
+        $this->getJson('/api/v1/orders?customer_name=Laura')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_order_uses_exact_server_prices_and_keeps_snapshots_after_catalog_changes(): void
     {
         $owner = $this->owner();
