@@ -707,7 +707,14 @@ export function OrderComposer({
         studio.revision !== 0 ? (studio.configuration.options.theme ?? 'inherit') : 'inherit'
       }
       data-studio-revision={studio.revision}
-      style={studio.revision !== 0 ? posLayoutStyle(studio.configuration) : undefined}
+      style={
+        studio.revision !== 0
+          ? posLayoutStyle(
+              !studioPreview && studio.configuration.tokens.accent.toLowerCase() === '#7258df'
+                ? {
+                    ...studio.configuration,
+                    tokens: { ...studio.configuration.tokens, accent: '#1769cb' },
+                  }
       data-layout-version={defaultPosLayout.schemaVersion}
       ref={terminalRoot}
     >
