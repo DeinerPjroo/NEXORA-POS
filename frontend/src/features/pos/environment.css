@@ -666,3 +666,108 @@ body.terminal-active {
     grid-row: 2;
   }
 }
+
+/* Compact operational navigation, shared by every Terminal surface. */
+.terminal-header {
+  gap: 8px;
+  padding: 8px 12px;
+  background: linear-gradient(110deg, #111a2c, #202b43);
+  border-bottom: 1px solid #a999ff40;
+  box-shadow: 0 2px 12px #10182b18;
+}
+.terminal-header .terminal-brand {
+  font-size: 15px;
+  padding-right: 12px;
+  border-right: 1px solid #ffffff20;
+}
+.terminal-header nav {
+  gap: 4px;
+  scrollbar-width: thin;
+}
+.terminal-header nav a,
+.terminal-header > button,
+.terminal-header > a:not(.terminal-brand) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 12px;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+.terminal-header nav a {
+  background: transparent;
+  color: #ced7eb;
+}
+.terminal-header nav a svg,
+.terminal-header > button svg,
+.terminal-header > a svg {
+  flex-shrink: 0;
+}
+.terminal-header nav a:hover,
+.terminal-header > button:hover,
+.terminal-header > a:not(.terminal-brand):hover {
+  background: #ffffff14;
+  border-color: #ffffff25;
+}
+.terminal-header nav a[aria-current] {
+  color: #fff;
+  background: linear-gradient(135deg, #8064ed, #6245c8);
+  border-color: #b6a1ff70;
+  box-shadow: 0 3px 12px #7255db35;
+}
+.terminal-header .terminal-operator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  color: #d7e0f2;
+}
+.terminal-operator > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.terminal-header > button {
+  background: #ffffff08;
+}
+.terminal-header > button[aria-label='Cerrar sesión'] {
+  color: #f2bbc7;
+}
+@media (max-width: 1200px) {
+  .terminal-header > button > span {
+    display: none;
+  }
+  .terminal-header .terminal-brand {
+    font-size: 13px;
+    padding-right: 8px;
+  }
+  .terminal-header nav a {
+    padding: 8px;
+  }
+  .terminal-header .terminal-operator {
+    max-width: 95px;
+  }
+}
+@media (max-width: 700px) {
+  .terminal-header nav {
+    flex-basis: 100%;
+  }
+  .terminal-header .terminal-operator {
+    max-width: 120px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-header a,
+  .terminal-header button {
+    transition: none;
+  }
+}
+
+.terminal-header nav a {
+  flex-shrink: 0;
+}

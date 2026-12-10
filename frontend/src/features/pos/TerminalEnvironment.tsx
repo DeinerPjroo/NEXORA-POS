@@ -1,3 +1,18 @@
+import {
+  Armchair,
+  Monitor,
+  ClipboardList,
+  ShoppingBag,
+  Truck,
+  Wallet,
+  ChefHat,
+  CalendarDays,
+  LockKeyhole,
+  LogOut,
+  Maximize,
+  Settings2,
+  UserRound,
+} from 'lucide-react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -64,14 +79,24 @@ export function TerminalEnvironment({
     return () => document.body.classList.remove('terminal-active')
   }, [])
   const links = [
-    { to: '/terminal/mesas', label: 'Mesas', permission: 'dining.view' },
-    { to: '/pos', label: 'Terminal POS', permission: 'sales.collect' },
-    { to: '/pedidos', label: 'Pedidos', permission: 'orders.view' },
-    { to: '/terminal/recogidas', label: 'Para llevar', permission: 'orders.view' },
-    { to: '/terminal/domicilios', label: 'Domicilios', permission: 'orders.view' },
-    { to: '/caja', label: 'Caja rápida', permission: 'cash.view' },
-    { to: '/terminal/cocina', label: 'Cocina', permission: 'kitchen.view' },
-    { to: '/salones/reservas', label: 'Reservas', permission: 'dining.reserve' },
+    { to: '/terminal/mesas', label: 'Mesas', icon: Armchair, permission: 'dining.view' },
+    { to: '/pos', label: 'Terminal POS', icon: Monitor, permission: 'sales.collect' },
+    { to: '/pedidos', label: 'Pedidos', icon: ClipboardList, permission: 'orders.view' },
+    {
+      to: '/terminal/recogidas',
+      label: 'Para llevar',
+      icon: ShoppingBag,
+      permission: 'orders.view',
+    },
+    { to: '/terminal/domicilios', label: 'Domicilios', icon: Truck, permission: 'orders.view' },
+    { to: '/caja', label: 'Caja rápida', icon: Wallet, permission: 'cash.view' },
+    { to: '/terminal/cocina', label: 'Cocina', icon: ChefHat, permission: 'kitchen.view' },
+    {
+      to: '/salones/reservas',
+      label: 'Reservas',
+      icon: CalendarDays,
+      permission: 'dining.reserve',
+    },
   ]
   const navigationProps = {
     'aria-disabled': guard.navigation || undefined,
@@ -139,13 +164,18 @@ export function TerminalEnvironment({
                         : undefined
                     }
                   >
-                    {link.label}
+                    <link.icon size={17} aria-hidden="true" />
+                    <span>{link.label}</span>
                   </Link>
                 ))}
             </nav>
-            <span className="terminal-operator">{session?.user.name}</span>
+            <span className="terminal-operator" title={session?.user.name}>
+              <UserRound size={16} aria-hidden="true" />
+              <span>{session?.user.name}</span>
+            </span>
             <button type="button" aria-label="Bloquear pantalla" onClick={onLock}>
-              Bloquear
+              <LockKeyhole size={17} aria-hidden="true" />
+              <span>Bloquear</span>
             </button>
             <button
               type="button"
@@ -153,7 +183,8 @@ export function TerminalEnvironment({
               disabled={guard.navigation}
               onClick={onLogout}
             >
-              Salir
+              <LogOut size={17} aria-hidden="true" />
+              <span>Salir</span>
             </button>
             <button
               type="button"
@@ -165,11 +196,12 @@ export function TerminalEnvironment({
                 void action.catch(() => {})
               }}
             >
-              ⛶
+              <Maximize size={18} aria-hidden="true" />
             </button>
             {admin && (
               <Link to={admin} {...navigationProps}>
-                Admin
+                <Settings2 size={16} aria-hidden="true" />
+                <span>Admin</span>
               </Link>
             )}
           </header>

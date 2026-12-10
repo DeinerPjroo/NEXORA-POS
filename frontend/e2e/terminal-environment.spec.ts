@@ -27,7 +27,7 @@ test('Terminal: mesas reales por salón, ocupación y separación de Admin', asy
     page.getByRole('button', { name: 'Ocupar Mesa operativa', exact: true }),
   ).toBeVisible()
   await expect(page.locator('.dining-occupancy-card[data-state="available"]')).toContainText(
-    'Libre',
+    'Desocupada',
   )
   await expect(page.locator('.sidebar')).toBeHidden()
   await expect(

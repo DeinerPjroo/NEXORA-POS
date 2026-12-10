@@ -1,3 +1,5 @@
+Terminal topbar: navegacion con iconos, activo violeta, operador y controles compactos. TypeScript aprobado; Chromium terminal-environment 1/1 y vista desktop revisada. Sin cambios de permisos/rutas.
+
 # Continuidad de Nexora POS
 
 3.OP-TABLES-FILL COMPLETED: solo CSS del selector inline POS elimina la franja lateral por tracks Studio de ancho fijo/max-width. Columnas automaticas distribuyen sobrante y columnas explicitas conservan cantidad ocupando ancho completo; tarjetas uniformes/altura compacta y scroll interno. Plano y Terminal/preview Studio independientes conservan geometria/medidas. Chromium2/2.0min: relleno automatico/3columnas, detalle/plano, 130px standalone Studio y guardado/publicacion sin ocupacion; Prettier/vista aprobados. Sin cambios API/datos/pedidos/pagos ni suites backend/build innecesarias para CSS. Roadmap3.7-C3C2 conservado.
