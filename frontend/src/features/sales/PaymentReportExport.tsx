@@ -86,38 +86,49 @@ export function PaymentReportExport({
   params: string
   ready: boolean
   domain?:
-    'payments' | 'sales' | 'products' | 'consumption' | 'payables' | 'expenses' | 'cancellations'
+    | 'payments'
+    | 'sales'
+    | 'products'
+    | 'consumption'
+    | 'payables'
+    | 'expenses'
+    | 'cancellations'
+    | 'production'
 }) {
   const subject =
-    domain === 'expenses'
-      ? 'egresos'
-      : domain === 'cancellations'
-        ? 'cancelaciones'
-        : domain === 'payments'
-          ? 'pagos'
-          : domain === 'sales'
-            ? 'ventas'
-            : domain === 'products'
-              ? new URLSearchParams(params).get('group_by') === 'category'
-                ? 'categorías'
-                : 'productos'
-              : domain === 'consumption'
-                ? 'insumos'
-                : 'documentos'
+    domain === 'production'
+      ? 'costos estimados'
+      : domain === 'expenses'
+        ? 'egresos'
+        : domain === 'cancellations'
+          ? 'cancelaciones'
+          : domain === 'payments'
+            ? 'pagos'
+            : domain === 'sales'
+              ? 'ventas'
+              : domain === 'products'
+                ? new URLSearchParams(params).get('group_by') === 'category'
+                  ? 'categorías'
+                  : 'productos'
+                : domain === 'consumption'
+                  ? 'insumos'
+                  : 'documentos'
   const metrics =
-    domain === 'expenses'
-      ? ([['expense_amount', 'Salidas de efectivo']] as const)
-      : domain === 'cancellations'
-        ? []
-        : domain === 'payments'
-          ? PAYMENT_METRICS
-          : domain === 'sales'
-            ? SALE_METRICS
-            : domain === 'products'
-              ? PRODUCT_METRICS
-              : domain === 'consumption'
-                ? CONSUMPTION_METRICS
-                : PAYABLE_METRICS
+    domain === 'production'
+      ? []
+      : domain === 'expenses'
+        ? ([['expense_amount', 'Salidas de efectivo']] as const)
+        : domain === 'cancellations'
+          ? []
+          : domain === 'payments'
+            ? PAYMENT_METRICS
+            : domain === 'sales'
+              ? SALE_METRICS
+              : domain === 'products'
+                ? PRODUCT_METRICS
+                : domain === 'consumption'
+                  ? CONSUMPTION_METRICS
+                  : PAYABLE_METRICS
   const { screenBlocked, session } = useSession()
   const hidden = screenBlocked || !session
   const blocked = useRef(hidden)
@@ -152,7 +163,7 @@ export function PaymentReportExport({
     setPending(true)
     try {
       const result = await api<Report>(
-        `${domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
+        `${domain === 'production' ? 'recipe-costs/production/report' : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
         {
           signal: current.signal,
         },
@@ -183,7 +194,9 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        {domain === 'expenses' || domain === 'cancellations' ? (
+        {domain === 'production' ? (
+          'Hasta 200 recetas por tipo, todas las filas del filtro. Costos estimados con recetas actuales; sin totalizar rendimientos diferentes.'
+        ) : domain === 'expenses' || domain === 'cancellations' ? (
           'Periodo por fecha del movimiento/evento, hasta 366 dias y 5000 registros completos; sin truncar.'
         ) : domain === 'payables' ? (
           'Todo el filtro actual: hasta 5000 documentos y limites de movimientos existentes; sin truncar resultados.'
@@ -197,18 +210,21 @@ export function PaymentReportExport({
         )}
       </p>
       <p>
-        {domain === 'expenses'
-          ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
-          : domain === 'cancellations'
-            ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
-            : domain === 'payables'
-              ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
-              : domain === 'consumption'
-                ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
-                : domain === 'payments'
-                  ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
-                  : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        {domain === 'production'
+          ? 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
+          : domain === 'expenses'
+            ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
+            : domain === 'cancellations'
+              ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
+              : domain === 'payables'
+                ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
+                : domain === 'consumption'
+                  ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
+                  : domain === 'payments'
+                    ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+                    : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
         {domain !== 'consumption' &&
+          domain !== 'production' &&
           domain !== 'cancellations' &&
           'El neto no es ganancia ni confirmaci\u00f3n bancaria.'}
       </p>
@@ -221,9 +237,11 @@ export function PaymentReportExport({
           <p>
             {report.count}{' '}
             {report.count === 1
-              ? subject === 'cancelaciones'
-                ? 'cancelación'
-                : subject.slice(0, -1)
+              ? domain === 'production'
+                ? 'receta'
+                : subject === 'cancelaciones'
+                  ? 'cancelación'
+                  : subject.slice(0, -1)
               : subject}{' '}
             · {report.from} a {report.to} · {report.timezone} · Consultado{' '}
             {new Date(report.generated_at).toLocaleString('es-CO', { timeZone: report.timezone })}
@@ -258,7 +276,8 @@ export function PaymentReportExport({
               </table>
             </div>
           )}
-          {(domain === 'expenses' ||
+          {(domain === 'production' ||
+            domain === 'expenses' ||
             domain === 'cancellations' ||
             report.filters.discounts_only ||
             domain === 'products' ||

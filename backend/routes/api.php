@@ -45,6 +45,7 @@ use App\Http\Controllers\ProductComboController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductGalleryController;
 use App\Http\Controllers\ProductImageController;
+use App\Http\Controllers\ProductionCostReportController;
 use App\Http\Controllers\ProductModifierController;
 use App\Http\Controllers\ProductPromotionController;
 use App\Http\Controllers\ProductSoldReportController;
@@ -164,6 +165,7 @@ Route::prefix('v1')->group(function () {
         Route::post('inventory-consumption/entries/{entry}/resolutions', [InventoryConsumptionController::class, 'resolve']);
         Route::get('inventory-consumption', [InventoryConsumptionController::class, 'index']);
         Route::get('recipe-costs/context', [RecipeCostController::class, 'context']);
+        Route::get('recipe-costs/production/report', ProductionCostReportController::class);
         Route::get('recipe-costs/profitability', IngredientProfitabilityController::class);
         Route::get('recipe-costs/items', [RecipeCostController::class, 'index']);
         Route::get('recipe-costs/items/{inventoryItem}/history', [RecipeCostController::class, 'history']);

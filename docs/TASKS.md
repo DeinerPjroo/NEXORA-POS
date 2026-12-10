@@ -246,10 +246,17 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C2C | COMPLETED | Ventas por empleado y categoria historica, Excel/PDF compartidos; SQL ventas7+ACL1/14 y categorias/combos/precios11/240, Chromium2 dirigidos; sin migracion/backfill | 3.7-C2B |
 | 3.7-C2D | COMPLETED | Egresos de caja/cancelaciones reales/descuentos, Excel/PDF; SQL Activity5+descuento1/21+regresion8/150, Chromium2 dirigidos; sin migracion | 3.7-C2C |
 
-| 3.7-C3 | PENDING | Reportes de costos, utilidades estimadas e inventarios sobre consultas existentes; sin atribuir estimaciones a historia real | 3.7-C2 |
+| 3.7-C3 | IN_PROGRESS | Reportes de costos, utilidades estimadas e inventarios sobre consultas existentes; sin atribuir estimaciones a historia real | 3.7-C2 |
 
 | 3.OP-TABLES | COMPLETED | Resumen de mesas por atencion, total/autor hasta liberar, personas opcionales, Studio y vistas, Reverb privado; SQL9/135+esquema1/7, Chromium3 flujos; migracion84 aplicada | Dining/Kitchen/Studio existentes |
 
 | 3.OP-TABLES-UI | COMPLETED | Selector POS compacto, menos cabecera y tarjetas concretas; Chromium1/1.7min, inicio tarjetas<125px y alto<=150px, build/TS/Prettier/vista | 3.OP-TABLES |
 
 | 3.OP-QTY-POPUP | COMPLETED | Cantidades emergentes al tocar linea, catalogo sin teclado fijo; cobro conserva teclado, Chromium1/42.7s y build/TS/Prettier/vista | Terminal existente |
+
+| 3.7-C3A | IN_PROGRESS | Costos de produccion: primer listado de recetas/subrecetas/variantes y desglose; faltan cobertura sin receta, modificadores, precio/costo e historia consolidada | 3.7-C2 |
+| 3.7-C3B | PENDING | Rentabilidad estimada sobre ingreso neto persistido, devoluciones y costos con base explicita | 3.7-C3A |
+| 3.7-C3C | PENDING | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
+| 3.7-C4 | PENDING | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
+
+| 3.7-C3A1 | COMPLETED | Recetas/subrecetas y variantes: desglose/ranking estimado por sucursal y fecha, Excel/PDF compartidos; SQL7/119 y Chromium reporte1+regresion Terminal2, build/TS | Costos existentes |

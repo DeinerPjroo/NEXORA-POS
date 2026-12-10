@@ -69,6 +69,57 @@ class InventoryCostTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
+    public function test_production_report_reuses_expansion_preserves_unknown_and_exports_full_filter(): void
+    {
+        $this->recipe();
+        $url = '/api/v1/recipe-costs/production/report?branch_id='.$this->branch.'&as_of=2026-11-30&kind=product';
+        $this->getJson($url)->assertOk()->assertJsonPath('count', 1)->assertJsonPath('complete_count', 0)->assertJsonPath('data.0.total_cost', null);
+        $this->postJson($this->url(), $this->body())->assertCreated();
+        $this->postJson($this->url($this->oil), $this->body(['unit_cost' => '5000']))->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonPath('complete_count', 1)->assertJsonPath('data.0.total_cost', '1700.0000')->assertJsonPath('data.0.cost_per_portion', '850.0000')->assertJsonCount(2, 'data.0.ingredients');
+        $this->getJson($url.'&status=incomplete')->assertOk()->assertJsonPath('count', 0);
+        $result = $this->getJson($url.'&export=1')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('activity_rows.0.6', '1700.0000')->assertJsonPath('summary', [])->json();
+        $zip = new \ZipArchive;
+        $path = tempnam(sys_get_temp_dir(), 'cost-report-test-');
+        try {
+            file_put_contents($path, base64_decode($result['spreadsheet_base64'], true));
+            $this->assertTrue($zip->open($path));
+            $this->assertStringContainsString('1700.0000', $zip->getFromName('xl/worksheets/sheet1.xml'));
+            $zip->close();
+        } finally {
+            unlink($path);
+        }
+        $other = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Branch::create(['name' => 'Sin costos', 'code' => 'SIN'])->id);
+        $this->getJson(str_replace('branch_id='.$this->branch, 'branch_id='.$other, $url))->assertOk()->assertJsonPath('data.0.total_cost', null);
+        $this->getJson(str_replace('kind=product', 'kind=virtual', $url))->assertOk()->assertJsonPath('data.0.total_cost', '100000.0000');
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_production_report_enforces_permissions_and_branch_isolation(): void
+    {
+        $url = '/api/v1/recipe-costs/production/report?branch_id='.$this->branch.'&as_of=2026-11-30&kind=product';
+        $other = app(RegisterCompany::class)->execute(['company_name' => 'Ajena', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'cost-other@example.test', 'password' => 'SeguraNexora123']);
+        $foreign = app(TenantContext::class)->run($other->tenant_id, fn () => Branch::firstOrFail()->id);
+        $this->getJson(str_replace('branch_id='.$this->branch, 'branch_id='.$foreign, $url))->assertNotFound();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, function () {
+            $role = Role::create(['name' => 'Solo recetas']);
+            $role->permissions()->attach(Permission::where('key', 'recipes.view')->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+
+            return $role;
+        });
+        $this->owner->role_id = $role->id;
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $employee = $this->owner->fresh();
+        $this->actingAs($employee)->getJson($url)->assertForbidden();
+        $role->permissions()->detach();
+        $role->permissions()->attach(Permission::whereIn('key', ['recipes.view', 'catalog.costs'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->actingAs($employee->fresh())->getJson($url)->assertNotFound();
+        $this->actingAs($employee->fresh())->getJson(str_replace('as_of=2026-11-30', 'as_of=invalid', $url))->assertUnprocessable();
+    }
+
     private function recipe(): array
     {
         $category = $this->postJson('/api/v1/categories', ['name' => 'Carta', 'color' => '#7258df', 'is_active' => true])->assertCreated()->json('id');
@@ -155,9 +206,9 @@ class InventoryCostTest extends TestCase
         $this->assertSame('0.0100', $result['total_cost']);
         $this->assertSame('0.0100', $result['ingredients'][0]['cost']);
         $branch = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Branch::create(['name' => 'Otra sede', 'code' => 'OTRA'])->id);
-        $result = app(TenantContext::class)->run($this->owner->tenant_id, fn () => app(RecipeCosting::class)->ingredients($rows,$branch,CarbonImmutable::parse('2026-11-30','America/Bogota'),'COP'));
+        $result = app(TenantContext::class)->run($this->owner->tenant_id, fn () => app(RecipeCosting::class)->ingredients($rows, $branch, CarbonImmutable::parse('2026-11-30', 'America/Bogota'), 'COP'));
         $this->assertFalse($result['complete']);
         $this->assertNull($result['total_cost']);
-        $this->getJson('/api/v1/recipe-costs/items?branch_id='.$branch)->assertOk()->assertJsonPath('data.0.effective_cost',null);
+        $this->getJson('/api/v1/recipe-costs/items?branch_id='.$branch)->assertOk()->assertJsonPath('data.0.effective_cost', null);
     }
 }

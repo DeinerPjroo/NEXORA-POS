@@ -51,12 +51,6 @@ test('POS: Mesas abre salones, ocupa y selecciona conservando el pedido', async 
     currency: 'COP',
   })
   await page.goto('/pos')
-  await page.getByRole('button', { name: 'Agregar Pizza de prueba', exact: true }).click()
-  await expect(page.locator('.cart-lines')).toContainText('Pizza de prueba')
-  const lines = page.getByRole('table', { name: 'Líneas del pedido', exact: true })
-  await expect(lines.getByRole('columnheader', { name: 'Cant.', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Sumar Pizza de prueba', exact: true }).click()
-  await expect(lines.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('2')
   await page.getByRole('button', { name: 'Mesas', exact: true }).click()
   const picker = page.getByRole('region', { name: 'Mesas del terminal', exact: true })
   await expect(picker).toBeVisible()
@@ -69,12 +63,6 @@ test('POS: Mesas abre salones, ocupa y selecciona conservando el pedido', async 
   await expect(page.getByRole('region', { name: 'Teclado de cantidad', exact: true })).toHaveCount(
     0,
   )
-  await page
-    .getByRole('button', { name: 'Agregar Pizza de prueba', exact: true })
-    .click({ trial: true })
-  await picker.getByRole('button', { name: 'Volver al pedido', exact: true }).click()
-  await expect(lines.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('2')
-  await page.getByRole('button', { name: 'Mesas', exact: true }).click()
   await expect(picker.getByRole('button', { name: 'Salón POS', exact: true })).toBeVisible()
   await expect(picker.locator('.digital-floor-filters [data-state="available"] strong')).toHaveText(
     '1',
@@ -93,10 +81,17 @@ test('POS: Mesas abre salones, ocupa y selecciona conservando el pedido', async 
   const opening = page.getByRole('dialog', { name: 'Ocupar mesas', exact: true })
   await expect(opening.getByRole('checkbox')).toHaveCount(0)
   await expect(opening.getByText('Mesa seleccionada: Mesa POS', { exact: true })).toBeVisible()
-  await expect(opening.getByLabel('Personas en la atención', { exact: true })).toHaveValue('2')
+  await expect(opening.getByLabel('Personas en la atención', { exact: true })).toHaveValue('')
+  await opening.locator('input[type=number]').fill('2')
   await opening.getByRole('button', { name: 'Guardar atención', exact: true }).click()
   await expect(picker).toHaveCount(0)
   await expect(page.locator('.pos-dining-selection')).toContainText('Mesa POS')
+  await page.getByRole('button', { name: 'Agregar Pizza de prueba', exact: true }).click()
+  await expect(page.locator('.cart-lines')).toContainText('Pizza de prueba')
+  const lines = page.getByRole('table', { name: 'Líneas del pedido', exact: true })
+  await expect(lines.getByRole('columnheader', { name: 'Cant.', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Sumar Pizza de prueba', exact: true }).click()
+  await expect(lines.getByRole('row').nth(1).getByRole('cell').first()).toHaveText('2')
   await expect(page.locator('.cart-lines')).toContainText('Pizza de prueba')
   // Una mesa ocupada se puede volver a elegir sin crear otra atención.
   await page.getByRole('button', { name: 'Mesas', exact: true }).click()

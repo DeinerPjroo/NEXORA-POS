@@ -1,0 +1,35 @@
+.production-cost-report .panel {
+  padding: 18px;
+  margin-top: 18px;
+  line-height: 1.6;
+}
+.production-cost-report .panel h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.production-cost-report .panel p {
+  margin: 8px 0;
+}
+.production-cost-report .panel > button {
+  min-height: 42px;
+  padding: 9px 14px;
+  margin: 4px 8px 4px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 600;
+}
+.production-cost-report .panel > button:hover {
+  border-color: var(--accent);
+}
+.production-cost-report .panel > button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.production-cost-report .table-scroll {
+  overflow-x: auto;
+}
+.production-cost-report summary {
+  cursor: pointer;
+}

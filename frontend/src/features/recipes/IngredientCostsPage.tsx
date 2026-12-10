@@ -67,6 +67,9 @@ export function IngredientCostsPage() {
         }
       />
       <div className="catalog-toolbar">
+        <Link className="button" to="/admin/recetas/costos-produccion">
+          Reporte de costos de producción
+        </Link>
         {can('sales.view') && can('orders.view') && (
           <Link className="button" to="/admin/recetas/rentabilidad">
             Márgenes y Food Cost

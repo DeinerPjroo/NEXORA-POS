@@ -11,7 +11,11 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 | 5 · Plataforma SaaS | Superadministración, planes/precios/módulos, suscripciones y landing comercial | Restricciones de plan en servidor, auditoría de acceso excepcional, cobro real con proveedor elegido y métricas sin datos ajenos expuestos |
 | 6 · Expansión | Expo/React Native, Electron/SQLite, offline/sync, QR, domicilios, hardware y DIAN | Pruebas de fallos/conflictos, deduplicación, dispositivos físicos y habilitación real por integración |
 
-## Siguiente incremento
+## Prioridad vigente (2026-12-10)
+
+3.7-C3A costos de produccion -> C3B rentabilidad estimada -> C3C inventario -> C4 Nexora Analytics. Despues estabilizacion dirigida de fase3 (incluido alcance pendiente3.DEL-4), revision de esquema/migraciones solo en instancia aislada3318 y estabilizacion Studio. Fases3/4 abiertas; Nexora Cloud fase5 solo plan posterior, sin activar cobros, pasarelas ni suspensiones. Conservar interfaces actuales de Terminal y mejoras de mesas/cantidades.
+
+## Siguiente incremento (referencias historicas)
 
 1. Catálogo, caja, pedidos y venta/devolución con métodos manuales ya implementados y migrados. La conexión MariaDB funciona y la suite pasó en un esquema temporal independiente conservado. Alcance en OPERATIONS.md/SALES.md, tareas en TASKS.md y estado en PROJECT_STATE.json.
 2. Añadir CI y validación específica de MySQL 8; mantener pruebas SQL aisladas con scripts/test-mysql.php.
