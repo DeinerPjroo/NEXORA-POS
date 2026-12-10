@@ -7,7 +7,9 @@ use App\Domains\Identity\RegisterCompany;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\InventoryItem;
 use App\Models\InventoryMovement;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,6 +49,56 @@ class InventoryTest extends TestCase
     private function url(): string
     {
         return '/api/v1/inventory/items/'.$this->item.'/movements';
+    }
+
+    public function test_stock_report_separates_units_reference_and_exports_all_pages_without_mutations(): void
+    {
+        $this->postJson($this->url(), $this->move())->assertOk();
+        $oil = $this->postJson('/api/v1/inventory/items', [...$this->key(), 'name' => 'Aceite', 'code' => 'OIL-REPORT', 'unit' => 'l'])->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/inventory/items/'.$oil.'/movements', $this->move(['quantity' => '4']))->assertOk();
+        app(TenantContext::class)->run($this->owner->tenant_id, function () {
+            for ($index = 0; $index < 21; $index++) {
+                InventoryItem::create(['name' => 'Sin entrada '.$index, 'code' => 'ZERO-REPORT-'.$index, 'unit' => 'unit']);
+            }
+        });
+        $url = '/api/v1/inventory/report?branch_id='.$this->branch;
+        $result = $this->getJson($url)->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('meta.total', 23)->json();
+        $summary = collect($result['summary'])->keyBy('unit');
+        $this->assertSame('1.2500', $summary['kg']['quantity']);
+        $this->assertSame('4.0000', $summary['l']['quantity']);
+        $this->assertSame(21, $summary['unit']['zero']);
+        $this->assertNull($summary['kg']['low']);
+        $this->getJson($url.'&unit=kg&threshold=2&state=low')->assertOk()->assertJsonPath('data.0.state', 'low')->assertJsonPath('summary.0.low', 1)->assertJsonPath('data.0.unassigned_quantity', '1.2500');
+        $this->getJson($url.'&unit=kg&threshold=2&state=positive')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->getJson($url.'&state=low')->assertUnprocessable();
+        $this->getJson($url.'&threshold=2')->assertUnprocessable();
+        $this->getJson($url.'&unit=unit&threshold=1.1')->assertUnprocessable();
+        $export = $this->getJson($url.'&page=99&export=1')->assertOk()->assertJsonCount(23, 'activity_rows')->assertJsonPath('summary', [])->assertJsonCount(3, 'sections.0.rows')->json();
+        $this->assertStringContainsString('sin periodo historico', $export['period_label']);
+        $this->assertNotEmpty(base64_decode($export['spreadsheet_base64'], true));
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    public function test_stock_report_requires_scope_and_inventory_view_without_manage(): void
+    {
+        $url = '/api/v1/inventory/report?branch_id='.$this->branch;
+        $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Ajena reporte', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'inventory-report-other@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($foreign)->getJson($url)->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url.'&export=1')->assertNotFound();
+        $this->owner->all_branches = true;
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Lectura inventario']));
+        $role->permissions()->attach(Permission::where('key', 'inventory.view')->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertOk();
+        $this->getJson($url.'&export=1')->assertOk();
+        $role->permissions()->detach();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertForbidden();
+        $this->getJson($url.'&export=1')->assertForbidden();
     }
 
     public function test_entry_exit_replay_kardex_and_nonnegative_decimal_stock(): void

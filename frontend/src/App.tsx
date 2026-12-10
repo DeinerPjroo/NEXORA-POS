@@ -23,6 +23,7 @@ import { AboutPage, NotFoundPage } from './features/workspace/AboutPage'
 import { ProductsPage } from './features/catalog/ProductsPage'
 import { CategoriesPage } from './features/catalog/CategoriesPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
+import { InventoryReportPage } from './features/inventory/InventoryReportPage'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { IngredientCostsPage } from './features/recipes/IngredientCostsPage'
 import { CostHistoryReportPage } from './features/recipes/CostHistoryReportPage'
@@ -418,6 +419,14 @@ export default function App() {
           element={
             <PermissionBoundary permission="catalog.view">
               <ProductsPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/inventario/reportes"
+          element={
+            <PermissionBoundary permission="inventory.view">
+              <InventoryReportPage />
             </PermissionBoundary>
           }
         />

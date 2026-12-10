@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { ErrorNotice, Field, Loading, Modal, PageTitle } from '../../components/ui'
@@ -61,7 +62,7 @@ export function InventoryPage() {
       <PageTitle
         eyebrow="CONTROL DE INSUMOS"
         title="Inventario y kardex"
-        description="Insumos por sucursal. Las entradas y salidas son manuales; las ventas todavía no descuentan existencias."
+        description="Insumos y movimientos registrados por sucursal. El consumo automático depende de las políticas explícitas de preparación."
         action={
           can('inventory.manage') && (
             <button className="button primary" onClick={() => setEditing('new')}>
@@ -71,6 +72,9 @@ export function InventoryPage() {
         }
       />
       <div className="catalog-toolbar">
+        <Link className="button" to="/admin/inventario/reportes">
+          Reportes de inventario
+        </Link>
         <button
           disabled={query.isFetching || !!editing || !!transfer}
           onClick={() => {

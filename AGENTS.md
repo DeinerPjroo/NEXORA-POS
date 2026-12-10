@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3C1: existencias ACTUALES usa InventoryBalance/InventoryLotBalance verificado; asignado/sin asignar no equivalen a disponibilidad utilizable. Totales por unidad sin conversion/valuacion, stock bajo solo referencia explicita de consulta (unidad requerida, unit entero, cero separado), nunca politica inventada. inventory.view/scopes, max5000 insumos/20000 saldos de lote, pagina20 y Excel/A4 de todo el filtro. Sin write lock ni movimientos; PDF identifica actual, no saldo historico. SeguirC3C2 kardex/movimientos/conteos/traslados y lotes/fechas/consolidacion; C3C/fase3/Studio abiertas.
+
+
 - Reportes3.7-C3B3/C3B COMPLETED funcionalmente, sustituye pendientes B inferiores. Filtros producto/combos y categoria por snapshot exacto version1/ID entero, sin heredar hijas/reclasificar historia ni reasignar descuentos de la venta. Margen solo lineas coincidentes elegibles; cobertura financiera importes integrales de ventas coincidentes. Comparacion usa mismo motor dos periodos/sucursales autorizadas en snapshot de lectura, misma moneda/fecha de costos; diferencias firmadas, Food Cost en pp y null preservado. XLSX/A4 incluye comparacion y alcances. No es utilidad neta/costo historico ni asignacion ficticia de devoluciones. SeguirC3C inventarios sin valuacion inventada y C4 Analytics; fase3/Studio/estabilizacion abiertas.
 
 

@@ -50,6 +50,17 @@ class InventoryLotReceiptTest extends TestCase
         return [...$this->key(), 'branch_id' => $this->branch, 'revision' => 1, 'expected_quantity' => '2', 'quantity' => '1.25', 'lot_code' => 'LOTE-01', 'expires_on' => '2026-11-28', 'expected_timezone' => 'America/Bogota', 'confirmed_received' => true, 'reason' => 'Recepcion fisica comprobada', ...$overrides];
     }
 
+    public function test_stock_report_uses_verified_lot_balances_without_inventing_assignments(): void
+    {
+        $receipt = $this->postJson($this->url(), $this->body(['expires_on' => null]))->assertOk()->json('data.id');
+        $url = '/api/v1/inventory/report?branch_id='.$this->branch;
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.quantity', '3.2500')->assertJsonPath('data.0.assigned_quantity', '0.0000')->assertJsonPath('data.0.unassigned_quantity', '3.2500');
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$receipt.'/allocations', $this->actionBody())->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.quantity', '3.2500')->assertJsonPath('data.0.assigned_quantity', '1.0000')->assertJsonPath('data.0.unassigned_quantity', '2.2500');
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('inventory_lot_balances', 1);
+    }
+
     public function test_receipt_reuses_stock_replays_once_preserves_timezone_and_does_not_tag_legacy_stock(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-29 04:30:00', 'UTC'));
@@ -336,6 +347,6 @@ class InventoryLotReceiptTest extends TestCase
         $this->owner->save();
         $this->actingAs($this->owner->fresh())->postJson($this->url(), $body)->assertNotFound();
         $this->getJson($this->url().'?branch_id='.$this->branch)->assertNotFound();
-        $this->assertDatabaseCount('inventory_lot_receipts',1);
+        $this->assertDatabaseCount('inventory_lot_receipts', 1);
     }
 }
