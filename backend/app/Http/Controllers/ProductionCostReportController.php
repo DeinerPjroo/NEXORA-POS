@@ -46,7 +46,7 @@ final class ProductionCostReportController extends Controller
                 if (($data['status'] ?? 'all') !== 'all' && $cost['complete'] !== ($data['status'] === 'complete')) {
                     continue;
                 }
-                $rows[] = [...$cost, 'recipe_id' => $recipe->id, 'name' => $version->name, 'product_name' => $recipe->product?->name, 'variant_name' => $recipe->variant?->name];
+                $rows[] = [...$cost, 'recipe_id' => $recipe->id, 'product_id' => $recipe->product_id, 'variant_id' => $recipe->variant_id, 'name' => $version->name, 'product_name' => $recipe->product?->name, 'variant_name' => $recipe->variant?->name];
             }
             if ($data['kind'] === 'missing') {
                 $rows = $this->missingRecipes($company->currency);

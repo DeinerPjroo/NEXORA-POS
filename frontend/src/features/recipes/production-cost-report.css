@@ -33,3 +33,21 @@
 .production-cost-report summary {
   cursor: pointer;
 }
+.recipe-cost-options {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 14px 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.recipe-cost-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+.recipe-cost-options input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+}

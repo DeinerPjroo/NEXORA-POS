@@ -75,7 +75,11 @@ export function RecipesPage() {
   const [history, setHistory] = useState<Recipe | null>(null)
   const [requirements, setRequirements] = useState(false)
   const [capacity, setCapacity] = useState<{ recipeId: number; revision: number } | null>(null)
-  const [costing, setCosting] = useState<{ recipeId: number; versionId: number } | null>(null)
+  const [costing, setCosting] = useState<{
+    recipeId: number
+    versionId: number
+    productId?: number
+  } | null>(null)
   const q = useQuery({
     queryKey: ['recipes', kind, page, term],
     queryFn: () =>
@@ -187,7 +191,15 @@ export function RecipesPage() {
                     </button>
                   )}
                   {can('catalog.costs') && (
-                    <button onClick={() => setCosting({ recipeId: r.id, versionId: r.current.id })}>
+                    <button
+                      onClick={() =>
+                        setCosting({
+                          recipeId: r.id,
+                          versionId: r.current.id,
+                          productId: r.product?.id,
+                        })
+                      }
+                    >
                       Calcular costo
                     </button>
                   )}

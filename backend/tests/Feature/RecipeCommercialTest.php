@@ -49,6 +49,23 @@ class RecipeCommercialTest extends TestCase
         [$this->item,$this->branch] = app(TenantContext::class)->run($this->owner->tenant_id, fn () => [InventoryItem::create(['name' => 'Queso', 'code' => 'QUESO', 'unit' => 'kg'])->id, Branch::firstOrFail()->id]);
     }
 
+    public function test_modifier_cost_estimate_reuses_portion_rules_without_changing_base_or_stock(): void
+    {
+        $version = $this->postJson('/api/v1/recipes', $this->body(['variant_id' => $this->variant, 'modifier_rules' => [$this->rule(0, [$this->effect('add', '50')]), $this->rule(1, [$this->effect('remove', '250')]), $this->rule(2, [], 'none')]]))->assertCreated()->json('data');
+        $this->postJson('/api/v1/recipe-costs/items/'.$this->item, ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $this->branch, 'revision' => 0, 'unit_cost' => '10000', 'currency' => 'COP', 'expected_timezone' => $this->owner->tenant()->firstOrFail()->timezone, 'effective_on' => '2000-01-01', 'source' => 'Referencia', 'reason' => 'Costo de prueba'])->assertCreated();
+        $url = '/api/v1/recipe-costs/recipes/'.$version['recipe_id'].'/versions/'.$version['id'].'?branch_id='.$this->branch.'&as_of=2026-11-30';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.total_cost', '5000.0000')->assertJsonPath('data.cost_per_portion', '2500.0000')->assertJsonPath('data.selected_portion', null);
+        foreach ([0 => '3000.0000', 1 => '0.0000', 2 => '2500.0000'] as $index => $expected) {
+            $this->getJson($url.'&option_ids[]='.$this->options[$index]['id'])->assertOk()->assertJsonPath('data.total_cost', '5000.0000')->assertJsonPath('data.selected_portion.complete', true)->assertJsonPath('data.selected_portion.total_cost', $expected);
+        }
+        $this->getJson($url.'&option_ids[]='.$this->options[3]['id'])->assertOk()->assertJsonPath('data.selected_portion.complete', false)->assertJsonPath('data.selected_portion.total_cost', null)->assertJsonPath('data.selected_portion.unmapped_option_ids.0', $this->options[3]['id']);
+        $this->getJson($url.'&option_ids[]=999999')->assertUnprocessable();
+        $this->getJson($url.'&option_ids[]='.$this->options[0]['id'].'&option_ids[]='.$this->options[0]['id'])->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     private function newProduct(string $name, string $sku, string $kind = 'regular'): array
     {
         return $this->postJson('/api/v1/products', ['kind' => $kind, 'name' => $name, 'sku' => $sku, 'category_id' => $this->category, 'sale_price' => '18000', 'currency' => 'COP', 'is_active' => true, 'is_available' => true])->assertCreated()->json('data');
@@ -186,7 +203,7 @@ class RecipeCommercialTest extends TestCase
         $this->actingAs($this->owner->fresh());
         $this->getJson('/api/v1/recipes/product-options/'.$this->product)->assertOk();
         $this->requirements($order)->assertForbidden();
-        $this->postJson('/api/v1/recipes',$body)->assertForbidden();
+        $this->postJson('/api/v1/recipes', $body)->assertForbidden();
         $role->permissions()->detach();
         $this->actingAs($this->owner->fresh())->getJson('/api/v1/recipes/product-options/'.$this->product)->assertForbidden();
     }

@@ -41,24 +41,45 @@ export function useCostContext() {
 export function RecipeCostEstimate({
   recipeId,
   versionId,
+  productId,
+  initialBranch,
+  initialDate,
   onClose,
 }: {
   recipeId: number
   versionId: number
+  productId?: number | null
+  initialBranch?: number | null
+  initialDate?: string
   onClose: () => void
 }) {
   const context = useCostContext()
-  const [branch, setBranch] = useState<number | null>(null)
+  const [branch, setBranch] = useState<number | null>(initialBranch ?? null)
   const selected = branch ?? context.data?.branches[0]?.id ?? null
-  const [date, setDate] = useState<string | null>(null)
+  const [date, setDate] = useState<string | null>(initialDate ?? null)
+  const [options, setOptions] = useState<number[]>([])
+  const choices = useQuery({
+    queryKey: ['recipe-product-options', productId],
+    enabled: !!productId,
+    queryFn: ({ signal }) =>
+      api<{ data: { options: { id: number; name: string; group_name: string }[] } }>(
+        `recipes/product-options/${productId}`,
+        { signal },
+      ),
+  })
   const asOf = date ?? context.data?.business_date ?? ''
   const q = useQuery({
-    queryKey: ['recipe-estimate', recipeId, versionId, selected, asOf],
+    queryKey: ['recipe-estimate', recipeId, versionId, selected, asOf, options],
     enabled: !!selected && /^\d{4}-\d{2}-\d{2}$/.test(asOf),
-    queryFn: () =>
-      api<{ data: CostResult }>(
-        `recipe-costs/recipes/${recipeId}/versions/${versionId}?branch_id=${selected}&as_of=${asOf}`,
-      ),
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ branch_id: String(selected), as_of: asOf })
+      options.forEach((id) => params.append('option_ids[]', String(id)))
+      return api<{
+        data: CostResult & {
+          selected_portion: (CostResult & { unmapped_option_ids: number[] }) | null
+        }
+      }>(`recipe-costs/recipes/${recipeId}/versions/${versionId}?${params}`, { signal })
+    },
   })
   return (
     <Modal title="Costo estimado de receta" onClose={onClose}>
@@ -72,9 +93,59 @@ export function RecipeCostEstimate({
           <input type="date" value={asOf} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
-      <ErrorNotice error={context.error ?? q.error} />
+      {!!choices.data?.data.options.length && (
+        <fieldset className="recipe-cost-options">
+          <legend>Opciones para una porción</legend>
+          <p>Consulta de costo; la selección comercial se valida al tomar el pedido.</p>
+          {choices.data.data.options.map((option) => (
+            <label key={option.id}>
+              <input
+                type="checkbox"
+                checked={options.includes(option.id)}
+                disabled={!options.includes(option.id) && options.length >= 20}
+                onChange={(event) =>
+                  setOptions((current) =>
+                    event.target.checked
+                      ? [...current, option.id].sort((a, b) => a - b)
+                      : current.filter((id) => id !== option.id),
+                  )
+                }
+              />
+              {option.group_name} · {option.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <ErrorNotice error={context.error ?? choices.error ?? q.error} />
       {q.isPending && <p role="status">Consultando costos…</p>}
-      {q.data && <CostSummary result={q.data.data} />}
+      {q.data && !q.isError && (
+        <>
+          {q.data.data.selected_portion && (
+            <section aria-label="Costo con modificadores">
+              <h3>Una porción con opciones seleccionadas</h3>
+              {q.data.data.selected_portion.unmapped_option_ids.length > 0 && (
+                <p role="status">
+                  Hay opciones sin regla de ingredientes. El costo total permanece incompleto.
+                </p>
+              )}
+              <CostSummary result={q.data.data.selected_portion} />
+            </section>
+          )}
+          <section aria-label="Costo base">
+            {q.data.data.selected_portion ? (
+              <details>
+                <summary>Ver receta base · rendimiento completo</summary>
+                <CostSummary result={q.data.data} />
+              </details>
+            ) : (
+              <>
+                <h3>Receta base · rendimiento completo</h3>
+                <CostSummary result={q.data.data} />
+              </>
+            )}
+          </section>
+        </>
+      )}
     </Modal>
   )
 }

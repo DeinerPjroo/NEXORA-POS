@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3A3: costear opciones usa RecipeRequirements.line por una porcion y RecipeCosting, base/lote separados. Max20 opciones activas del producto/grupo propio, sin regla produce null/incompleto, none explicito/cero real se conservan. Consulta no valida combinacion comercial ni mueve stock/dinero. Exportacion del reporte sigue base; seguir C3A4 precio-costo/Food Cost/exportar opciones/historia consolidada, sin cerrar C3A/fase3.
+
+
 - Reportes3.7-C3A2: cobertura actual solo regulares activos/variantes activas exactas, base si no tiene variantes registradas; sin fallback, combos/archivados excluidos. Sin receta/inactiva distinto de costo0. catalog.view adicional para cobertura, limite500 productos/2000 variantes sin truncar, IDs/estado en exportacion. Seguir C3A3 modificadores/precio-costo/Food Cost/historia consolidada.
 
 - Reportes3.7-C3A1: listado de costos usa RecipeCosting/RecipeExpansion y versiones activas actuales, aun con fecha pasada de vigencia de insumos; nunca afirmar costo historico de preparacion. Null/incompleto distinto de cero; sin sumar costos de lotes/rendimientos distintos. Max200 recetas por tipo con rechazo explicito; recipes.view+catalog.costs y sucursal autorizada, lectura sin Tenant write lock ni mutaciones. Excel/PDF compartidos. C3A parcial: seguir cobertura sin receta/modificadores/precio-costo/Food Cost/historia consolidada; despues C3B/C3C/C4, estabilizacion3/Studio y esquema aislado3318. Cloud5 solo plan posterior, no cobros/suspensiones.

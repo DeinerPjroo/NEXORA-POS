@@ -5,7 +5,7 @@ import { api } from '../../lib/api'
 import { PageTitle, Field, ErrorNotice } from '../../components/ui'
 import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import { PaymentReportExport } from '../sales/PaymentReportExport'
-import { useCostContext, type CostResult } from './RecipeCostEstimate'
+import { RecipeCostEstimate, useCostContext, type CostResult } from './RecipeCostEstimate'
 import { formatMoney } from '../../lib/money'
 import { useCan } from '../auth/SessionProvider'
 import './production-cost-report.css'
@@ -16,6 +16,8 @@ type Result = {
     yield_unit: string | null
     recipe_id: number | null
     recipe_version: number | null
+    recipe_version_id?: number
+    product_id?: number | null
     row_key?: string
     issue?: string
     name: string
@@ -29,6 +31,13 @@ type Result = {
 
 export function ProductionCostReportPage() {
   const can = useCan()
+  const [costing, setCosting] = useState<{
+    recipeId: number
+    versionId: number
+    productId?: number | null
+    initialBranch: number | null
+    initialDate: string
+  } | null>(null)
   const context = useCostContext()
   const [branch, setBranch] = useState<number | null>(null)
   const [date, setDate] = useState<string | null>(null)
@@ -160,6 +169,23 @@ export function ProductionCostReportPage() {
                       <strong>{row.name}</strong>
                       <br />
                       {row.product_name} {row.variant_name}
+                      {row.recipe_id && row.recipe_version_id && row.product_id && (
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={() =>
+                            setCosting({
+                              recipeId: row.recipe_id!,
+                              versionId: row.recipe_version_id!,
+                              productId: row.product_id,
+                              initialBranch: selected,
+                              initialDate: asOf,
+                            })
+                          }
+                        >
+                          Costear opciones
+                        </button>
+                      )}
                     </td>
                     <td>{row.recipe_version ?? '—'}</td>
                     <td>{row.issue ?? (row.complete ? 'Completo' : 'Costos incompletos')}</td>
@@ -199,6 +225,7 @@ export function ProductionCostReportPage() {
           />
         </>
       )}
+      {costing && <RecipeCostEstimate {...costing} onClose={() => setCosting(null)} />}
     </section>
   )
 }
