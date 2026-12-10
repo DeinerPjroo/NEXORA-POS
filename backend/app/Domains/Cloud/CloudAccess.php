@@ -1,0 +1,17 @@
+<?php
+
+namespace App\Domains\Cloud;
+
+final class CloudAccess
+{
+    public const ROLES = ['owner', 'operator', 'auditor'];
+
+    public static function permissions(string $role): array
+    {
+        $own = ['cloud.dashboard.view', 'cloud.sessions.view', 'cloud.sessions.revoke'];
+
+        return match ($role) {
+            'owner','auditor' => [...$own, 'cloud.audit.view'], 'operator' => $own, default => []
+        };
+    }
+}

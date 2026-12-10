@@ -1609,3 +1609,23 @@ alter table `coupon_uses` add constraint `coupon_use_sale_fk` foreign key (`tena
 
 alter table `coupon_uses` add constraint `coupon_uses_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
 
+alter table `dining_sessions` modify `guest_count` smallint unsigned null;
+
+create table `cloud_users` (`id` bigint unsigned not null auto_increment primary key, `name` varchar(120) not null, `email` varchar(254) not null, `password` varchar(255) not null, `role` varchar(30) not null, `is_active` tinyint(1) not null default '1', `auth_version` int unsigned not null default '1', `remember_token` varchar(100) null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_users` add unique `cloud_users_email_unique`(`email`);
+
+create table `cloud_sessions` (`id` varchar(255) not null, `user_id` bigint unsigned null, `ip_address` varchar(45) null, `user_agent` text null, `payload` longtext not null, `last_activity` int not null, primary key (`id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_sessions` add constraint `cloud_sessions_user_id_foreign` foreign key (`user_id`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_sessions` add index `cloud_sessions_user_id_index`(`user_id`);
+
+alter table `cloud_sessions` add index `cloud_sessions_last_activity_index`(`last_activity`);
+
+create table `cloud_audit_logs` (`id` bigint unsigned not null auto_increment primary key, `cloud_user_id` bigint unsigned null, `action` varchar(80) not null, `context` json not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_audit_logs` add constraint `cloud_audit_logs_cloud_user_id_foreign` foreign key (`cloud_user_id`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_audit_logs` add index `cloud_audit_logs_cloud_user_id_id_index`(`cloud_user_id`, `id`);
+

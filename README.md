@@ -2,13 +2,13 @@
 
 **El futuro de tu restaurante.** Plataforma modular de gestión gastronómica con aislamiento por empresa y personalización propia.
 
-El incremento **0.32.0** completa la auditoría de accesos rechazados, con historial por empresa y omisión de secretos. Mantiene MFA, PIN/bloqueo, correo firmado y operación del restaurante. Continúan integración continua, concurrencia financiera, respaldos y las fases pendientes; SMTP externo sin verificar. Contrato: [DENIED_ACCESS_AUDIT.md](docs/DENIED_ACCESS_AUDIT.md).
+Reportes3.7 y Nexora Analytics completos funcionalmente. Nexora Cloud inicia con identidad, sesiones y auditoria independientes; gestion empresarial y planes continuan en fase5. La entrega estable general de los dominios previos se mantiene separada de las verificaciones dirigidas registradas en docs/HANDOFF.md.
 
 ## Entorno y requisitos
 
 Verificado el 17 de noviembre de 2026 en Windows: PHP **8.3.31**, Composer **2.8.9**, Node **24.10.0**, npm **11.6.1**. PHP tiene PDO MySQL, PDO SQLite, BCMath, GD, mbstring, OpenSSL, cURL, fileinfo, XML y ZIP. Framework instalado: Laravel **13.43.0**, Sanctum **4.5.0**, React **19.3.1**, Vite **8.3.8**, Tailwind **4.3.5**. Las versiones exactas están en los archivos lock.
 
-La conexión configurada en `backend/.env` ya funciona con **MariaDB 10.4.32 de XAMPP** en `127.0.0.1:3306`, usando el driver mysql de PDO. Las migraciones están aplicadas y la suite backend pasó también en una base temporal de ese servidor. Esto verifica MariaDB; la validación específica de MySQL 8 para despliegue continúa pendiente. Durante el trabajo se realizó un arranque normal de MariaDB al detectarlo detenido; no se repararon archivos de datos ni se modificaron otros proyectos.
+La instancia vigente de Nexora usa PDO MySQL en **127.0.0.1:3318**, aislada del servidor compartido3306. Migraciones actuales88/88 verificadas, sin pendientes; no reparar ni cambiar conexiones de otros proyectos. Pruebas SQL usan bases nuevas de nombre aleatorio, conservadas sin DROP DATABASE.
 
 ## Instalar y ejecutar
 
@@ -149,3 +149,16 @@ El proyecto sigue en desarrollo. Antes de producción: validar MySQL, completar 
 Las carpetas `mobile/` y `desktop/` reservan productos futuros; todavía no contienen aplicaciones.
 
 Combos fijos: crea un producto de tipo **Combo de composición fija**, abre su ficha y elige **Configurar reparto** y **Nuevo componente**. Al tomar el pedido, prepara cada unidad y revisa sus importes/perfiles antes de agregarlo. Las partes forman el precio del combo y conservan su historia al cobrar o devolver.
+
+
+## Nexora Cloud local
+
+Entrada: `http://127.0.0.1:5174/cloud`. La cuenta del restaurante no concede acceso a plataforma. La migracion85 crea solo tablas de identidad/sesiones/auditoria Cloud; no crea un superadministrador por defecto.
+
+Para crear al propietario, desde `backend` ejecuta (sustituye el correo):
+
+```powershell
+C:\xampp\php\php.exe artisan cloud:create-owner tu-correo@dominio.com --name="Propietario Nexora"
+```
+
+La consola pide y confirma la contrasena de forma oculta: minimo12 caracteres, mayusculas/minusculas, numero y simbolo, maximo72 bytes. No la incluyas en argumentos ni la envies por chat. No se copian credenciales ni se elevan usuarios empresariales. Dashboard actual de cuenta, sesiones y auditoria; planes/cobros comerciales no se activan por entrar a Cloud.

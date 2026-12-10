@@ -1,6 +1,7 @@
+import { CloudApplication } from './features/cloud/CloudApplication'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { ApiError } from './lib/api'
@@ -17,15 +18,22 @@ const client = new QueryClient({
     },
   },
 })
+function ApplicationRoot() {
+  const { pathname } = useLocation()
+  if (pathname === '/cloud' || pathname.startsWith('/cloud/')) return <CloudApplication />
+  return (
+    <SessionProvider>
+      <App />
+    </SessionProvider>
+  )
+}
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={client}>
       <BrowserRouter>
-        <SessionProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
-        </SessionProvider>
+        <ToastProvider>
+          <ApplicationRoot />
+        </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,

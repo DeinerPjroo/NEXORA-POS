@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Cloud5-A: identidad/guard CloudUser y sesiones-cookie-CSRF propios; nunca heredar owner/permisos ni SessionProvider empresarial. CloudSession configura/restaura manager/guard/store por request, cloud_sessions distinto de sessions; conservar prioridad antes de EncryptCookies y exclusion de Sanctum stateful solo en rutas Cloud. Roles iniciales cerrados, sesiones propias por huella no SID, auth_version/activo/CSRF/throttle/auditoria en backend. Propietario por consola con password oculto y hash, sin seeds/registro publico/credenciales por defecto. Migracion85 SOLO3318 aplicada88/88; fixtures Cloud solo e2e.sqlite/example.test. Seguir5-B Tenant/Branch existentes, no datos privados por defecto ni precios/cobros/suspension automatica/fase6. Fases3/4 sin afirmacion de entrega estable general.
+
+
 - Estabilizacion3.DEL-4 completa en alcance implementado (SQL21/279,Chromium2): cobro inicial completo efectivo por gestor,custodia/rendicion/devolucion. Limites de abonos/division/ajustes de ruta courier siguen explicitamente fuera; no ampliar sin implementar kernel/guardas. Parent Domicilios/fase3 no cerrados por esta evidencia. DBprivada3318 verificada en lectura:87/87 migraciones,0pendientes,74/84presentes,force_recovery0. Antiguo bloqueo74 sustituido solo para3318; no reparar3306 ni tocar conexiones ajenas.
 
 

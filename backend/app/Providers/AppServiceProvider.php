@@ -51,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('cloud-login', fn (Request $request) => [Limit::perMinute(5)->by('identity:'.hash('sha256', mb_strtolower((string) $request->input('email')).'|'.$request->ip())), Limit::perMinute(20)->by('ip:'.$request->ip())]);
+
         KitchenTicket::saved([KitchenRealtime::class, 'changed']);
         foreach ([DiningSession::class, DiningSessionTable::class, DiningTable::class, DiningRoom::class, DiningReservation::class, Order::class, Sale::class, Payment::class, SaleRefund::class, KitchenTicket::class] as $model) {
             $model::saved([DiningRealtime::class, 'changed']);

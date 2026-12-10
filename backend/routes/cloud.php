@@ -1,0 +1,23 @@
+<?php
+
+use App\Http\Controllers\Cloud\CloudIdentityController;
+use App\Http\Middleware\CloudRequestForgery;
+use App\Http\Middleware\ConfigureCloudSession;
+use App\Http\Middleware\RequireCloudUser;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+
+Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful::class])->middleware([ConfigureCloudSession::class, EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, CloudRequestForgery::class])->group(function () {
+    Route::get('csrf', fn () => response()->noContent());
+    Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
+    Route::middleware(RequireCloudUser::class)->group(function () {
+        Route::get('me', [CloudIdentityController::class, 'me']);
+        Route::post('logout', [CloudIdentityController::class, 'logout']);
+        Route::get('sessions', [CloudIdentityController::class, 'sessions'])->middleware(RequireCloudUser::class.':cloud.sessions.view');
+        Route::delete('sessions', [CloudIdentityController::class, 'revoke'])->middleware(RequireCloudUser::class.':cloud.sessions.revoke');
+        Route::get('audit', [CloudIdentityController::class, 'auditLog'])->middleware(RequireCloudUser::class.':cloud.audit.view');
+    });
+});

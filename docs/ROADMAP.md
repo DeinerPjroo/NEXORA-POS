@@ -26,3 +26,7 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 ## Dependencias incorporadas por necesidad
 
 Recharts al existir estadísticas comerciales; dnd-kit para editor de mesas y Studio; Reverb con KDS; Zustand si el estado transitorio de editores lo justifica. React Native, Expo, Electron y adaptadores de impresión en Fase 6. No instalar por adelantado herramientas sin uso actual.
+
+## Inicio progresivo de fase5
+
+5-A identidad de plataforma verificada (sesiones/guard/CSRF/usuarios separados, bootstrap por consola, auditoria y sesiones propias). Activo5-B gestion empresarial sobre Tenant/Branch; despues5-C planes,5-D suscripciones,5-E limites/modulos,5-F dashboard comercial,5-G soporte temporal autorizado y5-H pagina comercial. No afirmar cobros reales, pasarelas, suspension automatica, integraciones no disponibles ni entrega estable global de fases anteriores.

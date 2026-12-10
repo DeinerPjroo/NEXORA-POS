@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\CloudUser;
 use App\Models\User;
 
 return [
@@ -38,6 +39,7 @@ return [
     */
 
     'guards' => [
+        'cloud' => ['driver' => 'session', 'provider' => 'cloud_users'],
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
@@ -62,6 +64,7 @@ return [
     */
 
     'providers' => [
+        'cloud_users' => ['driver' => 'eloquent', 'model' => CloudUser::class],
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
