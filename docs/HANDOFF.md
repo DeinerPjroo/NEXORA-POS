@@ -1,3 +1,5 @@
+Terminal catalog: carga incremental30 por API existente, scroll interno sin barra/paginador y altura flexible. Busqueda/categoria/sede/canal usan claves separadas; observer precarga al acercarse al final y rellena pantalla alta sin agrandar tarjetas. Admin conserva paginas. TypeScript aprobado; Chromium1/1 aprobado:40productos, altura1080, scroll sin barra y filtro posterior; screenshot revisado. Consulta sin mesa/variantes conservada, sin escrituras de pedidos.
+
 Ocean accents: POS primary blue1769cb, selected categories coordinated with header, neutral surfaces/status colors preserved. Legacy default violet7258df mapped at runtime only, no writes to Studio history; other custom accents and Studio preview respected. TypeScript and pos-tables-fill Chromium1/1 passed; screenshot reviewed.
 
 Paleta elegida: Oceano aplicada a Terminal (barra azul1769cb, activo blanco, fondo hieloedf5fc en claro). Mantener estados operativos, tema oscuro y personalizaciones publicadas de Studio. Admin sin cambio global.

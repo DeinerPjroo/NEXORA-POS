@@ -2,7 +2,7 @@ import { OrderAvailabilityAction } from './OrderAvailabilityAction'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Check,
@@ -20,7 +20,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import { formatMoney } from '../../lib/money'
-import { ErrorNotice, Field, Loading, PageTitle, useToast } from '../../components/ui'
+import { ErrorNotice, Field, Loading, Modal, PageTitle, useToast } from '../../components/ui'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { usePosLayout } from '../studio/usePosLayout'
 import { posLayoutStyle, type PosLayout } from '../studio/pos-layout'
@@ -112,6 +112,8 @@ export function OrderComposer({
   )
   const [dining, setDining] = useState<DiningSelection | null>(initialDining ?? null)
   const [details, setDetails] = useState<false | 'client' | 'notes'>(false)
+  const [menuPreview, setMenuPreview] = useState<Product | null>(null)
+  const browsingMenu = terminal && channel === 'dine_in' && !dining
   const [tablesOpen, setTablesOpen] = useState(false)
   const [pickupsOpen, setPickupsOpen] = useState(false)
   const [ordersOpen, setOrdersOpen] = useState(false)
@@ -212,12 +214,72 @@ export function OrderComposer({
     params.set('branch_id', String(selected))
     params.set('channel', channel)
   }
-  const products = useQuery({
+  const pagedProducts = useQuery({
     queryKey: ['products', 'order-menu', params.toString()],
     queryFn: ({ signal }) => api<CatalogPage<Product>>(`products?${params}`, { signal }),
-    enabled: can('catalog.view') && !!selected,
+    enabled: !terminal && can('catalog.view') && !!selected,
     refetchInterval: 30_000,
   })
+  const menuGrid = useRef<HTMLDivElement>(null)
+  const menuEnd = useRef<HTMLDivElement>(null)
+  const infiniteParams = new URLSearchParams(params)
+  infiniteParams.delete('page')
+  infiniteParams.set('per_page', '30')
+  const menuKey = infiniteParams.toString()
+  const infiniteProducts = useInfiniteQuery({
+    queryKey: ['products', 'terminal-scroll', menuKey],
+    initialPageParam: 1,
+    queryFn: ({ signal, pageParam }) =>
+      api<CatalogPage<Product>>(`products?${menuKey}&page=${pageParam}`, { signal }),
+    getNextPageParam: (last) =>
+      last.meta.current_page < last.meta.last_page ? last.meta.current_page + 1 : undefined,
+    enabled: terminal && can('catalog.view') && !!selected,
+    refetchInterval: 30_000,
+  })
+  const products = terminal
+    ? {
+        ...infiniteProducts,
+        data: infiniteProducts.data
+          ? {
+              ...infiniteProducts.data.pages[0],
+              data: [
+                ...new Map(
+                  infiniteProducts.data.pages.flatMap((p) => p.data).map((p) => [p.id, p]),
+                ).values(),
+              ],
+            }
+          : undefined,
+      }
+    : pagedProducts
+  useEffect(() => {
+    menuGrid.current?.scrollTo({ top: 0 })
+  }, [menuKey])
+  useEffect(() => {
+    const end = menuEnd.current
+    if (
+      !terminal ||
+      !end ||
+      !infiniteProducts.hasNextPage ||
+      infiniteProducts.isFetching ||
+      infiniteProducts.isError
+    )
+      return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void infiniteProducts.fetchNextPage()
+      },
+      { root: menuGrid.current, rootMargin: '240px' },
+    )
+    observer.observe(end)
+    return () => observer.disconnect()
+  }, [
+    terminal,
+    infiniteProducts.hasNextPage,
+    infiniteProducts.isFetching,
+    infiniteProducts.isError,
+    infiniteProducts.fetchNextPage,
+    menuKey,
+  ])
   const activeTableOrder = useQuery({
     queryKey: ['table-active-order', dining?.id],
     queryFn: ({ signal }) =>
@@ -401,6 +463,7 @@ export function OrderComposer({
     (channel === 'takeaway' || (channel === 'dine_in' && !!dining))
   const openOrdersPanel = useCallback(() => {
     if (locked || cart.length || appendDelivery) return
+    setDining(null)
     setOrdersOpen(true)
     setPickupsOpen(false)
     setTablesOpen(false)
@@ -715,6 +778,10 @@ export function OrderComposer({
                     ...studio.configuration,
                     tokens: { ...studio.configuration.tokens, accent: '#1769cb' },
                   }
+                : studio.configuration,
+            )
+          : undefined
+      }
       data-layout-version={defaultPosLayout.schemaVersion}
       ref={terminalRoot}
     >
@@ -951,6 +1018,10 @@ export function OrderComposer({
                       : 'Seleccionar una mesa de esta sucursal'
                   }
                   onClick={() => {
+                    if (cart.length) return
+                    setDining(null)
+                    setConfirmedOrder(null)
+                    setCheckoutOrderId(null)
                     setTablesOpen((value) => !value)
                     setOrdersOpen(false)
                     setPickupsOpen(false)
@@ -1171,15 +1242,20 @@ export function OrderComposer({
           )}
           {!selected && !context.isPending ? (
             <p className="notice">Elige una sucursal activa para abrir el menú.</p>
-          ) : products.error ? (
+          ) : products.error && !products.data ? (
             <CatalogError error={products.error} onRetry={() => void products.refetch()} />
           ) : products.isPending ? (
             <Loading />
           ) : (
             <>
-              {products.data.data.length ? (
-                <div className="order-menu-grid">
-                  {products.data.data.map((product) => (
+              {products.data!.data.length ? (
+                <div
+                  className="order-menu-grid"
+                  ref={menuGrid}
+                  tabIndex={terminal ? 0 : undefined}
+                  aria-label="Comidas disponibles"
+                >
+                  {products.data!.data.map((product) => (
                     <button
                       className={`panel order-product${product.availability_context?.allowed === false ? ' schedule-closed' : ''}`}
                       key={product.id}
@@ -1189,22 +1265,24 @@ export function OrderComposer({
                           : undefined
                       }
                       disabled={
-                        !product.sellable ||
+                        (!browsingMenu && !product.sellable) ||
                         locked ||
-                        savedReadOnly ||
-                        pickupsOpen ||
-                        ordersOpen ||
-                        products.isFetching ||
-                        (!posReady && channel !== 'delivery') ||
-                        (channel === 'dine_in' && !dining) ||
-                        !!currentOrder?.sale_id
+                        (!browsingMenu && savedReadOnly) ||
+                        (!browsingMenu && pickupsOpen) ||
+                        (!browsingMenu && ordersOpen) ||
+                        (products.isFetching &&
+                          (!terminal || !infiniteProducts.isFetchingNextPage)) ||
+                        (!browsingMenu && !posReady && channel !== 'delivery') ||
+                        (!browsingMenu && !!currentOrder?.sale_id)
                       }
                       onClick={() =>
-                        product.kind === 'combo'
-                          ? setBundling(product)
-                          : product.variants_count > 0
-                            ? setPicking(product)
-                            : configure(product)
+                        browsingMenu
+                          ? setMenuPreview(product)
+                          : product.kind === 'combo'
+                            ? setBundling(product)
+                            : product.variants_count > 0
+                              ? setPicking(product)
+                              : configure(product)
                       }
                       aria-label={`Agregar ${product.name}`}
                     >
@@ -1240,15 +1318,27 @@ export function OrderComposer({
                       </span>
                     </button>
                   ))}
+                  {terminal && (
+                    <div ref={menuEnd} className="pos-menu-end" aria-live="polite">
+                      {infiniteProducts.isFetchingNextPage ? 'Cargando comidas...' : ''}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <CatalogEmpty filtered={Boolean(text || category)} />
               )}
-              <Pagination
-                meta={products.data.meta}
-                onPage={setPage}
-                pending={products.isFetching}
-              />
+              {terminal && infiniteProducts.isFetchNextPageError && (
+                <button type="button" onClick={() => void infiniteProducts.fetchNextPage()}>
+                  Reintentar cargar mas comidas
+                </button>
+              )}
+              {!terminal && (
+                <Pagination
+                  meta={products.data!.meta}
+                  onPage={setPage}
+                  pending={products.isFetching}
+                />
+              )}
             </>
           )}
         </section>
@@ -1958,6 +2048,35 @@ export function OrderComposer({
             setCustomizing(null)
           }}
         />
+      )}
+      {menuPreview && menuPreview.variants_count > 0 && selected && !locked && (
+        <VariantOrderPicker
+          product={menuPreview}
+          currency={currency}
+          branchId={selected}
+          channel={channel}
+          preview
+          onPick={() => {}}
+          onClose={() => setMenuPreview(null)}
+          onRefresh={() => {
+            setMenuPreview(null)
+            void products.refetch()
+          }}
+        />
+      )}
+      {menuPreview && !menuPreview.variants_count && !locked && (
+        <Modal title={menuPreview.name} onClose={() => setMenuPreview(null)}>
+          {menuPreview.image_url && (
+            <img
+              src={menuPreview.image_url}
+              alt=""
+              style={{ width: '100%', maxHeight: 220, objectFit: 'contain' }}
+            />
+          )}
+          <p>{categoryPath(menuPreview.category)}</p>
+          <h2>{formatMoney(contextualPrice(menuPreview), currency)}</h2>
+          <p>Consulta del menu. Selecciona una mesa para tomar un pedido.</p>
+        </Modal>
       )}
       {pricing.review && (
         <Suspense fallback={<Loading />}>

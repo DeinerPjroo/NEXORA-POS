@@ -17,7 +17,9 @@ export function VariantOrderPicker({
   onPick,
   onClose,
   onRefresh,
+  preview = false,
 }: {
+  preview?: boolean
   product: Product
   currency: string
   branchId: number
@@ -53,12 +55,17 @@ export function VariantOrderPicker({
               </button>
             </p>
           )}
+          {preview && (
+            <p className="notice">
+              Consulta de precios por tamaño. No se agregarán productos al pedido.
+            </p>
+          )}
           <div className="order-variant-options">
             {query.data.data.map((variant) => (
               <button
                 key={variant.id}
                 className="order-variant-option"
-                disabled={query.data.product_revision !== product.revision}
+                disabled={preview || query.data.product_revision !== product.revision}
                 onClick={() => onPick(variant)}
               >
                 <Layers3 size={19} />
@@ -70,7 +77,7 @@ export function VariantOrderPicker({
                   )}
                 </span>
                 <b>{formatMoney(contextualPrice(product, variant), currency)}</b>
-                <Check size={17} />
+                {!preview && <Check size={17} />}
               </button>
             ))}
             {!query.data.data.length && (
