@@ -82,9 +82,11 @@ export function PaymentReportExport({
   params,
   ready,
   domain = 'payments',
+  recipeVersion,
 }: {
   params: string
   ready: boolean
+  recipeVersion?: { recipeId: number; versionId: number }
   domain?:
     | 'payments'
     | 'sales'
@@ -163,7 +165,7 @@ export function PaymentReportExport({
     setPending(true)
     try {
       const result = await api<Report>(
-        `${domain === 'production' ? 'recipe-costs/production/report' : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
+        `${domain === 'production' ? (recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
         {
           signal: current.signal,
         },
@@ -195,7 +197,9 @@ export function PaymentReportExport({
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
         {domain === 'production' ? (
-          new URLSearchParams(params).get('kind') === 'missing' ? (
+          recipeVersion ? (
+            'Una version de receta y todas las opciones seleccionadas: desglose base, porcion y comparacion solicitada. Se consulta nuevamente al preparar; revisa la fecha de generacion.'
+          ) : new URLSearchParams(params).get('kind') === 'missing' ? (
             'Cobertura completa: hasta 500 productos y 2000 variantes activas, sin truncar ni asignar costo cero a lo desconocido.'
           ) : (
             'Hasta 200 recetas por tipo, todas las filas del filtro. Costos estimados con recetas actuales; sin totalizar rendimientos diferentes.'

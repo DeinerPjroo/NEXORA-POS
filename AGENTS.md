@@ -1,9 +1,12 @@
 # Nexora POS
 
+- Reportes3.7-C3A5: exportar consulta de receta/version reutiliza mismo endpoint, calculo y XLSX/A4 existentes. Parametros exactos por sucursal/fecha/opciones/canal, mismos permisos y scopes; separar lote/porcion, desconocido!=0 y max20000 filas sin truncar. Preparar reconsulta con fecha explicita, no persiste historia; cambiar parametros limpia preparado, bloqueo/abort vigentes. SeguirC3A6 historia de costos realmente registrados, sin cerrarC3A/fase3/Studio prematuramente.
+
+
 - Reportes3.7-C3A4: comparacion opt-in exige catalog.view y canal; CatalogPricing/OrderModifiers/ProductTaxTotals actuales, nunca precio historico por fecha de costos. IngredientMarginMetrics compartido; neto excluye impuestos/tip/envio y margen no equivale a utilidad neta. Falta configuracion o seleccion comercial invalida => comparacion no disponible, costo aun consultable. Porcentaje null al precio0, costo desconocido nunca0. SeguirC3A5 exportar opciones/comparacion y C3A6 historia consolidada, sin cerrarC3A/fases3/4.
 
 
-- Reportes3.7-C3A3: costear opciones usa RecipeRequirements.line por una porcion y RecipeCosting, base/lote separados. Max20 opciones activas del producto/grupo propio, sin regla produce null/incompleto, none explicito/cero real se conservan. Consulta no valida combinacion comercial ni mueve stock/dinero. Exportacion del reporte sigue base; seguir C3A4 precio-costo/Food Cost/exportar opciones/historia consolidada, sin cerrar C3A/fase3.
+- Reportes3.7-C3A3: costear opciones usa RecipeRequirements.line por una porcion y RecipeCosting, base/lote separados. Max20 opciones activas del producto/grupo propio, sin regla produce null/incompleto, none explicito/cero real se conservan. Consulta no valida combinacion comercial ni mueve stock/dinero. Exportacion general base y consulta especifica C3A5 separadas; seguir historia consolidada, sin cerrar C3A/fase3.
 
 
 - Reportes3.7-C3A2: cobertura actual solo regulares activos/variantes activas exactas, base si no tiene variantes registradas; sin fallback, combos/archivados excluidos. Sin receta/inactiva distinto de costo0. catalog.view adicional para cobertura, limite500 productos/2000 variantes sin truncar, IDs/estado en exportacion. Seguir C3A3 modificadores/precio-costo/Food Cost/historia consolidada.

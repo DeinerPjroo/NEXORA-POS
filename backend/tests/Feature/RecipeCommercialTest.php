@@ -70,6 +70,22 @@ class RecipeCommercialTest extends TestCase
         $configure = fn ($mode) => app(TenantContext::class)->run($this->owner->tenant_id, fn () => SalesSetting::firstOrFail()->update(['configured' => true, 'tax_mode' => $mode, 'tax_rate' => '10']));
         $configure('none');
         $this->getJson($comparison)->assertOk()->assertJsonPath('data.comparison.net_price', '31000.0000')->assertJsonPath('data.comparison.ingredient_margin', '28000.0000')->assertJsonPath('data.comparison.food_cost_percent', '9.68');
+        $export = $this->getJson($comparison.'&export=1')->assertOk()->assertJsonPath('summary', [])->assertJsonPath('filters.channel', 'takeaway')->assertJsonPath('from', '2026-11-30')->json();
+        $this->assertContains(['Comparacion estimada actual', 'Precio neto sin impuestos', 'COP', '31000.0000', 'Conocido'], $export['activity_rows']);
+        $this->assertContains(['Una porcion con opciones', 'Costo total estimado', 'COP', '3000.0000', 'Conocido'], $export['activity_rows']);
+        $this->assertContains(['Opciones seleccionadas', (string) $this->options[0]['id'], '', $this->options[0]['name'], 'Actual'], $export['activity_rows']);
+        $path = tempnam(sys_get_temp_dir(), 'recipe-export-test-');
+        try {
+            file_put_contents($path, base64_decode($export['spreadsheet_base64'], true));
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($path));
+            $this->assertStringContainsString('31000.0000', $zip->getFromName('xl/worksheets/sheet1.xml'));
+            $zip->close();
+        } finally {
+            unlink($path);
+        }
+        $unknown = $this->getJson($url.'&option_ids[]='.$this->options[3]['id'].'&export=1')->assertOk()->json('activity_rows');
+        $this->assertContains(['Una porcion con opciones', 'Costo total estimado', 'COP', 'Desconocido / incompleto', 'No disponible'], $unknown);
         $configure('inclusive');
         $this->getJson($comparison)->assertOk()->assertJsonPath('data.comparison.customer_total', '31000.0000')->assertJsonPath('data.comparison.net_price', '28181.8200')->assertJsonPath('data.comparison.tax_amount', '2818.1800');
         $configure('exclusive');
@@ -89,6 +105,7 @@ class RecipeCommercialTest extends TestCase
         $this->owner->role_id = $role->id;
         $this->owner->save();
         $this->actingAs($this->owner->fresh())->getJson($comparison)->assertForbidden();
+        $this->getJson($comparison.'&export=1')->assertForbidden();
         $this->assertDatabaseCount('inventory_movements', 0);
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('sales', 0);

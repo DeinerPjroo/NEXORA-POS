@@ -6,6 +6,7 @@ import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import type { OperationalBranch } from '../operations/types'
 import { formatMoney } from '../../lib/money'
 import { useCan } from '../auth/SessionProvider'
+import { PaymentReportExport } from '../sales/PaymentReportExport'
 
 type Comparison = {
   available: boolean
@@ -88,22 +89,23 @@ export function RecipeCostEstimate({
       ),
   })
   const asOf = date ?? context.data?.business_date ?? ''
+  const params = new URLSearchParams({ branch_id: String(selected), as_of: asOf })
+  if (compare) {
+    params.set('compare', '1')
+    params.set('channel', channel)
+  }
+  options.forEach((id) => params.append('option_ids[]', String(id)))
+  const requestParams = params.toString()
   const q = useQuery({
     queryKey: ['recipe-estimate', recipeId, versionId, selected, asOf, options, compare, channel],
     enabled: !!selected && /^\d{4}-\d{2}-\d{2}$/.test(asOf),
     queryFn: ({ signal }) => {
-      const params = new URLSearchParams({ branch_id: String(selected), as_of: asOf })
-      if (compare) {
-        params.set('compare', '1')
-        params.set('channel', channel)
-      }
-      options.forEach((id) => params.append('option_ids[]', String(id)))
       return api<{
         data: CostResult & {
           selected_portion: (CostResult & { unmapped_option_ids: number[] }) | null
           comparison: Comparison | null
         }
-      }>(`recipe-costs/recipes/${recipeId}/versions/${versionId}?${params}`, { signal })
+      }>(`recipe-costs/recipes/${recipeId}/versions/${versionId}?${requestParams}`, { signal })
     },
   })
   return (
@@ -191,6 +193,15 @@ export function RecipeCostEstimate({
               </>
             )}
           </section>
+          <div className="recipe-cost-export">
+            <PaymentReportExport
+              key={requestParams}
+              domain="production"
+              recipeVersion={{ recipeId, versionId }}
+              params={`${requestParams}&export=1`}
+              ready={!q.isFetching}
+            />
+          </div>
         </>
       )}
     </Modal>

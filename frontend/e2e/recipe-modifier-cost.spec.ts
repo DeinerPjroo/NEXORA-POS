@@ -112,8 +112,22 @@ test('Costeo de opciones conserva base y señala reglas faltantes', async ({ pag
   await expect(comparison).toContainText('19.000')
   await expect(comparison).toContainText('16.000')
   await expect(comparison).toContainText('15.79%')
+  await dialog.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Descargar Excel', exact: true })).toBeVisible()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Descargar Excel', exact: true }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/nexora-receta-.*-version-.*\.xlsx$/)
+  await dialog.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const printable = page.locator('.operational-print-root')
+  await expect(printable).toContainText('19000.0000')
+  await expect(printable).toContainText('3000.0000')
+  await expect(printable).toContainText('Extra queso')
+  await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
   await dialog.getByLabel('Canal del precio', { exact: true }).selectOption('takeaway')
   await expect(comparison).toContainText('15.79%')
+  await expect(dialog.getByRole('button', { name: 'Descargar Excel', exact: true })).toHaveCount(0)
   await dialog.getByRole('checkbox', { name: 'Extras · Sin regla', exact: true }).check()
   await expect(selected.locator('.recipe-cost-total strong')).toHaveText('Incompleto')
   await expect(selected).toContainText('opciones sin regla de ingredientes')

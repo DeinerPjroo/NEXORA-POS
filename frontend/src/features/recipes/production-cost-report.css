@@ -1,16 +1,20 @@
-.production-cost-report .panel {
+.production-cost-report .panel,
+.recipe-cost-export .panel {
   padding: 18px;
   margin-top: 18px;
   line-height: 1.6;
 }
-.production-cost-report .panel h2 {
+.production-cost-report .panel h2,
+.recipe-cost-export .panel h2 {
   font-size: 18px;
   margin: 0 0 8px;
 }
-.production-cost-report .panel p {
+.production-cost-report .panel p,
+.recipe-cost-export .panel p {
   margin: 8px 0;
 }
-.production-cost-report .panel > button {
+.production-cost-report .panel > button,
+.recipe-cost-export .panel > button {
   min-height: 42px;
   padding: 9px 14px;
   margin: 4px 8px 4px 0;
@@ -20,10 +24,12 @@
   cursor: pointer;
   font-weight: 600;
 }
-.production-cost-report .panel > button:hover {
+.production-cost-report .panel > button:hover,
+.recipe-cost-export .panel > button:hover {
   border-color: var(--accent);
 }
-.production-cost-report .panel > button:disabled {
+.production-cost-report .panel > button:disabled,
+.recipe-cost-export .panel > button:disabled {
   opacity: 0.5;
   cursor: wait;
 }
