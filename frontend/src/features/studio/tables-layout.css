@@ -239,9 +239,25 @@
   color: var(--muted);
 }
 .digital-floor .digital-table-release {
-  background: var(--canvas);
-  font-weight: 600;
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: color-mix(in srgb, var(--table-color) 42%, #080c16);
+  border-top: 1px solid var(--table-color);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  box-shadow: inset 0 1px 0 #ffffff24;
+}
+.digital-floor .digital-table-release::before {
+  content: '\2197';
+  font-size: 16px;
+  line-height: 1;
+}
+.digital-floor .digital-table-release:hover {
+  background: color-mix(in srgb, var(--table-color) 32%, #080c16);
 }
 .digital-floor[data-view='compact'] .digital-table-hit {
   padding: 9px;
