@@ -8,6 +8,7 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
 use App\Models\CashSession;
 use App\Models\Category;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
@@ -110,6 +111,93 @@ class SaleReportTest extends TestCase
         $other['owner']->save();
         $this->actingAs($other['owner']->fresh());
         $this->getJson($this->url())->assertForbidden();
+    }
+
+    public function test_employee_report_uses_original_sale_actor_not_order_or_later_payment_actor(): void
+    {
+        $w = $this->work();
+        $actor = $w['owner'];
+        $other = $this->work('employee-report-other@example.test');
+        $worker = $actor->replicate(['email']);
+        $worker->email = 'order-taker@example.test';
+        $worker->name = 'Otro operador';
+        $worker->save();
+        // Historical fixtures isolate attribution from order and later payment actors.
+        DB::table('orders')->where('id', $w['sale']['order_id'])->update(['created_by' => $worker->id]);
+        DB::table('payments')->where('sale_id', $w['sale']['id'])->update(['actor_id' => $worker->id]);
+        $this->actingAs($actor);
+        $audit = DB::table('audit_logs')->count();
+        $before = $this->getJson($this->url().'&group_by=employee')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('sale_rows.0.0', (string) $actor->id)->assertJsonPath('sale_rows.0.3', '1')->assertJsonPath('sale_rows.0.4', '100.0100')->assertJsonPath('sale_rows.0.5', '100.0100')->assertJsonPath('sale_rows.0.6', '30.0100')->assertJsonPath('sale_rows.0.7', '70.0000')->json();
+        $this->assertStringContainsString('no por mesero', $before['notes']);
+        // A current rename affects only the explicitly labelled current display name.
+        DB::table('users')->where('id', $actor->id)->update(['name' => '=Nombre actual']);
+        $this->getJson($this->url().'&group_by=employee')->assertOk()->assertJsonPath('sale_rows.0.1', '=Nombre actual');
+        $this->assertDatabaseCount('audit_logs', $audit);
+        $this->assertCount(1, $before['sale_rows']);
+        $this->getJson($this->url().'&group_by=category')->assertUnprocessable();
+        $this->getJson(str_replace('/sales/', '/products/', $this->url()).'&group_by=employee')->assertUnprocessable();
+    }
+
+    public function test_employee_report_groups_identity_and_currency_including_disabled_employees(): void
+    {
+        $w = $this->work();
+        $actor = $w['owner'];
+        $worker = $actor->replicate(['email']);
+        $worker->email = 'inactive-report@example.test';
+        $worker->name = 'Empleado archivado';
+        $worker->is_active = false;
+        $worker->save();
+        $source = DB::table('sales')->where('id', $w['sale']['id'])->first();
+        $clone = (array) $source;
+        unset($clone['id']);
+        $order = (array) DB::table('orders')->where('id', $clone['order_id'])->first();
+        unset($order['id']);
+        $order['public_id'] = (string) Str::uuid();
+        $clone['order_id'] = DB::table('orders')->insertGetId($order);
+        $clone['receipt_number'] = 200;
+        $clone['created_by'] = $worker->id;
+        $clone['currency'] = 'USD';
+        DB::table('sales')->insert($clone);
+        $report = $this->getJson($this->url().'&group_by=employee')->assertOk()->assertJsonPath('count', 2)->json();
+        $this->assertCount(2, $report['sale_rows']);
+        $groups = collect($report['sale_rows'])->keyBy(0);
+        $this->assertSame('COP', $groups[$actor->id][2]);
+        $this->assertSame('USD', $groups[$worker->id][2]);
+        $this->assertSame('Empleado archivado', $groups[$worker->id][1]);
+        $this->assertSame('0.0000', $groups[$worker->id][5]);
+        $this->assertSame('100.0100', $groups[$worker->id][8]);
+        $file = tempnam(sys_get_temp_dir(), 'employee-report-');
+        file_put_contents($file, base64_decode($report['spreadsheet_base64'], true));
+        try {
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($file));
+            $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertStringContainsString('Empleado archivado', $xml);
+            $this->assertStringNotContainsString('<f>', $xml);
+            $zip->close();
+        } finally {
+            unlink($file);
+        }
+    }
+
+    public function test_employee_report_requires_team_permission_and_preserves_branch_scope(): void
+    {
+        $w = $this->work();
+        $actor = $w['owner'];
+        $role = app(TenantContext::class)->run($actor->tenant_id, fn () => Role::create(['name' => 'Reportes sin equipo', 'is_owner' => false]));
+        $role->permissions()->syncWithPivotValues(Permission::where('key', 'sales.view')->pluck('id'), ['tenant_id' => $actor->tenant_id]);
+        $actor->role_id = $role->id;
+        $actor->save();
+        $this->actingAs($actor->fresh());
+        $this->getJson($this->url())->assertOk();
+        $this->getJson($this->url().'&group_by=employee')->assertForbidden();
+        $role->permissions()->syncWithPivotValues(Permission::whereIn('key', ['sales.view', 'team.view'])->pluck('id'), ['tenant_id' => $actor->tenant_id]);
+        $this->actingAs($actor->fresh());
+        $this->getJson($this->url().'&group_by=employee')->assertOk()->assertJsonPath('count', 1);
+        $actor->all_branches = false;
+        $actor->save();
+        $this->actingAs($actor->fresh());
+        $this->getJson($this->url().'&group_by=employee')->assertOk()->assertJsonPath('count', 0)->assertJsonCount(0, 'sale_rows');
     }
 
     // Prime historical fixtures only: runtime sales remain immutable.

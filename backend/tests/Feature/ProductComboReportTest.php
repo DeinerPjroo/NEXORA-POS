@@ -68,7 +68,9 @@ class ProductComboReportTest extends TestCase
         $reg = $this->getJson('/api/v1/cash/registers')->assertOk()->json('data.0.id');
         $cash = $this->postJson('/api/v1/cash/registers/'.$reg.'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP'])->assertCreated()->json('data.id');
         $this->postJson('/api/v1/orders/'.$order['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $cash, 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '20', 'received_amount' => '20'])->assertCreated();
+        $this->assertSame($w['category'], $order['combos'][0]['snapshot']['price_context']['catalog_category']['id']);
         $date = now('America/Bogota')->toDateString();
-        $this->getJson('/api/v1/finance/products/report?from='.$date.'&to='.$date)->assertOk()->assertJsonPath('count', 1)->assertJsonPath('product_rows.0.3', 'Combo')->assertJsonPath('product_rows.0.5', '2')->assertJsonPath('product_rows.0.7', '20.0000')->assertJsonPath('summary.0.product_net_amount','20.0000');
+        $this->getJson('/api/v1/finance/products/report?from='.$date.'&to='.$date)->assertOk()->assertJsonPath('count', 1)->assertJsonPath('product_rows.0.3', 'Combo')->assertJsonPath('product_rows.0.5', '2')->assertJsonPath('product_rows.0.7', '20.0000')->assertJsonPath('summary.0.product_net_amount', '20.0000');
+        $this->getJson('/api/v1/finance/products/report?from='.$date.'&to='.$date.'&group_by=category')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('product_rows.0.0', 'Carta')->assertJsonPath('product_rows.0.3', '2')->assertJsonPath('product_rows.0.5', '20.0000');
     }
 }

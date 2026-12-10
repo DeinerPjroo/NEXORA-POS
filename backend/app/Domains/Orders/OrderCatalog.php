@@ -70,6 +70,7 @@ final class OrderCatalog
             abort_if($variantId !== null, 409, 'La variante no corresponde al producto.');
         }
         $context = app(CatalogPricing::class)->resolve($product, $variant, $this->branch, $this->channel, $this->prices, ! $extrasOnly);
+        $context['catalog_category'] = ['version' => 1, 'id' => $product->category->id, 'name' => $product->category->name];
         $modifiers = app(OrderModifiers::class)->resolve($product, $extrasOnly ? '0.0000' : $context['amount'], $line['modifiers'] ?? []);
         $price = $modifiers['unit_price'];
         abort_if($expectations && $comparePrice && bccomp($price, $line['expected_unit_price'], 4) !== 0, 409, 'El precio cambió. Revisa el catálogo antes de enviar.');

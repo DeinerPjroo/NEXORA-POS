@@ -6,6 +6,7 @@ use App\Domains\Reporting\PaymentWorkbook;
 use App\Domains\Reporting\SaleReportScope;
 use App\Domains\Sales\SaleBalance;
 use App\Http\Requests\SaleReportRequest;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 final class SaleReportController extends Controller
@@ -18,6 +19,10 @@ final class SaleReportController extends Controller
             $check = (clone $q)->withCount('payments', 'refunds')->limit(2001)->get(['id']);
             abort_if($check->count() > 2000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 ventas o 50000 movimientos. Reduce el período o los filtros.');
             $sales = $q->with(['order:id,tenant_id,branch_id,channel', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderByDesc('created_at')->orderByDesc('id')->limit(2000)->get();
+            $byEmployee = ($data['group_by'] ?? null) === 'employee';
+            // Users have no tenant global scope: constrain the lookup explicitly.
+            $names = $byEmployee ? User::where('tenant_id', $request->user()->tenant_id)->whereIn('id', $sales->pluck('created_by')->unique())->pluck('name', 'id') : collect();
+            $employees = [];
             $summary = [];
             $details = [];
             $fields = ['subtotal', 'discount_amount', 'tax_amount', 'tip_amount', 'delivery_fee_total', 'total'];
@@ -26,14 +31,25 @@ final class SaleReportController extends Controller
             foreach ($sales as $sale) {
                 $balance = app(SaleBalance::class)->amounts($sale);
                 $summary[$sale->currency] ??= ['currency' => $sale->currency, 'count' => 0, ...array_fill_keys([...$fields, ...array_keys($balance)], '0.0000')];
-                foreach ($fields as $field) {
-                    $summary[$sale->currency][$field] = bcadd($summary[$sale->currency][$field], $sale->$field, 4);
+                $employeeKey = $sale->currency.':'.$sale->created_by;
+                if ($byEmployee) {
+                    $employees[$employeeKey] ??= ['employee_id' => (string) $sale->created_by, 'name' => $names->get($sale->created_by, 'Nombre no disponible'), 'currency' => $sale->currency, 'count' => 0, ...array_fill_keys([...$fields, ...array_keys($balance)], '0.0000')];
+                    $employees[$employeeKey]['count']++;
                 }
-                foreach ($balance as $key => $amount) {
+                $amounts = [...array_combine($fields, array_map(fn ($f) => $sale->$f, $fields)), ...$balance];
+                foreach ($amounts as $key => $amount) {
                     $summary[$sale->currency][$key] = bcadd($summary[$sale->currency][$key], $amount, 4);
+                    if ($byEmployee) {
+                        $employees[$employeeKey][$key] = bcadd($employees[$employeeKey][$key], $amount, 4);
+                    }
                 }
                 $summary[$sale->currency]['count']++;
                 $details[] = ['V-'.str_pad((string) $sale->receipt_number, 6, '0', STR_PAD_LEFT), $sale->created_at->copy()->setTimezone($company->timezone)->format('Y-m-d H:i:s P'), $sale->branch_name, $sale->order?->channel ?? 'Sin canal', $sale->status, $sale->currency, $sale->total, $balance['paid_amount'], $balance['refunded_amount'], $balance['net_paid_amount'], $balance['balance_due'], $balance['cancelled_balance'], $balance['effective_total']];
+            }
+            if ($byEmployee) {
+                $columns = ['Empleado ID', 'Nombre actual', 'Moneda', 'Ventas', 'Total original', 'Pagado acumulado', 'Devuelto acumulado', 'Neto cobrado', 'Saldo pendiente', 'Saldo cancelado', 'Total ajustado actual'];
+                $details = array_map(fn ($g) => [$g['employee_id'], $g['name'], $g['currency'], (string) $g['count'], ...array_map(fn ($k) => $g[$k], ['total', 'paid_amount', 'refunded_amount', 'net_paid_amount', 'balance_due', 'cancelled_balance', 'effective_total'])], array_values($employees));
+                $notes .= ' Agrupado por empleado que registro la venta (sale.created_by), no por mesero, creador del pedido ni autor de abonos posteriores. Nombres actuales, identidad historica por ID; incluye empleados desactivados. No representa comisiones, asistencia ni rendimiento laboral.';
             }
             $summary = array_values($summary);
             $at = now()->toIso8601String();
@@ -51,7 +67,7 @@ final class SaleReportController extends Controller
                 $rows[] = $line;
             }
 
-            return ['company_name' => $company->name, 'count' => $sales->count(), 'summary' => $summary, 'columns' => $columns, 'sale_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'channel'])), 'from' => $data['from'], 'to' => $data['to'], 'timezone' => $company->timezone, 'generated_at' => $at, 'notes' => $notes, 'file_name' => 'nexora-ventas-'.$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows, 'Ventas')];
+            return ['company_name' => $company->name, 'count' => $sales->count(), 'summary' => $summary, 'columns' => $columns, 'sale_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'channel', 'group_by'])), 'from' => $data['from'], 'to' => $data['to'], 'timezone' => $company->timezone, 'generated_at' => $at, 'notes' => $notes, 'file_name' => ($byEmployee ? 'nexora-ventas-empleados-' : 'nexora-ventas-').$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows, 'Ventas')];
         });
     }
 }

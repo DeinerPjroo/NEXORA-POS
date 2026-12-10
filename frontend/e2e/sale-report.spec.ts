@@ -137,6 +137,28 @@ test('Reporte de ventas sin duplicar pagos: filtros, Excel y PDF', async ({ page
   const pdf = await page.pdf({ path: testInfo.outputPath('ventas.pdf'), preferCSSPageSize: true })
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
   await preview.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  await page.getByLabel('Agrupar ventas', { exact: true }).selectOption('employee')
+  await page.getByRole('button', { name: 'Aplicar período al reporte', exact: true }).click()
+  await report.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await expect(report.getByText(/Agrupado por empleado/)).toBeVisible()
+  const groupedDownload = page.waitForEvent('download')
+  await report.getByRole('button', { name: 'Descargar Excel', exact: true }).click()
+  const groupedFile = await groupedDownload
+  expect(groupedFile.suggestedFilename()).toBe(`nexora-ventas-empleados-${today}-${today}.xlsx`)
+  const groupedPath = testInfo.outputPath('empleados.xlsx')
+  await groupedFile.saveAs(groupedPath)
+  expect((await readFile(groupedPath)).subarray(0, 2).toString()).toBe('PK')
+  await report.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const groupedTable = preview.getByRole('table', { name: 'Detalle imprimible de ventas' })
+  await expect(groupedTable.locator('tbody tr')).toHaveCount(1)
+  await expect(groupedTable).toContainText('Nombre actual')
+  await expect(groupedTable).toContainText('89.0100')
+  const groupedPdf = await page.pdf({
+    path: testInfo.outputPath('empleados.pdf'),
+    preferCSSPageSize: true,
+  })
+  expect(groupedPdf.subarray(0, 5).toString()).toBe('%PDF-')
+  await preview.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
   await page.getByLabel('Canal del reporte', { exact: true }).selectOption('delivery')
   await page.getByRole('button', { name: 'Aplicar período al reporte', exact: true }).click()
   await report.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()

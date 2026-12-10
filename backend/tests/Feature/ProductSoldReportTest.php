@@ -80,6 +80,25 @@ class ProductSoldReportTest extends TestCase
         }
     }
 
+    public function test_category_snapshot_survives_rename_and_older_lines_are_not_backfilled(): void
+    {
+        $w = $this->work();
+        $item = DB::table('order_items')->where('order_id', $w['sale']['order_id'])->first();
+        $snapshot = json_decode($item->price_snapshot, true);
+        $category = $snapshot['catalog_category'];
+        $this->assertSame(1, $category['version']);
+        DB::table('categories')->where('id', $category['id'])->update(['name' => 'Clasificacion posterior']);
+        $report = $this->getJson($this->url().'&group_by=category')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('product_rows.0.0', $category['name'])->assertJsonPath('product_rows.0.1', (string) $category['id'])->assertJsonPath('product_rows.0.3', '1')->assertJsonPath('product_rows.0.5', '100.0100')->assertJsonPath('summary.0.refunded_amount', '30.0100')->json();
+        $this->assertStringContainsString('no la clasificacion actual', $report['notes']);
+        $audit = DB::table('audit_logs')->count();
+        unset($snapshot['catalog_category']);
+        DB::table('order_items')->where('id', $item->id)->update(['price_snapshot' => json_encode($snapshot)]);
+        $this->getJson($this->url().'&group_by=category')->assertOk()->assertJsonPath('product_rows.0.0', 'Sin categoria historica registrada')->assertJsonPath('product_rows.0.1', 'No registrado')->assertJsonPath('product_rows.0.5', '100.0100');
+        $this->assertDatabaseCount('audit_logs', $audit);
+        $this->getJson($this->url().'&group_by=employee')->assertUnprocessable();
+        $this->getJson($this->url().'&group_by=category&channel=delivery')->assertOk()->assertJsonPath('count', 0);
+    }
+
     public function test_missing_revenue_snapshot_is_unknown_not_zero(): void
     {
         $w = $this->work();
@@ -121,6 +140,7 @@ class ProductSoldReportTest extends TestCase
         }
         DB::table('products')->where('id', $product->id)->update(['name' => 'Nombre posterior']);
         $r = $this->getJson($this->url())->assertOk()->assertJsonPath('count', 3)->assertJsonPath('sales_count', 3)->assertJsonPath('summary.0.product_net_amount', '140.0100')->json();
+        $this->getJson($this->url().'&group_by=category')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('product_rows.0.3', '5')->assertJsonPath('product_rows.0.4', '3')->assertJsonPath('product_rows.0.5', '140.0100');
         $rows = array_values(array_filter($r['product_rows'], fn ($row) => $row[1] !== ''));
         $this->assertCount(2, $rows);
         foreach ($rows as $row) {

@@ -17,6 +17,7 @@ type Report = {
   refund_rows?: string[][]
   notes?: string
   filters: {
+    group_by?: string
     state?: string
     search?: string
     branch_id?: number | null
@@ -90,7 +91,9 @@ export function PaymentReportExport({
       : domain === 'sales'
         ? 'ventas'
         : domain === 'products'
-          ? 'productos'
+          ? new URLSearchParams(params).get('group_by') === 'category'
+            ? 'categorías'
+            : 'productos'
           : domain === 'consumption'
             ? 'insumos'
             : 'documentos'
@@ -229,9 +232,10 @@ export function PaymentReportExport({
               </tbody>
             </table>
           </div>
-          {(domain === 'products' || domain === 'consumption' || domain === 'payables') && (
-            <p>{report.notes}</p>
-          )}
+          {(domain === 'products' ||
+            domain === 'consumption' ||
+            domain === 'payables' ||
+            report.filters.group_by === 'employee') && <p>{report.notes}</p>}
           {domain === 'products' && <RefundSection report={report} />}
           <p>
             Excel conserva los valores como texto decimal exacto. Las referencias se exportan como

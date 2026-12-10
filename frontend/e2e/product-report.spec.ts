@@ -147,4 +147,27 @@ test('Productos vendidos: cantidades originales y devoluciones separadas', async
     preferCSSPageSize: true,
   })
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  await preview.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
+  await panel.getByLabel('Agrupar productos', { exact: true }).selectOption('category')
+  await panel.getByRole('button', { name: 'Aplicar período al reporte', exact: true }).click()
+  const grouped = page.getByRole('region', { name: 'Reporte completo de categorías', exact: true })
+  await grouped.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await expect(grouped.getByText(/1 categoría/)).toBeVisible()
+  const categoryDownload = page.waitForEvent('download')
+  await grouped.getByRole('button', { name: 'Descargar Excel', exact: true }).click()
+  const categoryFile = await categoryDownload
+  expect(categoryFile.suggestedFilename()).toBe(`nexora-categorias-${today}-${today}.xlsx`)
+  await categoryFile.saveAs(testInfo.outputPath('categorias.xlsx'))
+  await grouped.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const categoryRows = preview
+    .getByRole('table', { name: 'Detalle imprimible de categorías' })
+    .locator('tbody tr')
+  await expect(categoryRows).toHaveCount(1)
+  await expect(categoryRows.locator('td').nth(3)).toHaveText('1')
+  await expect(categoryRows.locator('td').nth(5)).toHaveText('100.0100')
+  const categoryPdf = await page.pdf({
+    path: testInfo.outputPath('categorias.pdf'),
+    preferCSSPageSize: true,
+  })
+  expect(categoryPdf.subarray(0, 5).toString()).toBe('%PDF-')
 })

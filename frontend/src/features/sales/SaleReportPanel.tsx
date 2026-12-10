@@ -1,3 +1,4 @@
+import { useCan } from '../auth/SessionProvider'
 import { useState } from 'react'
 import { Field } from '../../components/ui'
 import { PaymentReportExport } from './PaymentReportExport'
@@ -11,10 +12,12 @@ export function SaleReportPanel({
   branchId: number | null
   branches: { id: number; name: string }[]
 }) {
+  const can = useCan()
   const [draft, setDraft] = useState({
     from: '',
     to: '',
     channel: '',
+    groupBy: '',
     branch: branchId ? String(branchId) : '',
   })
   const [filters, setFilters] = useState<typeof draft | null>(null)
@@ -22,6 +25,7 @@ export function SaleReportPanel({
   if (filters) {
     params.set('from', filters.from)
     params.set('to', filters.to)
+    if (filters.groupBy) params.set('group_by', filters.groupBy)
     if (filters.channel) params.set('channel', filters.channel)
     if (filters.branch) params.set('branch_id', filters.branch)
   }
@@ -43,6 +47,28 @@ export function SaleReportPanel({
           }}
         >
           <div className="form-grid">
+            {domain === 'sales' && can('team.view') && (
+              <Field label="Agrupar ventas">
+                <select
+                  value={draft.groupBy}
+                  onChange={(e) => setDraft({ ...draft, groupBy: e.target.value })}
+                >
+                  <option value="">Detalle por venta</option>
+                  <option value="employee">Empleado que registró la venta</option>
+                </select>
+              </Field>
+            )}
+            {domain === 'products' && (
+              <Field label="Agrupar productos">
+                <select
+                  value={draft.groupBy}
+                  onChange={(e) => setDraft({ ...draft, groupBy: e.target.value })}
+                >
+                  <option value="">Producto y variante</option>
+                  <option value="category">Categoría histórica</option>
+                </select>
+              </Field>
+            )}
             <Field label={domain === 'sales' ? 'Reporte desde' : 'Productos desde'}>
               <input
                 required
