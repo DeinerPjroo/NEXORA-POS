@@ -1,5 +1,5 @@
+import { InventoryReportNavigation } from './InventoryReportNavigation'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { PageTitle, Field, ErrorNotice } from '../../components/ui'
@@ -76,12 +76,8 @@ export function InventoryMovementsReportPage() {
         eyebrow="INVENTARIO"
         title="Movimientos y kardex consolidado"
         description="Entradas, salidas y eventos fisicos registrados. Sin valoracion monetaria ni saldos historicos inventados."
-        action={
-          <Link className="button" to="/admin/inventario/reportes">
-            Existencias actuales
-          </Link>
-        }
       />
+      <InventoryReportNavigation />
       <form
         className="catalog-toolbar production-cost-filters"
         onSubmit={(e) => {

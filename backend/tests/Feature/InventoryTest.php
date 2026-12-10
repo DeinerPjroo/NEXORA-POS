@@ -86,20 +86,26 @@ class InventoryTest extends TestCase
         $day = now($zone)->format('Y-m-d');
         $url = '/api/v1/inventory/movements/report?branch_id='.$this->branch.'&from='.$day.'&to='.$day.'&expected_timezone='.urlencode($zone);
         $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Otra reporte', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'movement-foreign@example.test', 'password' => 'SeguraNexora123']);
-        $this->actingAs($foreign)->getJson($url)->assertNotFound();
+        $lotUrl = '/api/v1/inventory/lots/report?branch_id='.$this->branch.'&expected_timezone='.urlencode($zone);
+        $this->actingAs($foreign)->getJson($lotUrl)->assertNotFound();
+        $this->getJson($url)->assertNotFound();
         $this->getJson($url.'&export=1')->assertNotFound();
         $this->owner->all_branches = false;
         $this->owner->save();
-        $this->actingAs($this->owner->fresh())->getJson($url)->assertNotFound();
+        $this->actingAs($this->owner->fresh())->getJson($lotUrl)->assertNotFound();
+        $this->getJson($url)->assertNotFound();
         $this->owner->all_branches = true;
         $this->owner->save();
         $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Solo reporte', 'is_owner' => false]));
         $role->permissions()->attach(Permission::where('key', 'inventory.view')->first()->id, ['tenant_id' => $this->owner->tenant_id]);
         $this->owner->role_id = $role->id;
         $this->owner->save();
-        $this->actingAs($this->owner->fresh())->getJson($url)->assertOk();
+        $this->actingAs($this->owner->fresh())->getJson($lotUrl)->assertOk();
+        $this->getJson($url)->assertOk();
         $role->permissions()->detach();
-        $this->actingAs($this->owner->fresh())->getJson($url)->assertForbidden();
+        $this->actingAs($this->owner->fresh())->getJson($lotUrl)->assertForbidden();
+        $this->getJson($lotUrl.'&export=1')->assertForbidden();
+        $this->getJson($url)->assertForbidden();
         $this->getJson($url.'&export=1')->assertForbidden();
     }
 

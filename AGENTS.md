@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3C3/C3C completo funcionalmente: lotes reales/saldos actuales verificados/null sin verificar; fecha por zona original, proximos7dias/hoy/vencido/sinfecha separados, no disponibilidad de preparacion inferida ni sumas de recibido como stock. Historial de lotes reutilizado y navegacion compartida existencias/kardex/lotes/consumos-mermas-recuperaciones. inventory.view/scopes/zona fresca,20000recepciones,pagina20 y XLSX/PDF. SeguirC4 Analytics; fase3/Studio/estabilizacion abiertas.
+
+
 - Reportes3.7-C3C2: kardex consolidado de ledgers reales, conteos cero sin movimiento/merma sin doble salida/recuperacion unica. inventory.view/scopes/zona fresca,93dias/20000eventos,pagina20 y totales por unidad sin valoracion ni saldos de cierre inventados; snapshots globales y actorID historico/nombre actual rotulado. SeguirC3C3 lotes/fechas/trazabilidad y C4. Instruccion adjunta vigente autoriza Cloud5 progresivo despues de estabilizacion nucleo/esquema3318/Studio; sustituye solo antiguas limitaciones de plan-only, sin cobros reales ni suspension automatica ni fase6.
 
 

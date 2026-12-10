@@ -11,6 +11,7 @@ use App\Models\Role;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -48,6 +49,48 @@ class InventoryLotReceiptTest extends TestCase
     private function body(array $overrides = []): array
     {
         return [...$this->key(), 'branch_id' => $this->branch, 'revision' => 1, 'expected_quantity' => '2', 'quantity' => '1.25', 'lot_code' => 'LOTE-01', 'expires_on' => '2026-11-28', 'expected_timezone' => 'America/Bogota', 'confirmed_received' => true, 'reason' => 'Recepcion fisica comprobada', ...$overrides];
+    }
+
+    public function test_lot_report_keeps_unverified_distinct_and_exports_current_balances_without_mutation(): void
+    {
+        $receipt = $this->postJson($this->url(), $this->body(['expires_on' => null]))->assertOk()->json('data.id');
+        $url = '/api/v1/inventory/lots/report?branch_id='.$this->branch.'&expected_timezone=America%2FBogota';
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.assigned_quantity', null)->assertJsonPath('data.0.expiry_status', 'unknown')->assertJsonPath('summary.0.unverified', 1);
+        $this->postJson('/api/v1/inventory/lot-receipts/'.$receipt.'/allocations', $this->actionBody())->assertOk();
+        $today = now('America/Bogota')->format('Y-m-d');
+        $this->postJson($this->url(), $this->body(['revision' => 3, 'expected_quantity' => '3.25', 'expires_on' => $today, 'lot_code' => 'HOY']))->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('summary.0.assigned', '1.0000')->assertJsonPath('summary.0.unverified', 1)->assertJsonPath('summary.0.unknown', '1.0000');
+        $this->getJson($url.'&stock=positive')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $receipt);
+        $this->getJson($url.'&expiry=today')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.lot_code', 'HOY');
+        $this->getJson($url.'&stock=zero')->assertOk()->assertJsonCount(0, 'data');
+        $export = $this->getJson($url.'&export=1&page=99')->assertOk()->assertJsonPath('count', 2)->assertJsonCount(2, 'activity_rows')->json();
+        $this->assertStringStartsWith('PK', base64_decode($export['spreadsheet_base64']));
+        $this->assertStringContainsString('actuales', $export['period_label']);
+        $this->getJson(str_replace('America%2FBogota', 'Asia%2FTokyo', $url))->assertConflict();
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('inventory_lot_balances', 1);
+    }
+
+    public function test_lot_report_separates_expired_and_upcoming_dates_without_assuming_stock(): void
+    {
+        $today = CarbonImmutable::today('America/Bogota');
+        $this->postJson($this->url(), $this->body(['expires_on' => $today->subDay()->format('Y-m-d')]))->assertOk();
+        $this->postJson($this->url(), $this->body(['revision' => 2, 'expected_quantity' => '3.25', 'expires_on' => $today->addDays(7)->format('Y-m-d'), 'lot_code' => 'PROXIMO']))->assertOk();
+        $url = '/api/v1/inventory/lots/report?branch_id='.$this->branch.'&expected_timezone=America%2FBogota';
+        $this->getJson($url.'&expiry=expired')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.lot_code', 'LOTE-01')->assertJsonPath('summary.0.expired', '0.0000')->assertJsonPath('summary.0.unverified', 1);
+        $this->getJson($url.'&expiry=soon')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.lot_code', 'PROXIMO');
+    }
+
+    public function test_lot_report_expiry_uses_original_receipt_timezone_not_current_company_zone(): void
+    {
+        CarbonImmutable::setTestNow('2026-12-10 01:00:00 UTC');
+        try {
+            $this->postJson($this->url(), $this->body(['expires_on' => '2026-12-09']))->assertOk();
+            DB::table('tenants')->where('id', $this->owner->tenant_id)->update(['timezone' => 'Asia/Tokyo']);
+            $this->getJson('/api/v1/inventory/lots/report?branch_id='.$this->branch.'&expected_timezone=Asia%2FTokyo&expiry=today')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.timezone', 'America/Bogota')->assertJsonPath('data.0.expiry_status', 'today');
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
     }
 
     public function test_stock_report_uses_verified_lot_balances_without_inventing_assignments(): void

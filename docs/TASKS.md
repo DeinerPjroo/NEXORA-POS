@@ -256,8 +256,8 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.7-C3A | COMPLETED | Costos estimados, variantes/subrecetas/opciones, Food Cost, cobertura, historia registrada, filtros y ranking por porcion, Excel/PDF; alcance funcional local, fase3 abierta | 3.7-C2 |
 | 3.7-C3B | COMPLETED | Margen estimado elegible/filtro completo, cobertura financiera y exclusiones separadas, filtros historicos y comparacion periodos/sucursales, Excel/PDF; no utilidad neta/costo historico | 3.7-C3A |
-| 3.7-C3C | IN_PROGRESS | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
-| 3.7-C4 | PENDING | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
+| 3.7-C3C | COMPLETED | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
+| 3.7-C4 | IN_PROGRESS | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
 
 | 3.7-C3A1 | COMPLETED | Recetas/subrecetas y variantes: desglose/ranking estimado por sucursal y fecha, Excel/PDF compartidos; SQL7/119 y Chromium reporte1+regresion Terminal2, build/TS | Costos existentes |
 
@@ -284,4 +284,6 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.OP-TABLES-FILL | COMPLETED | Mesas inline llenan ancho disponible, columnas Studio/altura y plano conservados; Chromium2/2.0min, Prettier/vista; solo CSS | 3.OP-TABLES-UI |
 
 | 3.7-C3C2 | COMPLETED | Kardex consolidado/filtros/totales por unidad/XLSX-PDF; SQLite5/146, Chromium1 y build/vista aprobados | 3.7-C3C1 |
-| 3.7-C3C3 | PENDING | Lotes/vencimientos/trazabilidad y consolidacion C3C reutilizando ledgers y exportaciones | 3.7-C3C2 |
+| 3.7-C3C3 | COMPLETED | Lotes/vencimientos/trazabilidad y consolidacion C3C reutilizando ledgers y exportaciones | 3.7-C3C2 |
+
+3.7-C3C3/C3C COMPLETED funcionalmente: reporte de lotes/fechas/saldos verificados actuales, origen de traslado y acceso al historial existente; null sin verificar no es0. Fecha por zona original, hoy/proximos7dias/vencido/sinfecha separados, sin inferir disponibilidad ni sumar recepciones como stock. inventory.view/scopes/zona fresca,20000recepciones/pagina20/XLSX-PDF. Navegacion compartida integra existencias/kardex/lotes/consumos-mermas-recuperaciones existentes. SQLite4/62, Chromium4/2.3min (las cuatro vistas/exportaciones/escritorio-movil), build/TS/Pint/Prettier/vista aprobados. Sin migracion ni datos reales. Seguir3.7-C4 Analytics; fases3/4/estabilizacion y Cloud posteriores pendientes.

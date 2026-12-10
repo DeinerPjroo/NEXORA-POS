@@ -103,38 +103,42 @@ export function PaymentReportExport({
     | 'profitability'
     | 'inventory'
     | 'inventory-movements'
+    | 'inventory-lots'
 }) {
   const subject =
-    domain === 'inventory-movements'
-      ? 'movimientos de inventario'
-      : domain === 'inventory'
-        ? 'existencias'
-        : domain === 'profitability'
-          ? 'rentabilidad estimada'
-          : domain === 'production'
-            ? costHistory
-              ? 'costos registrados'
-              : 'costos estimados'
-            : domain === 'expenses'
-              ? 'egresos'
-              : domain === 'cancellations'
-                ? 'cancelaciones'
-                : domain === 'payments'
-                  ? 'pagos'
-                  : domain === 'sales'
-                    ? 'ventas'
-                    : domain === 'products'
-                      ? new URLSearchParams(params).get('group_by') === 'category'
-                        ? 'categorías'
-                        : 'productos'
-                      : domain === 'consumption'
-                        ? 'insumos'
-                        : 'documentos'
+    domain === 'inventory-lots'
+      ? 'lotes y vencimientos'
+      : domain === 'inventory-movements'
+        ? 'movimientos de inventario'
+        : domain === 'inventory'
+          ? 'existencias'
+          : domain === 'profitability'
+            ? 'rentabilidad estimada'
+            : domain === 'production'
+              ? costHistory
+                ? 'costos registrados'
+                : 'costos estimados'
+              : domain === 'expenses'
+                ? 'egresos'
+                : domain === 'cancellations'
+                  ? 'cancelaciones'
+                  : domain === 'payments'
+                    ? 'pagos'
+                    : domain === 'sales'
+                      ? 'ventas'
+                      : domain === 'products'
+                        ? new URLSearchParams(params).get('group_by') === 'category'
+                          ? 'categorías'
+                          : 'productos'
+                        : domain === 'consumption'
+                          ? 'insumos'
+                          : 'documentos'
   const metrics =
     domain === 'production' ||
     domain === 'profitability' ||
     domain === 'inventory' ||
-    domain === 'inventory-movements'
+    domain === 'inventory-movements' ||
+    domain === 'inventory-lots'
       ? []
       : domain === 'expenses'
         ? ([['expense_amount', 'Salidas de efectivo']] as const)
@@ -183,7 +187,7 @@ export function PaymentReportExport({
     setPending(true)
     try {
       const result = await api<Report>(
-        `${domain === 'inventory-movements' ? 'inventory/movements/report' : domain === 'inventory' ? 'inventory/report' : domain === 'profitability' ? 'recipe-costs/profitability' : domain === 'production' ? (costHistory ? 'recipe-costs/history/report' : recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
+        `${domain === 'inventory-lots' ? 'inventory/lots/report' : domain === 'inventory-movements' ? 'inventory/movements/report' : domain === 'inventory' ? 'inventory/report' : domain === 'profitability' ? 'recipe-costs/profitability' : domain === 'production' ? (costHistory ? 'recipe-costs/history/report' : recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
         {
           signal: current.signal,
         },
@@ -214,7 +218,9 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        {domain === 'inventory-movements' ? (
+        {domain === 'inventory-lots' ? (
+          'Hasta 20000 recepciones del filtro completo. Saldos actuales verificados por unidad; recibido historico por recepcion sin sumar como stock.'
+        ) : domain === 'inventory-movements' ? (
           'Hasta 93 dias y 20000 eventos, todas las paginas del filtro; sin truncar. Totales separados por unidad, sin valoracion monetaria.'
         ) : domain === 'inventory' ? (
           'Existencias actuales de todas las paginas del filtro: hasta 5000 insumos y 20000 saldos de lotes, sin truncar. Totales por unidad, sin valoracion monetaria.'
@@ -244,32 +250,35 @@ export function PaymentReportExport({
         )}
       </p>
       <p>
-        {domain === 'inventory-movements'
-          ? 'Eventos por su propia fecha; merma sin segunda salida y conteos sin diferencia sin movimientos ficticios. Snapshots globales por movimiento, sin saldos de cierre inventados.'
-          : domain === 'inventory'
-            ? 'Referencia de saldo bajo solo si se indica unidad y umbral; no configura alertas ni reconstruye existencias pasadas.'
-            : domain === 'profitability'
-              ? 'Recetas actuales y costos de la fecha elegida; no es costo historico ni utilidad neta. Las ventas excluidas se exportan con su motivo sin asignar devoluciones a productos.'
-              : domain === 'production'
-                ? costHistory
-                  ? 'Periodo por fecha de registro; vigencia original de cada referencia en columna separada.'
-                  : new URLSearchParams(params).get('kind') === 'missing'
-                    ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
-                    : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
-                : domain === 'expenses'
-                  ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
-                  : domain === 'cancellations'
-                    ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
-                    : domain === 'payables'
-                      ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
-                      : domain === 'consumption'
-                        ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
-                        : domain === 'payments'
-                          ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
-                          : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        {domain === 'inventory-lots'
+          ? 'Fecha por zona original de recepcion; sin verificar no es cero, y saldo positivo no garantiza disponibilidad de preparacion.'
+          : domain === 'inventory-movements'
+            ? 'Eventos por su propia fecha; merma sin segunda salida y conteos sin diferencia sin movimientos ficticios. Snapshots globales por movimiento, sin saldos de cierre inventados.'
+            : domain === 'inventory'
+              ? 'Referencia de saldo bajo solo si se indica unidad y umbral; no configura alertas ni reconstruye existencias pasadas.'
+              : domain === 'profitability'
+                ? 'Recetas actuales y costos de la fecha elegida; no es costo historico ni utilidad neta. Las ventas excluidas se exportan con su motivo sin asignar devoluciones a productos.'
+                : domain === 'production'
+                  ? costHistory
+                    ? 'Periodo por fecha de registro; vigencia original de cada referencia en columna separada.'
+                    : new URLSearchParams(params).get('kind') === 'missing'
+                      ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
+                      : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
+                  : domain === 'expenses'
+                    ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
+                    : domain === 'cancellations'
+                      ? 'Cancelaciones completas registradas, sin devoluciones de ventas ni correcciones de lineas.'
+                      : domain === 'payables'
+                        ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
+                        : domain === 'consumption'
+                          ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
+                          : domain === 'payments'
+                            ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+                            : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
         {domain !== 'consumption' &&
           domain !== 'inventory' &&
           domain !== 'inventory-movements' &&
+          domain !== 'inventory-lots' &&
           domain !== 'production' &&
           domain !== 'cancellations' &&
           'El neto no es ganancia ni confirmaci\u00f3n bancaria.'}
@@ -324,6 +333,7 @@ export function PaymentReportExport({
             </div>
           )}
           {(domain === 'inventory' ||
+            domain === 'inventory-lots' ||
             domain === 'inventory-movements' ||
             domain === 'profitability' ||
             domain === 'production' ||

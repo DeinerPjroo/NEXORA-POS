@@ -1,3 +1,4 @@
+import { InventoryReportNavigation } from './InventoryReportNavigation'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -55,11 +56,7 @@ export function InventoryReportPage() {
           </Link>
         }
       />
-      <p>
-        <Link className="button" to="/admin/inventario/movimientos">
-          Movimientos y kardex consolidado
-        </Link>
-      </p>
+      <InventoryReportNavigation />
       <form
         className="catalog-toolbar production-cost-filters"
         onSubmit={(event) => {

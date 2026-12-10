@@ -1,3 +1,4 @@
+import { InventoryReportNavigation } from '../inventory/InventoryReportNavigation'
 import { PaymentReportExport } from '../sales/PaymentReportExport'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -64,6 +65,7 @@ export function ConsumptionReportPage() {
           </Link>
         }
       />
+      <InventoryReportNavigation />
       <form
         className="catalog-toolbar"
         onSubmit={(e) => {

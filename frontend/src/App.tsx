@@ -24,6 +24,7 @@ import { ProductsPage } from './features/catalog/ProductsPage'
 import { CategoriesPage } from './features/catalog/CategoriesPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { InventoryMovementsReportPage } from './features/inventory/InventoryMovementsReportPage'
+import { InventoryLotsReportPage } from './features/inventory/InventoryLotsReportPage'
 import { InventoryReportPage } from './features/inventory/InventoryReportPage'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { IngredientCostsPage } from './features/recipes/IngredientCostsPage'
@@ -428,6 +429,14 @@ export default function App() {
           element={
             <PermissionBoundary permission="inventory.view">
               <InventoryMovementsReportPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/inventario/lotes"
+          element={
+            <PermissionBoundary permission="inventory.view">
+              <InventoryLotsReportPage />
             </PermissionBoundary>
           }
         />
