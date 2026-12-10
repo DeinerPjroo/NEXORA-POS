@@ -7,8 +7,8 @@
   background: var(--canvas);
   color: var(--text);
   overflow: hidden;
-  --terminal-purple: #7255db;
-  --terminal-blue: #258ca7;
+  --terminal-purple: #1769cb;
+  --terminal-blue: #1769cb;
   --terminal-green: #209b79;
   --terminal-amber: #cb922f;
 }
@@ -38,7 +38,7 @@ body.terminal-active {
   letter-spacing: -0.5px;
 }
 .terminal-brand span {
-  color: #a999ff;
+  color: #cceaff;
 }
 .terminal-header .terminal-brand,
 .terminal-header > button,
@@ -671,8 +671,8 @@ body.terminal-active {
 .terminal-header {
   gap: 8px;
   padding: 8px 12px;
-  background: linear-gradient(110deg, #111a2c, #202b43);
-  border-bottom: 1px solid #a999ff40;
+  background: linear-gradient(110deg, #1769cb, #125ab4);
+  border-bottom: 1px solid #ffffff30;
   box-shadow: 0 2px 12px #10182b18;
 }
 .terminal-header .terminal-brand {
@@ -702,7 +702,7 @@ body.terminal-active {
 }
 .terminal-header nav a {
   background: transparent;
-  color: #ced7eb;
+  color: #f0f6ff;
 }
 .terminal-header nav a svg,
 .terminal-header > button svg,
@@ -717,16 +717,17 @@ body.terminal-active {
 }
 .terminal-header nav a[aria-current] {
   color: #fff;
-  background: linear-gradient(135deg, #8064ed, #6245c8);
-  border-color: #b6a1ff70;
-  box-shadow: 0 3px 12px #7255db35;
+  background: #fff;
+  color: #125ab4;
+  border-color: #ffffff90;
+  box-shadow: 0 3px 12px #07397325;
 }
 .terminal-header .terminal-operator {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  color: #d7e0f2;
+  color: #f0f6ff;
 }
 .terminal-operator > span {
   overflow: hidden;
@@ -736,7 +737,7 @@ body.terminal-active {
   background: #ffffff08;
 }
 .terminal-header > button[aria-label='Cerrar sesión'] {
-  color: #f2bbc7;
+  color: #fff;
 }
 @media (max-width: 1200px) {
   .terminal-header > button > span {
@@ -770,4 +771,16 @@ body.terminal-active {
 
 .terminal-header nav a {
   flex-shrink: 0;
+}
+
+/* Ocean light surfaces; Studio's explicit themes and published accents stay authoritative. */
+:root:not([data-theme='dark']) .terminal-environment,
+.terminal-environment .pos-terminal[data-studio-theme='light'] {
+  --canvas: #edf5fc;
+  --surface: #fff;
+  --text: #142d49;
+  --muted: #58718b;
+  --line: #cddff0;
+  --input: #fff;
+  --secondary: #1769cb;
 }
