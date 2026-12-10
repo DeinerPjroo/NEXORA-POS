@@ -12,6 +12,7 @@ const TerminalTablesPage = lazy(() =>
   import('../dining/TerminalTablesPage').then((module) => ({ default: module.TerminalTablesPage })),
 )
 const labels = {
+  columns: 'Columnas (0 automatico)',
   card_width: 'Ancho de mesa',
   card_height: 'Alto de mesa',
   gap: 'Espacio entre mesas',
@@ -37,12 +38,71 @@ const definition: SurfaceDefinition<TablesLayout> = {
       { label: labels[key as keyof typeof labels], min, max },
     ]),
   ),
-  colors: { available: 'Color libre', occupied: 'Color ocupada', paid: 'Color pagada y ocupada' },
-  flags: { capacity: 'Mostrar personas / capacidad', symbol: 'Mostrar símbolo de mesa' },
+  colors: {
+    available: 'Color libre',
+    occupied: 'Color ocupada',
+    paid: 'Color pagada y ocupada',
+    billing: 'Color cuenta pendiente',
+    reserved: 'Color reservada',
+    blocked: 'Color inactiva',
+  },
+  flags: {
+    waiter: 'Mesero actual',
+    elapsed: 'Tiempo de atencion',
+    kitchen: 'Estado de comandas',
+    due: 'Saldo pendiente (requiere ventas)',
+    history: 'Ultima atencion cerrada en mesas libres',
+    capacity: 'Mostrar personas / capacidad',
+    symbol: 'Mostrar símbolo de mesa',
+  },
   presets: [
     { name: 'Original', configuration: defaultTablesLayout },
     { name: 'Mesas Compactas', configuration: compactTablesLayout },
   ],
+  extra: (config, change) => (
+    <div aria-label="Orden de campos de mesa">
+      {config.field_order.map((field, index) => (
+        <div key={field} className="operation-actions">
+          <span>
+            {
+              {
+                capacity: 'Personas',
+                waiter: 'Mesero',
+                elapsed: 'Tiempo',
+                kitchen: 'Cocina',
+                due: 'Saldo',
+                history: 'Historico',
+              }[field]
+            }
+          </span>
+          <button
+            type="button"
+            disabled={index === 0}
+            aria-label={`Subir ${field}`}
+            onClick={() => {
+              const order = [...config.field_order]
+              ;[order[index - 1], order[index]] = [order[index], order[index - 1]]
+              change({ ...config, field_order: order })
+            }}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            disabled={index === config.field_order.length - 1}
+            aria-label={`Bajar ${field}`}
+            onClick={() => {
+              const order = [...config.field_order]
+              ;[order[index + 1], order[index]] = [order[index], order[index + 1]]
+              change({ ...config, field_order: order })
+            }}
+          >
+            ↓
+          </button>
+        </div>
+      ))}
+    </div>
+  ),
   render: (config) => (
     <Suspense fallback={<Loading />}>
       <TerminalTablesPage studioPreview={config} />

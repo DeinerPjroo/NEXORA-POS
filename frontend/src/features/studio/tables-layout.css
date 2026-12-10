@@ -55,3 +55,27 @@
   display: flex;
   flex-direction: column;
 }
+
+.digital-floor[data-fixed-columns='true']:not([data-view='plan']) .dining-occupancy-grid {
+  grid-template-columns: repeat(var(--studio-table-columns), minmax(0, 1fr));
+  max-width: calc(
+    (var(--studio-table-width) + var(--studio-table-gap)) * var(--studio-table-columns) -
+      var(--studio-table-gap)
+  );
+  width: 100%;
+}
+.digital-floor .digital-table[data-state='available'] .digital-table-total,
+.digital-floor .digital-table[data-state='reserved'] .digital-table-total,
+.digital-floor .digital-table[data-state='blocked'] .digital-table-total {
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .digital-floor[data-fixed-columns='true']:not([data-view='plan']) .dining-occupancy-grid {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--studio-table-width)), var(--studio-table-width))
+    );
+    max-width: 100%;
+  }
+}

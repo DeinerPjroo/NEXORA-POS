@@ -2,15 +2,25 @@
 
 namespace App\Providers;
 
+use App\Domains\Dining\DiningRealtime;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Kitchen\KitchenRealtime;
 use App\Domains\Tenancy\BranchAccess;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\DiningReservation;
+use App\Models\DiningRoom;
+use App\Models\DiningSession;
+use App\Models\DiningSessionTable;
+use App\Models\DiningTable;
 use App\Models\KitchenTicket;
+use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\Sale;
+use App\Models\SaleRefund;
 use App\Models\User;
 use App\Policies\BranchPolicy;
 use App\Policies\CatalogPolicy;
@@ -42,6 +52,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         KitchenTicket::saved([KitchenRealtime::class, 'changed']);
+        foreach ([DiningSession::class, DiningSessionTable::class, DiningTable::class, DiningRoom::class, DiningReservation::class, Order::class, Sale::class, Payment::class, SaleRefund::class, KitchenTicket::class] as $model) {
+            $model::saved([DiningRealtime::class, 'changed']);
+        }
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(Category::class, CatalogPolicy::class);

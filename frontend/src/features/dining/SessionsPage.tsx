@@ -55,7 +55,7 @@ export function SessionsPage() {
               <Link className="text-button" to={'/salones/atenciones/' + s.id}>
                 Atención #{s.id}
               </Link>{' '}
-              · {s.guest_count} personas · {s.waiter_name ?? 'Sin mesero'} ·{' '}
+              · {s.guest_count ?? 'Sin registrar'} personas · {s.waiter_name ?? 'Sin mesero'} ·{' '}
               {s.status === 'open' ? 'Abierta' : 'Cerrada'}
             </p>
           ))}
@@ -103,7 +103,11 @@ export function SessionDetailPage() {
       <PageTitle
         eyebrow={s.status === 'open' ? 'ATENCIÓN ABIERTA' : 'ATENCIÓN CERRADA'}
         title={'Atención #' + s.id}
-        description={s.guest_count + ' personas · ' + (s.waiter_name ?? 'Sin mesero asignado')}
+        description={
+          (s.guest_count ?? 'Sin registrar') +
+          ' personas · ' +
+          (s.waiter_name ?? 'Sin mesero asignado')
+        }
         action={
           <button className="button secondary" onClick={() => void query.refetch()}>
             Actualizar atención

@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { formatMoney } from '../../lib/money'
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LayoutGrid, RefreshCw, Search, UsersRound } from 'lucide-react'
+import { LayoutGrid, RefreshCw, Search } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { ErrorNotice, Loading } from '../../components/ui'
-import { useCan } from '../auth/SessionProvider'
+import { useCan, useSession } from '../auth/SessionProvider'
 import type { DiningRoom } from './types'
 import type { DiningSelection, TableChoice } from './session-types'
 import { SessionEditor } from './SessionEditor'
@@ -14,14 +16,21 @@ import { useTablesLayout } from '../studio/useTablesLayout'
 import { tablesStyle, type TablesLayout } from '../studio/tables-layout'
 import '../studio/tables-layout.css'
 
+type Total = { currency: string; total: string | null; due: string | null; estimated: boolean }
 type Occupancy = {
+  state: 'available' | 'occupied' | 'paid' | 'billing' | 'reserved' | 'blocked'
+  history: { totals: Total[]; label: string } | null
   table: TableChoice
   session: {
     id: number
     revision: number
-    guest_count: number
+    guest_count: number | null
     waiter_name: string | null
     opened_at: string
+    totals: Total[]
+    authors: { id: number; name: string }[]
+    opener_name: string
+    kitchen: Record<string, number>
     can_release: boolean
     release_block_reason?: string | null
     paid_occupied: boolean
@@ -39,6 +48,8 @@ export function OccupancyPanel({
   studioPreview?: TablesLayout
 }) {
   const can = useCan()
+  const { screenBlocked } = useSession()
+  const [view, setView] = useState<'compact' | 'detailed' | 'touch' | 'plan'>('detailed')
   const navigate = useNavigate()
   const [filter, setFilter] = useState<'all' | 'available' | 'occupied'>('all')
   const [search, setSearch] = useState('')
@@ -48,26 +59,57 @@ export function OccupancyPanel({
     label: string
   } | null>(null)
   const layout = useTablesLayout(digital, !!opening || !!releasing, studioPreview)
+  const frozen = !!opening || !!releasing || screenBlocked
+  const live = useOperationalRealtime(String(room.branch_id), !!studioPreview || frozen, 'dining')
+  const [clock, setClock] = useState(Date.now())
+  useEffect(() => {
+    if (screenBlocked || studioPreview) return
+    const timer = setInterval(() => setClock(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [screenBlocked, studioPreview])
   const query = useQuery({
-    queryKey: ['dining-occupancy', room.id],
+    queryKey: ['dining-occupancy', room.id, room.branch_id, !!layout?.options.history],
     queryFn: ({ signal }) =>
-      api<{ data: Occupancy[] }>('dining-rooms/' + room.id + '/occupancy', { signal }),
-    refetchInterval: studioPreview ? false : 15000,
+      api<{ data: Occupancy[]; as_of: string }>(
+        'dining-rooms/' + room.id + '/occupancy' + (layout?.options.history ? '?history=1' : ''),
+        { signal },
+      ),
+    enabled: !frozen,
+    refetchInterval: studioPreview || frozen ? false : 5000,
   })
   const entries = query.data?.data ?? []
   const occupied = entries.filter((entry) => entry.session).length
   const visible = entries.filter(
     (entry) =>
-      (filter === 'all' || Boolean(entry.session) === (filter === 'occupied')) &&
+      (filter === 'all' ||
+        (filter === 'available' ? entry.state === 'available' : !!entry.session)) &&
       entry.table.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   )
+  if (screenBlocked) return null
   return (
     <section
       className={'panel dining-layout' + (digital ? ' digital-floor' : '')}
+      data-view={view}
+      data-fixed-columns={!!layout?.tokens.columns}
       data-studio-tables={!!layout}
       data-studio-symbol={layout?.options.symbol}
       data-studio-capacity={layout?.options.capacity}
-      style={layout ? tablesStyle(layout) : undefined}
+      style={
+        layout
+          ? tablesStyle({
+              ...layout,
+              tokens: {
+                ...layout.tokens,
+                card_height:
+                  view === 'compact'
+                    ? Math.min(layout.tokens.card_height, 180)
+                    : view === 'touch'
+                      ? Math.max(layout.tokens.card_height, 260)
+                      : layout.tokens.card_height,
+              },
+            })
+          : undefined
+      }
     >
       {digital && (
         <>
@@ -75,6 +117,17 @@ export function OccupancyPanel({
             <div>
               <span className="digital-floor-eyebrow">MAPA DE MESAS</span>
               <strong>{room.name}</strong>
+              <small role="status">
+                {studioPreview
+                  ? 'Vista previa - consulta puntual'
+                  : frozen
+                    ? 'Actualizacion pausada'
+                    : live
+                      ? 'En vivo'
+                      : 'Actualizacion automatica cada 5 s'}
+                {query.data && ` · ${new Date(query.data.as_of).toLocaleTimeString('es-CO')}`}
+                {query.error && ' · Sin actualizar'}
+              </small>
             </div>
             <button
               type="button"
@@ -98,8 +151,26 @@ export function OccupancyPanel({
               >
                 <span>{['Todas', 'Libres', 'Ocupadas'][index]}</span>
                 <strong>
-                  {query.data ? [entries.length, entries.length - occupied, occupied][index] : '—'}
+                  {query.data
+                    ? [
+                        entries.length,
+                        entries.filter((e) => e.state === 'available').length,
+                        occupied,
+                      ][index]
+                    : '—'}
                 </strong>
+              </button>
+            ))}
+          </div>
+          <div className="table-view-switch" role="group" aria-label="Vista de mesas">
+            {(['compact', 'detailed', 'touch', 'plan'] as const).map((value, index) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={view === value}
+                onClick={() => setView(value)}
+              >
+                {['Compacta', 'Detallada', 'Tactil', 'Plano'][index]}
               </button>
             ))}
           </div>
@@ -128,21 +199,50 @@ export function OccupancyPanel({
         <Loading />
       ) : (
         <div className="dining-occupancy-grid">
-          {(digital ? visible : entries).map(({ table, session }) =>
-            digital ? (
+          {digital &&
+            view === 'plan' &&
+            room.objects.map((object) => (
+              <span
+                aria-hidden="true"
+                className="operational-floor-object"
+                key={object.id}
+                style={{
+                  left: object.x * 2,
+                  top: object.y * 2,
+                  width: object.width * 2,
+                  height: object.height * 2,
+                  background: object.color,
+                  transform: `rotate(${object.rotation}deg)`,
+                }}
+              >
+                {object.label}
+              </span>
+            ))}
+          {(digital ? visible : entries).map((entry) => {
+            const { table, session } = entry
+            return digital ? (
               <DigitalTable
                 key={table.id}
-                entry={{ table, session }}
+                entry={entry}
+                layout={layout}
+                view={view}
+                clock={clock}
                 selectable={Boolean(onSelect)}
                 onRelease={
-                  session && can('dining.operate')
+                  session && can('dining.operate') && !studioPreview
                     ? () => setReleasing({ session, label: table.name })
                     : undefined
                 }
                 disabled={
-                  !session && (!can('dining.operate') || !room.is_active || !room.branch.is_active)
+                  !session &&
+                  (!can('dining.operate') ||
+                    !room.is_active ||
+                    !room.branch.is_active ||
+                    entry.state === 'reserved' ||
+                    entry.state === 'blocked')
                 }
                 onClick={() => {
+                  if (studioPreview) return
                   if (!session) {
                     setOpening(structuredClone(table))
                     return
@@ -158,24 +258,37 @@ export function OccupancyPanel({
                 }}
               />
             ) : (
-              <article
-                className="dining-occupancy-card"
-                key={table.id}
-                data-state={session ? 'occupied' : 'available'}
-              >
+              <article className="dining-occupancy-card" key={table.id} data-state={entry.state}>
                 <div>
                   <strong>{table.name}</strong>
                   <span className={'pill ' + (session ? 'neutral' : 'green')}>
-                    {session ? 'Ocupada' : 'Libre'}
+                    {stateLabels[entry.state]}
                   </span>
                 </div>
+                {session && (
+                  <>
+                    <strong>
+                      {session.totals
+                        .map((g) =>
+                          g.total === null
+                            ? 'Total no disponible'
+                            : formatMoney(g.total, g.currency),
+                        )
+                        .join(' · ') || 'Sin pedido visible'}
+                    </strong>
+                    <p>
+                      Registro:{' '}
+                      {session.authors.map((a) => a.name).join(', ') || session.opener_name}
+                    </p>
+                  </>
+                )}
                 <p>
                   {table.capacity} plazas{session && ' · Atención #' + session.id}
                 </p>
                 {session ? (
                   <>
                     <p className="muted">
-                      {session.guest_count} personas en la atención ·{' '}
+                      {session.guest_count ?? 'Sin registrar'} personas en la atención ·{' '}
                       {session.waiter_name ?? 'Sin mesero asignado'}
                     </p>
                     <Link className="button secondary" to={'/salones/atenciones/' + session.id}>
@@ -212,8 +325,8 @@ export function OccupancyPanel({
                   )
                 )}
               </article>
-            ),
-          )}
+            )
+          })}
         </div>
       )}
       {digital && !query.isPending && !query.error && !visible.length && (
@@ -267,25 +380,81 @@ export function OccupancyPanel({
   )
 }
 
+const stateLabels = {
+  available: 'Libre',
+  occupied: 'Ocupada',
+  paid: 'Pagada · pendiente de liberar',
+  billing: 'Cuenta pendiente',
+  reserved: 'Reservada',
+  blocked: 'Inactiva · no operativa',
+}
 function DigitalTable({
-  entry: { table, session },
+  entry,
   selectable,
   onRelease,
   disabled,
   onClick,
+  layout,
+  view,
+  clock,
 }: {
   entry: Occupancy
   selectable: boolean
   onRelease?: () => void
   disabled: boolean
   onClick: () => void
+  layout: TablesLayout | null
+  view: string
+  clock: number
 }) {
-  const number = table.name.match(/\d+/)?.[0]?.padStart(2, '0')
+  const { table, session, history } = entry
+  const options = layout?.options
+  const authors = session?.authors ?? []
+  const totalText = (g: Total) =>
+    g.total === null ? 'Total no disponible' : formatMoney(g.total, g.currency)
+  const elapsed = session
+    ? Math.max(0, Math.floor((clock - Date.parse(session.opened_at)) / 60000))
+    : 0
+  const kitchenLabels: Record<string, string> = {
+    new: 'Nuevas',
+    preparing: 'Preparando',
+    ready: 'Listas',
+    delivered: 'Entregadas',
+    cancelled: 'Canceladas',
+  }
+  const fields: Record<string, ReactNode> = {
+    capacity: session
+      ? session.guest_count === null
+        ? 'Personas sin registrar'
+        : `${session.guest_count} personas`
+      : `${table.capacity} plazas`,
+    waiter: session?.waiter_name ? `Mesero: ${session.waiter_name}` : null,
+    elapsed: session ? `${elapsed} min de atencion` : null,
+    kitchen:
+      session && Object.keys(session.kitchen).length
+        ? Object.entries(session.kitchen)
+            .map(([state, count]) => `${kitchenLabels[state] ?? state}: ${count}`)
+            .join(' · ')
+        : null,
+    due: session?.totals
+      .filter((g) => g.due !== null)
+      .map((g) => `Saldo: ${formatMoney(g.due!, g.currency)}`)
+      .join(' · '),
+    history:
+      !session && history?.totals.length
+        ? `Historico · ${history.totals.map(totalText).join(' · ')}`
+        : null,
+  }
   return (
     <article
       className="dining-occupancy-card digital-table"
-      data-state={session?.paid_occupied ? 'paid' : session ? 'occupied' : 'available'}
+      data-state={entry.state}
       data-releasable={!!onRelease}
+      style={
+        view === 'plan'
+          ? { position: 'absolute', left: table.x! * 2, top: table.y! * 2 }
+          : undefined
+      }
     >
       <button
         type="button"
@@ -296,28 +465,49 @@ function DigitalTable({
           session
             ? selectable
               ? 'Seleccionar ' + table.name
-              : 'Ver atención #' + session.id
+              : 'Ver atencion #' + session.id
             : 'Ocupar ' + table.name
         }
       >
         <span className="digital-table-top">
-          <strong>{table.name}</strong>
+          <strong title={table.name}>
+            {layout?.options.symbol && <LayoutGrid size={14} />} {table.name}
+          </strong>
           <span className="digital-state-dot" />
         </span>
-        <span className="digital-table-symbol" aria-hidden="true">
-          <i />
-          <b>{number ?? <LayoutGrid size={22} />}</b>
-          <i />
+        <span className="digital-table-state">{stateLabels[entry.state]}</span>
+        <span className="digital-table-total">
+          {session
+            ? session.totals.length
+              ? session.totals.map((g) => (
+                  <strong key={g.currency}>
+                    {totalText(g)}
+                    {g.estimated && <small> estimado</small>}
+                  </strong>
+                ))
+              : 'Sin pedido visible'
+            : 'Sin pedido activo'}
         </span>
-        <span className="digital-table-state">
-          {session?.paid_occupied ? 'Pagada · todavía ocupada' : session ? 'Ocupada' : 'Libre'}
+        <span
+          className="digital-table-author"
+          title={authors.map((a) => a.name).join(', ') || session?.opener_name}
+        >
+          {session
+            ? authors.length
+              ? `Registro: ${authors.map((a) => a.name).join(', ')}`
+              : `Abrio mesa: ${session.opener_name}`
+            : 'Lista para una nueva atencion'}
         </span>
-        <span className="digital-table-bottom">
-          <span>
-            <UsersRound size={12} />
-            {session ? session.guest_count + ' personas' : table.capacity + ' plazas'}
-          </span>
-          <span>{session ? '#' + session.id : 'Abrir →'}</span>
+        <span className="digital-table-facts">
+          {(layout?.field_order ?? ['capacity'])
+            .filter((key) => options?.[key as keyof typeof options] ?? key === 'capacity')
+            .map((key) =>
+              fields[key] ? (
+                <span key={key} title={String(fields[key])}>
+                  {fields[key]}
+                </span>
+              ) : null,
+            )}
         </span>
       </button>
       {onRelease && (

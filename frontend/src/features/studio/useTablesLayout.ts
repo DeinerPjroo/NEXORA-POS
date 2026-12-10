@@ -2,7 +2,7 @@ import { defaultTablesLayout, parseTablesLayout, type TablesLayout } from './tab
 import { usePublishedOperationalLayout } from './usePublishedOperationalLayout'
 
 export function useTablesLayout(enabled: boolean, frozen: boolean, preview?: TablesLayout) {
-  return usePublishedOperationalLayout(
+  const layout = usePublishedOperationalLayout(
     'tables',
     'dining.view',
     parseTablesLayout,
@@ -11,4 +11,5 @@ export function useTablesLayout(enabled: boolean, frozen: boolean, preview?: Tab
     frozen,
     preview,
   )
+  return layout ?? (enabled ? defaultTablesLayout : null)
 }

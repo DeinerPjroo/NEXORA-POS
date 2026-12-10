@@ -37,7 +37,8 @@ final class DiningOccupancy
                 abort_unless($table->revision === (int) $expected['revision'], 409, 'Una mesa cambió. Revisa su configuración.');
                 abort_unless($table->branch_id === $session->branch_id && $table->is_active && DiningRoom::whereKey($table->dining_room_id)->where('is_active', true)->exists(), 409, 'Las mesas deben estar activas en la misma sucursal.');
             }
-            abort_if($data['guest_count'] > $tables->sum('capacity'), 422, 'La cantidad de personas supera la capacidad de las mesas seleccionadas.');
+            $guestCount = array_key_exists('guest_count', $data) ? $data['guest_count'] : ($existing ? $session->guest_count : null);
+            abort_if($guestCount !== null && $guestCount > $tables->sum('capacity'), 422, 'La cantidad de personas supera la capacidad de las mesas seleccionadas.');
             $held = $existing ? $session->memberships()->whereNull('released_at')->pluck('dining_table_id')->all() : [];
             ReservationWindows::assertAvailableNow(array_values(array_diff($tables->keys()->all(), $held)), $reservationId);
             $occupied = DiningSessionTable::whereIn('dining_table_id', $tables->keys())->whereNull('released_at')->when($existing, fn ($q) => $q->where('dining_session_id', '!=', $session->id))->exists();
@@ -48,7 +49,7 @@ final class DiningOccupancy
                 abort_unless($waiter->hasPermission('dining.operate'), 422, 'El mesero debe ser un usuario activo autorizado para operar mesas.');
                 abort_unless($waiter->canAccessBranch((int) $session->branch_id), 422, 'El mesero no tiene acceso a esta sucursal.');
             }
-            $session->guest_count = (int) $data['guest_count'];
+            $session->guest_count = $guestCount === null ? null : (int) $guestCount;
             $session->notes = $data['notes'] ?? null;
             $session->waiter_id = $waiter?->id;
             $session->revision++;

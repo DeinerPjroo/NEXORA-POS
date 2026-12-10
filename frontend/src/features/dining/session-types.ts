@@ -2,7 +2,7 @@ export type DiningSession = {
   id: number
   branch_id: number
   status: 'open' | 'closed'
-  guest_count: number
+  guest_count: number | null
   waiter_id: number | null
   waiter_name: string | null
   notes: string | null
@@ -26,6 +26,8 @@ export type TableChoice = {
   name: string
   revision: number
   capacity: number
+  x?: number
+  y?: number
   room_name?: string
 }
 export type DiningSelection = { id: number; revision: number; branch_id: number; label: string }

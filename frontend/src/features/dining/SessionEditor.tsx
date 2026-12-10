@@ -90,7 +90,7 @@ export function SessionEditor({
         id: t.id,
         revision: t.revision,
       })),
-      guest_count: Number(data.get('guest_count')),
+      guest_count: data.get('guest_count') ? Number(data.get('guest_count')) : null,
       waiter_id: waiter ? Number(waiter) : null,
       notes: data.get('notes'),
     })
@@ -113,8 +113,7 @@ export function SessionEditor({
               type="number"
               min={1}
               max={fixedTable ? Math.min(100, fixedTable.capacity) : 100}
-              required
-              defaultValue={session?.guest_count ?? Math.min(2, fixedTable?.capacity ?? 2)}
+              defaultValue={session?.guest_count ?? ''}
             />
           </Field>
           {fixedTable && (

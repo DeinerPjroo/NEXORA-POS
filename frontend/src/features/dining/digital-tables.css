@@ -370,3 +370,160 @@
     flex-direction: column-reverse;
   }
 }
+
+/* Operational summaries retain the same footprint regardless of catalog or order size. */
+.table-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.table-view-switch button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.table-view-switch button[aria-pressed='true'] {
+  background: var(--secondary);
+  color: white;
+}
+.digital-floor .digital-table[data-state='billing'] {
+  --table-color: var(--table-billing, #d46b41);
+}
+.digital-floor .digital-table[data-state='reserved'] {
+  --table-color: var(--table-reserved, #397dd9);
+}
+.digital-floor .digital-table[data-state='blocked'] {
+  --table-color: var(--table-blocked, #657184);
+}
+.digital-floor .digital-table-hit {
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 0;
+}
+.digital-floor .digital-table-state {
+  align-self: flex-start;
+  letter-spacing: 0;
+  font-size: 11px;
+  text-transform: none;
+  line-height: 1.2;
+}
+.digital-table-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.digital-table-total small {
+  font-size: 9px;
+  font-weight: 500;
+}
+.digital-table-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text);
+  min-height: 15px;
+}
+.digital-table-facts {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  font-size: 10px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+.digital-table-facts:empty {
+  display: none;
+}
+.digital-table-facts > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.digital-floor .digital-table[data-releasable='true'] .digital-table-hit {
+  height: calc(100% - 28px);
+}
+.digital-floor .digital-table-release {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  min-height: 28px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--table-color) 15%, var(--surface));
+  font-size: 11px;
+}
+.digital-floor[data-view='compact'] .dining-occupancy-grid {
+  grid-auto-rows: 160px;
+}
+.digital-floor[data-view='compact'] .digital-table-facts {
+  display: none;
+}
+.digital-floor[data-view='touch'] .digital-table-hit {
+  padding: 14px;
+}
+.digital-floor[data-view='touch'] .dining-occupancy-grid {
+  grid-auto-rows: max(240px, var(--studio-table-height));
+}
+.digital-floor[data-view='plan'] .dining-occupancy-grid {
+  display: block;
+  position: relative;
+  overflow: auto;
+}
+.digital-floor[data-view='plan'] .dining-occupancy-grid::before {
+  content: '';
+  display: block;
+  width: 2000px;
+  height: 1400px;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.digital-floor[data-view='plan'] .digital-table {
+  width: var(--studio-table-width, 200px);
+  height: var(--studio-table-height, 220px);
+  z-index: 1;
+}
+.operational-floor-object {
+  position: absolute;
+  pointer-events: none;
+  font-size: 12px;
+  opacity: 0.6;
+  overflow: hidden;
+}
+.digital-floor-heading small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.digital-floor[data-fixed-columns='true']:not([data-view='plan']) .dining-occupancy-grid {
+  grid-template-columns: repeat(var(--studio-table-columns), minmax(0, var(--studio-table-width)));
+}
+@media (max-width: 600px) {
+  .digital-floor[data-fixed-columns='true']:not([data-view='plan']) .dining-occupancy-grid {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--studio-table-width)), var(--studio-table-width))
+    );
+  }
+}
+
+.digital-floor[data-view='touch'] .digital-table-release {
+  height: 44px;
+  min-height: 44px;
+}
+.digital-floor[data-view='touch'] .digital-table[data-releasable='true'] .digital-table-hit {
+  height: calc(100% - 44px);
+}
+.digital-floor[data-view='touch'] .table-view-switch button {
+  min-height: 44px;
+}

@@ -8,8 +8,11 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\Permission;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -82,6 +85,72 @@ class DiningOccupancyTest extends TestCase
         });
 
         return [...$this->key(), 'branch_id' => $this->branch, 'channel' => 'dine_in', 'currency' => 'COP', 'dining_session_id' => $s['id'], 'dining_session_revision' => $s['revision'], 'items' => [['product_id' => $p->id, 'quantity' => 2, 'product_revision' => 1, 'expected_unit_price' => '10.1250']]];
+    }
+
+    public function test_live_table_summary_keeps_paid_total_and_creator_until_release_and_guest_count_is_optional(): void
+    {
+        $body = $this->payload();
+        unset($body['guest_count']);
+        $session = $this->postJson('/api/v1/dining-sessions', $body)->assertCreated()->assertJsonPath('data.guest_count', null)->json('data');
+        $input = $this->orderInput($session);
+        $order = $this->postJson('/api/v1/orders', $input)->assertCreated()->json('data');
+        $this->putJson('/api/v1/sales/settings', ['revision' => 1, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Prueba', 'tax_rate' => '0'])->assertOk();
+        $url = '/api/v1/dining-rooms/'.$this->room['id'].'/occupancy';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.state', 'occupied')->assertJsonPath('data.0.session.totals.0.total', '20.2500')->assertJsonPath('data.0.session.authors.0.name', 'Ana')->assertJsonPath('data.0.session.guest_count', null);
+        $register = $this->getJson('/api/v1/cash/registers')->json('data.0.id');
+        $cash = $this->postJson('/api/v1/cash/registers/'.$register.'/open', [...$this->key(), 'opening_amount' => '0', 'currency' => 'COP'])->assertCreated()->json('data');
+        $sale = $this->postJson('/api/v1/orders/'.$order['id'].'/collect', [...$this->key(), 'cash_session_id' => $cash['id'], 'cash_revision' => 1, 'order_revision' => $order['revision'], 'settings_revision' => 2, 'discount_amount' => '0', 'payment_amount' => '10', 'received_amount' => '10', 'expected_total' => '20.25'])->assertCreated()->json('data');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.state', 'billing')->assertJsonPath('data.0.session.totals.0.total', '20.2500')->assertJsonPath('data.0.session.totals.0.due', '10.2500');
+        $method = $this->getJson('/api/v1/payment-methods')->json('data.0');
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', [...$this->key(), 'cash_session_id' => $cash['id'], 'cash_revision' => 2, 'sale_revision' => 2, 'expected_balance' => '10.25', 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => 1, 'amount' => '10.25', 'received_amount' => '10.25']]])->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.state', 'paid')->assertJsonPath('data.0.session.totals.0.total', '20.2500')->assertJsonPath('data.0.session.authors.0.id', $this->owner->id);
+        $session = $this->detail($session['id']);
+        $this->postJson('/api/v1/dining-sessions/'.$session['id'].'/close', $this->close($session))->assertOk();
+        $audit = DB::table('audit_logs')->count();
+        $this->getJson($url.'?history=1')->assertOk()->assertJsonPath('data.0.state', 'available')->assertJsonPath('data.0.session', null)->assertJsonPath('data.0.history.totals.0.total', '20.2500');
+        $this->assertDatabaseCount('audit_logs', $audit);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('payments', 2);
+    }
+
+    public function test_table_summary_permissions_reservations_and_inactive_tables_do_not_expose_orders(): void
+    {
+        $session = $this->open();
+        $this->postJson('/api/v1/orders', $this->orderInput($session))->assertCreated();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Solo mesas', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::where('key', 'dining.view')->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertOk()->assertJsonCount(0, 'data.0.session.totals')->assertJsonCount(0, 'data.0.session.authors');
+        DB::table('dining_tables')->where('id', $this->tables[1]['id'])->update(['is_active' => false]);
+        $this->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertOk()->assertJsonPath('data.1.state', 'blocked');
+        $other = $this->company('summary-other@example.test');
+        $this->actingAs($other)->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertNotFound();
+    }
+
+    public function test_table_summary_reservation_window_uses_booked_events_without_guest_details(): void
+    {
+        $now = now('America/Bogota')->startOfMinute()->addMinutes(1);
+        $this->postJson('/api/v1/dining-reservations', [...$this->key(), 'branch_id' => $this->branch, 'expected_timezone' => 'America/Bogota', 'guest_name' => 'Nombre privado', 'phone' => '3001234567', 'guest_count' => 2, 'starts_at' => $now->toIso8601String(), 'ends_at' => $now->copy()->addHour()->toIso8601String(), 'tables' => [['id' => $this->tables[1]['id'], 'revision' => 1]]])->assertCreated();
+        $url = '/api/v1/dining-rooms/'.$this->room['id'].'/occupancy';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.1.state', 'available');
+        CarbonImmutable::setTestNow($now->copy()->addMinutes(2));
+        try {
+            $this->getJson($url)->assertOk()->assertJsonPath('data.1.state', 'reserved')->assertJsonMissing(['guest_name' => 'Nombre privado', 'phone' => '3001234567']);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public function test_optional_people_preserve_capacity_and_whole_table_occupancy(): void
+    {
+        $session = $this->open([0, 1], ['guest_count' => 6]);
+        $body = [...$this->key(), 'revision' => $session['revision'], 'tables' => [['id' => $this->tables[0]['id'], 'revision' => 1]], 'waiter_id' => null];
+        $this->putJson('/api/v1/dining-sessions/'.$session['id'], $body)->assertUnprocessable();
+        $this->getJson('/api/v1/dining-sessions/'.$session['id'])->assertOk()->assertJsonPath('data.guest_count', 6)->assertJsonCount(2, 'data.tables');
+        $this->putJson('/api/v1/dining-sessions/'.$session['id'], [...$body, ...$this->key(), 'guest_count' => null])->assertOk()->assertJsonPath('data.guest_count', null);
+        $this->postJson('/api/v1/dining-sessions', $this->payload([0], ['guest_count' => 1]))->assertConflict();
     }
 
     public function test_table_orders_only_returns_own_attention_items_and_requires_permissions(): void

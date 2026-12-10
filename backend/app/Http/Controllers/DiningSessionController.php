@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Dining\DiningOccupancy;
+use App\Domains\Dining\TableOverview;
 use App\Domains\Sales\SaleBalance;
 use App\Http\Requests\DiningCloseRequest;
 use App\Http\Requests\DiningSessionFiltersRequest;
@@ -77,25 +78,12 @@ final class DiningSessionController extends Controller
         return new OrderResource($service->transfer($request->user(), $order, $request->validated())->load('branch', 'items', 'sale'));
     }
 
-    public function occupancy(DiningRoom $diningRoom)
+    public function occupancy(Request $request, DiningRoom $diningRoom)
     {
         Gate::authorize('dining.view');
-        $tables = $diningRoom->diningTables()->where('is_active', true)->orderBy('id')->get();
-        $members = DiningSessionTable::whereIn('dining_table_id', $tables->pluck('id'))->whereNull('released_at')->with('session.waiter', 'session.orders.sale.payments', 'session.orders.sale.refunds')->get()->keyBy('dining_table_id');
-        $states = $members->pluck('session')->filter()->unique('id')->mapWithKeys(function ($session) {
-            $active = $session->orders->where('status', '!=', 'cancelled');
-            $clear = $active->every(fn ($order) => $order->sale && bccomp(app(SaleBalance::class)->amounts($order->sale)['balance_due'], '0', 4) === 0);
+        $data = $request->validate(['history' => ['sometimes', 'boolean']]);
 
-            $blocked = $clear ? null : ($active->contains(fn ($order) => ! $order->sale) ? 'Esta mesa tiene pedidos sin cobrar o cancelar.' : 'Esta mesa tiene una cuenta con saldo pendiente.');
-
-            return [$session->id => ['can_release' => $clear, 'paid_occupied' => $clear && $active->isNotEmpty(), 'release_block_reason' => $blocked]];
-        });
-
-        return ['data' => $tables->map(function ($table) use ($members, $states) {
-            $session = $members->get($table->id)?->session;
-
-            return ['table' => $table->only(['id', 'name', 'shape', 'color', 'capacity', 'revision']), 'session' => $session ? ['id' => $session->id, 'revision' => $session->revision, 'guest_count' => $session->guest_count, 'waiter_name' => $session->waiter?->name, 'opened_at' => $session->opened_at, ...$states[$session->id]] : null];
-        })];
+        return app(TableOverview::class)->read($request->user(), $diningRoom, (bool) ($data['history'] ?? false));
     }
 
     public function availableTables(Request $request)

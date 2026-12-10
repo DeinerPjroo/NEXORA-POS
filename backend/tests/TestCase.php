@@ -12,6 +12,8 @@ abstract class TestCase extends BaseTestCase
         $app = parent::createApplication();
         // SQL runner inherits the local .env; test origins must stay deterministic.
         config(['sanctum.stateful' => ['127.0.0.1:5173', 'localhost:5173', '127.0.0.1:5174', 'localhost:5174', '127.0.0.1:8001', 'localhost:8001']]);
+        // Real transports are opt-in per test; never inherit the local Reverb service.
+        config(['broadcasting.default' => 'null']);
         $driver = config('database.default');
         if (in_array($driver, ['mysql', 'mariadb'], true)) {
             $name = config('database.connections.'.$driver.'.database');

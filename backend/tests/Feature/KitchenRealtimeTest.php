@@ -2,16 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Dining\DiningChanged;
+use App\Domains\Dining\DiningRealtime;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Kitchen\KitchenChanged;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
+use App\Models\DiningSession;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
 class KitchenRealtimeTest extends TestCase
@@ -56,6 +60,38 @@ class KitchenRealtimeTest extends TestCase
         $event = new KitchenChanged($this->owner->tenant_id, $this->branch);
         $this->assertSame(['refresh' => true], $event->broadcastWith());
         $this->assertSame($channel, (string) $event->broadcastOn()[0]);
+    }
+
+    public function test_dining_private_channel_reuses_transport_without_kitchen_permission_or_tenant_leaks(): void
+    {
+        $channel = 'private-dining.'.$this->owner->tenant_id.'.'.$this->branch;
+        $this->getJson('/api/v1/dining/realtime?branch_id='.$this->branch)->assertOk()->assertJsonPath('channel', substr($channel, 8))->assertJsonMissing(['secret' => 'test-secret']);
+        $this->postJson('/api/v1/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => $channel])->assertOk();
+        $this->postJson('/api/v1/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => 'private-dining.999.'.$this->branch])->assertForbidden();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh());
+        $this->postJson('/api/v1/broadcasting/auth', ['socket_id' => '123.456', 'channel_name' => $channel])->assertForbidden();
+        $event = new DiningChanged(1, 2);
+        $this->assertSame(['refresh' => true], $event->broadcastWith());
+        $this->postJson('/api/v1/auth/screen/lock')->assertOk();
+        $this->getJson('/api/v1/dining/realtime?branch_id='.$this->branch)->assertStatus(423);
+    }
+
+    public function test_dining_refresh_only_emits_after_commit_and_not_rollback(): void
+    {
+        Event::fake([DiningChanged::class]);
+        $model = new DiningSession;
+        $model->forceFill(['tenant_id' => $this->owner->tenant_id, 'branch_id' => $this->branch]);
+        DB::beginTransaction();
+        DiningRealtime::changed($model);
+        DB::rollBack();
+        Event::assertNotDispatched(DiningChanged::class);
+        DB::transaction(function () use ($model) {
+            DiningRealtime::changed($model);
+            Event::assertNotDispatched(DiningChanged::class);
+        });
+        Event::assertDispatchedTimes(DiningChanged::class, 1);
     }
 
     public function test_branch_assignment_permission_and_screen_lock_protect_subscriptions(): void
