@@ -82,6 +82,14 @@ test('Costeo de opciones conserva base y señala reglas faltantes', async ({ pag
     source: 'Referencia de prueba',
     reason: 'Costo de prueba',
   })
+  await writeApi(page, 'PUT', 'sales/settings', {
+    revision: 1,
+    confirmed: true,
+    tax_mode: 'none',
+    tax_name: 'Sin impuesto',
+    tax_rate: '0',
+    tip_enabled: false,
+  })
   await page.goto('/admin/recetas/costos-produccion')
   await page.getByRole('button', { name: 'Consultar', exact: true }).click()
   await page.getByRole('button', { name: 'Costear opciones', exact: true }).click()
@@ -99,8 +107,16 @@ test('Costeo de opciones conserva base y señala reglas faltantes', async ({ pag
       .getByRole('region', { name: 'Costo base', exact: true })
       .locator('.recipe-cost-total strong'),
   ).toContainText('5.000')
+  await dialog.getByRole('checkbox', { name: 'Comparar precio actual', exact: true }).check()
+  const comparison = dialog.getByRole('region', { name: 'Precio y Food Cost', exact: true })
+  await expect(comparison).toContainText('19.000')
+  await expect(comparison).toContainText('16.000')
+  await expect(comparison).toContainText('15.79%')
+  await dialog.getByLabel('Canal del precio', { exact: true }).selectOption('takeaway')
+  await expect(comparison).toContainText('15.79%')
   await dialog.getByRole('checkbox', { name: 'Extras · Sin regla', exact: true }).check()
   await expect(selected.locator('.recipe-cost-total strong')).toHaveText('Incompleto')
   await expect(selected).toContainText('opciones sin regla de ingredientes')
+  await expect(comparison).toContainText('No disponible')
   await page.screenshot({ path: 'test-results/recipe-modifier-cost.png', fullPage: true })
 })

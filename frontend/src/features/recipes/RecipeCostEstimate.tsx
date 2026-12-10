@@ -5,6 +5,23 @@ import { Modal, Field, ErrorNotice } from '../../components/ui'
 import { OperationalBranchPicker } from '../operations/OperationalBranchPicker'
 import type { OperationalBranch } from '../operations/types'
 import { formatMoney } from '../../lib/money'
+import { useCan } from '../auth/SessionProvider'
+
+type Comparison = {
+  available: boolean
+  reason?: string
+  currency: string
+  basis: string
+  priced_at: string
+  timezone: string
+  net_price?: string
+  customer_total?: string
+  tax_amount?: string
+  ingredient_cost: string | null
+  ingredient_margin?: string | null
+  food_cost_percent?: string | null
+  ingredient_margin_percent?: string | null
+}
 
 export type CostContext = {
   branches: OperationalBranch[]
@@ -54,6 +71,9 @@ export function RecipeCostEstimate({
   onClose: () => void
 }) {
   const context = useCostContext()
+  const can = useCan()
+  const [compare, setCompare] = useState(false)
+  const [channel, setChannel] = useState('dine_in')
   const [branch, setBranch] = useState<number | null>(initialBranch ?? null)
   const selected = branch ?? context.data?.branches[0]?.id ?? null
   const [date, setDate] = useState<string | null>(initialDate ?? null)
@@ -69,14 +89,19 @@ export function RecipeCostEstimate({
   })
   const asOf = date ?? context.data?.business_date ?? ''
   const q = useQuery({
-    queryKey: ['recipe-estimate', recipeId, versionId, selected, asOf, options],
+    queryKey: ['recipe-estimate', recipeId, versionId, selected, asOf, options, compare, channel],
     enabled: !!selected && /^\d{4}-\d{2}-\d{2}$/.test(asOf),
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ branch_id: String(selected), as_of: asOf })
+      if (compare) {
+        params.set('compare', '1')
+        params.set('channel', channel)
+      }
       options.forEach((id) => params.append('option_ids[]', String(id)))
       return api<{
         data: CostResult & {
           selected_portion: (CostResult & { unmapped_option_ids: number[] }) | null
+          comparison: Comparison | null
         }
       }>(`recipe-costs/recipes/${recipeId}/versions/${versionId}?${params}`, { signal })
     },
@@ -93,6 +118,27 @@ export function RecipeCostEstimate({
           <input type="date" value={asOf} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
+      {!!productId && can('catalog.view') && (
+        <div className="form-grid">
+          <label>
+            <input
+              type="checkbox"
+              checked={compare}
+              onChange={(event) => setCompare(event.target.checked)}
+            />{' '}
+            Comparar precio actual
+          </label>
+          {compare && (
+            <Field label="Canal del precio">
+              <select value={channel} onChange={(event) => setChannel(event.target.value)}>
+                <option value="dine_in">Mesa</option>
+                <option value="takeaway">Para llevar</option>
+                <option value="delivery">Domicilio</option>
+              </select>
+            </Field>
+          )}
+        </div>
+      )}
       {!!choices.data?.data.options.length && (
         <fieldset className="recipe-cost-options">
           <legend>Opciones para una porción</legend>
@@ -120,6 +166,7 @@ export function RecipeCostEstimate({
       {q.isPending && <p role="status">Consultando costos…</p>}
       {q.data && !q.isError && (
         <>
+          {q.data.data.comparison && <PriceComparison result={q.data.data.comparison} />}
           {q.data.data.selected_portion && (
             <section aria-label="Costo con modificadores">
               <h3>Una porción con opciones seleccionadas</h3>
@@ -147,6 +194,59 @@ export function RecipeCostEstimate({
         </>
       )}
     </Modal>
+  )
+}
+function PriceComparison({ result }: { result: Comparison }) {
+  const money = (value: string | null | undefined) =>
+    value == null ? 'Incompleto' : formatMoney(value, result.currency)
+  return (
+    <section className="recipe-price-comparison" aria-label="Precio y Food Cost">
+      <h3>Comparación estimada · una porción</h3>
+      {result.available ? (
+        <>
+          <dl>
+            <div>
+              <dt>Precio final al cliente</dt>
+              <dd>{money(result.customer_total)}</dd>
+            </div>
+            <div>
+              <dt>Precio neto sin impuestos</dt>
+              <dd>{money(result.net_price)}</dd>
+            </div>
+            <div>
+              <dt>Ingredientes estimados</dt>
+              <dd>{money(result.ingredient_cost)}</dd>
+            </div>
+            <div>
+              <dt>Margen sobre ingredientes</dt>
+              <dd>{money(result.ingredient_margin)}</dd>
+            </div>
+            <div>
+              <dt>Food Cost</dt>
+              <dd>
+                {result.food_cost_percent == null
+                  ? 'No disponible'
+                  : `${result.food_cost_percent}%`}
+              </dd>
+            </div>
+            <div>
+              <dt>Margen porcentual</dt>
+              <dd>
+                {result.ingredient_margin_percent == null
+                  ? 'No disponible'
+                  : `${result.ingredient_margin_percent}%`}
+              </dd>
+            </div>
+          </dl>
+        </>
+      ) : (
+        <p role="status">{result.reason}</p>
+      )}
+      <p className="recipe-cost-note">
+        {result.basis} Precio consultado:{' '}
+        {new Date(result.priced_at).toLocaleString('es-CO', { timeZone: result.timezone })}.
+      </p>
+    </section>
   )
 }
 export function CostSummary({ result }: { result: CostResult }) {

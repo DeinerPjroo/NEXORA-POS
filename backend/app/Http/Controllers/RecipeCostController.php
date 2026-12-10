@@ -6,6 +6,7 @@ use App\Domains\Catalog\CatalogSearch;
 use App\Domains\Inventory\InventoryCosts;
 use App\Domains\Inventory\RecipeCosting;
 use App\Domains\Inventory\RecipeRequirements;
+use App\Domains\Reporting\RecipePriceComparison;
 use App\Http\Requests\InventoryCostRequest;
 use App\Models\Branch;
 use App\Models\InventoryItem;
@@ -79,7 +80,10 @@ final class RecipeCostController extends Controller
     {
         $this->authorizeCosts();
         abort_unless($recipeVersion->recipe_id === $recipe->id, 404);
-        $d = $r->validate(['option_ids' => ['sometimes', 'array', 'max:20'], 'option_ids.*' => ['required', 'integer', 'min:1', 'distinct']]);
+        $d = $r->validate(['option_ids' => ['sometimes', 'array', 'max:20'], 'option_ids.*' => ['required', 'integer', 'min:1', 'distinct'], 'compare' => ['sometimes', 'boolean'], 'channel' => ['required_if:compare,1', 'in:dine_in,takeaway,delivery']]);
+        if ($d['compare'] ?? false) {
+            Gate::authorize('catalog.view');
+        }
 
         return DB::transaction(function () use ($r, $recipe, $recipeVersion, $s, $d) {
             Tenant::whereKey($r->user()->tenant_id)->lockForUpdate()->firstOrFail();
@@ -90,7 +94,11 @@ final class RecipeCostController extends Controller
                 abort_unless($recipe->kind === 'product' && ProductModifierOption::where('product_id', $recipe->product_id)->where('is_active', true)->whereHas('modifierGroup', fn ($q) => $q->where('is_active', true))->whereIn('id', $options)->count() === count($options), 422, 'Las opciones no estan disponibles para esta receta.');
             }
 
-            return ['data' => [...$s->version($recipeVersion, $branch->id, $at, $company->currency), 'branch_id' => $branch->id, 'as_of' => $at->format('Y-m-d'), 'timezone' => $company->timezone, 'selected_portion' => $options === [] ? null : $s->selectedPortion($recipeVersion, $branch->id, $at, $company->currency, $options)]];
+            $base = $s->version($recipeVersion, $branch->id, $at, $company->currency);
+            $portion = $options === [] ? null : $s->selectedPortion($recipeVersion, $branch->id, $at, $company->currency, $options);
+            $cost = $portion !== null ? $portion['total_cost'] : $base['cost_per_portion'];
+
+            return ['data' => [...$base, 'branch_id' => $branch->id, 'as_of' => $at->format('Y-m-d'), 'timezone' => $company->timezone, 'selected_portion' => $portion, 'comparison' => ($d['compare'] ?? false) ? app(RecipePriceComparison::class)->read($recipe, $branch, $company, $d['channel'], $options, $cost) : null]];
         });
     }
 

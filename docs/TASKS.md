@@ -254,7 +254,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 | 3.OP-QTY-POPUP | COMPLETED | Cantidades emergentes al tocar linea, catalogo sin teclado fijo; cobro conserva teclado, Chromium1/42.7s y build/TS/Prettier/vista | Terminal existente |
 
-| 3.7-C3A | IN_PROGRESS | Costos de produccion: primer listado de recetas/subrecetas/variantes y desglose; cobertura sin receta completada; consulta de modificadores incorporada; faltan precio/costo, exportar opciones e historia consolidada | 3.7-C2 |
+| 3.7-C3A | IN_PROGRESS | Costos de produccion: primer listado de recetas/subrecetas/variantes y desglose; cobertura sin receta completada; consulta de modificadores incorporada; comparacion precio/costo incorporada; faltan exportar opciones/comparacion e historia consolidada | 3.7-C2 |
 | 3.7-C3B | PENDING | Rentabilidad estimada sobre ingreso neto persistido, devoluciones y costos con base explicita | 3.7-C3A |
 | 3.7-C3C | PENDING | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
 | 3.7-C4 | PENDING | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
@@ -264,3 +264,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3A2 | COMPLETED | Cobertura sin receta activa por producto/variante exacta, estado y exportacion; SQL9/149, Chromium1/30.5s, TS/format/vista | 3.7-C3A1 |
 
 | 3.7-C3A3 | COMPLETED | Costo por porcion con opciones, base separada y reglas existentes; SQL15/281 y Chromium2 aprobados, ajuste visual final Chromium1/29.8s, build/TS/format y vista aprobados | 3.7-C3A2 |
+
+| 3.7-C3A4 | COMPLETED | Comparacion actual precio/costo/Food Cost por canal y sucursal, impuestos separados y metricas compartidas; SQL13/366, Chromium1/35.3s y build/TS/format/vista | 3.7-C3A3 |

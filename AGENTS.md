@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3A4: comparacion opt-in exige catalog.view y canal; CatalogPricing/OrderModifiers/ProductTaxTotals actuales, nunca precio historico por fecha de costos. IngredientMarginMetrics compartido; neto excluye impuestos/tip/envio y margen no equivale a utilidad neta. Falta configuracion o seleccion comercial invalida => comparacion no disponible, costo aun consultable. Porcentaje null al precio0, costo desconocido nunca0. SeguirC3A5 exportar opciones/comparacion y C3A6 historia consolidada, sin cerrarC3A/fases3/4.
+
+
 - Reportes3.7-C3A3: costear opciones usa RecipeRequirements.line por una porcion y RecipeCosting, base/lote separados. Max20 opciones activas del producto/grupo propio, sin regla produce null/incompleto, none explicito/cero real se conservan. Consulta no valida combinacion comercial ni mueve stock/dinero. Exportacion del reporte sigue base; seguir C3A4 precio-costo/Food Cost/exportar opciones/historia consolidada, sin cerrar C3A/fase3.
 
 
