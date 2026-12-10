@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
 use App\Http\Middleware\CloudRequestForgery;
 use App\Http\Middleware\ConfigureCloudSession;
@@ -15,6 +16,8 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
         Route::get('me', [CloudIdentityController::class, 'me']);
+        Route::get('companies', [CloudCompanyController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.companies.view');
+        Route::get('companies/{company}', [CloudCompanyController::class, 'show'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.view');
         Route::post('logout', [CloudIdentityController::class, 'logout']);
         Route::get('sessions', [CloudIdentityController::class, 'sessions'])->middleware(RequireCloudUser::class.':cloud.sessions.view');
         Route::delete('sessions', [CloudIdentityController::class, 'revoke'])->middleware(RequireCloudUser::class.':cloud.sessions.revoke');

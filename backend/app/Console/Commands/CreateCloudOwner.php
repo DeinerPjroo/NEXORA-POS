@@ -20,8 +20,8 @@ final class CreateCloudOwner extends Command
     {
         $email = mb_strtolower(trim($this->argument('email')));
         $name = $this->option('name') ?: $this->ask('Nombre del propietario de plataforma');
-        $password = $this->secret('Contrasena nueva de plataforma');
-        $confirmation = $this->secret('Repite la contrasena');
+        $password = $this->secret('Contrasena nueva de plataforma', false);
+        $confirmation = $this->secret('Repite la contrasena', false);
         $validator = Validator::make(['email' => $email, 'name' => $name, 'password' => $password, 'password_confirmation' => $confirmation], ['email' => ['required', 'email', 'max:254', 'unique:cloud_users,email'], 'name' => ['required', 'string', 'max:120'], 'password' => ['required', 'string', 'max:72', new PasswordByteLength, 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()]]);
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $error) {

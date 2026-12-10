@@ -1,0 +1,206 @@
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Building2, ArrowLeft } from 'lucide-react'
+import { ErrorNotice, Field, Loading } from '../../components/ui'
+import { Pagination } from '../catalog/catalog-ui'
+import type { CatalogPage } from '../catalog/types'
+import { cloudApi } from './cloud-api'
+type Owner = { id: number; name: string; email: string; is_active: boolean }
+type Company = {
+  id: number
+  public_id: string
+  name: string
+  business_type: string
+  currency: string
+  timezone: string
+  status: string
+  created_at: string
+  branches_count: number
+  owners: Owner[]
+  branches?: { id: number; name: string; is_active: boolean }[]
+}
+export function CloudCompanies({ userId, companyId }: { userId: number; companyId?: string }) {
+  const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState(params.get('q') ?? '')
+  const [status, setStatus] = useState(params.get('status') ?? 'all')
+  const page = Number(params.get('page') ?? 1)
+  useEffect(() => {
+    setSearch(params.get('q') ?? '')
+    setStatus(params.get('status') ?? 'all')
+  }, [params])
+  const query = useQuery({
+    queryKey: ['cloud', 'companies', userId, params.toString()],
+    enabled: !companyId,
+    queryFn: ({ signal }) =>
+      cloudApi<CatalogPage<Company>>(
+        `companies?${new URLSearchParams({ search: params.get('q') ?? '', status: params.get('status') ?? 'all', page: String(page) })}`,
+        { signal },
+      ),
+  })
+  const detail = useQuery({
+    queryKey: ['cloud', 'company', userId, companyId],
+    enabled: !!companyId,
+    queryFn: ({ signal }) => cloudApi<{ data: Company }>(`companies/${companyId}`, { signal }),
+  })
+  if (companyId) {
+    const company = detail.data?.data
+    return (
+      <section>
+        <Link className="cloud-action" to={`/cloud/empresas?${params}`}>
+          <ArrowLeft size={16} />
+          Volver a empresas
+        </Link>
+        <ErrorNotice error={detail.error} />
+        {detail.isPending ? (
+          <Loading />
+        ) : (
+          company &&
+          !detail.isError && (
+            <>
+              <div className="cloud-welcome">
+                <Building2 size={30} />
+                <span>EMPRESA #{company.id}</span>
+                <h1>{company.name}</h1>
+                <p>{company.public_id}</p>
+              </div>
+              <div className="cloud-account-grid">
+                <article className="panel">
+                  <h2>Informacion registrada</h2>
+                  <p>Tipo: {company.business_type}</p>
+                  <p>Moneda: {company.currency}</p>
+                  <p>Zona: {company.timezone}</p>
+                  <p>Estado operativo: {company.status}</p>
+                  <p>Registro: {new Date(company.created_at).toLocaleString('es-CO')}</p>
+                </article>
+                <article className="panel">
+                  <h2>Administradores propietarios</h2>
+                  {company.owners.map((owner) => (
+                    <div key={owner.id}>
+                      <strong>{owner.name}</strong>
+                      <p>{owner.email}</p>
+                      <small>{owner.is_active ? 'Cuenta activa' : 'Cuenta inactiva'}</small>
+                    </div>
+                  ))}
+                </article>
+              </div>
+              <h2>Sucursales registradas</h2>
+              <div className="cloud-account-grid">
+                {company.branches?.map((b) => (
+                  <article className="panel" key={b.id}>
+                    <strong>{b.name}</strong>
+                    <span>{b.is_active ? 'Activa' : 'Inactiva'}</span>
+                  </article>
+                ))}
+              </div>
+              <p className="muted">
+                Consulta de metadata empresarial. No inicia sesion como empleado ni abre datos de
+                pedidos, pagos o clientes.
+              </p>
+            </>
+          )
+        )}
+      </section>
+    )
+  }
+  return (
+    <section>
+      <div className="cloud-welcome">
+        <Building2 size={30} />
+        <span>DIRECTORIO EMPRESARIAL</span>
+        <h1>Empresas registradas</h1>
+        <p>
+          Se reutilizan los espacios de Nexora POS. El estado operativo existente no equivale a una
+          licencia o suscripcion comercial.
+        </p>
+      </div>
+      <form
+        className="cloud-company-filters"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setParams(new URLSearchParams({ q: search, status, page: '1' }))
+        }}
+      >
+        <Field label="Buscar empresa">
+          <input
+            value={search}
+            maxLength={100}
+            placeholder="Nombre o identificador publico"
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </Field>
+        <Field label="Estado operativo">
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">Todos</option>
+            <option value="active">Activas</option>
+            <option value="other">Otros estados registrados</option>
+          </select>
+        </Field>
+        <button className="cloud-action" disabled={query.isFetching}>
+          Buscar empresas
+        </button>
+      </form>
+      <ErrorNotice error={query.error} />
+      {query.isPending ? (
+        <Loading />
+      ) : (
+        query.data &&
+        !query.isError && (
+          <>
+            <p>{query.data.meta.total} empresas con este filtro.</p>
+            <div className="table-scroll">
+              <table aria-label="Empresas de Nexora Cloud">
+                <thead>
+                  <tr>
+                    <th>Empresa</th>
+                    <th>Estado operativo</th>
+                    <th>Sucursales</th>
+                    <th>Propietarios</th>
+                    <th>Registro</th>
+                    <th>Accion</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {query.data.data.map((company) => (
+                    <tr key={company.id}>
+                      <td>
+                        <strong>{company.name}</strong>
+                        <br />
+                        {company.public_id}
+                      </td>
+                      <td>{company.status}</td>
+                      <td>{company.branches_count}</td>
+                      <td>
+                        {company.owners.map((o) => o.name).join(', ') ||
+                          'Sin propietario identificado'}
+                      </td>
+                      <td>{new Date(company.created_at).toLocaleDateString('es-CO')}</td>
+                      <td>
+                        <Link
+                          className="cloud-action"
+                          to={`/cloud/empresas/${company.id}?${params}`}
+                        >
+                          Ver {company.name}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!query.data.meta.total && <p>No hay empresas con este filtro.</p>}
+            <Pagination
+              meta={query.data.meta}
+              onPage={(p) => {
+                const next = new URLSearchParams(params)
+                next.set('page', String(p))
+                setParams(next)
+              }}
+              pending={query.isFetching}
+            />
+          </>
+        )
+      )}
+    </section>
+  )
+}

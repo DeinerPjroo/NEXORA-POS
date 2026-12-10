@@ -1,3 +1,4 @@
+import { CloudCompanies } from './CloudCompanies'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -273,14 +274,17 @@ export function CloudApplication() {
     )
   const user = identity.data
   const can = (p: string) => user.permissions.includes(p)
+  const companyMatch = pathname.match(/^\/cloud\/empresas\/(\d+)$/)
   const tab =
-    pathname === '/cloud/sesiones'
-      ? 'sessions'
-      : pathname === '/cloud/auditoria'
-        ? 'audit'
-        : pathname === '/cloud' || pathname === '/cloud/ingresar'
-          ? 'dashboard'
-          : 'unknown'
+    pathname === '/cloud/empresas' || companyMatch
+      ? 'companies'
+      : pathname === '/cloud/sesiones'
+        ? 'sessions'
+        : pathname === '/cloud/auditoria'
+          ? 'audit'
+          : pathname === '/cloud' || pathname === '/cloud/ingresar'
+            ? 'dashboard'
+            : 'unknown'
   return (
     <div className="cloud-environment">
       <header className="cloud-header">
@@ -292,6 +296,12 @@ export function CloudApplication() {
             <LayoutDashboard size={17} />
             Dashboard
           </Link>
+          {can('cloud.companies.view') && (
+            <Link to="/cloud/empresas" aria-current={tab === 'companies' ? 'page' : undefined}>
+              <Building2 size={17} />
+              Empresas
+            </Link>
+          )}
           {can('cloud.sessions.view') && (
             <Link to="/cloud/sesiones" aria-current={tab === 'sessions' ? 'page' : undefined}>
               <Monitor size={17} />
@@ -329,7 +339,9 @@ export function CloudApplication() {
       </header>
       <main className="cloud-content">
         <ErrorNotice error={error} />
-        {tab === 'sessions' && can('cloud.sessions.view') ? (
+        {tab === 'companies' && can('cloud.companies.view') ? (
+          <CloudCompanies userId={user.id} companyId={companyMatch?.[1]} />
+        ) : tab === 'sessions' && can('cloud.sessions.view') ? (
           <Sessions userId={user.id} />
         ) : tab === 'audit' && can('cloud.audit.view') ? (
           <AuditLog userId={user.id} />

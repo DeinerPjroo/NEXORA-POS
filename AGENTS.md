@@ -312,3 +312,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 - Prohibido modificar otros proyectos o detener Horizonte (puerto 8000). Nexora conserva 8001/5173; pruebas 8011/5199. No ejecutar migrate:fresh sobre la base de trabajo, DROP DATABASE, ni borrar información real.
 - No marcar integración como funcional sin verificarla. Pagos registrados por operador siempre identificados como manuales; pasarelas/hardware/DIAN requieren pruebas externas reales.
 - Al llegar a un límite real de ejecución/contexto, dejar cambios seguros y continuidad precisa. No anunciar como terminadas fases o capacidades pendientes.
+
+
+- Cloud5-B1: directorio de metadatos Tenant/Branch/User bajo permiso Cloud propio, nunca sesiones de restaurante ni operaciones privadas. Propietarios actuales no equivalen a propietario historico unico; estado operativo no es licencia. Lecturas auditadas y campos permitidos explicitos; seguir5-B2 sin duplicar RegisterCompany ni activar suspensiones/cobros automaticos.

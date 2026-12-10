@@ -2,9 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Identity\RegisterCompany;
 use App\Models\CloudAuditLog;
 use App\Models\CloudUser;
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -120,6 +124,38 @@ final class CloudIdentityTest extends TestCase
         }
         $this->sendCloud('POST', 'login', ['email' => 'cloud@example.test', 'password' => 'CloudSegura123!'])->assertStatus(429);
         $this->sendCloud('GET', 'me')->assertUnauthorized();
+    }
+
+    private function restaurant(string $email, string $name)
+    {
+        return app(RegisterCompany::class)->execute(['company_name' => $name, 'business_type' => 'restaurant', 'branch_name' => 'Principal de '.$name, 'name' => 'Administrador '.$name, 'email' => $email, 'password' => 'Restaurante123!']);
+    }
+
+    public function test_cloud_company_directory_reuses_real_tenants_and_exposes_only_authorized_metadata(): void
+    {
+        $a = $this->restaurant('company-a@example.test', 'Empresa_100%');
+        $b = $this->restaurant('company-b@example.test', 'EmpresaX100a');
+        $this->user();
+        $this->login();
+        $counts = [Tenant::count(), User::count(), DB::table('branches')->count()];
+        $this->sendCloud('GET', 'companies?search='.urlencode('_100%'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $a->tenant_id)->assertJsonPath('data.0.branches_count', 1)->assertJsonPath('data.0.owners.0.email', 'company-a@example.test')->assertJsonMissingPath('data.0.owners.0.password')->assertJsonMissingPath('data.0.orders');
+        $this->sendCloud('GET', 'companies/'.$b->tenant_id)->assertOk()->assertJsonPath('data.name', 'EmpresaX100a')->assertJsonPath('data.branches.0.name', 'Principal de EmpresaX100a')->assertJsonPath('data.owners.0.name', 'Administrador EmpresaX100a')->assertJsonMissingPath('data.owners.0.pin_hash');
+        $this->sendCloud('GET', 'companies?status=other')->assertOk()->assertJsonCount(0, 'data');
+        $this->sendCloud('GET', 'companies?search='.str_repeat('a', 101))->assertUnprocessable();
+        $this->assertSame($counts, [Tenant::count(), User::count(), DB::table('branches')->count()]);
+        $this->assertDatabaseHas('cloud_audit_logs', ['action' => 'cloud.company.viewed']);
+        $this->withUnencryptedCookies($this->cookies)->getJson('/api/v1/auth/me', ['Origin' => 'http://127.0.0.1:5173'])->assertUnauthorized();
+    }
+
+    public function test_cloud_company_directory_cannot_be_read_by_an_operator_or_restaurant_owner(): void
+    {
+        $owner = $this->restaurant('company-protected@example.test', 'Privada');
+        $this->sendCloud('GET', 'companies')->assertUnauthorized();
+        $this->user('operator');
+        $this->login();
+        $this->sendCloud('GET', 'companies')->assertForbidden();
+        $this->sendCloud('GET', 'companies/'.$owner->tenant_id)->assertForbidden();
+        $this->assertDatabaseCount('tenants', 1);
     }
 
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void

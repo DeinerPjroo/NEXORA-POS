@@ -36,7 +36,8 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   page,
 }) => {
   test.setTimeout(120_000)
-  await fixtureWorkspace(page, 'Restaurante separado')
+  const companyName = `Empresa Cloud ${crypto.randomUUID().slice(0, 8)}`
+  await fixtureWorkspace(page, companyName)
   const user = await fixtureCloud()
   const restaurantRequests: string[] = []
   page.on('request', (r) => {
@@ -53,6 +54,19 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   await expect(
     page.getByRole('heading', { name: 'Bienvenido a Nexora Cloud', exact: true }),
   ).toBeVisible()
+  await page.getByRole('link', { name: 'Empresas', exact: true }).click()
+  await page.getByLabel('Buscar empresa', { exact: true }).fill(companyName)
+  await page.getByRole('button', { name: 'Buscar empresas', exact: true }).click()
+  const companies = page.getByRole('table', { name: 'Empresas de Nexora Cloud', exact: true })
+  await expect(companies.getByRole('row')).toHaveCount(2)
+  await page.getByRole('link', { name: `Ver ${companyName}`, exact: true }).click()
+  await expect(page.getByRole('heading', { name: companyName, exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Administradores propietarios', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'Volver a empresas', exact: true }).click()
+  await expect(page.getByLabel('Buscar empresa', { exact: true })).toHaveValue(companyName)
+  await page.screenshot({ path: 'test-results/cloud-companies.png', fullPage: true })
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')

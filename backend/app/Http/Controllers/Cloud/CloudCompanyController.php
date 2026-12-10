@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Http\Controllers\Cloud;
+
+use App\Domains\Catalog\CatalogSearch;
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\CloudAuditLog;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+final class CloudCompanyController extends Controller
+{
+    private function owners(array $ids)
+    {
+        // Explicit platform metadata scope; never serialize user credentials or tenant operations.
+        $owners = User::whereIn('tenant_id', $ids)->whereHas('role', fn ($q) => $q->withoutGlobalScopes()->where('is_owner', true))->orderBy('id')->limit(1001)->get(['id', 'tenant_id', 'name', 'email', 'is_active']);
+        abort_if($owners->count() > 1000, 422, 'Demasiados propietarios para esta consulta. Filtra por empresa.');
+
+        return $owners->groupBy('tenant_id');
+    }
+
+    private function dto(Tenant $company, $owners, int $branches): array
+    {
+        return ['id' => $company->id, 'public_id' => $company->public_id, 'name' => $company->name, 'business_type' => $company->business_type, 'currency' => $company->currency, 'timezone' => $company->timezone, 'status' => $company->status, 'created_at' => $company->created_at->toISOString(), 'branches_count' => $branches, 'owners' => $owners->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'is_active' => (bool) $u->is_active])->values()->all()];
+    }
+
+    private function audit(string $action, array $context): void
+    {
+        CloudAuditLog::create(['cloud_user_id' => Auth::guard('cloud')->id(), 'action' => $action, 'context' => $context, 'created_at' => now()]);
+    }
+
+    public function index(Request $request)
+    {
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'status' => ['sometimes', 'in:all,active,other'], 'page' => ['sometimes', 'integer', 'min:1']]);
+
+        return DB::transaction(function () use ($data) {
+            $companies = Tenant::when($data['search'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->whereRaw("name LIKE ? ESCAPE '!'", [CatalogSearch::pattern($s)])->orWhereRaw("public_id LIKE ? ESCAPE '!'", [CatalogSearch::pattern($s)])))->when(($data['status'] ?? 'all') === 'active', fn ($q) => $q->where('status', 'active'))->when(($data['status'] ?? 'all') === 'other', fn ($q) => $q->where('status', '!=', 'active'))->latest('id')->paginate(20, ['id', 'public_id', 'name', 'business_type', 'currency', 'timezone', 'status', 'created_at']);
+            $ids = $companies->getCollection()->modelKeys();
+            $owners = $this->owners($ids);
+            $branches = Branch::withoutGlobalScopes()->whereIn('tenant_id', $ids)->select('tenant_id')->selectRaw('COUNT(*) AS total')->groupBy('tenant_id')->pluck('total', 'tenant_id');
+            $rows = $companies->getCollection()->map(fn ($c) => $this->dto($c, $owners->get($c->id, collect()), (int) ($branches[$c->id] ?? 0)))->all();
+            $this->audit('cloud.companies.viewed', ['filters' => $data, 'count' => $companies->total()]);
+
+            return ['data' => $rows, 'meta' => ['current_page' => $companies->currentPage(), 'last_page' => $companies->lastPage(), 'per_page' => 20, 'total' => $companies->total(), 'from' => $companies->firstItem(), 'to' => $companies->lastItem()]];
+        });
+    }
+
+    public function show(Request $request, string $company)
+    {
+        return DB::transaction(function () use ($company) {
+            $tenant = Tenant::findOrFail($company);
+            $branches = Branch::withoutGlobalScopes()->where('tenant_id', $tenant->id)->orderBy('id')->limit(2001)->get(['id', 'name', 'is_active']);
+            abort_if($branches->count() > 2000, 422, 'Mas de 2000 sucursales; reduce la consulta antes de abrir el detalle.');
+            $owners = $this->owners([$tenant->id]);
+            $this->audit('cloud.company.viewed', ['tenant_id' => $tenant->id]);
+
+            return ['data' => [...$this->dto($tenant, $owners->get($tenant->id, collect()), $branches->count()), 'branches' => $branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'is_active' => (bool) $b->is_active])->all()]];
+        });
+    }
+}
