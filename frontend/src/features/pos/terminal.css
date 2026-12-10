@@ -1139,6 +1139,30 @@ body.pos-active {
   grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
   align-content: start;
 }
+/* Fill the inline workspace without changing Studio's standalone canvas or floor plan. */
+.pos-tables-inline .digital-floor.panel:not([data-view='plan']) .dining-occupancy-grid {
+  width: 100%;
+  max-width: none;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, var(--studio-table-width, 135px)), 1fr)
+  );
+}
+.pos-tables-inline
+  .digital-floor.panel[data-fixed-columns='true']:not([data-view='plan'])
+  .dining-occupancy-grid {
+  grid-template-columns: repeat(var(--studio-table-columns), minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .pos-tables-inline
+    .digital-floor.panel[data-fixed-columns='true']:not([data-view='plan'])
+    .dining-occupancy-grid {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--studio-table-width, 135px)), 1fr)
+    );
+  }
+}
 .terminal-environment .order-composer > .order-workspace {
   grid-column: 1;
   grid-row: 1;

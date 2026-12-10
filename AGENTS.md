@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Mesas inline POS: distribuir columnas sobre todo el ancho disponible, sin franja por max-width de Studio. Ancho de tarjeta como referencia para reparto automatico, columnas explicitas respetadas, alturas/tarjetas uniformes y scroll interno. Aplicar solo al selector inline, no cambiar geometria del plano ni medidas de Terminal/preview Studio independientes.
+
+
 - Reportes3.7-C3C1: existencias ACTUALES usa InventoryBalance/InventoryLotBalance verificado; asignado/sin asignar no equivalen a disponibilidad utilizable. Totales por unidad sin conversion/valuacion, stock bajo solo referencia explicita de consulta (unidad requerida, unit entero, cero separado), nunca politica inventada. inventory.view/scopes, max5000 insumos/20000 saldos de lote, pagina20 y Excel/A4 de todo el filtro. Sin write lock ni movimientos; PDF identifica actual, no saldo historico. SeguirC3C2 kardex/movimientos/conteos/traslados y lotes/fechas/consolidacion; C3C/fase3/Studio abiertas.
 
 

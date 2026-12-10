@@ -280,3 +280,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3B3 | COMPLETED | Filtros historicos sin redistribuir importes, comparacion periodos/sucursales y exportaciones; SQL9/305+1/35+1/39, Chromium1/59.6s y build/TS/format/vista; completaC3B funcional | 3.7-C3B2 |
 
 | 3.7-C3C1 | COMPLETED | Existencias actuales/asignadas/sin asignar, referencia explicita por unidad y Excel/PDF; SQL3/50, Chromium1/26.6s y build/TS/format/vista | 3.7-C3B |
+
+| 3.OP-TABLES-FILL | COMPLETED | Mesas inline llenan ancho disponible, columnas Studio/altura y plano conservados; Chromium2/2.0min, Prettier/vista; solo CSS | 3.OP-TABLES-UI |
