@@ -1,3 +1,4 @@
+import { PaymentReportExport } from '../sales/PaymentReportExport'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -152,6 +153,14 @@ export function SupplierPayablesPage() {
         </button>
       </div>
       <ErrorNotice error={context.error ?? q.error} />
+      {!q.error && q.data && detail === null && (
+        <PaymentReportExport
+          key={params.toString()}
+          params={params.toString()}
+          ready={!q.isFetching}
+          domain="payables"
+        />
+      )}
       {!q.error && q.data && (
         <>
           <p>

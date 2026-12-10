@@ -12,10 +12,13 @@ type Report = {
   sale_rows?: string[][]
   product_rows?: string[][]
   consumption_rows?: string[][]
+  payable_rows?: string[][]
   refund_columns?: string[]
   refund_rows?: string[][]
   notes?: string
   filters: {
+    state?: string
+    search?: string
     branch_id?: number | null
     channel?: string | null
     method_kind?: string | null
@@ -64,6 +67,14 @@ const CONSUMPTION_METRICS = [
   ['recovered_quantity', 'Recuperado'],
   ['net_outflow_quantity', 'Salida neta'],
 ] as const
+const PAYABLE_METRICS = [
+  ['amount', 'Original'],
+  ['credited', 'Notas de credito'],
+  ['paid', 'Pagado bruto'],
+  ['recovered', 'Recuperado'],
+  ['net_paid', 'Pago neto'],
+  ['due', 'Pendiente'],
+] as const
 export function PaymentReportExport({
   params,
   ready,
@@ -71,7 +82,7 @@ export function PaymentReportExport({
 }: {
   params: string
   ready: boolean
-  domain?: 'payments' | 'sales' | 'products' | 'consumption'
+  domain?: 'payments' | 'sales' | 'products' | 'consumption' | 'payables'
 }) {
   const subject =
     domain === 'payments'
@@ -80,7 +91,9 @@ export function PaymentReportExport({
         ? 'ventas'
         : domain === 'products'
           ? 'productos'
-          : 'insumos'
+          : domain === 'consumption'
+            ? 'insumos'
+            : 'documentos'
   const metrics =
     domain === 'payments'
       ? PAYMENT_METRICS
@@ -88,7 +101,9 @@ export function PaymentReportExport({
         ? SALE_METRICS
         : domain === 'products'
           ? PRODUCT_METRICS
-          : CONSUMPTION_METRICS
+          : domain === 'consumption'
+            ? CONSUMPTION_METRICS
+            : PAYABLE_METRICS
   const { screenBlocked, session } = useSession()
   const hidden = screenBlocked || !session
   const blocked = useRef(hidden)
@@ -123,7 +138,7 @@ export function PaymentReportExport({
     setPending(true)
     try {
       const result = await api<Report>(
-        `${domain === 'consumption' ? 'inventory-consumption/report/export' : `finance/${domain}/report`}?${params}`,
+        `${domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
         {
           signal: current.signal,
         },
@@ -154,7 +169,9 @@ export function PaymentReportExport({
     <section className="panel" aria-label={`Reporte completo de ${subject}`}>
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
-        {domain === 'consumption' ? (
+        {domain === 'payables' ? (
+          'Todo el filtro actual: hasta 5000 documentos y limites de movimientos existentes; sin truncar resultados.'
+        ) : domain === 'consumption' ? (
           'Reporte completo por unidad: hasta 5000 insumos, 20000 entradas y 20000 clasificaciones; no se truncan resultados.'
         ) : (
           <>
@@ -164,11 +181,13 @@ export function PaymentReportExport({
         )}
       </p>
       <p>
-        {domain === 'consumption'
-          ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
-          : domain === 'payments'
-            ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
-            : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
+        {domain === 'payables'
+          ? 'Filtro por vencimiento; deuda, pagos, notas y recuperaciones acumulados actuales separados por moneda.'
+          : domain === 'consumption'
+            ? 'Eventos fisicos por su propia fecha, hasta 93 dias. No se suman unidades distintas ni se calculan costos. La merma no resta stock otra vez.'
+            : domain === 'payments'
+              ? 'Las fechas corresponden al pago; las devoluciones son acumuladas al consultar.'
+              : 'Las fechas corresponden a la venta; los pagos, devoluciones y saldos son acumulados actuales. No sumes subtotal e impuestos para recalcular totales con impuesto incluido.'}{' '}
         {domain !== 'consumption' && 'El neto no es ganancia ni confirmaci\u00f3n bancaria.'}
       </p>
       <button type="button" disabled={!ready || pending} onClick={() => void prepare()}>
@@ -210,7 +229,9 @@ export function PaymentReportExport({
               </tbody>
             </table>
           </div>
-          {(domain === 'products' || domain === 'consumption') && <p>{report.notes}</p>}
+          {(domain === 'products' || domain === 'consumption' || domain === 'payables') && (
+            <p>{report.notes}</p>
+          )}
           {domain === 'products' && <RefundSection report={report} />}
           <p>
             Excel conserva los valores como texto decimal exacto. Las referencias se exportan como
@@ -248,7 +269,8 @@ function FinancialReportDocument({
         {report.company_name} - Reporte de {subject}
       </h1>
       <p>
-        Desde {report.from} hasta {report.to} (inclusive) - {report.timezone}
+        {subject === 'documentos' ? 'Vence desde' : 'Desde'} {report.from} hasta {report.to}{' '}
+        (inclusive) - {report.timezone}
       </p>
       <p>
         Consultado{' '}
@@ -262,6 +284,12 @@ function FinancialReportDocument({
         {report.filters.method_kind ?? 'Todos'} - Revisión manual:{' '}
         {report.filters.review_status ?? 'Todas'}
       </p>
+      {subject === 'documentos' && (
+        <p>
+          Estado: {report.filters.state} - Proveedor/documento contiene:{' '}
+          {report.filters.search || 'Sin filtro'}
+        </p>
+      )}
       <p>Referencia contiene: {report.filters.reference || 'Sin filtro'}</p>
       <p>
         {report.notes ??
@@ -303,6 +331,7 @@ function FinancialReportDocument({
             report.sale_rows ??
             report.product_rows ??
             report.consumption_rows ??
+            report.payable_rows ??
             []
           ).map((row, rowIndex) => (
             <tr key={rowIndex}>

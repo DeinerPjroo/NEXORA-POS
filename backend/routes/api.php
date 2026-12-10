@@ -129,6 +129,7 @@ Route::prefix('v1')->group(function () {
         Route::get('employee-shifts', [EmployeeShiftController::class, 'index']);
         Route::post('employee-shifts', [EmployeeShiftController::class, 'store']);
         Route::post('employee-shifts/{employeeShift}/cancel', [EmployeeShiftController::class, 'cancel']);
+        Route::get('supplier-payables/export', [SupplierPayableController::class, 'export']);
         Route::get('supplier-payables', [SupplierPayableController::class, 'index']);
         Route::get('supplier-payables/{supplierPayable}/payment-context', [SupplierPaymentController::class, 'context']);
         Route::get('supplier-payables/{supplierPayable}/payments', [SupplierPaymentController::class, 'index']);
