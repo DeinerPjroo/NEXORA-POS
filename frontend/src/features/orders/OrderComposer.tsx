@@ -43,7 +43,7 @@ import { useCartPricing } from './useCartPricing'
 import { PriceDetails } from './PriceDetails'
 import { CartComboDetails } from './CartComboDetails'
 import type { CashOption, SalesSettings } from '../sales/types'
-import { PosCategories, PosKeypad, defaultPosLayout } from '../pos/PosPanels'
+import { PosCategories, defaultPosLayout } from '../pos/PosPanels'
 import '../pos/terminal.css'
 import { loadPosContext, savePosContext } from '../pos/pos-context'
 import { unifiedOrderSubtotal } from '../pos/unified-order'
@@ -1243,20 +1243,6 @@ export function OrderComposer({
                 pending={products.isFetching}
               />
             </>
-          )}
-          {terminal && (
-            <PosKeypad
-              disabled={locked || !cart.length}
-              label={
-                cart.find((line) => line.key === activeLine)?.product_name ??
-                cart.at(-1)?.product_name ??
-                'Cantidad'
-              }
-              onApply={(value) => {
-                const line = cart.find((item) => item.key === activeLine) ?? cart.at(-1)
-                if (line) quantity(line.key, value)
-              }}
-            />
           )}
         </section>
         <div

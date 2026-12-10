@@ -82,12 +82,14 @@ export function PosKeypad({
   disabled,
   onApply,
   label,
+  initialQuantity = 1,
 }: {
+  initialQuantity?: number
   disabled: boolean
   onApply: (quantity: number) => void
   label: string
 }) {
-  const [value, setValue] = useState('1')
+  const [value, setValue] = useState(String(initialQuantity))
   const [replace, setReplace] = useState(true)
   return (
     <section className="pos-keypad" aria-label="Teclado de cantidad" data-pos-slot="keypad">

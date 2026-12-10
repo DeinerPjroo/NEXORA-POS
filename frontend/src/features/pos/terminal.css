@@ -1176,3 +1176,39 @@ body.pos-active {
     grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
   }
 }
+
+.pos-terminal .pos-order-table .pos-quantity-edit {
+  border: 1px solid var(--line);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+  color: var(--text);
+}
+.pos-terminal .pos-quantity-edit:hover {
+  border-color: var(--secondary);
+  background: color-mix(in srgb, var(--secondary) 12%, var(--surface));
+}
+.modal.pos-quantity-dialog {
+  width: min(360px, calc(100vw - 24px));
+  max-width: 360px;
+}
+.pos-quantity-dialog .pos-keypad-keys button {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+.pos-quantity-dialog .pos-keypad-keys button:last-child {
+  background: var(--secondary);
+  color: white;
+}
+.pos-quantity-dialog .pos-keypad-value {
+  background: var(--canvas);
+}
+.pos-quantity-dialog .pos-keypad-value output {
+  font-size: 26px;
+  font-weight: 800;
+}
+.pos-quantity-edit:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}

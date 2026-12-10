@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { PosKeypad } from './PosPanels'
+import { useSession } from '../auth/SessionProvider'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { formatMoney } from '../../lib/money'
 import { cartSubtotal } from '../orders/cart'
@@ -40,10 +42,17 @@ export function PosOrderLines({
   onSplit?: (key: string, quantity: number) => void
   onCorrect?: (ids: number[]) => void
 }) {
+  const { screenBlocked } = useSession()
+  const [editingQuantity, setEditingQuantity] = useState<string | null>(null)
+  const quantityLine = lines.find((line) => line.key === editingQuantity)
+  useEffect(() => {
+    if (screenBlocked || disabled) setEditingQuantity(null)
+  }, [screenBlocked, disabled])
   const [editingNotes, setEditingNotes] = useState(false)
   const [splitting, setSplitting] = useState(false)
   const selected = lines.find((line) => line.key === selectedKey) ?? lines.at(-1)
   const displayLines = unifiedOrderLines(recordedItems, lines)
+  const quantityDisplay = displayLines.find((line) => line.key === editingQuantity)
   const selectedDisplay = displayLines.find((line) => line.key === selected?.key)
   return (
     <section className="pos-order-ledger" aria-label="Comanda del pedido">
@@ -66,7 +75,22 @@ export function PosOrderLines({
                 }}
               >
                 <td>
-                  <span className="pos-digital-quantity">{line.quantity}</span>
+                  {line.draftQuantity ? (
+                    <button
+                      type="button"
+                      className="pos-digital-quantity pos-quantity-edit"
+                      disabled={disabled}
+                      aria-label={`Editar cantidad de ${line.product_name}`}
+                      onClick={() => {
+                        onSelect(line.key)
+                        setEditingQuantity(line.key)
+                      }}
+                    >
+                      {line.quantity}
+                    </button>
+                  ) : (
+                    <span className="pos-digital-quantity">{line.quantity}</span>
+                  )}
                 </td>
                 <td>
                   {line.draftQuantity ? (
@@ -149,7 +173,15 @@ export function PosOrderLines({
           >
             <Minus size={15} />
           </button>
-          <output>{selectedDisplay?.quantity ?? selected.quantity}</output>
+          <button
+            type="button"
+            className="pos-quantity-edit"
+            aria-label="Editar cantidad seleccionada"
+            disabled={disabled}
+            onClick={() => setEditingQuantity(selected.key)}
+          >
+            {selectedDisplay?.quantity ?? selected.quantity}
+          </button>
           {destinations && onSplit && (
             <button
               type="button"
@@ -198,6 +230,41 @@ export function PosOrderLines({
           placeholder="Indicación de preparación…"
         />
       )}
+      {quantityLine &&
+        !screenBlocked &&
+        !disabled &&
+        createPortal(
+          <Modal
+            title="Cambiar cantidad"
+            className="modal pos-quantity-dialog"
+            onClose={() => setEditingQuantity(null)}
+          >
+            <p>{quantityLine.product_name}</p>
+            {!!quantityDisplay?.recordedQuantity && (
+              <p className="muted">
+                {quantityDisplay.recordedQuantity} unidades ya registradas. Ajusta solamente las
+                unidades nuevas.
+              </p>
+            )}
+            <PosKeypad
+              key={quantityLine.key}
+              label="Cantidad nueva"
+              initialQuantity={quantityLine.quantity}
+              disabled={disabled}
+              onApply={(value) => {
+                if (
+                  disabled ||
+                  screenBlocked ||
+                  !lines.some((line) => line.key === quantityLine.key)
+                )
+                  return
+                onQuantity(quantityLine.key, value)
+                setEditingQuantity(null)
+              }}
+            />
+          </Modal>,
+          document.body,
+        )}
       {selected &&
         splitting &&
         createPortal(

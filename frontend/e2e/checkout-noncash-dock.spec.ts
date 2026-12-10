@@ -4,7 +4,7 @@ import type { Sale } from '../src/features/sales/types'
 
 test('Cobro integrado mantiene teclado para importe no efectivo y no mueve dinero de caja', async ({
   page,
-}) => {
+}, testInfo) => {
   test.setTimeout(100_000)
   page.setDefaultTimeout(20_000)
   await fixtureWorkspace(page, 'Terminal pago manual')
@@ -47,6 +47,33 @@ test('Cobro integrado mantiene teclado para importe no efectivo y no mueve diner
   await page.setViewportSize({ width: 1024, height: 600 })
   await page.goto('/terminal/recogidas')
   await page.getByRole('button', { name: 'Agregar Pizza manual', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Teclado de cantidad', exact: true })).toHaveCount(
+    0,
+  )
+  await page.getByRole('button', { name: 'Editar cantidad de Pizza manual', exact: true }).click()
+  const quantityDialog = page.getByRole('dialog', { name: 'Cambiar cantidad', exact: true })
+  await expect(quantityDialog).toBeVisible()
+  await quantityDialog.getByRole('button', { name: 'Cantidad 3', exact: true }).click()
+  await quantityDialog.getByRole('button', { name: 'Aplicar cantidad', exact: true }).click()
+  await expect(quantityDialog).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Editar cantidad de Pizza manual', exact: true }),
+  ).toHaveText('3')
+  await page.getByRole('button', { name: 'Editar cantidad de Pizza manual', exact: true }).click()
+  await quantityDialog.getByRole('button', { name: 'Cantidad 9', exact: true }).click()
+  await quantityDialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Editar cantidad de Pizza manual', exact: true }),
+  ).toHaveText('3')
+  for (let i = 0; i < 2; i++)
+    await page.getByRole('button', { name: 'Restar Pizza manual', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Editar cantidad de Pizza manual', exact: true }),
+  ).toHaveText('1')
+  await expect(page.getByRole('region', { name: 'Teclado de cantidad', exact: true })).toHaveCount(
+    0,
+  )
+  await page.screenshot({ path: testInfo.outputPath('terminal-sin-teclado-fijo.png') })
   await page.getByRole('button', { name: 'Continuar al cobro', exact: true }).click()
   await page.getByRole('button', { name: 'Pagar con Transferencia prueba', exact: true }).click()
   const keypad = page.getByRole('group', { name: 'Teclado de importe', exact: true })

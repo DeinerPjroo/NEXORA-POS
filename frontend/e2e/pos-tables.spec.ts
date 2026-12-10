@@ -66,10 +66,9 @@ test('POS: Mesas abre salones, ocupa y selecciona conservando el pedido', async 
   expect(panel!.x).toBeGreaterThanOrEqual(workspace!.x)
   expect(panel!.x + panel!.width).toBeLessThanOrEqual(workspace!.x + workspace!.width + 1)
   expect(products!.width).toBeLessThan(workspace!.width)
-  const keyboard = await page
-    .getByRole('region', { name: 'Teclado de cantidad', exact: true })
-    .boundingBox()
-  expect(keyboard!.width).toBeLessThanOrEqual(products!.width + 1)
+  await expect(page.getByRole('region', { name: 'Teclado de cantidad', exact: true })).toHaveCount(
+    0,
+  )
   await page
     .getByRole('button', { name: 'Agregar Pizza de prueba', exact: true })
     .click({ trial: true })

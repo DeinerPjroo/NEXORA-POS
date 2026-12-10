@@ -251,3 +251,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.OP-TABLES | COMPLETED | Resumen de mesas por atencion, total/autor hasta liberar, personas opcionales, Studio y vistas, Reverb privado; SQL9/135+esquema1/7, Chromium3 flujos; migracion84 aplicada | Dining/Kitchen/Studio existentes |
 
 | 3.OP-TABLES-UI | COMPLETED | Selector POS compacto, menos cabecera y tarjetas concretas; Chromium1/1.7min, inicio tarjetas<125px y alto<=150px, build/TS/Prettier/vista | 3.OP-TABLES |
+
+| 3.OP-QTY-POPUP | COMPLETED | Cantidades emergentes al tocar linea, catalogo sin teclado fijo; cobro conserva teclado, Chromium1/42.7s y build/TS/Prettier/vista | Terminal existente |
