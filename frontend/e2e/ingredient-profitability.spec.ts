@@ -101,11 +101,16 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
     page.getByRole('heading', { name: 'Margen sobre ingredientes', exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByText('Ventas saldadas sin devoluciones · muestra de esta página', { exact: true }),
+    page.getByText('Margen estimado · ventas saldadas sin devoluciones del periodo completo', {
+      exact: true,
+    }),
   ).toBeVisible()
   const row = page.getByRole('row').filter({ hasText: 'Pizza de prueba' })
   await expect(row.getByRole('cell', { name: '30.00%', exact: true })).toBeVisible()
-  const metrics = page.locator('.recipe-profit-metrics')
+  const metrics = page.locator('.recipe-profit-metrics').last()
+  await expect(
+    page.getByRole('region', { name: 'Cobertura financiera del periodo', exact: true }),
+  ).toContainText('1 ventas')
   await expect(metrics).toContainText('100,00')
   await expect(metrics).toContainText('70,00')
   await page.screenshot({ path: 'test-results/ingredient-profitability-desktop.png' })
@@ -121,10 +126,10 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
     unit_cost: null,
     reason: 'Costo desconocido documentado',
   })
-  await page.getByRole('button', { name: 'Actualizar muestra', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar periodo', exact: true }).click()
   await expect(
     page.getByText(
-      'La muestra está incompleta. Revisa las recetas y los costos faltantes antes de interpretar márgenes.',
+      'El costo estimado está incompleto. Revisa las recetas y los costos faltantes antes de interpretar márgenes.',
       { exact: true },
     ),
   ).toBeVisible()
@@ -138,6 +143,6 @@ test('Rentabilidad: neto sin impuesto, costos desconocidos y muestra identificad
     unit_cost: '0',
     reason: 'Costo cero confirmado',
   })
-  await page.getByRole('button', { name: 'Actualizar muestra', exact: true }).click()
+  await page.getByRole('button', { name: 'Actualizar periodo', exact: true }).click()
   await expect(row.getByRole('cell', { name: '0.00%', exact: true })).toBeVisible()
 })

@@ -9,7 +9,10 @@ use App\Domains\Sales\SaleBalance;
 use App\Domains\Sales\SaleProductRevenue;
 use App\Domains\Sales\SaleTotals;
 use App\Models\Branch;
+use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\Sale;
+use App\Models\SaleRefund;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +36,30 @@ final class IngredientProfitability
             $costDate = $data['cost_as_of'] ?? CarbonImmutable::now($company->timezone)->toDateString();
             $at = CarbonImmutable::createFromFormat('!Y-m-d', $costDate, $company->timezone)->endOfDay();
             $currency = $data['currency'] ?? $company->currency;
-            $sales = Sale::where('branch_id', $branch->id)->where('currency', $currency)->where('status', 'paid')->whereDoesntHave('refunds')->where('created_at', '>=', $from->setTimezone(config('app.timezone')))->where('created_at', '<', $to->addDay()->setTimezone(config('app.timezone')))->with('order.items', 'order.combos', 'payments', 'refunds')->orderByDesc('id')->paginate(20);
+            $full = ($data['scope'] ?? 'page') === 'filter';
+            $query = Sale::where('branch_id', $branch->id)->where('currency', $currency)->where('created_at', '>=', $from->setTimezone(config('app.timezone')))->where('created_at', '<', $to->addDay()->setTimezone(config('app.timezone')));
+            $financial = null;
+            if ($full) {
+                $all = (clone $query)->orderByDesc('id')->limit(2001)->get();
+                abort_if($all->count() > 2000, 422, 'El filtro supera 2000 ventas; reduce el periodo. No se truncan resultados.');
+                $ids = $all->modelKeys();
+                abort_if(Payment::whereIn('sale_id', $ids)->count() + SaleRefund::whereIn('sale_id', $ids)->count() > 50000, 422, 'El filtro supera 50000 pagos/devoluciones. Reduce el periodo.');
+                abort_if(OrderItem::whereIn('order_id', $all->pluck('order_id'))->count() > 20000, 422, 'El filtro supera 20000 lineas de pedidos. Reduce el periodo.');
+                $all->load('order.items', 'order.combos', 'payments', 'refunds');
+                $financial = ['sales_count' => $all->count(), 'refunded_sales' => 0, 'pending_sales' => 0, 'discount_amount' => '0.0000', 'paid_amount' => '0.0000', 'refunded_amount' => '0.0000', 'net_paid_amount' => '0.0000', 'balance_due' => '0.0000', 'cancelled_balance' => '0.0000'];
+                foreach ($all as $sale) {
+                    $balance = app(SaleBalance::class)->amounts($sale);
+                    foreach (['paid_amount', 'refunded_amount', 'net_paid_amount', 'balance_due', 'cancelled_balance'] as $field) {
+                        $financial[$field] = bcadd($financial[$field], $balance[$field], 4);
+                    }
+                    $financial['discount_amount'] = bcadd($financial['discount_amount'], $sale->discount_amount, 4);
+                    $financial['refunded_sales'] += bccomp($balance['refunded_amount'], '0', 4) > 0 ? 1 : 0;
+                    $financial['pending_sales'] += bccomp($balance['balance_due'], '0', 4) > 0 ? 1 : 0;
+                }
+                $sales = $all->filter(fn ($sale) => $sale->status === 'paid' && $sale->refunds->isEmpty());
+            } else {
+                $sales = $query->where('status', 'paid')->whereDoesntHave('refunds')->with('order.items', 'order.combos', 'payments', 'refunds')->orderByDesc('id')->paginate(20);
+            }
             $plans = [];
             $ids = [];
             foreach ($sales as $sale) {
@@ -120,8 +146,19 @@ final class IngredientProfitability
                 return ($sort === 'margin_asc' ? 1 : -1) * bccomp($a[$field], $b[$field], 4) ?: $a['product_id'] <=> $b['product_id'];
             });
             $summary = ['complete' => $complete, 'net_revenue' => $incomeComplete ? $net : null, 'ingredient_cost' => $costComplete ? SaleTotals::round($raw) : null, 'known_cost' => SaleTotals::round($raw), ...$this->metrics($incomeComplete ? $net : null, $costComplete ? SaleTotals::round($raw) : null)];
+            $meta = $full ? ['current_page' => (int) ($data['page'] ?? 1), 'last_page' => max(1, (int) ceil(count($rows) / 20)), 'per_page' => 20, 'total' => count($rows), 'from' => null, 'to' => null] : ['current_page' => $sales->currentPage(), 'last_page' => $sales->lastPage(), 'per_page' => $sales->perPage(), 'total' => $sales->total(), 'from' => $sales->firstItem(), 'to' => $sales->lastItem()];
+            if ($full) {
+                $start = ($meta['current_page'] - 1) * 20;
+                $meta['from'] = $start < count($rows) ? $start + 1 : null;
+                $meta['to'] = $start < count($rows) ? min($start + 20, count($rows)) : null;
+                $rows = array_slice($rows, $start, 20);
+                $financial['eligible_sales'] = count(array_filter($plans, fn ($plan) => $plan !== null));
+                $financial['excluded_sales'] = $financial['sales_count'] - $financial['eligible_sales'];
+            }
 
-            return ['data' => $rows, 'meta' => ['current_page' => $sales->currentPage(), 'last_page' => $sales->lastPage(), 'per_page' => $sales->perPage(), 'total' => $sales->total(), 'from' => $sales->firstItem(), 'to' => $sales->lastItem()], 'context' => ['branch_id' => $branch->id, 'currency' => $currency, 'timezone' => $company->timezone, 'from' => $data['from'], 'to' => $data['to'], 'cost_as_of' => $costDate, 'sales_on_page' => $sales->count(), 'scope' => 'page', 'basis' => 'Ventas saldadas sin devoluciones de la pagina. Ingreso neto persistido, sin impuestos, propina ni envio; ingredientes estimados con recetas actuales y costos de la fecha elegida. No es utilidad neta ni costo historico de preparacion.'], 'summary' => $summary, 'issues' => $issues];
+            $basis = $full ? 'Margen estimado SOLO de ventas saldadas sin devoluciones del filtro completo; pagina y ranking por producto. Resumen financiero separado de TODAS las ventas registradas en el periodo por fecha de venta, pagos/devoluciones acumulados actuales (no por fecha de movimiento). Descuentos originales ya incluidos en el ingreso neto, no restarlos otra vez. Devoluciones sin asignacion de producto: no se reparten ni se restan del margen de otras ventas. ' : 'Ventas saldadas sin devoluciones de la pagina. ';
+
+            return ['data' => $rows, 'meta' => $meta, 'context' => ['branch_id' => $branch->id, 'currency' => $currency, 'timezone' => $company->timezone, 'from' => $data['from'], 'to' => $data['to'], 'cost_as_of' => $costDate, 'sales_on_page' => $sales->count(), 'scope' => $full ? 'filter' : 'page', 'basis' => $basis.'Ingreso neto persistido, sin impuestos, propina ni envio; ingredientes estimados con recetas actuales y costos de la fecha elegida. No es utilidad neta ni costo historico de preparacion.'], 'summary' => $summary, 'issues' => $issues, 'financial_scope' => $financial];
         });
     }
 

@@ -30,6 +30,19 @@ type Row = Metrics & {
   missing_lines: number
 }
 type Result = CatalogPage<Row> & {
+  financial_scope?: {
+    sales_count: number
+    eligible_sales: number
+    excluded_sales: number
+    refunded_sales: number
+    pending_sales: number
+    discount_amount: string
+    paid_amount: string
+    refunded_amount: string
+    net_paid_amount: string
+    balance_due: string
+    cancelled_balance: string
+  } | null
   summary: Metrics
   context: {
     currency: string
@@ -54,11 +67,12 @@ export function IngredientProfitabilityPage() {
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState('margin_desc')
   const q = useQuery({
-    queryKey: ['ingredient-profitability', selected, from, to, costAsOf, page, sort],
+    queryKey: ['ingredient-profitability', 'filter', selected, from, to, costAsOf, page, sort],
     enabled: !!selected && [from, to, costAsOf].every((v) => /^\d{4}-\d{2}-\d{2}$/.test(v)),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       api<Result>(
-        `recipe-costs/profitability?branch_id=${selected}&from=${from}&to=${to}&cost_as_of=${costAsOf}&page=${page}&sort=${sort}`,
+        `recipe-costs/profitability?scope=filter&branch_id=${selected}&from=${from}&to=${to}&cost_as_of=${costAsOf}&page=${page}&sort=${sort}`,
+        { signal },
       ),
   })
   const currency = q.data?.context.currency ?? context.data?.currency ?? 'COP'
@@ -118,22 +132,57 @@ export function IngredientProfitabilityPage() {
       </div>
       <ErrorNotice error={context.error ?? q.error} />
       <div className="recipe-profit-scope">
-        <strong>Ventas saldadas sin devoluciones · muestra de esta página</strong>
+        <strong>Margen estimado · ventas saldadas sin devoluciones del periodo completo</strong>
         <p>
           {q.data?.context.basis ??
-            'Hasta 20 ventas por página. Las recetas son actuales; los costos corresponden a la fecha elegida.'}
+            'Hasta 2000 ventas y 20000 lineas. Las recetas son actuales; los costos corresponden a la fecha elegida.'}
         </p>
         <small>
-          {q.data?.context.sales_on_page ?? 0} ventas en la muestra · moneda {currency} ·{' '}
+          {q.data?.context.sales_on_page ?? 0} ventas evaluadas · moneda {currency} ·{' '}
           {q.data?.context.timezone ?? context.data?.timezone}
         </small>
       </div>
-      {q.isFetching && <p role="status">Calculando muestra…</p>}
-      {q.data && (
+      {q.isFetching && <p role="status">Calculando periodo…</p>}
+      {q.data && !q.isError && (
         <>
+          {q.data.financial_scope && (
+            <section aria-label="Cobertura financiera del periodo">
+              <h2>Ventas registradas del periodo</h2>
+              <p>
+                {q.data.financial_scope.sales_count} ventas ·{' '}
+                {q.data.financial_scope.eligible_sales} evaluadas para margen ·{' '}
+                {q.data.financial_scope.excluded_sales} excluidas ·{' '}
+                {q.data.financial_scope.refunded_sales} con devoluciones ·{' '}
+                {q.data.financial_scope.pending_sales} pendientes.
+              </p>
+              <div className="recipe-profit-metrics">
+                {(
+                  [
+                    ['discount_amount', 'Descuentos originales'],
+                    ['paid_amount', 'Pagos registrados'],
+                    ['refunded_amount', 'Devoluciones acumuladas'],
+                    ['net_paid_amount', 'Neto de pagos registrados'],
+                    ['balance_due', 'Saldo pendiente'],
+                    ['cancelled_balance', 'Saldo cancelado sin cobrar'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <section key={key}>
+                    <small>{label}</small>
+                    <strong>{money(q.data!.financial_scope![key])}</strong>
+                  </section>
+                ))}
+              </div>
+              <p>
+                Importes acumulados de esas ventas; no son movimientos ocurridos exclusivamente en
+                el periodo. Descuentos ya incluidos en el ingreso neto. Las devoluciones no se
+                asignan a productos sin datos persistidos que lo permitan.
+              </p>
+            </section>
+          )}
+          <h2>Margen estimado de ventas elegibles</h2>
           <div className="recipe-profit-metrics">
             <section>
-              <small>Ingreso neto de productos</small>
+              <small>Ingreso neto de productos elegibles</small>
               <strong>{money(q.data.summary.net_revenue)}</strong>
             </section>
             <section>
@@ -145,7 +194,7 @@ export function IngredientProfitabilityPage() {
               <strong>{money(q.data.summary.ingredient_margin)}</strong>
             </section>
             <section>
-              <small>Food Cost de la muestra</small>
+              <small>Food Cost de ventas elegibles</small>
               <strong>
                 {q.data.summary.food_cost_percent === null
                   ? 'Sin porcentaje'
@@ -155,13 +204,19 @@ export function IngredientProfitabilityPage() {
           </div>
           {!q.data.summary.complete && (
             <p role="status">
-              La muestra está incompleta. Revisa las recetas y los costos faltantes antes de
+              El costo estimado está incompleto. Revisa las recetas y los costos faltantes antes de
               interpretar márgenes.
             </p>
           )}
           <div className="catalog-toolbar">
-            <Field label="Orden en esta página">
-              <select value={sort} onChange={(e) => setSort(e.target.value)}>
+            <Field label="Orden del periodo completo">
+              <select
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value)
+                  setPage(1)
+                }}
+              >
                 <option value="margin_desc">Mayor margen sobre ingredientes</option>
                 <option value="margin_asc">Menor margen sobre ingredientes</option>
                 <option value="cost_desc">Mayor costo de ingredientes</option>
@@ -169,7 +224,7 @@ export function IngredientProfitabilityPage() {
               </select>
             </Field>
             <button onClick={() => void q.refetch()} disabled={q.isFetching}>
-              Actualizar muestra
+              Actualizar periodo
             </button>
           </div>
           <div className="table-scroll">
@@ -210,16 +265,16 @@ export function IngredientProfitabilityPage() {
               </tbody>
             </table>
           </div>
-          {!q.data.data.length && <p>Sin ventas elegibles en esta página y periodo.</p>}
+          {!q.data.data.length && <p>Sin productos elegibles para esta página y periodo.</p>}
           {q.data.issues.map((i) => (
             <p key={i.sale_id}>
               Venta #{i.sale_id}: {i.reason}
             </p>
           ))}
           <p className="recipe-cost-note">
-            La paginación corresponde a ventas, no a productos. El orden y los totales se calculan
-            únicamente con las ventas cargadas. Propina, envío e impuestos quedan fuera del ingreso
-            de productos; saldos pendientes y ventas con devoluciones no entran en esta comparación.
+            La paginación corresponde a productos. El orden y los totales se calculan sobre todas
+            las ventas elegibles del filtro. Propina, envío e impuestos quedan fuera del ingreso de
+            productos; saldos pendientes y ventas con devoluciones no entran en esta comparación.
           </p>
           <Pagination meta={q.data.meta} onPage={setPage} pending={q.isFetching} />
         </>

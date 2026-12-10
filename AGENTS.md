@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3B1: IngredientProfitability scope=filter en UI calcula ranking/totales de todo el periodo elegible y pagina20 productos; API legacy page permanece. Margen SOLO saldadas sin devoluciones; cobertura financiera TODAS las ventas del filtro por fecha de venta, pagos/devoluciones acumulados y saldos separados, no descontar descuentos dos veces ni asignar devoluciones por producto sin datos. Recetas actuales/costos elegidos no son costo historico/utilidad neta. Max93dias/2000ventas/20000lineas/50000pagos+devoluciones, sin truncar ni write lock. SeguirC3B2 exportacion/trazabilidad y pendientes C3B, fase3/Studio abiertas; sustituye limite de muestra20 de UI3.3-C2 sin cambiar su API legacy.
+
+
 - Reportes3.7-C3A7/C3A COMPLETED funcionalmente: sustituye pendientes C3A inferiores. Filtros de catalogo actual por producto/categoria (incluye hijas) antes de limites, catalog.view adicional y scopes; exportacion mismo filtro. Ranking BCMath por porcion definida asc/desc o lote, desconocidos al final; no estandarizar porciones ni sumar unidades/rendimientos. Subrecetas no admiten filtros producto/categoria ni ranking por porcion de producto. SeguirC3B rentabilidad sobre ingreso neto persistido/descuentos/devoluciones y costos explicitamente identificados, sin inventar historia/utilidad neta; despues C3C/C4. Fase3/Studio y estabilizacion abiertas.
 
 
