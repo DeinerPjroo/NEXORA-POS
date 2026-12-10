@@ -1,3 +1,4 @@
+import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { CouponsPage } from './features/workspace/CouponsPage'
 import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
 import { EmployeeShiftsPage } from './features/workspace/EmployeeShiftsPage'
@@ -134,6 +135,7 @@ export default function App() {
       <Route path="/recuperar" element={<AuthPage key="forgot" mode="forgot" />} />
       <Route path="/restablecer" element={<AuthPage key="reset" mode="reset" />} />
       <Route element={<AppShell />}>
+        <Route path="/admin/analytics" element={<AnalyticsPage />} />
         <Route
           path="/terminal/domicilios/tarifas"
           element={

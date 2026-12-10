@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Analytics3.7-C4/3.7 completo funcionalmente: centro /admin/analytics usa registro de accesos/permisos existentes, sin consultar reportes al explorar. Diferenciar consultas operativas y reportes exportables; reutilizar filtros/caja/calculos/stock existentes, ninguna metrica ficticia ni utilidad neta a partir de margen estimado. SaleReportPanel conserva defaults fuera del centro; descuentos iniciales opt-in. Seguir estabilizacion dirigida/3.DEL-4/esquema3318/Studio antes de Cloud5; fases3/4 no cerradas.
+
+
 - Reportes3.7-C3C3/C3C completo funcionalmente: lotes reales/saldos actuales verificados/null sin verificar; fecha por zona original, proximos7dias/hoy/vencido/sinfecha separados, no disponibilidad de preparacion inferida ni sumas de recibido como stock. Historial de lotes reutilizado y navegacion compartida existencias/kardex/lotes/consumos-mermas-recuperaciones. inventory.view/scopes/zona fresca,20000recepciones,pagina20 y XLSX/PDF. SeguirC4 Analytics; fase3/Studio/estabilizacion abiertas.
 
 

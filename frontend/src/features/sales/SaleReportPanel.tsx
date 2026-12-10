@@ -7,7 +7,11 @@ export function SaleReportPanel({
   branchId,
   branches,
   domain = 'sales',
+  initiallyOpen = false,
+  initialDiscountsOnly = false,
 }: {
+  initiallyOpen?: boolean
+  initialDiscountsOnly?: boolean
   domain?: 'sales' | 'products' | 'expenses' | 'cancellations'
   branchId: number | null
   branches: { id: number; name: string }[]
@@ -18,7 +22,7 @@ export function SaleReportPanel({
     to: '',
     channel: '',
     groupBy: '',
-    discountsOnly: false,
+    discountsOnly: initialDiscountsOnly,
     branch: branchId ? String(branchId) : '',
   })
   const [filters, setFilters] = useState<typeof draft | null>(null)
@@ -45,7 +49,7 @@ export function SaleReportPanel({
   }[domain]
   return (
     <>
-      <details className="panel">
+      <details className="panel" open={initiallyOpen || undefined}>
         <summary>{title} - Excel / PDF</summary>
         <p>
           {domain === 'expenses'

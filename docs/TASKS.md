@@ -123,7 +123,7 @@ Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios ag
 | 3.4 | COMPLETED | Alcance funcional proveedores, compras, recepciones/lotes y cuentas por pagar/pagos/notas/recuperaciones. Cierre dirigido SQL33/706, Chromium2; sin cerrar fase3/entrega estable | 3.2 |
 | 3.5 | COMPLETED | Turnos, asistencia y reglas/estimaciones de comisiones verificados; despliegue local74/75 pendiente por conexion MySQL. Sin nomina | Equipo/permisos |
 | 3.6 | COMPLETED | Alcance funcional clientes/direcciones/historial/puntos/membresias/cupones; no cierre estable general | Ventas |
-| 3.7 | IN_PROGRESS | Excel/PDF pagos, ventas, productos, consumos y cuentas por pagar completos; desgloses empleado/categoria completos, otros reportes pendientes | Dominios anteriores |
+| 3.7 | COMPLETED | Excel/PDF pagos, ventas, productos, consumos y cuentas por pagar completos; desgloses empleado/categoria completos, otros reportes pendientes | Dominios anteriores |
 | 4 | IN_PROGRESS | Studio A/B/C/D/E/F implementados y verificados por incremento; entrega estable general aun pendiente. Conservar pendientes de otras fases | POS/dashboard y tema actual |
 | STUDIO-A | COMPLETED | PosLayoutSchema1/registro de cuatro paneles, JSON permitido, persistencia tenant/borrador/publicado y runtime POS seguro. Permisos edit/publish separados, revisión/UUID/auditoría y fallback. Nativas4/53 y SQL6/67; migración36 aplicada/DDL | Tema/POS/seguridad existentes |
 | STUDIO-B | COMPLETED | Editor con componentes reales inert, selección, arrastre/flechas, resize de pedido, propiedades acotadas y guías por columnas. Chromium final~1.2min verifica edición, reintento exacto, publicación y cobro18k/teclas1024×600; build/TS/Pint/vista aprobados | STUDIO-A |
@@ -230,12 +230,12 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.6-D2 | COMPLETED | SQL dirigido ACL/rollback/elegibilidad y carrera1/18; Chromium1/43.5s respuesta perdida exacta. Migracion83 aplicada | 3.6-D1 |
 
 | 3.7-A | COMPLETED | Pagos del filtro completo/Excel literal exacto, SQL10/179 y Chromium1/34.3s, sin migracion | 3.6 |
-| 3.7-B | IN_PROGRESS | B1 PDF de pagos completo; B2 ventas y otros reportes pendientes | 3.7-A |
+| 3.7-B | COMPLETED | B1 PDF de pagos completo; B2 ventas y otros reportes pendientes | 3.7-A |
 
 | 3.7-B1 | COMPLETED | Pagos A4/PDF navegador con mismo snapshot Excel, nativas3/67 y Chromium1/36.9s; build/TS y bloqueo aprobados | 3.7-A |
 | 3.7-B2 | COMPLETED | Ventas por periodo/sucursal/canal, snapshots/SaleBalance, Excel/PDF; SQL6+2 y Chromium ventas1/33s/pagos1/40.8s, sin migracion | 3.7-B1 |
 
-| 3.7-C | IN_PROGRESS | C1 productos/C2 reportes operativos completos; C3 costos e inventarios pendientes | 3.7-B2 |
+| 3.7-C | COMPLETED | C1 productos/C2 reportes operativos completos; C3 costos e inventarios pendientes | 3.7-B2 |
 
 | 3.7-C1 | COMPLETED | Productos originales/variantes/combos y devoluciones monetarias separadas, SQL10/187 y Chromium3/1.6min; sin migracion | 3.7-B2 |
 | 3.7-C2 | COMPLETED | A consumos/B cuentas por pagar/C empleados-categorias/D egresos-cancelaciones-descuentos funcionales;3.7/fase3 abiertos | 3.7-C1 |
@@ -246,7 +246,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C2C | COMPLETED | Ventas por empleado y categoria historica, Excel/PDF compartidos; SQL ventas7+ACL1/14 y categorias/combos/precios11/240, Chromium2 dirigidos; sin migracion/backfill | 3.7-C2B |
 | 3.7-C2D | COMPLETED | Egresos de caja/cancelaciones reales/descuentos, Excel/PDF; SQL Activity5+descuento1/21+regresion8/150, Chromium2 dirigidos; sin migracion | 3.7-C2C |
 
-| 3.7-C3 | IN_PROGRESS | Reportes de costos, utilidades estimadas e inventarios sobre consultas existentes; sin atribuir estimaciones a historia real | 3.7-C2 |
+| 3.7-C3 | COMPLETED | Reportes de costos, utilidades estimadas e inventarios sobre consultas existentes; sin atribuir estimaciones a historia real | 3.7-C2 |
 
 | 3.OP-TABLES | COMPLETED | Resumen de mesas por atencion, total/autor hasta liberar, personas opcionales, Studio y vistas, Reverb privado; SQL9/135+esquema1/7, Chromium3 flujos; migracion84 aplicada | Dining/Kitchen/Studio existentes |
 
@@ -257,7 +257,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3A | COMPLETED | Costos estimados, variantes/subrecetas/opciones, Food Cost, cobertura, historia registrada, filtros y ranking por porcion, Excel/PDF; alcance funcional local, fase3 abierta | 3.7-C2 |
 | 3.7-C3B | COMPLETED | Margen estimado elegible/filtro completo, cobertura financiera y exclusiones separadas, filtros historicos y comparacion periodos/sucursales, Excel/PDF; no utilidad neta/costo historico | 3.7-C3A |
 | 3.7-C3C | COMPLETED | Reportes avanzados de inventario reutilizando consultas y kardex, sin inventar valuacion | 3.7-C3B |
-| 3.7-C4 | IN_PROGRESS | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
+| 3.7-C4 | COMPLETED | Centro Nexora Analytics por dominios, reutilizar reportes existentes | 3.7-C3C |
 
 | 3.7-C3A1 | COMPLETED | Recetas/subrecetas y variantes: desglose/ranking estimado por sucursal y fecha, Excel/PDF compartidos; SQL7/119 y Chromium reporte1+regresion Terminal2, build/TS | Costos existentes |
 
@@ -287,3 +287,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3C3 | COMPLETED | Lotes/vencimientos/trazabilidad y consolidacion C3C reutilizando ledgers y exportaciones | 3.7-C3C2 |
 
 3.7-C3C3/C3C COMPLETED funcionalmente: reporte de lotes/fechas/saldos verificados actuales, origen de traslado y acceso al historial existente; null sin verificar no es0. Fecha por zona original, hoy/proximos7dias/vencido/sinfecha separados, sin inferir disponibilidad ni sumar recepciones como stock. inventory.view/scopes/zona fresca,20000recepciones/pagina20/XLSX-PDF. Navegacion compartida integra existencias/kardex/lotes/consumos-mermas-recuperaciones existentes. SQLite4/62, Chromium4/2.3min (las cuatro vistas/exportaciones/escritorio-movil), build/TS/Pint/Prettier/vista aprobados. Sin migracion ni datos reales. Seguir3.7-C4 Analytics; fases3/4/estabilizacion y Cloud posteriores pendientes.
+
+| 3.STAB | IN_PROGRESS | Estabilizacion dirigida de pendientes nucleo/3.DEL-4, esquema3318 y Studio antes de Cloud | 3.7-C4 |
+
+3.7-C4/3.7 COMPLETED funcionalmente: /admin/analytics con 23 accesos reales segun permisos, busqueda/categorias conservadas en URL y distincion reporte exportable/consulta operativa. Reutiliza SaleReportPanel (descuentos iniciales opt-in) y destinos existentes; cero consultas de reportes al explorar, sin indicadores inventados ni permiso nuevo. Chromium2/37.2s: filtros/back, export financiero delegado, mobile y rol inventory.view con seleccion financiera por URL bloqueada + backend403. Build/TS/Prettier/vista aprobados. Sin cambios financieros/backend/migraciones/datos reales. Cierra funcionalmente padres3.7-B/C/C3 por hijos ya verificados, no entrega estable ni fase3/4. Seguir estabilizacion dirigida y pendientes3.DEL-4, esquema aislado3318, Studio y luego Cloud5 por dependencias.

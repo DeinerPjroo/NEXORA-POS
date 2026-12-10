@@ -1,8 +1,10 @@
+import { canAccessAnalytics } from '../features/analytics/report-catalog'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUpRight,
+  ChartNoAxesCombined,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -44,6 +46,12 @@ const navigation = [
     icon: Monitor,
     permission: 'orders.manage',
     required: posPermissions,
+  },
+  {
+    to: '/admin/analytics',
+    label: 'Nexora Analytics',
+    icon: ChartNoAxesCombined,
+    permission: 'dashboard.view',
   },
   { to: '/inicio', label: 'Vista general', icon: LayoutDashboard, permission: 'dashboard.view' },
   { to: '/pedidos', label: 'Pedidos', icon: ShoppingBag, permission: 'orders.view' },
@@ -250,7 +258,10 @@ export function AppShell() {
             {navigation
               .filter(
                 (item) =>
-                  can(item.permission) && (!('required' in item) || item.required?.every(can)),
+                  (item.to === '/admin/analytics'
+                    ? canAccessAnalytics(can)
+                    : can(item.permission)) &&
+                  (!('required' in item) || item.required?.every(can)),
               )
               .map(({ to, icon: Icon, label }) => (
                 <NavLink
