@@ -163,6 +163,48 @@ class InventoryCostTest extends TestCase
         $this->getJson($url.'&export=1')->assertForbidden();
     }
 
+    public function test_cost_history_uses_registration_day_snapshots_and_exports_all_pages(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 04:59:59', 'UTC'));
+        $this->postJson($this->url(), $this->body())->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 05:00:00', 'UTC'));
+        $this->postJson($this->url(), $this->body(['revision' => 1, 'unit_cost' => '0', 'effective_on' => '1999-01-01']))->assertCreated();
+        for ($index = 0; $index < 21; $index++) {
+            $this->postJson($this->url(), $this->body(['revision' => $index + 2, 'unit_cost' => $index === 0 ? null : '1']))->assertCreated();
+        }
+        $this->travelTo(CarbonImmutable::parse('2026-12-11 05:00:00', 'UTC'));
+        $this->postJson($this->url(), $this->body(['revision' => 23]))->assertCreated();
+        app(TenantContext::class)->run($this->owner->tenant_id, fn () => InventoryItem::findOrFail($this->item)->update(['name' => 'Nombre actual cambiado']));
+        $url = '/api/v1/recipe-costs/history/report?branch_id='.$this->branch.'&from=2026-12-10&to=2026-12-10&search=Harina';
+        $this->getJson($url)->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('counts.total', 22)->assertJsonPath('counts.known', 21)->assertJsonPath('counts.unknown', 1)->assertJsonPath('data.0.item_name', 'Harina');
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 22)->assertJsonPath('data.1.unit_cost', '0.0000')->assertJsonPath('data.1.effective_on', '1999-01-01');
+        $export = $this->getJson($url.'&page=2&export=1')->assertOk()->assertJsonCount(22, 'activity_rows')->assertJsonPath('count', 22)->assertJsonPath('summary', [])->json();
+        $this->assertSame('0.0000', $export['activity_rows'][21][7]);
+        $this->assertSame('Desconocido', $export['activity_rows'][20][7]);
+        $this->assertStringContainsString('-05:00', $export['activity_rows'][0][1]);
+        $this->getJson(str_replace('search=Harina', 'search=Nombre%20actual', $url))->assertOk()->assertJsonPath('counts.total', 0);
+        $this->getJson(str_replace('from=2026-12-10', 'from=2024-01-01', $url))->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_cost_history_enforces_tenant_branch_and_cost_permissions(): void
+    {
+        $url = '/api/v1/recipe-costs/history/report?branch_id='.$this->branch.'&from=2026-12-10&to=2026-12-10';
+        $other = app(RegisterCompany::class)->execute(['company_name' => 'Ajena historial', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'cost-history-other@example.test', 'password' => 'SeguraNexora123']);
+        $foreign = app(TenantContext::class)->run($other->tenant_id, fn () => Branch::firstOrFail()->id);
+        $this->getJson(str_replace('branch_id='.$this->branch, 'branch_id='.$foreign, $url))->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url.'&export=1')->assertNotFound();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Sin costos historial']));
+        $role->permissions()->attach(Permission::where('key', 'recipes.view')->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertForbidden();
+        $this->getJson($url.'&export=1')->assertForbidden();
+    }
+
     private function recipe(): array
     {
         $category = $this->postJson('/api/v1/categories', ['name' => 'Carta', 'color' => '#7258df', 'is_active' => true])->assertCreated()->json('id');

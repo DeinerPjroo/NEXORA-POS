@@ -83,10 +83,12 @@ export function PaymentReportExport({
   ready,
   domain = 'payments',
   recipeVersion,
+  costHistory = false,
 }: {
   params: string
   ready: boolean
   recipeVersion?: { recipeId: number; versionId: number }
+  costHistory?: boolean
   domain?:
     | 'payments'
     | 'sales'
@@ -99,7 +101,9 @@ export function PaymentReportExport({
 }) {
   const subject =
     domain === 'production'
-      ? 'costos estimados'
+      ? costHistory
+        ? 'costos registrados'
+        : 'costos estimados'
       : domain === 'expenses'
         ? 'egresos'
         : domain === 'cancellations'
@@ -165,7 +169,7 @@ export function PaymentReportExport({
     setPending(true)
     try {
       const result = await api<Report>(
-        `${domain === 'production' ? (recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
+        `${domain === 'production' ? (costHistory ? 'recipe-costs/history/report' : recipeVersion ? `recipe-costs/recipes/${recipeVersion.recipeId}/versions/${recipeVersion.versionId}` : 'recipe-costs/production/report') : domain === 'consumption' ? 'inventory-consumption/report/export' : domain === 'payables' ? 'supplier-payables/export' : `finance/${domain}/report`}?${params}`,
         {
           signal: current.signal,
         },
@@ -197,7 +201,9 @@ export function PaymentReportExport({
       <h2>Reporte del filtro completo · Excel / PDF</h2>
       <p>
         {domain === 'production' ? (
-          recipeVersion ? (
+          costHistory ? (
+            'Hasta 5000 registros y 366 dias, todas las paginas del filtro. Sin sumar costos unitarios ni reconstruir costos historicos de preparacion.'
+          ) : recipeVersion ? (
             'Una version de receta y todas las opciones seleccionadas: desglose base, porcion y comparacion solicitada. Se consulta nuevamente al preparar; revisa la fecha de generacion.'
           ) : new URLSearchParams(params).get('kind') === 'missing' ? (
             'Cobertura completa: hasta 500 productos y 2000 variantes activas, sin truncar ni asignar costo cero a lo desconocido.'
@@ -219,9 +225,11 @@ export function PaymentReportExport({
       </p>
       <p>
         {domain === 'production'
-          ? new URLSearchParams(params).get('kind') === 'missing'
-            ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
-            : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
+          ? costHistory
+            ? 'Periodo por fecha de registro; vigencia original de cada referencia en columna separada.'
+            : new URLSearchParams(params).get('kind') === 'missing'
+              ? 'Cobertura del catalogo actual; la fecha de costos no reconstruye productos o recetas anteriores.'
+              : 'Fecha de vigencia de insumos aplicada a recetas actualmente activas; no reconstruye costos historicos de preparacion.'
           : domain === 'expenses'
             ? 'Egresos de caja registrados, incluso en sesiones cerradas. No son gasto contable, costo ni perdida.'
             : domain === 'cancellations'

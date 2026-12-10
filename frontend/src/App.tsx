@@ -25,6 +25,7 @@ import { CategoriesPage } from './features/catalog/CategoriesPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
 import { RecipesPage } from './features/recipes/RecipesPage'
 import { IngredientCostsPage } from './features/recipes/IngredientCostsPage'
+import { CostHistoryReportPage } from './features/recipes/CostHistoryReportPage'
 import { ProductionCostReportPage } from './features/recipes/ProductionCostReportPage'
 import { IngredientProfitabilityPage } from './features/recipes/IngredientProfitabilityPage'
 import { PreparationConsumptionPage } from './features/recipes/PreparationConsumptionPage'
@@ -548,6 +549,16 @@ export default function App() {
             <PermissionBoundary permission="recipes.view">
               <PermissionBoundary permission="catalog.costs">
                 <ProductionCostReportPage />
+              </PermissionBoundary>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/recetas/historial-costos"
+          element={
+            <PermissionBoundary permission="recipes.view">
+              <PermissionBoundary permission="catalog.costs">
+                <CostHistoryReportPage />
               </PermissionBoundary>
             </PermissionBoundary>
           }

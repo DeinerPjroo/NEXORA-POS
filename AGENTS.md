@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3A6: historial InventoryItemCost filtra fecha real de registro por dias completos en zona empresa; vigencia/zona originales separadas. Usa snapshots, no nombres actuales ni costos historicos de recetas/preparaciones inventados. recipes.view+catalog.costs/scopes, pagina20/conteos completos, max366dias/5000 registros y exportacion completa sin sumar unitarios. Sin Tenant write lock ni mutaciones. Seguir consolidacion dirigida C3A (filtros producto/categoria y ranking comparable por porcion), despues C3B/C3C/C4; fases3/4 abiertas.
+
+
 - Reportes3.7-C3A5: exportar consulta de receta/version reutiliza mismo endpoint, calculo y XLSX/A4 existentes. Parametros exactos por sucursal/fecha/opciones/canal, mismos permisos y scopes; separar lote/porcion, desconocido!=0 y max20000 filas sin truncar. Preparar reconsulta con fecha explicita, no persiste historia; cambiar parametros limpia preparado, bloqueo/abort vigentes. SeguirC3A6 historia de costos realmente registrados, sin cerrarC3A/fase3/Studio prematuramente.
 
 

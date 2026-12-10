@@ -10,6 +10,7 @@ use App\Http\Controllers\CommissionEstimateController;
 use App\Http\Controllers\CommissionPolicyController;
 use App\Http\Controllers\ConsumptionExportController;
 use App\Http\Controllers\ContextPriceController;
+use App\Http\Controllers\CostHistoryReportController;
 use App\Http\Controllers\CouponController;
 use App\Http\Controllers\CourierCashController;
 use App\Http\Controllers\CourierCollectionController;
@@ -165,6 +166,7 @@ Route::prefix('v1')->group(function () {
         Route::post('inventory-consumption/entries/{entry}/resolutions', [InventoryConsumptionController::class, 'resolve']);
         Route::get('inventory-consumption', [InventoryConsumptionController::class, 'index']);
         Route::get('recipe-costs/context', [RecipeCostController::class, 'context']);
+        Route::get('recipe-costs/history/report', CostHistoryReportController::class);
         Route::get('recipe-costs/production/report', ProductionCostReportController::class);
         Route::get('recipe-costs/profitability', IngredientProfitabilityController::class);
         Route::get('recipe-costs/items', [RecipeCostController::class, 'index']);

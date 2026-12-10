@@ -67,6 +67,9 @@ export function IngredientCostsPage() {
         }
       />
       <div className="catalog-toolbar">
+        <Link className="button" to="/admin/recetas/historial-costos">
+          Historial consolidado de costos
+        </Link>
         <Link className="button" to="/admin/recetas/costos-produccion">
           Reporte de costos de producción
         </Link>
