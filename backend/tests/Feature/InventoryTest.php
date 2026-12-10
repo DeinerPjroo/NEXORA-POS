@@ -51,6 +51,58 @@ class InventoryTest extends TestCase
         return '/api/v1/inventory/items/'.$this->item.'/movements';
     }
 
+    public function test_movement_report_preserves_snapshots_counts_pagination_units_and_full_export(): void
+    {
+        $this->postJson($this->url(), $this->move())->assertOk();
+        $count = [...$this->key(), 'branch_id' => $this->branch, 'revision' => 1, 'expected_quantity' => '1.25', 'counted_quantity' => '1.25', 'confirmed_count' => true, 'reason' => 'Conteo fisico real'];
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/counts', $count)->assertOk();
+        $this->postJson('/api/v1/inventory/items/'.$this->item.'/counts', [...$count, ...$this->key(), 'revision' => 2, 'counted_quantity' => '1'])->assertOk();
+        $quantity = '1.0000';
+        for ($i = 0; $i < 21; $i++) {
+            $this->postJson($this->url(), $this->move(['revision' => $i + 3, 'expected_quantity' => $quantity, 'quantity' => '0.1']))->assertOk();
+            $quantity = bcadd($quantity, '0.1', 4);
+        }
+        $zone = $this->owner->tenant->timezone;
+        $day = now($zone)->format('Y-m-d');
+        $url = '/api/v1/inventory/movements/report?branch_id='.$this->branch.'&from='.$day.'&to='.$day.'&expected_timezone='.urlencode($zone);
+        $this->getJson($url)->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('meta.total', 24)->assertJsonPath('summary_rows.0.2', '3.3500')->assertJsonPath('summary_rows.0.3', '0.2500')->assertJsonPath('summary_rows.0.4', '3.1000');
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(4, 'data');
+        $this->getJson($url.'&kind=count')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('summary_rows.0.3', '0.2500');
+        $this->getJson($url.'&kind=out')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.7', '1.2500')->assertJsonPath('data.0.8', '1.0000');
+        $this->getJson($url.'&actor_id=999999')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($url.'&search=NoExiste')->assertOk()->assertJsonCount(0, 'data');
+        $export = $this->getJson($url.'&export=1&page=99')->assertOk()->assertJsonPath('count', 24)->assertJsonCount(24, 'activity_rows')->json();
+        $this->assertStringStartsWith('PK', base64_decode($export['spreadsheet_base64']));
+        $this->getJson(str_replace(urlencode($zone), 'Asia%2FTokyo', $url))->assertConflict();
+        $this->getJson(str_replace('from='.$day, 'from=2020-01-01', $url))->assertUnprocessable();
+        $this->assertDatabaseCount('inventory_movements', 23);
+        $this->assertDatabaseCount('inventory_counts', 2);
+        $this->getJson('/api/v1/inventory?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.0.quantity', '3.1000')->assertJsonPath('data.0.revision', 24);
+    }
+
+    public function test_movement_report_requires_permission_and_authorized_tenant_and_branch(): void
+    {
+        $zone = $this->owner->tenant->timezone;
+        $day = now($zone)->format('Y-m-d');
+        $url = '/api/v1/inventory/movements/report?branch_id='.$this->branch.'&from='.$day.'&to='.$day.'&expected_timezone='.urlencode($zone);
+        $foreign = app(RegisterCompany::class)->execute(['company_name' => 'Otra reporte', 'business_type' => 'restaurant', 'branch_name' => 'Otra', 'name' => 'Otro', 'email' => 'movement-foreign@example.test', 'password' => 'SeguraNexora123']);
+        $this->actingAs($foreign)->getJson($url)->assertNotFound();
+        $this->getJson($url.'&export=1')->assertNotFound();
+        $this->owner->all_branches = false;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertNotFound();
+        $this->owner->all_branches = true;
+        $this->owner->save();
+        $role = app(TenantContext::class)->run($this->owner->tenant_id, fn () => Role::create(['name' => 'Solo reporte', 'is_owner' => false]));
+        $role->permissions()->attach(Permission::where('key', 'inventory.view')->first()->id, ['tenant_id' => $this->owner->tenant_id]);
+        $this->owner->role_id = $role->id;
+        $this->owner->save();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertOk();
+        $role->permissions()->detach();
+        $this->actingAs($this->owner->fresh())->getJson($url)->assertForbidden();
+        $this->getJson($url.'&export=1')->assertForbidden();
+    }
+
     public function test_stock_report_separates_units_reference_and_exports_all_pages_without_mutations(): void
     {
         $this->postJson($this->url(), $this->move())->assertOk();
@@ -171,6 +223,9 @@ class InventoryTest extends TestCase
         $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.quantity', '2.8750')->assertJsonPath('data.revision', 2);
         $this->getJson('/api/v1/inventory/items/'.$this->item.'/balance?branch_id='.$destination)->assertOk()->assertJsonPath('data.quantity', '2.1250')->assertJsonPath('data.revision', 1);
         $this->getJson($this->url().'?branch_id='.$destination)->assertOk()->assertJsonPath('data.0.inventory_transfer_id', $transfer)->assertJsonPath('data.0.direction', 'in');
+        $zone = $this->owner->tenant()->firstOrFail()->timezone;
+        $day = now($zone)->format('Y-m-d');
+        $this->getJson('/api/v1/inventory/movements/report?branch_id='.$this->branch.'&from='.$day.'&to='.$day.'&kind=transfer&expected_timezone='.urlencode($zone))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.5', 'Salida')->assertJsonPath('data.0.6', '2.1250');
         $this->assertDatabaseCount('inventory_transfers', 1);
         $this->assertDatabaseCount('inventory_movements', 3);
         $this->assertDatabaseCount('sales', 0);

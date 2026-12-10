@@ -790,6 +790,11 @@ class PurchaseOrderTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 3);
         $this->assertDatabaseCount('purchase_receipts', 2);
         $this->assertDatabaseCount('purchase_receipt_lines', 3);
+        $zone = $this->owner->tenant()->firstOrFail()->timezone;
+        $day = now($zone)->format('Y-m-d');
+        $report = $this->getJson('/api/v1/inventory/movements/report?branch_id='.$this->branch.'&from='.$day.'&to='.$day.'&kind=purchase&expected_timezone='.urlencode($zone))->assertOk()->assertJsonCount(3, 'data')->json();
+        $this->assertStringContainsString('Compra #'.$order['id'], $report['data'][0][11]);
+
         foreach (['inventory_item_costs', 'inventory_lot_receipts', 'payments', 'sales'] as $table) {
             $this->assertDatabaseCount($table, 0);
         }

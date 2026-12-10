@@ -282,3 +282,6 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3C1 | COMPLETED | Existencias actuales/asignadas/sin asignar, referencia explicita por unidad y Excel/PDF; SQL3/50, Chromium1/26.6s y build/TS/format/vista | 3.7-C3B |
 
 | 3.OP-TABLES-FILL | COMPLETED | Mesas inline llenan ancho disponible, columnas Studio/altura y plano conservados; Chromium2/2.0min, Prettier/vista; solo CSS | 3.OP-TABLES-UI |
+
+| 3.7-C3C2 | COMPLETED | Kardex consolidado/filtros/totales por unidad/XLSX-PDF; SQLite5/146, Chromium1 y build/vista aprobados | 3.7-C3C1 |
+| 3.7-C3C3 | PENDING | Lotes/vencimientos/trazabilidad y consolidacion C3C reutilizando ledgers y exportaciones | 3.7-C3C2 |

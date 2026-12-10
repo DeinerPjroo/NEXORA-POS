@@ -55,6 +55,11 @@ export function InventoryReportPage() {
           </Link>
         }
       />
+      <p>
+        <Link className="button" to="/admin/inventario/movimientos">
+          Movimientos y kardex consolidado
+        </Link>
+      </p>
       <form
         className="catalog-toolbar production-cost-filters"
         onSubmit={(event) => {

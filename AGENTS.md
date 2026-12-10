@@ -1,5 +1,8 @@
 # Nexora POS
 
+- Reportes3.7-C3C2: kardex consolidado de ledgers reales, conteos cero sin movimiento/merma sin doble salida/recuperacion unica. inventory.view/scopes/zona fresca,93dias/20000eventos,pagina20 y totales por unidad sin valoracion ni saldos de cierre inventados; snapshots globales y actorID historico/nombre actual rotulado. SeguirC3C3 lotes/fechas/trazabilidad y C4. Instruccion adjunta vigente autoriza Cloud5 progresivo despues de estabilizacion nucleo/esquema3318/Studio; sustituye solo antiguas limitaciones de plan-only, sin cobros reales ni suspension automatica ni fase6.
+
+
 - Entrada Terminal /pos sin atencion explicita: mostrar selector de mesas automaticamente y sin mesa activa; recogida/domicilio/preview Studio conservan entrada propia. Ocultar barras de scroll solo durante Terminal, incluso portales, sin bloquear desplazamiento ni reservar gutter.
 
 

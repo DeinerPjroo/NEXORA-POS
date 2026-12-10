@@ -28,6 +28,7 @@ use App\Http\Controllers\EmployeeShiftController;
 use App\Http\Controllers\IngredientProfitabilityController;
 use App\Http\Controllers\InventoryConsumptionController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\InventoryMovementReportController;
 use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
@@ -156,6 +157,7 @@ Route::prefix('v1')->group(function () {
         Route::put('suppliers/{supplier}', [SupplierController::class, 'update']);
         Route::get('inventory', [InventoryController::class, 'index']);
         Route::get('inventory/report', InventoryReportController::class);
+        Route::get('inventory/movements/report', InventoryMovementReportController::class);
         Route::get('recipes', [RecipeController::class, 'index']);
         Route::get('recipes/options', [RecipeController::class, 'options']);
         Route::get('inventory-consumption/recipes/{recipe}/capacity', [InventoryConsumptionController::class, 'capacity']);

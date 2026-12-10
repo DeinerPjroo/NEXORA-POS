@@ -401,6 +401,23 @@ class PreparationConsumptionTest extends TestCase
         return $this->getJson('/api/v1/inventory-consumption?branch_id='.$this->branch)->assertOk()->json('data.0.entries.0');
     }
 
+    public function test_movement_report_counts_consumption_recovery_and_waste_once(): void
+    {
+        $entry = $this->consumedEntry();
+        $url = '/api/v1/inventory-consumption/entries/'.$entry['id'].'/resolutions';
+        $body = ['revision' => 0, 'expected_remaining' => '0.5', 'quantity' => '0.2', 'kind' => 'waste', 'confirmed_quantity' => true, 'reason' => 'Perdida fisica confirmada'];
+        $this->postJson($url, [...$this->key(), ...$body])->assertOk();
+        $this->postJson($url, [...$this->key(), ...$body, 'revision' => 1, 'expected_remaining' => '0.3', 'quantity' => '0.1', 'kind' => 'recover'])->assertOk();
+        $zone = $this->owner->tenant()->firstOrFail()->timezone;
+        $day = now($zone)->format('Y-m-d');
+        $report = '/api/v1/inventory/movements/report?branch_id='.$this->branch.'&from='.$day.'&to='.$day.'&expected_timezone='.urlencode($zone);
+        $this->getJson($report)->assertOk()->assertJsonPath('meta.total', 4)->assertJsonPath('summary_rows.0.2', '2.1000')->assertJsonPath('summary_rows.0.3', '0.5000')->assertJsonPath('summary_rows.0.4', '1.6000')->assertJsonPath('summary_rows.0.5', '0.2000');
+        $this->getJson($report.'&kind=consumption')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.5', 'Salida');
+        $this->getJson($report.'&kind=waste')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.7', 'No aplica');
+        $this->getJson($report.'&kind=recovery')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.6', '0.1000');
+        $this->assertDatabaseCount('inventory_movements', 3);
+    }
+
     public function test_resolution_waste_does_not_discount_again_and_recovery_is_bounded_and_idempotent(): void
     {
         $entry = $this->consumedEntry();
