@@ -32,25 +32,28 @@ export function PosTablesPanel({
   return (
     <section className="pos-tables-inline" role="region" aria-label="Mesas del terminal">
       <header className="pos-tables-inline-heading">
-        <h2>Mesas y salones</h2>
+        <div className="pos-tables-title">
+          <h2>Mesas</h2>
+          <nav className="terminal-room-tabs" aria-label="Salones de mesas POS">
+            {rooms.data?.data.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                aria-pressed={room?.id === item.id}
+                onClick={() => setRoomId(item.id)}
+              >
+                {item.name}
+              </button>
+            ))}
+          </nav>
+        </div>
         <button type="button" onClick={onClose}>
           Volver al pedido
         </button>
       </header>
       <div className="pos-tables-picker">
         <ErrorNotice error={rooms.error} />
-        <nav className="terminal-room-tabs" aria-label="Salones de mesas POS">
-          {rooms.data?.data.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              aria-pressed={room?.id === item.id}
-              onClick={() => setRoomId(item.id)}
-            >
-              {item.name}
-            </button>
-          ))}
-        </nav>
+
         {rooms.isPending ? (
           <Loading />
         ) : room ? (

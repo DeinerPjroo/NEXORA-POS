@@ -2,7 +2,7 @@ import { formatMoney } from '../../lib/money'
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LayoutGrid, RefreshCw, Search } from 'lucide-react'
+import { History, LayoutGrid, RefreshCw, Search } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { ErrorNotice, Loading } from '../../components/ui'
@@ -49,7 +49,9 @@ export function OccupancyPanel({
 }) {
   const can = useCan()
   const { screenBlocked } = useSession()
-  const [view, setView] = useState<'compact' | 'detailed' | 'touch' | 'plan'>('detailed')
+  const [view, setView] = useState<'compact' | 'detailed' | 'touch' | 'plan'>(
+    onSelect ? 'compact' : 'detailed',
+  )
   const navigate = useNavigate()
   const [filter, setFilter] = useState<'all' | 'available' | 'occupied'>('all')
   const [search, setSearch] = useState('')
@@ -100,9 +102,13 @@ export function OccupancyPanel({
               ...layout,
               tokens: {
                 ...layout.tokens,
+                card_width:
+                  view === 'compact'
+                    ? Math.min(layout.tokens.card_width, 170)
+                    : layout.tokens.card_width,
                 card_height:
                   view === 'compact'
-                    ? Math.min(layout.tokens.card_height, 180)
+                    ? Math.min(layout.tokens.card_height, 150)
                     : view === 'touch'
                       ? Math.max(layout.tokens.card_height, 260)
                       : layout.tokens.card_height,
@@ -113,76 +119,91 @@ export function OccupancyPanel({
     >
       {digital && (
         <>
-          <div className="digital-floor-heading">
-            <div>
-              <span className="digital-floor-eyebrow">MAPA DE MESAS</span>
-              <strong>{room.name}</strong>
-              <small role="status">
-                {studioPreview
-                  ? 'Vista previa - consulta puntual'
-                  : frozen
-                    ? 'Actualizacion pausada'
-                    : live
-                      ? 'En vivo'
-                      : 'Actualizacion automatica cada 5 s'}
-                {query.data && ` · ${new Date(query.data.as_of).toLocaleTimeString('es-CO')}`}
-                {query.error && ' · Sin actualizar'}
-              </small>
+          <div className="digital-table-toolbar">
+            <div className="digital-floor-heading">
+              <div>
+                <span className="digital-floor-eyebrow">MAPA DE MESAS</span>
+                <strong>{room.name}</strong>
+                <small role="status">
+                  {studioPreview
+                    ? 'Vista previa'
+                    : frozen
+                      ? 'Pausada'
+                      : live
+                        ? 'En vivo'
+                        : 'Auto 5 s'}
+                  <span className="table-update-time">
+                    {query.data && ` · ${new Date(query.data.as_of).toLocaleTimeString('es-CO')}`}
+                  </span>
+                  {query.error && ' · Sin actualizar'}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="digital-refresh"
+                disabled={query.isFetching}
+                onClick={() => void query.refetch()}
+                aria-label="Actualizar ocupación"
+              >
+                <RefreshCw size={15} className={query.isFetching ? 'spin' : undefined} />
+                <span>
+                  {query.isFetching ? 'Actualizando' : query.error ? 'Reintentar' : 'Actualizar'}
+                </span>
+              </button>
             </div>
-            <button
-              type="button"
-              className="digital-refresh"
-              disabled={query.isFetching}
-              onClick={() => void query.refetch()}
-              aria-label="Actualizar ocupación"
+            <div className="digital-floor-filters" role="group" aria-label="Filtrar ocupación">
+              {(['all', 'available', 'occupied'] as const).map((value, index) => (
+                <button
+                  type="button"
+                  key={value}
+                  data-state={value}
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  <span>{['Todas', 'Libres', 'Ocupadas'][index]}</span>
+                  <strong>
+                    {query.data
+                      ? [
+                          entries.length,
+                          entries.filter((e) => e.state === 'available').length,
+                          occupied,
+                        ][index]
+                      : '—'}
+                  </strong>
+                </button>
+              ))}
+            </div>
+            <label className="table-view-picker">
+              <span className="sr-only">Vista de mesas</span>
+              <select
+                aria-label="Vista de mesas"
+                value={view}
+                onChange={(event) => setView(event.target.value as typeof view)}
+              >
+                <option value="compact">Compacta</option>
+                <option value="detailed">Detallada</option>
+                <option value="touch">Tactil</option>
+                <option value="plan">Plano</option>
+              </select>
+            </label>
+            <label className="digital-table-search">
+              <Search size={15} />
+              <input
+                aria-label="Buscar mesa"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar mesa por nombre o número…"
+              />
+            </label>
+            <Link
+              className="table-history-link"
+              to="/salones/atenciones"
+              aria-label="Historial de atenciones"
+              title="Historial de atenciones"
             >
-              <RefreshCw size={15} className={query.isFetching ? 'spin' : undefined} />
-              {query.isFetching ? 'Actualizando' : query.error ? 'Reintentar' : 'Actualizar'}
-            </button>
+              <History size={15} />
+            </Link>
           </div>
-          <div className="digital-floor-filters" role="group" aria-label="Filtrar ocupación">
-            {(['all', 'available', 'occupied'] as const).map((value, index) => (
-              <button
-                type="button"
-                key={value}
-                data-state={value}
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-              >
-                <span>{['Todas', 'Libres', 'Ocupadas'][index]}</span>
-                <strong>
-                  {query.data
-                    ? [
-                        entries.length,
-                        entries.filter((e) => e.state === 'available').length,
-                        occupied,
-                      ][index]
-                    : '—'}
-                </strong>
-              </button>
-            ))}
-          </div>
-          <div className="table-view-switch" role="group" aria-label="Vista de mesas">
-            {(['compact', 'detailed', 'touch', 'plan'] as const).map((value, index) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={view === value}
-                onClick={() => setView(value)}
-              >
-                {['Compacta', 'Detallada', 'Tactil', 'Plano'][index]}
-              </button>
-            ))}
-          </div>
-          <label className="digital-table-search">
-            <Search size={15} />
-            <input
-              aria-label="Buscar mesa"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar mesa por nombre o número…"
-            />
-          </label>
         </>
       )}
       <div className="dining-layout-heading">
@@ -228,6 +249,7 @@ export function OccupancyPanel({
                 view={view}
                 clock={clock}
                 selectable={Boolean(onSelect)}
+                canSeeOrders={can('orders.view')}
                 onRelease={
                   session && can('dining.operate') && !studioPreview
                     ? () => setReleasing({ session, label: table.name })
@@ -335,9 +357,11 @@ export function OccupancyPanel({
           No hay mesas para este filtro.
         </p>
       )}
-      <Link className="text-button" to="/salones/atenciones">
-        Historial de atenciones
-      </Link>
+      {!digital && (
+        <Link className="text-button" to="/salones/atenciones">
+          Historial de atenciones
+        </Link>
+      )}
       {releasing && (
         <ReleaseTable
           key={releasing.session.id}
@@ -391,6 +415,7 @@ const stateLabels = {
 function DigitalTable({
   entry,
   selectable,
+  canSeeOrders,
   onRelease,
   disabled,
   onClick,
@@ -400,6 +425,7 @@ function DigitalTable({
 }: {
   entry: Occupancy
   selectable: boolean
+  canSeeOrders: boolean
   onRelease?: () => void
   disabled: boolean
   onClick: () => void
@@ -449,6 +475,7 @@ function DigitalTable({
     <article
       className="dining-occupancy-card digital-table"
       data-state={entry.state}
+      data-has-total={!!session?.totals.length}
       data-releasable={!!onRelease}
       style={
         view === 'plan'
@@ -482,10 +509,17 @@ function DigitalTable({
               ? session.totals.map((g) => (
                   <strong key={g.currency}>
                     {totalText(g)}
-                    {g.estimated && <small> estimado</small>}
+                    {g.estimated && (
+                      <small title="Total estimado" aria-label="estimado">
+                        {' '}
+                        est.
+                      </small>
+                    )}
                   </strong>
                 ))
-              : 'Sin pedido visible'
+              : canSeeOrders
+                ? 'Sin productos'
+                : 'Importe restringido'
             : 'Sin pedido activo'}
         </span>
         <span

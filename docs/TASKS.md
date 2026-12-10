@@ -249,3 +249,5 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 3.7-C3 | PENDING | Reportes de costos, utilidades estimadas e inventarios sobre consultas existentes; sin atribuir estimaciones a historia real | 3.7-C2 |
 
 | 3.OP-TABLES | COMPLETED | Resumen de mesas por atencion, total/autor hasta liberar, personas opcionales, Studio y vistas, Reverb privado; SQL9/135+esquema1/7, Chromium3 flujos; migracion84 aplicada | Dining/Kitchen/Studio existentes |
+
+| 3.OP-TABLES-UI | COMPLETED | Selector POS compacto, menos cabecera y tarjetas concretas; Chromium1/1.7min, inicio tarjetas<125px y alto<=150px, build/TS/Prettier/vista | 3.OP-TABLES |

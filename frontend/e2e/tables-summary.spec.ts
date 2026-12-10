@@ -138,12 +138,12 @@ test('Mesas: resumen uniforme, personas opcionales y sincronizacion privada entr
   await page.reload()
   await expect(card.locator('.digital-table-facts > span').first()).toContainText('Saldo:')
   await expect(page.locator('.dining-occupancy-grid')).toHaveCSS('gap', '12px')
-  for (const name of ['Compacta', 'Detallada', 'Tactil', 'Plano']) {
-    await page.getByRole('button', { name, exact: true }).click()
+  for (const value of ['compact', 'detailed', 'touch', 'plan']) {
+    await page.getByRole('combobox', { name: 'Vista de mesas', exact: true }).selectOption(value)
     await expect(card.locator('.digital-table-total')).toBeVisible()
     await expect(card.locator('.digital-table-author')).toBeVisible()
   }
-  await page.getByRole('button', { name: 'Detallada', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Vista de mesas', exact: true }).selectOption('detailed')
   const sizes = await page.locator('.digital-table').evaluateAll((nodes) =>
     nodes.map((node) => ({
       w: node.getBoundingClientRect().width,
@@ -157,5 +157,20 @@ test('Mesas: resumen uniforme, personas opcionales y sincronizacion privada entr
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
+  await page.setViewportSize({ width: 1600, height: 950 })
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Mesas', exact: true }).click()
+  const inline = page.getByRole('region', { name: 'Mesas del terminal', exact: true })
+  const inlineCard = inline.locator('.digital-table').filter({ hasText: 'Mesa 1' })
+  await expect(inlineCard.locator('.digital-table-total')).toContainText('18.000')
+  await expect(inline.getByRole('combobox', { name: 'Vista de mesas' })).toHaveValue('compact')
+  const panelBox = await inline.boundingBox(),
+    cardBox = await inlineCard.boundingBox()
+  expect(cardBox!.y - panelBox!.y).toBeLessThan(125)
+  expect(cardBox!.height).toBeLessThanOrEqual(150)
+  await inline.getByLabel('Buscar mesa', { exact: true }).fill('Mesa 2')
+  await expect(inline.locator('.digital-table')).toHaveCount(1)
+  await inline.getByLabel('Buscar mesa', { exact: true }).clear()
+  await page.screenshot({ path: testInfo.outputPath('mesas-pos-compactas.png') })
   await otherContext.close()
 })

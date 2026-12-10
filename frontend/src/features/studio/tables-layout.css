@@ -79,3 +79,199 @@
     max-width: 100%;
   }
 }
+
+/* Compact operational chrome leaves the scroll area to the tables. */
+.digital-table-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+.digital-table-toolbar .digital-floor-heading {
+  margin: 0;
+  gap: 5px;
+}
+.digital-table-toolbar .digital-floor-heading > div {
+  gap: 0;
+}
+.digital-table-toolbar .digital-floor-eyebrow,
+.digital-table-toolbar .table-update-time {
+  display: none;
+}
+.digital-table-toolbar .digital-floor-heading strong {
+  font-size: 13px;
+}
+.digital-table-toolbar .digital-floor-heading small {
+  font-size: 9px;
+  white-space: nowrap;
+}
+.digital-table-toolbar .digital-refresh {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 6px;
+  justify-content: center;
+}
+.digital-table-toolbar .digital-refresh > span {
+  display: none;
+}
+.digital-table-toolbar .digital-floor-filters {
+  display: flex;
+  margin: 0;
+  gap: 3px;
+}
+.digital-table-toolbar .digital-floor-filters > button {
+  min-height: 30px;
+  padding: 5px 8px;
+  gap: 6px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+.digital-table-toolbar .digital-floor-filters strong {
+  font-size: 12px;
+}
+.table-view-picker {
+  margin: 0;
+}
+.table-view-picker select {
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 20px 4px 7px;
+  font-size: 11px;
+  max-width: 100px;
+  border-radius: 6px;
+}
+.digital-table-toolbar .digital-table-search {
+  margin: 0;
+  flex: 1 1 110px;
+  max-width: 260px;
+  height: 30px;
+}
+.digital-table-toolbar .digital-table-search input {
+  height: 28px !important;
+  min-height: 28px !important;
+}
+.table-history-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+}
+.pos-tables-inline .pos-tables-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+.pos-tables-inline .pos-tables-title h2 {
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.pos-tables-inline .pos-tables-title .terminal-room-tabs {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+.pos-tables-inline .pos-tables-title .terminal-room-tabs button {
+  min-width: 70px;
+  min-height: 32px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.pos-tables-inline .pos-tables-inline-heading > button {
+  padding: 6px 8px;
+  min-height: 32px;
+}
+.pos-tables-inline .digital-table-toolbar .digital-floor-heading strong {
+  display: none;
+}
+.pos-tables-inline .digital-table-toolbar .digital-floor-heading {
+  order: 3;
+}
+.pos-tables-inline .digital-table-toolbar .digital-floor-filters {
+  order: 0;
+}
+.pos-tables-inline .table-view-picker {
+  order: 1;
+}
+.pos-tables-inline .digital-table-search {
+  order: 2;
+}
+.pos-tables-inline .table-history-link {
+  order: 4;
+}
+.digital-floor .digital-table.dining-occupancy-card {
+  border-left: 3px solid var(--table-color);
+  background: var(--surface);
+  box-shadow: 0 2px 5px #00000004;
+}
+.digital-floor .digital-table.dining-occupancy-card[data-state='occupied'] {
+  background: var(--surface);
+}
+.digital-floor .digital-table-top {
+  gap: 6px;
+}
+.digital-floor .digital-table-state {
+  font-size: 10px;
+  font-weight: 650;
+}
+.digital-floor .digital-table-total {
+  font-size: 20px;
+  line-height: 1.2;
+}
+.digital-floor .digital-table[data-has-total='false'] .digital-table-total {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.digital-floor .digital-table-author {
+  font-size: 10px;
+  color: var(--muted);
+}
+.digital-floor .digital-table-release {
+  background: var(--canvas);
+  font-weight: 600;
+  color: var(--muted);
+}
+.digital-floor[data-view='compact'] .digital-table-hit {
+  padding: 9px;
+  gap: 4px;
+}
+.digital-floor[data-view='touch'] .table-view-picker select {
+  min-height: 44px;
+  height: 44px;
+}
+@media (max-width: 600px) {
+  .digital-table-toolbar .digital-table-search {
+    max-width: none;
+  }
+  .pos-tables-inline .pos-tables-title {
+    gap: 5px;
+  }
+  .pos-tables-inline .pos-tables-title h2 {
+    display: none;
+  }
+}
+
+.digital-floor[data-view='compact'] .digital-table-total {
+  font-size: 18px;
+}
+.digital-floor[data-view='touch'] .digital-table-toolbar .digital-floor-filters > button,
+.digital-floor[data-view='touch'] .digital-table-toolbar .digital-refresh,
+.digital-floor[data-view='touch'] .table-history-link {
+  min-height: 44px;
+  height: 44px;
+}
+.digital-floor[data-view='touch'] .digital-table-toolbar .digital-table-search {
+  height: 44px;
+}
