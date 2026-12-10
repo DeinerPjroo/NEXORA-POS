@@ -1,3 +1,5 @@
+Ocean accents: POS primary blue1769cb, selected categories coordinated with header, neutral surfaces/status colors preserved. Legacy default violet7258df mapped at runtime only, no writes to Studio history; other custom accents and Studio preview respected. TypeScript and pos-tables-fill Chromium1/1 passed; screenshot reviewed.
+
 Paleta elegida: Oceano aplicada a Terminal (barra azul1769cb, activo blanco, fondo hieloedf5fc en claro). Mantener estados operativos, tema oscuro y personalizaciones publicadas de Studio. Admin sin cambio global.
 
 Paletas: prueba visual independiente en /previews/nexora-colores.html con cinco opciones interactivas. Datos ilustrativos, no aplica preferencias reales. Chromium: cinco selectores y ancho movil390px aprobados; vista desktop revisada. Pendiente eleccion del usuario antes de cambiar identidad global.

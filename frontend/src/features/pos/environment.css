@@ -784,3 +784,7 @@ body.terminal-active {
   --input: #fff;
   --secondary: #1769cb;
 }
+
+.terminal-environment {
+  --secondary: #1769cb;
+}

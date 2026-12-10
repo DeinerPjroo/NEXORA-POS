@@ -2,7 +2,7 @@
   --pos-order-width: 350px;
   --pos-category-width: 132px;
   --pos-product-columns: 3;
-  --pos-primary: #7258df;
+  --pos-primary: #1769cb;
   --pos-pay: #11976f;
   position: fixed;
   inset: 0;
@@ -1235,4 +1235,16 @@ body.pos-active {
 .pos-quantity-edit:focus-visible {
   outline: 2px solid var(--secondary);
   outline-offset: 2px;
+}
+
+/* Brand accents coordinate with Ocean; category-specific colors remain informational. */
+.pos-terminal .pos-categories > button[aria-pressed='true'] {
+  background: linear-gradient(
+    110deg,
+    var(--pos-primary),
+    color-mix(in srgb, var(--pos-primary) 88%, #102e57)
+  );
+  border-radius: 10px;
+  border-left-color: transparent;
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--pos-primary) 20%, transparent);
 }
