@@ -40,3 +40,5 @@ Prioridad: finalizar5-B2B y gestion5-B, planes configurables/versionados5-C, sus
 Base de gestion empresarial5-B verificada hasta5-B3C (alta/configuracion inicial, metadatos/perfil, sedes/ciclo, historial/resumen). Consulta de derechos comerciales5-BE queda dependiente5-E; no simular licencias. Activo5-C: planes configurables con versiones de condiciones; sin precios predeterminados aprobados ni cobros reales.
 
 2026-12-11:5-DB3318 y5-D1 completados funcionalmente tras promocion aislada/backups/restauracion/integridad/migracion89; seguir5-D2 historial/ciclo manual. Sin contratos reales ni entrega estable general.
+
+5-D2A2 renovacion manual completada: condiciones congeladas/periodos sin solapamiento y vigente/proximo separados; seguir cambios de plan prospectivos, cancelaciones/reactivaciones/gracia/licencias antes de5-E. Sin cobros reales ni suspension automatica.

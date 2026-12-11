@@ -807,4 +807,82 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_subscription_events', 1);
         $this->assertDatabaseCount('sales', 0);
     }
+
+    private function renewalData(array $plan, int $revision = 1): array
+    {
+        return ['operation_id' => (string) Str::uuid(), 'revision' => $revision, 'plan_version_id' => $plan['version_id'], 'cycle' => 'monthly', 'expected_price' => '100.10', 'expected_currency' => 'USD', 'expected_timezone' => 'America/Bogota', 'reason' => 'Renovacion manual', 'observations' => null, 'confirmed' => true];
+    }
+
+    public function test_cloud_renewal_keeps_current_period_and_frozen_terms_with_exact_replay(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-31T20:00:00Z'));
+        $owner = $this->restaurant('renew-early@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $initial = $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->sendCloud('PUT', 'plans/'.$plan['id'], [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'USD', 'branch_limit' => 2, 'monthly_price' => '999.99'])->assertOk();
+        $data = $this->renewalData($plan);
+        $renewal = $this->sendCloud('POST', $path.'/renew', $data)->assertCreated()->json('data.event_id');
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.id', $initial)->assertJsonPath('data.subscription.current.status', 'active')->assertJsonPath('data.subscription.latest.revision', 2)->assertJsonPath('data.subscription.upcoming.id', $renewal)->assertJsonPath('data.subscription.upcoming.amount', '100.10')->assertJsonPath('data.subscription.upcoming.starts_at', '2028-02-29T20:00:00.000000Z')->assertJsonPath('data.subscription.upcoming.ends_at', '2028-03-29T20:00:00.000000Z');
+        $this->sendCloud('POST', $path.'/renew', $data)->assertCreated()->assertJsonPath('data.event_id', $renewal);
+        $this->sendCloud('POST', $path.'/renew', [...$data, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->sendCloud('POST', $path.'/renew', [...$data, 'reason' => 'Otro motivo'])->assertConflict();
+        $this->travelTo(CarbonImmutable::parse('2028-02-29T20:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.id', $renewal)->assertJsonPath('data.subscription.upcoming', null);
+        $this->sendCloud('POST', $path.'/renew', $data)->assertCreated()->assertJsonPath('data.event_id', $renewal);
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 2);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_renewal_of_expired_trial_is_paid_period_from_server_now_without_backdating(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-02-01T12:00:00Z'));
+        $owner = $this->restaurant('renew-expired@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, [...$this->subscriptionData($plan), 'cycle' => 'trial', 'expected_price' => '0.00'])->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2028-02-29T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('POST', $path.'/renew', [...$this->renewalData($plan), 'cycle' => 'trial', 'expected_price' => '0.00'])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/renew', [...$this->renewalData($plan), 'cycle' => 'annual', 'expected_price' => '1000.00'])->assertCreated();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.starts_at', '2028-02-29T12:00:00.000000Z')->assertJsonPath('data.subscription.current.ends_at', '2029-02-28T12:00:00.000000Z')->assertJsonPath('data.subscription.current.amount', '1000.00');
+        $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_renewal_permission_scope_quotes_and_audit_rollback(): void
+    {
+        $owner = $this->restaurant('renew-check@example.test', 'Empresa');
+        $other = $this->restaurant('renew-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated();
+        $data = $this->renewalData($plan);
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path.'/renew', $data)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/subscription/renew', $data)->assertNotFound();
+        foreach (['expected_price' => '0.00', 'expected_currency' => 'COP', 'expected_timezone' => 'UTC', 'plan_version_id' => 999999] as $key => $value) {
+            $this->sendCloud('POST', $path.'/renew', [...$data, $key => $value])->assertConflict();
+        }
+        $this->sendCloud('POST', $path.'/renew', [...$data, 'starts_at' => '2000-01-01'])->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.subscription.renewed') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path.'/renew', $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseMissing('cloud_audit_logs', ['action' => 'cloud.subscription.renewed']);
+    }
 }

@@ -103,6 +103,42 @@ test('manual company subscription keeps a fixed plan version and replays a lost 
   await expect(history.getByRole('cell').filter({ hasText: '333.00 COP' })).toHaveCount(0)
   await expect(history.getByText('Asignacion inicial', { exact: false })).toBeVisible()
   await page.screenshot({ path: 'test-results/cloud-subscription-history.png', fullPage: true })
+  await page.getByRole('button', { name: 'Renovar suscripcion', exact: true }).click()
+  const renewalDialog = page.getByRole('dialog', { name: 'Renovar suscripcion', exact: true })
+  await expect(renewalDialog.getByText('100.10 COP', { exact: true })).toBeVisible()
+  await expect(renewalDialog.getByRole('button', { name: 'Elegir otro plan' })).toHaveCount(0)
+  await renewalDialog
+    .getByLabel('Motivo de renovacion', { exact: true })
+    .fill('Renovacion manual de prueba')
+  await renewalDialog
+    .getByRole('checkbox', { name: 'Confirmo el plan, periodo e importe indicados.', exact: true })
+    .check()
+  await page.screenshot({ path: 'test-results/cloud-subscription-renewal.png', fullPage: true })
+  const renewals: unknown[] = []
+  await page.route(`**/api/v1/cloud/companies/${company.id}/subscription/renew`, async (route) => {
+    renewals.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    if (renewals.length === 1) {
+      await response.dispose()
+      return route.abort('failed')
+    }
+    await route.fulfill({ response })
+  })
+  await renewalDialog.getByRole('button', { name: 'Confirmar renovacion', exact: true }).click()
+  await expect(
+    renewalDialog.getByRole('button', { name: 'Reintentar renovacion', exact: true }),
+  ).toBeVisible()
+  await expect(renewalDialog.getByLabel('Motivo de renovacion', { exact: true })).toBeDisabled()
+  await renewalDialog.getByRole('button', { name: 'Reintentar renovacion', exact: true }).click()
+  await expect(renewalDialog).toHaveCount(0)
+  expect(renewals).toHaveLength(2)
+  expect(renewals[1]).toEqual(renewals[0])
+  await expect(page.getByRole('heading', { name: `${name} / Activa`, exact: true })).toBeVisible()
+  await expect(page.getByRole('article', { name: 'Proximo periodo de suscripcion' })).toContainText(
+    '100.10 COP',
+  )
+  await page.getByRole('button', { name: 'Historial de suscripcion', exact: true }).click()
+  await expect(history.getByRole('cell').filter({ hasText: '100.10 COP' })).toHaveCount(2)
   const business = await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')
   expect(business.commercial_access.state).toBe('enabled')
   await page.setViewportSize({ width: 390, height: 844 })
