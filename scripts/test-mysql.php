@@ -1,5 +1,10 @@
 <?php
 
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
+
 // Usa las credenciales locales sin imprimirlas y prueba SOLO una base nueva de nombre aleatorio.
 $testArguments = array_slice($argv, 1);
 if (count($testArguments) > 1 || (isset($testArguments[0]) && ! preg_match('/\A--filter=[A-Za-z0-9_:|.]{1,200}\z/', $testArguments[0]))) {
@@ -10,11 +15,6 @@ require __DIR__.'/../backend/vendor/autoload.php';
 $app = require __DIR__.'/../backend/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-use Illuminate\Contracts\Console\Kernel;
-use Illuminate\Support\Facades\DB;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
-use Symfony\Component\Process\Process;
-
 $driver = config('database.default');
 if (! in_array($driver, ['mysql', 'mariadb'], true)) {
     fwrite(STDERR, "Configura MySQL o MariaDB en backend/.env antes de esta prueba.\n");
@@ -24,6 +24,9 @@ if (app()->configurationIsCached()) {
     fwrite(STDERR, "Ejecuta php artisan config:clear antes de probar para aislar la conexión.\n");
     exit(1);
 }
+$secrets = json_decode(file_get_contents(__DIR__.'/../.runtime/database-credentials.private.json'), true, 512, JSON_THROW_ON_ERROR)['testing'];
+config(['database.connections.'.$driver.'.username' => $secrets['username'], 'database.connections.'.$driver.'.password' => $secrets['password']]);
+DB::purge($driver);
 $connection = DB::connection();
 $config = $connection->getConfig();
 require_once __DIR__.'/lib/NexoraDatabaseIdentity.php';

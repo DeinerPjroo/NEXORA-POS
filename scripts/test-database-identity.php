@@ -19,6 +19,7 @@ foreach ([3308, 3306, 3319] as $port) {
     $reject(array_replace($config, ['port' => $port]), $row);
 }
 $reject($config, array_replace($row, ['datadir' => 'C:/xampp/mysql/data']));
+$reject($config, array_replace($row, ['datadir' => 'C:/Users/USUARIO/Nexora-Recovery-20261209/clean-data']));
 $reject($config, array_replace($row, ['port' => 3308]));
 $reject($config, array_replace($row, ['recovery' => 1]));
 $reject($config, array_replace($row, ['database_name' => 'otro_proyecto']));

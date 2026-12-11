@@ -11,9 +11,13 @@ $app = require __DIR__.'/../backend/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 $action = $argv[1] ?? 'status';
 try {
-    if (! in_array($action, ['status', 'backup', 'stop', 'migrations'], true) || app()->configurationIsCached()) {
+    if (! in_array($action, ['status', 'backup', 'stop', 'migrations', 'migrate'], true) || app()->configurationIsCached()) {
         throw new LogicException('Accion invalida o configuracion cacheada.');
     }
+    $secrets = json_decode(file_get_contents(__DIR__.'/../.runtime/database-credentials.private.json'), true, 512, JSON_THROW_ON_ERROR)['admin'];
+    $driver = config('database.default');
+    config(['database.connections.'.$driver.'.username' => $secrets['username'], 'database.connections.'.$driver.'.password' => $secrets['password']]);
+    DB::purge($driver);
     $connection = DB::connection();
     $identity = NexoraDatabaseIdentity::inspect($connection);
     if ($action === 'status') {
@@ -26,6 +30,17 @@ try {
         $connection->unprepared('SHUTDOWN');
         echo "Apagado ordenado solicitado exclusivamente a Nexora3318.\n";
     } else {
+        if ($action === 'migrate') {
+            $applied = $connection->table('migrations')->pluck('migration')->all();
+            $files = array_map(fn ($file) => basename($file, '.php'), glob(__DIR__.'/../backend/database/migrations/*.php'));
+            $pending = array_values(array_diff($files, $applied));
+            if ($pending !== ['2026_12_11_000089_create_cloud_subscriptions']) {
+                throw new LogicException('Solo migracion89 revisada; pendientes distintos requieren revision explicita.');
+            }
+        }
+        if ($connection->table('information_schema.TABLES')->where('TABLE_SCHEMA', 'nexora_pos')->where('TABLE_TYPE', 'BASE TABLE')->where('ENGINE', '<>', 'InnoDB')->exists()) {
+            throw new LogicException('Respaldo transaccional exige tablas InnoDB.');
+        }
         $folder = __DIR__.'/../.runtime/backups';
         if (! is_dir($folder) && ! mkdir($folder, 0700, true)) {
             throw new RuntimeException('No se pudo crear destino de respaldo.');
@@ -47,6 +62,12 @@ try {
         }
         file_put_contents($file.'.sha256', hash_file('sha256', $file).PHP_EOL);
         echo 'Respaldo terminado: '.$file.PHP_EOL;
+        if ($action === 'migrate') {
+            NexoraDatabaseIdentity::inspect($connection);
+            $status = Artisan::call('migrate', ['--path' => 'database/migrations/2026_12_11_000089_create_cloud_subscriptions.php']);
+            echo Artisan::output();
+            exit($status);
+        }
     }
 } catch (Throwable $error) {
     fwrite(STDERR, 'Operacion detenida. No se verifico/completo la instancia privada3318: '.get_class($error).PHP_EOL);

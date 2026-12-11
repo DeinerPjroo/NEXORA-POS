@@ -3,7 +3,7 @@
 // Fixed local identity: changing .env alone must never authorize another server.
 final class NexoraDatabaseIdentity
 {
-    public const DATA = 'C:/Users/USUARIO/Nexora-Recovery-20261209/clean-data';
+    public const DATA = 'C:/xampp/htdocs/NEXORA POS/.runtime/recovery3319/clean-data';
 
     public static function configuration(array $config): void
     {

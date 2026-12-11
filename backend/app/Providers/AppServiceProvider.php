@@ -63,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
                 $driver = config('database.default');
                 if (in_array($driver, ['mysql', 'mariadb'], true)) {
                     require_once base_path('../scripts/lib/NexoraDatabaseIdentity.php');
+                    \NexoraDatabaseIdentity::configuration(config('database.connections.'.$driver));
                     $connection = DB::connection();
                     $name = $connection->getDatabaseName();
                     $test = app()->environment('testing') && getenv('NEXORA_ISOLATED_DATABASE') === $name;

@@ -1,3 +1,17 @@
+# Estado vigente: promocion verificada2026-12-11
+
+Nexora desarrollo usa exclusivamente127.0.0.1:3318/base nexora_pos, datadir C:/xampp/htdocs/NEXORA POS/.runtime/recovery3319/clean-data y my.ini de ese directorio. El nombre recovery3319 es historico: el puerto activo es3318. PID/log/tmp exclusivos en .runtime/mysql3318. NO borrar .runtime: contiene la base activa, credenciales privadas y respaldos; todo esta excluido de Git. Original C:/Users/USUARIO/Nexora-Recovery-20261209 conservado integro y detenido. XAMPP3308PID12664 intacto;3306 no intervenido.
+
+Promocion autorizada expresamente: respaldo logico completo previo608250bytes, restaurado en verify-data independiente,127tablas/conteos completos coincidentes/325FK sin huerfanos. Autenticacion y rechazo de clave incorrecta, apagado/reinicio en3319 y3318, identidad real/proceso y Laravel verificados. Despues de respaldo adicional se aplico SOLO89 (dos CREATE TABLE);129tablas/330FK sin huerfanos/92migraciones/0pendientes. Todos los conteos anteriores se conservan, salvo migrations+1; tablas nuevas vacias. No contratos/cobros reales creados.
+
+Credenciales: backend/.env local usa nexora_dev limitado a nexora_pos; pruebas usan nexora_test limitado a nexora_test_* y lectura de migrations para identificar conexion. Administracion/copia usa cuenta privada propia; secretos solo en .runtime/database-credentials.private.json y .env, nunca imprimir/versionar. SQL runner purga conexion cacheada antes de cambiar usuario. Artisan comprueba configuracion solicitada Y conexion real para no aceptar un destino oculto por cache.
+
+Herramientas: scripts/nexora-database.ps1 start|status|stop|backup|migrations|migrate. Start es idempotente; stop usa SHUTDOWN sobre identidad verificada. migrate actualmente permite exclusivamente89 previamente revisada y exige respaldo; otras migraciones requieren actualizar revision explicita. Tras89 rechaza nuevas ejecuciones sin pendiente conocida. pruebas: php scripts/test-mysql.php --filter=Nombre. Guardas puras13 aprobadas; SQL suscripciones4/74+carrera1/12 aprobados; prueba aislamiento final1/2 aprobada tras corregir cache (primer lote6 tuvo1 fallo, no afirmar lote completo aprobado). HTTP /up200, auth/me401 sin login, frontend ingresar/cloud200; no se registra venta real para probar. Build/Chromium D1 anteriores conservados, sin repetir UI no modificada.
+
+Reversion: detener SOLO3318 mediante stop verificado, conservar datadir recuperado/respaldos/.env actual; no arrancar ni volver a escribir en original da?ado. Ante fallo, restaurar el respaldo previo en otro directorio aislado y verificar identidad/integridad antes de cambiar Nexora. Nunca DROP, borrar archivos internos ni sobreescribir originales. .runtime/recovery3319/backend-env.before-promotion.private conserva configuracion previa solo como referencia; no reactivarla automaticamente. Copia fria original15332archivos/1263895128bytes con hashes; respaldos previos y posterior89 conservados. Binarios10.4.32 siguen dependiendo de ejecutables de XAMPP solo en lectura; separacion de distribucion pendiente de evaluacion/autorizacion.
+
+Las notas siguientes son historia y no sustituyen este estado vigente.
+
 # Aislamiento local de bases de datos
 
 - XAMPP3308: reservado para otros proyectos. No se modificaron data, my.ini, phpMyAdmin ni su proceso PID12664 durante esta revision.

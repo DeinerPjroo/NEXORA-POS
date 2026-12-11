@@ -1,6 +1,6 @@
-param([ValidateSet('status','backup','stop','migrations','start')][string]$Action = 'status')
+param([ValidateSet('status','backup','stop','migrations','migrate','start')][string]$Action = 'status')
 $ErrorActionPreference = 'Stop'
-$nexoraRoot = 'C:\Users\USUARIO\Nexora-Recovery-20261209'
+$nexoraRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\recovery3319'
 $nexoraData = Join-Path $nexoraRoot 'clean-data'
 $nexoraConfig = Join-Path $nexoraData 'my.ini'
 $nexoraRuntime = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\mysql3318'
@@ -23,7 +23,7 @@ if ($Action -eq 'start') {
     }
     if (!(Test-Path -LiteralPath $nexoraConfig)) { throw 'Falta configuracion privada.' }
     $content = Get-Content -LiteralPath $nexoraConfig -Raw
-    if ($content -notmatch '(?m)^datadir=C:/Users/USUARIO/Nexora-Recovery-20261209/clean-data\s*$' -or $content -match '(?im)^\s*!include') {
+    if ($content -notmatch '(?m)^datadir=C:/xampp/htdocs/NEXORA POS/\.runtime/recovery3319/clean-data\s*$' -or $content -match '(?im)^\s*!include') {
         throw 'Configuracion privada no reconocida; no se inicio.'
     }
     New-Item -ItemType Directory -Path (Join-Path $nexoraRuntime 'tmp') -Force | Out-Null
