@@ -327,3 +327,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B2B2B: CompanyAccess en tabla86 separado de Tenant.status; legado sin fila habilitado. Suspension manual solo owner Cloud access con confirmacion/motivo/revision/UUID/auditoria y CloudUser->Tenant lock. No suspender con operaciones abiertas/deuda/custodia; limite5000 ventas/custodias rechaza sin truncar. Middleware serializa escrituras y kernel rechaza nuevos comandos suspendidos; GET/login/seguridad personal siguen sujetos a permisos y scopes existentes. No borrar historia ni activar suspensiones automaticas. Migracion86 SOLO3318 aplicada89/89,319FK. Siguiente5-B3 perfil/contactos/identificacion declarada/propietario principal y sucursales, sin afirmar fase5 terminada.
+
+
+- Cloud5-B3A: perfil1:1 Tenant en tabla87, datos comerciales/contacto/tributarios declarados y primary_admin_id con FK tenant/user, solo propietario propio activo al seleccionar. Sin otorgar roles ni verificacion fiscal; no exponer perfil en auth/me empresarial ni recotizar comprobantes. CloudUser->Tenant lock/revision/UUID/HMAC/auditoria, UI conserva DTO incierto. Migracion87 solo3318 aplicada90/90,322FK. Seguir5-B3B sucursales/configuracion/resumen, modulos contratados dependen5-E; no cerrar5-B/fase5.

@@ -1635,3 +1635,11 @@ alter table `cloud_company_access` add constraint `cloud_company_access_tenant_i
 
 alter table `cloud_company_access` add constraint `cloud_company_access_cloud_user_id_foreign` foreign key (`cloud_user_id`) references `cloud_users` (`id`) on delete restrict;
 
+create table `cloud_company_profiles` (`tenant_id` bigint unsigned not null, `legal_name` varchar(190) null, `tax_id_type` varchar(30) null, `tax_identifier` varchar(50) null, `contact_name` varchar(100) null, `contact_email` varchar(190) null, `contact_phone` varchar(30) null, `address` varchar(255) null, `city` varchar(100) null, `primary_admin_id` bigint unsigned null, `revision` int unsigned not null, `cloud_user_id` bigint unsigned not null, `updated_at` timestamp not null, primary key (`tenant_id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_company_profiles` add constraint `cloud_company_profiles_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `cloud_company_profiles` add constraint `cloud_company_profiles_tenant_id_primary_admin_id_foreign` foreign key (`tenant_id`, `primary_admin_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_company_profiles` add constraint `cloud_company_profiles_cloud_user_id_foreign` foreign key (`cloud_user_id`) references `cloud_users` (`id`) on delete restrict;
+

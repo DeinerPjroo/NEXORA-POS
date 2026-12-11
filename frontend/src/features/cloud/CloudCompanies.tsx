@@ -1,3 +1,4 @@
+import { CloudCompanyProfile, profileFields, type CompanyProfile } from './CloudCompanyProfile'
 import { CloudCompanyAccess } from './CloudCompanyAccess'
 import { CloudCompanyHistory } from './CloudCompanyHistory'
 import { CloudCompanyEdit } from './CloudCompanyEdit'
@@ -20,6 +21,7 @@ type Company = {
   business_type: string
   currency: string
   timezone: string
+  profile: CompanyProfile
   status: string
   commercial_access: { state: string; revision: number }
   created_at: string
@@ -42,6 +44,7 @@ export function CloudCompanies({
 }) {
   const navigate = useNavigate()
   const [accessing, setAccessing] = useState(false)
+  const [profiling, setProfiling] = useState(false)
   const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
   const [params, setParams] = useSearchParams()
@@ -150,6 +153,46 @@ export function CloudCompanies({
               {canAudit && (
                 <CloudCompanyHistory key={company.id} companyId={company.id} userId={userId} />
               )}
+              <article className="panel">
+                <h2>Perfil comercial y tributario declarado</h2>
+                <dl className="cloud-profile-summary">
+                  {Object.entries(profileFields).map(([field, label]) => (
+                    <div key={field}>
+                      <dt>{label}</dt>
+                      <dd>
+                        {company.profile[field as keyof typeof profileFields] ?? 'Sin registrar'}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p>
+                  Administrador principal:{' '}
+                  {company.profile.primary_admin_id
+                    ? (company.owners.find((o) => o.id === company.profile.primary_admin_id)
+                        ?.name ??
+                      `Usuario #${company.profile.primary_admin_id} (designacion previa)`)
+                    : 'Sin designacion'}
+                </p>
+                {canManage && (
+                  <button className="cloud-action" onClick={() => setProfiling(true)}>
+                    Editar perfil comercial
+                  </button>
+                )}
+                {profiling && (
+                  <CloudCompanyProfile
+                    company={company}
+                    onClose={() => setProfiling(false)}
+                    onSaved={() => {
+                      setProfiling(false)
+                      void detail.refetch()
+                    }}
+                  />
+                )}
+                <p className="muted">
+                  Informacion declarada. No constituye verificacion tributaria ni cambia documentos
+                  historicos.
+                </p>
+              </article>
               <h2>Sucursales registradas</h2>
               <div className="cloud-account-grid">
                 {company.branches?.map((b) => (

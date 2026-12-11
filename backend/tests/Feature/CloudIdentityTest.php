@@ -348,6 +348,56 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseHas('sales', ['total' => '10']);
     }
 
+    private function profileData(int $admin): array
+    {
+        return ['operation_id' => (string) Str::uuid(), 'revision' => 0, 'confirmed' => true, 'reason' => 'Datos declarados', 'legal_name' => 'Empresa legal', 'tax_id_type' => 'NIT', 'tax_identifier' => '001234-5', 'contact_name' => 'Contacto', 'contact_email' => 'contact@example.test', 'contact_phone' => '3000000000', 'address' => 'Calle comercial', 'city' => 'Riohacha', 'primary_admin_id' => $admin];
+    }
+
+    public function test_cloud_company_profile_is_scoped_revisioned_idempotent_and_does_not_elevate_users(): void
+    {
+        $owner = $this->restaurant('profile@example.test', 'Perfil');
+        $other = $this->restaurant('profile-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/profile';
+        $data = $this->profileData($owner->id);
+        $this->sendCloud('GET', 'companies/'.$owner->tenant_id)->assertOk()->assertJsonPath('data.profile.revision', 0)->assertJsonPath('data.profile.primary_admin_id', null);
+        $this->sendCloud('PUT', $path, [...$data, 'primary_admin_id' => $other->id])->assertUnprocessable();
+        $this->sendCloud('PUT', $path, $data)->assertOk();
+        $this->sendCloud('PUT', $path, $data)->assertOk();
+        $this->assertDatabaseCount('cloud_company_profiles', 1);
+        $this->assertSame(1, CloudAuditLog::where('action', 'cloud.company.profile')->count());
+        $this->sendCloud('GET', 'companies/'.$owner->tenant_id)->assertOk()->assertJsonPath('data.profile.tax_identifier', '001234-5')->assertJsonPath('data.profile.revision', 1)->assertJsonMissingPath('data.profile.tax_verified');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id)->assertOk()->assertJsonPath('data.profile.legal_name', null);
+        $this->sendCloud('PUT', $path, [...$data, 'city' => 'Otra ciudad'])->assertConflict();
+        $this->sendCloud('PUT', $path, [...$data, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $owner->forceFill(['is_active' => false])->save();
+        $this->sendCloud('PUT', $path, [...$data, 'revision' => 1, 'operation_id' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertDatabaseCount('users', 2);
+        $this->assertDatabaseCount('cloud_users', 1);
+        $this->assertSame($owner->role_id, $owner->fresh()->role_id);
+        $this->sendCloud('GET', 'companies/'.$owner->tenant_id.'/history')->assertOk()->assertJsonPath('data.0.after.tax_identifier', '001234-5')->assertJsonMissingPath('data.0.fingerprint');
+    }
+
+    public function test_cloud_company_profile_requires_permission_and_rolls_back_on_audit_failure(): void
+    {
+        $owner = $this->restaurant('profile-rollback@example.test', 'Perfil');
+        $actor = $this->user('operator');
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/profile';
+        $data = $this->profileData($owner->id);
+        $this->sendCloud('PUT', $path, $data)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('PUT', $path, [...$data, 'contact_email' => 'invalid'])->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.company.profile') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('PUT', $path, $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_company_profiles', 0);
+    }
+
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
     {
         $this->artisan('cloud:create-owner', ['email' => 'bootstrap@example.test', '--name' => 'Propietario Cloud'])->expectsQuestion('Contrasena nueva de plataforma', 'BootstrapSegura123!')->expectsQuestion('Repite la contrasena', 'BootstrapSegura123!')->assertSuccessful();

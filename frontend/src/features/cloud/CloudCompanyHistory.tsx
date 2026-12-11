@@ -1,3 +1,4 @@
+import { profileFields } from './CloudCompanyProfile'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorNotice, Loading } from '../../components/ui'
@@ -5,6 +6,12 @@ import { Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { cloudApi } from './cloud-api'
 
+const actionLabels: Record<string, string> = {
+  'cloud.company.created': 'Alta de empresa',
+  'cloud.company.updated': 'Edicion de empresa',
+  'cloud.company.access': 'Acceso comercial',
+  'cloud.company.profile': 'Perfil comercial',
+}
 type Event = {
   id: number
   action: string
@@ -12,8 +19,8 @@ type Event = {
   actor_id: number | null
   actor_name_current: string | null
   reason: string | null
-  before: Record<string, string>
-  after: Record<string, string>
+  before: Record<string, string | number | null>
+  after: Record<string, string | number | null>
 }
 export function CloudCompanyHistory({ companyId, userId }: { companyId: number; userId: number }) {
   const [open, setOpen] = useState(false)
@@ -64,11 +71,7 @@ export function CloudCompanyHistory({ companyId, userId }: { companyId: number; 
                       {query.data.data.map((event) => (
                         <tr key={event.id}>
                           <td>{new Date(event.created_at).toLocaleString('es-CO')}</td>
-                          <td>
-                            {event.action === 'cloud.company.created'
-                              ? 'Alta de empresa'
-                              : 'Edicion de empresa'}
-                          </td>
+                          <td>{actionLabels[event.action] ?? event.action}</td>
                           <td>
                             {event.actor_name_current ?? 'Operador no disponible'}{' '}
                             {event.actor_id !== null && `(#${event.actor_id})`}
@@ -78,10 +81,15 @@ export function CloudCompanyHistory({ companyId, userId }: { companyId: number; 
                               <div key={field}>
                                 {field === 'name'
                                   ? 'Nombre'
-                                  : field === 'state'
-                                    ? 'Acceso'
-                                    : 'Tipo'}
-                                : {event.before[field] ?? 'Sin registro'} a {value}
+                                  : field in profileFields
+                                    ? profileFields[field as keyof typeof profileFields]
+                                    : field === 'primary_admin_id'
+                                      ? 'Administrador principal'
+                                      : field === 'state'
+                                        ? 'Acceso'
+                                        : 'Tipo'}
+                                : {event.before[field] ?? 'Sin registro'} a{' '}
+                                {value ?? 'Sin registrar'}
                               </div>
                             ))}
                           </td>

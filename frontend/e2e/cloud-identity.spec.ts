@@ -133,6 +133,32 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   await access.getByRole('checkbox').check()
   await access.getByRole('button', { name: 'Confirmar acceso', exact: true }).click()
   await expect(page.getByText('Habilitado', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Editar perfil comercial', exact: true }).click()
+  const profile = page.getByRole('dialog', { name: 'Perfil comercial', exact: true })
+  await profile.getByLabel('Razon social', { exact: true }).fill('Empresa comercial declarada')
+  await profile.getByLabel('Tipo de identificacion', { exact: true }).fill('NIT')
+  await profile.getByLabel('Identificacion tributaria', { exact: true }).fill('001234-5')
+  await profile.getByLabel('Contacto comercial', { exact: true }).fill('Contacto de prueba')
+  await profile.getByLabel('Correo de contacto', { exact: true }).fill('contacto@example.test')
+  await profile.getByLabel('Telefono de contacto', { exact: true }).fill('3000000000')
+  await profile.getByLabel('Direccion comercial', { exact: true }).fill('Calle de prueba')
+  await profile.getByLabel('Ciudad', { exact: true }).fill('Riohacha')
+  await profile
+    .getByLabel('Administrador principal', { exact: true })
+    .selectOption({ label: 'Propietario nuevo' })
+  await profile
+    .getByLabel('Motivo del cambio', { exact: true })
+    .fill('Actualizacion del perfil comercial')
+  await profile.getByRole('checkbox').check()
+  await page.screenshot({ path: 'test-results/cloud-company-profile.png', fullPage: true })
+  await profile.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
+  await expect(page.getByText('Empresa comercial declarada', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Administrador principal: Propietario nuevo', { exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Actualizar historial', exact: true }).click()
+  await expect(history).toContainText('Perfil comercial')
+  await expect(history).toContainText('001234-5')
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')
