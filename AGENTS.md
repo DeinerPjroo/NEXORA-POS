@@ -342,3 +342,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-C1: CloudPlan/Version schema1, append-only y FK; guardar borrador crea version con CloudUser->Plan lock/revision/UUID/HMAC/auditoria y replay exacto. Precios2dec null!=0, limites null son sin definir; no inventar precios/planes ni prometer ilimitado. CloudModules es catalogo contractual, claves estables no reutilizables; no concede permisos ni enforcement hasta5-E. Migracion88 solo3318 aplicada91/91,325FK. SeguirC2 estados/visibilidad/archivo preservando versiones; suscripciones futuras referencian version inmutable, nunca condiciones actuales del plan.
+
+
+- Cloud5-C2/C: estados/visibilidad y edicion comparten revision/lock/UUID/auditoria y siempre version append-only. Activo exige precio explicito/modulos/limites o ilimitado explicito; null no concede ilimitado. Edicion activa conserva estado/visibilidad, archivado final conserva historia. Versiones guardan etiquetas disponibles sin reescribir anteriores. Estado de plan solo afecta disponibilidad comercial futura, nunca suspender restaurantes/contratos existentes. Web publica depende5-H. Seguir5-D con FK a version inmutable, no a condiciones actuales; sin cobros automaticos.

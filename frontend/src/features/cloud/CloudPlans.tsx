@@ -1,3 +1,4 @@
+import { CloudPlanState } from './CloudPlanState'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorNotice, Field, Loading, Modal } from '../../components/ui'
@@ -22,8 +23,12 @@ type Conditions = {
   display_order: number
   state: string
   visible: boolean
+  branch_unlimited?: boolean
+  employee_unlimited?: boolean
+  terminal_unlimited?: boolean
+  module_labels?: Record<string, string>
 }
-type Plan = { id: number; revision: number; version_id: number; conditions: Conditions }
+export type Plan = { id: number; revision: number; version_id: number; conditions: Conditions }
 type Version = {
   id: number
   revision: number
@@ -33,6 +38,12 @@ type Version = {
 }
 const price = (amount: string | null, currency: string) =>
   amount === null ? 'Sin definir' : `${amount} ${currency}`
+const states: Record<string, string> = {
+  draft: 'Borrador',
+  active: 'Activo',
+  inactive: 'Inactivo',
+  archived: 'Archivado',
+}
 function PlanEditor({
   plan,
   modules,
@@ -77,16 +88,32 @@ function PlanEditor({
     }
   }
   const value = context?.conditions
+  const isDraft = !context || context.conditions.state === 'draft'
+  const [unlimited, setUnlimited] = useState<Record<string, boolean>>({
+    branch_limit: value?.branch_unlimited ?? false,
+    employee_limit: value?.employee_unlimited ?? false,
+    terminal_limit: value?.terminal_unlimited ?? false,
+  })
   return (
     <Modal
-      title={context ? 'Editar borrador de plan' : 'Nuevo borrador de plan'}
+      title={
+        context
+          ? context.conditions.state === 'draft'
+            ? 'Editar borrador de plan'
+            : 'Editar condiciones de plan'
+          : 'Nuevo borrador de plan'
+      }
       className="modal cloud-plan-modal"
       locked={busy || (!!payload && !conflict)}
       onClose={onClose}
     >
       <p>
-        Borrador comercial privado. Guardar conserva una nueva version; no asigna suscripciones ni
-        modifica accesos.
+        Guardar conserva una nueva version y mantiene el estado comercial actual. No modifica
+        suscripciones anteriores ni accesos.
+      </p>
+      <p>
+        Estado actual: {states[context?.conditions.state ?? 'draft']} /{' '}
+        {context?.conditions.visible ? 'Visible' : 'Privado'}
       </p>
       <ErrorNotice error={error} />
       <form
@@ -104,9 +131,12 @@ function PlanEditor({
               monthly_price: optional('monthly_price'),
               annual_price: optional('annual_price'),
               trial_days: Number(f.get('trial_days')),
-              branch_limit: limit('branch_limit'),
-              employee_limit: limit('employee_limit'),
-              terminal_limit: limit('terminal_limit'),
+              branch_limit: unlimited.branch_limit ? null : limit('branch_limit'),
+              branch_unlimited: unlimited.branch_limit,
+              employee_limit: unlimited.employee_limit ? null : limit('employee_limit'),
+              employee_unlimited: unlimited.employee_limit,
+              terminal_limit: unlimited.terminal_limit ? null : limit('terminal_limit'),
+              terminal_unlimited: unlimited.terminal_limit,
               modules: f.getAll('modules'),
               features: String(f.get('features') ?? '')
                 .split(/\r?\n/)
@@ -165,19 +195,35 @@ function PlanEditor({
             />
           </Field>
           {(['branch_limit', 'employee_limit', 'terminal_limit'] as const).map((key, i) => (
-            <Field
-              key={key}
-              label={['Limite de sucursales', 'Limite de empleados', 'Limite de terminales'][i]}
-            >
-              <input
-                name={key}
-                type="number"
-                min={1}
-                max={1000000}
-                placeholder="Sin limite configurado"
-                defaultValue={value?.[key] ?? ''}
-              />
-            </Field>
+            <div key={key}>
+              <Field
+                label={['Limite de sucursales', 'Limite de empleados', 'Limite de terminales'][i]}
+              >
+                <input
+                  name={key}
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  placeholder="Sin definir"
+                  disabled={unlimited[key]}
+                  defaultValue={value?.[key] ?? ''}
+                />
+              </Field>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={unlimited[key]}
+                  onChange={(e) => setUnlimited({ ...unlimited, [key]: e.target.checked })}
+                />{' '}
+                {
+                  [
+                    'Sin limite de sucursales',
+                    'Sin limite de empleados',
+                    'Sin limite de terminales',
+                  ][i]
+                }
+              </label>
+            </div>
           ))}
           <Field label="Nivel de soporte">
             <input name="support_level" maxLength={100} defaultValue={value?.support_level ?? ''} />
@@ -213,7 +259,10 @@ function PlanEditor({
             <input name="reason" required maxLength={500} />
           </Field>
           <label>
-            <input type="checkbox" required /> Confirmo estas condiciones de borrador.
+            <input type="checkbox" required />{' '}
+            {isDraft
+              ? 'Confirmo estas condiciones de borrador.'
+              : 'Confirmo estas condiciones comerciales.'}
           </label>
         </fieldset>
         {conflict ? (
@@ -222,7 +271,15 @@ function PlanEditor({
           </button>
         ) : (
           <button className="cloud-action" disabled={busy}>
-            {busy ? 'Guardando...' : payload ? 'Reintentar borrador' : 'Guardar borrador'}
+            {busy
+              ? 'Guardando...'
+              : payload
+                ? isDraft
+                  ? 'Reintentar borrador'
+                  : 'Reintentar condiciones'
+                : isDraft
+                  ? 'Guardar borrador'
+                  : 'Guardar condiciones'}
           </button>
         )}
         {!!payload && !busy && !conflict && (
@@ -271,9 +328,18 @@ function PlanHistory({
                   {price(v.conditions.annual_price, v.conditions.currency)}
                 </p>
                 <p>
-                  Sucursales: {v.conditions.branch_limit ?? 'Sin limite configurado'} / Empleados:{' '}
-                  {v.conditions.employee_limit ?? 'Sin limite configurado'} / Terminales:{' '}
-                  {v.conditions.terminal_limit ?? 'Sin limite configurado'}
+                  Sucursales:{' '}
+                  {v.conditions.branch_unlimited
+                    ? 'Sin limite'
+                    : (v.conditions.branch_limit ?? 'Sin definir')}{' '}
+                  / Empleados:{' '}
+                  {v.conditions.employee_unlimited
+                    ? 'Sin limite'
+                    : (v.conditions.employee_limit ?? 'Sin definir')}{' '}
+                  / Terminales:{' '}
+                  {v.conditions.terminal_unlimited
+                    ? 'Sin limite'
+                    : (v.conditions.terminal_limit ?? 'Sin definir')}
                 </p>
                 <p>
                   Prueba: {v.conditions.trial_days} dias / Soporte:{' '}
@@ -282,15 +348,20 @@ function PlanHistory({
                 <p>{v.conditions.description}</p>
                 <p>
                   Modulos:{' '}
-                  {v.conditions.modules.map((key) => modules[key] ?? key).join(', ') ||
-                    'Sin seleccionar'}
+                  {v.conditions.modules
+                    .map((key) => v.conditions.module_labels?.[key] ?? modules[key] ?? key)
+                    .join(', ') || 'Sin seleccionar'}
                 </p>
                 <ul>
                   {v.conditions.features.map((f) => (
                     <li key={f}>{f}</li>
                   ))}
                 </ul>
-                <p>Estado: borrador privado / Orden: {v.conditions.display_order}</p>
+                <p>
+                  Estado: {states[v.conditions.state] ?? v.conditions.state} / Visibilidad:{' '}
+                  {v.conditions.visible ? 'Visible' : 'Privado'} / Orden:{' '}
+                  {v.conditions.display_order}
+                </p>
               </article>
             ))}
             <Pagination meta={query.data.meta} onPage={setPage} pending={query.isFetching} />
@@ -300,12 +371,23 @@ function PlanHistory({
     </Modal>
   )
 }
-export function CloudPlans({ userId, canManage }: { userId: number; canManage: boolean }) {
+export function CloudPlans({
+  userId,
+  canManage,
+  canPublish,
+}: {
+  userId: number
+  canManage: boolean
+  canPublish: boolean
+}) {
   const client = useQueryClient()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
+  const [stateFilter, setStateFilter] = useState('all')
+  const [appliedState, setAppliedState] = useState('all')
   const [page, setPage] = useState(1)
   const [editor, setEditor] = useState<Plan | null | undefined>(undefined)
+  const [statePlan, setStatePlan] = useState<Plan | null>(null)
   const [history, setHistory] = useState<Plan | null>(null)
   const modules = useQuery({
     queryKey: ['cloud', 'plan-modules', userId],
@@ -313,10 +395,10 @@ export function CloudPlans({ userId, canManage }: { userId: number; canManage: b
       cloudApi<{ data: Record<string, string> }>('plans/modules', { signal }),
   })
   const query = useQuery({
-    queryKey: ['cloud', 'plans', userId, filter, page],
+    queryKey: ['cloud', 'plans', userId, filter, appliedState, page],
     queryFn: ({ signal }) =>
       cloudApi<CatalogPage<Plan>>(
-        `plans?${new URLSearchParams({ search: filter, page: String(page) })}`,
+        `plans?${new URLSearchParams({ search: filter, state: appliedState, page: String(page) })}`,
         { signal },
       ),
   })
@@ -325,7 +407,7 @@ export function CloudPlans({ userId, canManage }: { userId: number; canManage: b
       <div className="cloud-welcome">
         <span>CONDICIONES COMERCIALES</span>
         <h1>Planes comerciales</h1>
-        <p>Borradores versionados. Sin suscripciones, publicacion ni cobros automaticos.</p>
+        <p>Condiciones versionadas. El estado comercial no activa suscripciones ni cobros.</p>
       </div>
       {canManage && (
         <button
@@ -342,10 +424,21 @@ export function CloudPlans({ userId, canManage }: { userId: number; canManage: b
           e.preventDefault()
           setPage(1)
           setFilter(search)
+          setAppliedState(stateFilter)
         }}
       >
         <Field label="Buscar plan">
           <input value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} />
+        </Field>
+        <Field label="Filtrar estado de planes">
+          <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)}>
+            <option value="all">Todos</option>
+            {Object.entries(states).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
         </Field>
         <button className="cloud-action">Buscar planes</button>
       </form>
@@ -375,11 +468,23 @@ export function CloudPlans({ userId, canManage }: { userId: number; canManage: b
                       <td>{plan.revision}</td>
                       <td>{price(plan.conditions.monthly_price, plan.conditions.currency)}</td>
                       <td>{price(plan.conditions.annual_price, plan.conditions.currency)}</td>
-                      <td>Borrador privado</td>
+                      <td>
+                        {states[plan.conditions.state] ?? plan.conditions.state}
+                        {plan.conditions.visible ? ' / Visible' : ' / Privado'}
+                      </td>
                       <td>
                         {canManage && (
-                          <button className="cloud-action" onClick={() => setEditor(plan)}>
+                          <button
+                            className="cloud-action"
+                            disabled={plan.conditions.state === 'archived'}
+                            onClick={() => setEditor(plan)}
+                          >
                             Editar {plan.conditions.name}
+                          </button>
+                        )}
+                        {canPublish && plan.conditions.state !== 'archived' && (
+                          <button className="cloud-action" onClick={() => setStatePlan(plan)}>
+                            Estado {plan.conditions.name}
                           </button>
                         )}
                         <button className="cloud-action" onClick={() => setHistory(plan)}>
@@ -403,6 +508,17 @@ export function CloudPlans({ userId, canManage }: { userId: number; canManage: b
           onClose={() => setEditor(undefined)}
           onSaved={() => {
             setEditor(undefined)
+            void client.invalidateQueries({ queryKey: ['cloud', 'plans', userId] })
+            void client.invalidateQueries({ queryKey: ['cloud', 'plan-versions', userId] })
+          }}
+        />
+      )}
+      {statePlan && (
+        <CloudPlanState
+          plan={statePlan}
+          onClose={() => setStatePlan(null)}
+          onSaved={() => {
+            setStatePlan(null)
             void client.invalidateQueries({ queryKey: ['cloud', 'plans', userId] })
             void client.invalidateQueries({ queryKey: ['cloud', 'plan-versions', userId] })
           }}

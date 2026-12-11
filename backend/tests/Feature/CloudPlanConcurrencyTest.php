@@ -31,4 +31,23 @@ final class CloudPlanConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertSame(3, $root->fresh()->revision);
         $this->assertSame('Base', CloudPlanVersion::where('revision', 1)->firstOrFail()->conditions['name']);
     }
+
+    public function test_plan_state_and_condition_edits_share_one_revision_lock(): void
+    {
+        $this->requireSql();
+        $a = CloudUser::create(['name' => 'State', 'email' => 'plan-state@example.test', 'password' => 'PlanSegura123!', 'role' => 'owner', 'is_active' => true]);
+        $b = CloudUser::create(['name' => 'Editor', 'email' => 'plan-editor@example.test', 'password' => 'PlanSegura123!', 'role' => 'owner', 'is_active' => true]);
+        $root = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $a->id]);
+        $data = ['name' => 'Race', 'description' => null, 'currency' => 'COP', 'monthly_price' => '10.00', 'annual_price' => null, 'trial_days' => 0, 'branch_limit' => 1, 'employee_limit' => 1, 'terminal_limit' => 1, 'modules' => ['pos'], 'features' => [], 'support_level' => null, 'display_order' => 0];
+        CloudPlanVersion::create(['cloud_plan_id' => $root->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => [...$data, 'state' => 'draft', 'visible' => false], 'created_by' => $a->id, 'reason' => 'Fixture', 'created_at' => now()]);
+        $state = ['operation' => 'cloud.plan.state', 'actor_id' => $a->id, 'resource_id' => $root->id, 'data' => ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'state' => 'active', 'visible' => false, 'reason' => 'Activar', 'confirmed' => true]];
+        $edit = ['operation' => 'cloud.plan.save', 'actor_id' => $b->id, 'resource_id' => $root->id, 'data' => [...$data, 'operation_id' => (string) Str::uuid(), 'revision' => 1, 'reason' => 'Editar', 'confirmed' => true, 'monthly_price' => '20.00']];
+        $accepted = array_column($this->race([$state, $edit]), 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertSame(2, $root->fresh()->revision);
+        $this->assertDatabaseCount('cloud_plan_versions', 2);
+        $this->assertDatabaseCount('cloud_audit_logs', 1);
+        $this->assertSame('10.00', CloudPlanVersion::where('revision', 1)->firstOrFail()->conditions['monthly_price']);
+    }
 }

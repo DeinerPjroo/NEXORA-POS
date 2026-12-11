@@ -609,6 +609,59 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_plan_versions', 0);
     }
 
+    public function test_cloud_plan_lifecycle_versions_states_and_preserves_active_terms_when_editing(): void
+    {
+        $this->user();
+        $this->login();
+        $data = [...$this->planData(), 'branch_limit' => 2];
+        $root = $this->sendCloud('POST', 'plans', $data)->assertCreated()->json('data');
+        $path = 'plans/'.$root['id'].'/state';
+        $activate = ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'state' => 'active', 'visible' => true, 'reason' => 'Activar condiciones explicitas', 'confirmed' => true];
+        $this->sendCloud('POST', $path, $activate)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->sendCloud('POST', $path, $activate)->assertOk();
+        $edit = [...$data, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'monthly_price' => '11.50'];
+        $this->sendCloud('PUT', 'plans/'.$root['id'], $edit)->assertOk()->assertJsonPath('data.revision', 3);
+        $this->sendCloud('GET', 'plans?search='.urlencode('_100%'))->assertOk()->assertJsonPath('data.0.conditions.state', 'active')->assertJsonPath('data.0.conditions.visible', true);
+        $archive = [...$activate, 'operation_id' => (string) Str::uuid(), 'revision' => 3, 'state' => 'archived', 'visible' => false];
+        $this->sendCloud('POST', $path, $archive)->assertOk()->assertJsonPath('data.revision', 4);
+        $this->sendCloud('POST', $path, $archive)->assertOk();
+        $this->sendCloud('PUT', 'plans/'.$root['id'], $edit)->assertOk()->assertJsonPath('data.revision', 3);
+        $this->sendCloud('PUT', 'plans/'.$root['id'], [...$edit, 'operation_id' => (string) Str::uuid(), 'revision' => 4])->assertConflict();
+        $this->sendCloud('POST', $path, [...$activate, 'operation_id' => (string) Str::uuid(), 'revision' => 4])->assertConflict();
+        $this->sendCloud('GET', 'plans/'.$root['id'].'/versions')->assertOk()->assertJsonCount(4, 'data')->assertJsonPath('data.0.conditions.state', 'archived')->assertJsonPath('data.1.conditions.monthly_price', '11.50')->assertJsonPath('data.2.conditions.monthly_price', null)->assertJsonPath('data.2.conditions.state', 'active')->assertJsonPath('data.3.conditions.state', 'draft');
+        $this->sendCloud('GET', 'plans?state=archived')->assertOk()->assertJsonCount(1, 'data');
+        $this->sendCloud('GET', 'plans?state=active')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('tenants', 0);
+    }
+
+    public function test_cloud_plan_activation_requires_explicit_prices_limits_and_rolls_back_audit_failure(): void
+    {
+        $actor = $this->user();
+        $this->login();
+        $data = [...$this->planData(), 'monthly_price' => null, 'annual_price' => null];
+        $root = $this->sendCloud('POST', 'plans', $data)->assertCreated()->json('data');
+        $path = 'plans/'.$root['id'].'/state';
+        $state = ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'state' => 'active', 'visible' => false, 'reason' => 'Activar', 'confirmed' => true];
+        $this->sendCloud('POST', $path, $state)->assertUnprocessable();
+        $edit = [...$data, 'operation_id' => (string) Str::uuid(), 'revision' => 1, 'monthly_price' => '0'];
+        $this->sendCloud('PUT', 'plans/'.$root['id'], $edit)->assertOk();
+        $this->sendCloud('POST', $path, [...$state, 'revision' => 2])->assertUnprocessable();
+        $edit = [...$edit, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'branch_unlimited' => true];
+        $this->sendCloud('PUT', 'plans/'.$root['id'], $edit)->assertOk();
+        $this->sendCloud('POST', $path, [...$state, 'state' => 'inactive', 'visible' => true, 'revision' => 3])->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.plan.state') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path, [...$state, 'revision' => 3])->assertServerError();
+        $this->assertDatabaseHas('cloud_plans', ['id' => $root['id'], 'revision' => 3]);
+        $this->assertDatabaseCount('cloud_plan_versions', 3);
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path, [...$state, 'revision' => 3])->assertForbidden();
+    }
+
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
     {
         $this->artisan('cloud:create-owner', ['email' => 'bootstrap@example.test', '--name' => 'Propietario Cloud'])->expectsQuestion('Contrasena nueva de plataforma', 'BootstrapSegura123!')->expectsQuestion('Repite la contrasena', 'BootstrapSegura123!')->assertSuccessful();

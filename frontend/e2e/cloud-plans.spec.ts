@@ -46,6 +46,8 @@ test('Cloud plan drafts keep old versions and retry a lost response without dupl
   await page.getByRole('button', { name: `Editar ${name}`, exact: true }).click()
   const edit = page.getByRole('dialog', { name: 'Editar borrador de plan', exact: true })
   await edit.getByLabel('Precio mensual', { exact: true }).fill('1234.56')
+  await edit.getByRole('checkbox', { name: 'Sin limite de empleados', exact: true }).check()
+  await edit.getByRole('checkbox', { name: 'Sin limite de terminales', exact: true }).check()
   await edit.getByLabel('Motivo del cambio', { exact: true }).fill('Segunda version de prueba')
   await edit
     .getByRole('checkbox', { name: 'Confirmo estas condiciones de borrador.', exact: true })
@@ -65,6 +67,59 @@ test('Cloud plan drafts keep old versions and retry a lost response without dupl
   await page.getByLabel('Buscar plan', { exact: true }).fill(name)
   await page.getByRole('button', { name: 'Buscar planes', exact: true }).click()
   await expect(table.getByRole('row')).toHaveCount(2)
+  const row = table.getByRole('row').filter({ hasText: name })
+  for (const change of [
+    { state: 'active', visible: true, text: 'Activo / Visible' },
+    { state: 'inactive', visible: false, text: 'Inactivo / Privado' },
+    { state: 'active', visible: false, text: 'Activo / Privado' },
+    { state: 'archived', visible: false, text: 'Archivado / Privado' },
+  ]) {
+    await page.getByRole('button', { name: `Estado ${name}`, exact: true }).click()
+    const stateDialog = page.getByRole('dialog', { name: 'Estado comercial del plan', exact: true })
+    await stateDialog.getByLabel('Estado del plan', { exact: true }).selectOption(change.state)
+    if (change.visible)
+      await stateDialog
+        .getByRole('checkbox', { name: 'Visible en el catalogo comercial', exact: true })
+        .check()
+    await stateDialog
+      .getByLabel('Motivo del cambio', { exact: true })
+      .fill(`Cambio ${change.state} de prueba`)
+    await stateDialog
+      .getByRole('checkbox', {
+        name: 'Confirmo el estado y visibilidad seleccionados.',
+        exact: true,
+      })
+      .check()
+    await stateDialog
+      .getByRole('button', { name: 'Confirmar estado del plan', exact: true })
+      .click()
+    await expect(row).toContainText(change.text)
+    if (change.state === 'active' && change.visible) {
+      await page.getByRole('button', { name: `Editar ${name}`, exact: true }).click()
+      const activeEdit = page.getByRole('dialog', {
+        name: 'Editar condiciones de plan',
+        exact: true,
+      })
+      await activeEdit.getByLabel('Precio mensual', { exact: true }).fill('2345.67')
+      await activeEdit
+        .getByLabel('Motivo del cambio', { exact: true })
+        .fill('Nuevas condiciones activas')
+      await activeEdit
+        .getByRole('checkbox', { name: 'Confirmo estas condiciones comerciales.', exact: true })
+        .check()
+      await activeEdit.getByRole('button', { name: 'Guardar condiciones', exact: true }).click()
+      await expect(row).toContainText('2345.67 COP')
+      await expect(row).toContainText('Activo / Visible')
+    }
+  }
+  await expect(page.getByRole('button', { name: `Editar ${name}`, exact: true })).toBeDisabled()
+  await page.getByLabel('Filtrar estado de planes', { exact: true }).selectOption('active')
+  await page.getByRole('button', { name: 'Buscar planes', exact: true }).click()
+  await expect(table.getByRole('row')).toHaveCount(1)
+  await page.getByLabel('Filtrar estado de planes', { exact: true }).selectOption('archived')
+  await page.getByRole('button', { name: 'Buscar planes', exact: true }).click()
+  await expect(row).toContainText('Archivado / Privado')
+  await page.screenshot({ path: 'test-results/cloud-plan-states.png', fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

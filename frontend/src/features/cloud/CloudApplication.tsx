@@ -358,7 +358,11 @@ export function CloudApplication() {
             companyId={companyMatch?.[1]}
           />
         ) : tab === 'plans' && can('cloud.plans.view') ? (
-          <CloudPlans userId={user.id} canManage={can('cloud.plans.manage')} />
+          <CloudPlans
+            userId={user.id}
+            canManage={can('cloud.plans.manage')}
+            canPublish={can('cloud.plans.publish')}
+          />
         ) : tab === 'sessions' && can('cloud.sessions.view') ? (
           <Sessions userId={user.id} />
         ) : tab === 'audit' && can('cloud.audit.view') ? (

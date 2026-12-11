@@ -23,6 +23,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::get('plans', [CloudPlanController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.plans.view');
         Route::get('plans/{plan}/versions', [CloudPlanController::class, 'versions'])->whereNumber('plan')->middleware(RequireCloudUser::class.':cloud.plans.view');
         Route::post('plans', [CloudPlanController::class, 'store'])->middleware(RequireCloudUser::class.':cloud.plans.manage');
+        Route::post('plans/{plan}/state', [CloudPlanController::class, 'state'])->whereNumber('plan')->middleware(RequireCloudUser::class.':cloud.plans.publish');
         Route::put('plans/{plan}', [CloudPlanController::class, 'update'])->whereNumber('plan')->middleware(RequireCloudUser::class.':cloud.plans.manage');
         Route::get('me', [CloudIdentityController::class, 'me']);
         Route::post('companies', [CloudCompanyController::class, 'store'])->middleware(RequireCloudUser::class.':cloud.companies.manage');
