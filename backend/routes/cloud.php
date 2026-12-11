@@ -5,6 +5,7 @@ use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudCompanyOverviewController;
 use App\Http\Controllers\Cloud\CloudCompanyProfileController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
+use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Middleware\CloudRequestForgery;
 use App\Http\Middleware\ConfigureCloudSession;
 use App\Http\Middleware\RequireCloudUser;
@@ -18,6 +19,11 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::get('csrf', fn () => response()->noContent());
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
+        Route::get('plans/modules', [CloudPlanController::class, 'modules'])->middleware(RequireCloudUser::class.':cloud.plans.view');
+        Route::get('plans', [CloudPlanController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.plans.view');
+        Route::get('plans/{plan}/versions', [CloudPlanController::class, 'versions'])->whereNumber('plan')->middleware(RequireCloudUser::class.':cloud.plans.view');
+        Route::post('plans', [CloudPlanController::class, 'store'])->middleware(RequireCloudUser::class.':cloud.plans.manage');
+        Route::put('plans/{plan}', [CloudPlanController::class, 'update'])->whereNumber('plan')->middleware(RequireCloudUser::class.':cloud.plans.manage');
         Route::get('me', [CloudIdentityController::class, 'me']);
         Route::post('companies', [CloudCompanyController::class, 'store'])->middleware(RequireCloudUser::class.':cloud.companies.manage');
         Route::get('companies', [CloudCompanyController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.companies.view');

@@ -102,13 +102,15 @@ try {
     if ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
-    } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state'], true)) {
+    } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state', 'cloud.plan.save'], true)) {
         $cloud = \App\Models\CloudUser::findOrFail($input['actor_id']);
         Auth::guard('cloud')->setUser($cloud);
         $request = \Illuminate\Http\Request::create('/', 'POST', $input['data']);
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
-        if ($operation === 'cloud.branch.state') {
+        if ($operation === 'cloud.plan.save') {
+            app(\App\Http\Controllers\Cloud\CloudPlanController::class)->update($request, (string) $input['resource_id']);
+        } elseif ($operation === 'cloud.branch.state') {
             app(\App\Http\Controllers\Cloud\CloudBranchController::class)->state($request, (string) $input['company_id'], (string) $input['resource_id']);
         } else {
         app(\App\Http\Controllers\Cloud\CloudCompanyController::class)->access($request, (string) $input['resource_id']);

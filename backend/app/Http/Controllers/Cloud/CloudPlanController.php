@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers\Cloud;
+
+use App\Domains\Catalog\CatalogSearch;
+use App\Domains\Cloud\CloudModules;
+use App\Domains\Operations\Money;
+use App\Http\Controllers\Controller;
+use App\Models\CloudAuditLog;
+use App\Models\CloudPlan;
+use App\Models\CloudPlanVersion;
+use App\Models\CloudUser;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+final class CloudPlanController extends Controller
+{
+    public function modules()
+    {
+        return ['data' => CloudModules::AVAILABLE];
+    }
+
+    public function index(Request $request)
+    {
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'page' => ['sometimes', 'integer', 'min:1']]);
+        $query = DB::table('cloud_plans as p')->join('cloud_plan_versions as v', fn ($q) => $q->on('v.cloud_plan_id', '=', 'p.id')->on('v.revision', '=', 'p.revision'));
+        if ($data['search'] ?? null) {
+            $column = DB::connection()->getQueryGrammar()->wrap('v.conditions->name');
+            $query->whereRaw($column." LIKE ? ESCAPE '!'", [CatalogSearch::pattern($data['search'])]);
+        }
+        $rows = $query->orderByDesc('p.id')->paginate(20, ['p.id', 'p.public_id', 'p.revision', 'v.id as version_id', 'v.conditions']);
+        $rows->setCollection($rows->getCollection()->map(fn ($row) => [...(array) $row, 'conditions' => json_decode($row->conditions, true, 512, JSON_THROW_ON_ERROR)]));
+
+        return JsonResource::collection($rows);
+    }
+
+    public function versions(Request $request, string $plan)
+    {
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        CloudPlan::findOrFail($plan);
+
+        return JsonResource::collection(CloudPlanVersion::where('cloud_plan_id', $plan)->latest('revision')->paginate(20));
+    }
+
+    public function store(Request $request)
+    {
+        return $this->save($request, null);
+    }
+
+    public function update(Request $request, string $plan)
+    {
+        return $this->save($request, $plan);
+    }
+
+    private function save(Request $request, ?string $plan)
+    {
+        $rules = ['operation_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'],
+            'name' => ['required', 'string', 'max:120'], 'description' => ['present', 'nullable', 'string', 'max:1000'], 'currency' => ['required', Rule::in(['COP', 'USD', 'EUR'])],
+            'monthly_price' => ['present', 'nullable', ...Money::rules(), 'regex:/^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/D'],
+            'annual_price' => ['present', 'nullable', ...Money::rules(), 'regex:/^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/D'],
+            'trial_days' => ['required', 'integer', 'min:0', 'max:366'], 'branch_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'employee_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'terminal_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'],
+            'modules' => ['present', 'array', 'list', 'max:'.count(CloudModules::AVAILABLE)], 'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CloudModules::AVAILABLE))],
+            'features' => ['present', 'array', 'list', 'max:30'], 'features.*' => ['required', 'string', 'max:200', 'distinct'],
+            'support_level' => ['present', 'nullable', 'string', 'max:100'], 'display_order' => ['required', 'integer', 'min:0', 'max:10000'],
+            'state' => ['prohibited'], 'visible' => ['prohibited'], 'tenant_id' => ['prohibited']];
+        $data = $request->validate($rules);
+        $fingerprint = hash_hmac('sha256', json_encode([$plan, $data], JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $plan, $data, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.plans.manage'), 403);
+            $root = $plan ? CloudPlan::whereKey($plan)->lockForUpdate()->firstOrFail() : null;
+            $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->where('action', 'cloud.plan.saved')->where('context->operation_id', $data['operation_id'])->first();
+            if ($receipt) {
+                abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'Operacion ya utilizada con otros datos.');
+
+                return response()->json(['data' => $receipt->context['result']], $plan ? 200 : 201);
+            }
+            abort_unless(($root?->revision ?? 0) === (int) $data['revision'], 409, 'El plan cambio. Actualiza antes de editar.');
+            $conditions = collect($data)->except(['operation_id', 'revision', 'reason', 'confirmed'])->all();
+            foreach (['monthly_price', 'annual_price'] as $field) {
+                if ($conditions[$field] !== null) {
+                    $conditions[$field] = bcadd(Money::bounded($conditions[$field]), '0', 2);
+                }
+            }
+            $conditions['state'] = 'draft';
+            $conditions['visible'] = false;
+            if (! $root) {
+                $root = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $actor->id]);
+            } else {
+                $root->revision++;
+                $root->save();
+            }
+            $version = CloudPlanVersion::create(['cloud_plan_id' => $root->id, 'revision' => $root->revision, 'schema_version' => 1, 'conditions' => $conditions, 'created_by' => $actor->id, 'reason' => $data['reason'], 'created_at' => now()]);
+            $result = ['id' => $root->id, 'revision' => $root->revision, 'version_id' => $version->id];
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.plan.saved', 'context' => ['operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'reason' => $data['reason'], 'result' => $result], 'created_at' => now()]);
+
+            return response()->json(['data' => $result],$plan ? 200 : 201);
+        });
+    }
+}

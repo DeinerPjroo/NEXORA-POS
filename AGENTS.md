@@ -339,3 +339,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B3C: configuracion inicial moneda/zona/idioma opcional al registrar via CompanyRequest/RegisterCompany, conserva defaults sin editar historia. Overview propio con companies.activity, counts/ultima auditoria sin PII/dinero/licencias; consulta explicita sin polling y keys unicas por superficie. Base empresarial verificada; consulta de derechos5-BE queda pendiente5-E, no inventar contratado a partir de permisos. Seguir5-C planes configurables/versionados sin precios definitivos/cobros.
+
+
+- Cloud5-C1: CloudPlan/Version schema1, append-only y FK; guardar borrador crea version con CloudUser->Plan lock/revision/UUID/HMAC/auditoria y replay exacto. Precios2dec null!=0, limites null son sin definir; no inventar precios/planes ni prometer ilimitado. CloudModules es catalogo contractual, claves estables no reutilizables; no concede permisos ni enforcement hasta5-E. Migracion88 solo3318 aplicada91/91,325FK. SeguirC2 estados/visibilidad/archivo preservando versiones; suscripciones futuras referencian version inmutable, nunca condiciones actuales del plan.

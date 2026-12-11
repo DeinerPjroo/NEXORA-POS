@@ -1643,3 +1643,19 @@ alter table `cloud_company_profiles` add constraint `cloud_company_profiles_tena
 
 alter table `cloud_company_profiles` add constraint `cloud_company_profiles_cloud_user_id_foreign` foreign key (`cloud_user_id`) references `cloud_users` (`id`) on delete restrict;
 
+create table `cloud_plans` (`id` bigint unsigned not null auto_increment primary key, `public_id` char(36) not null, `revision` int unsigned not null, `created_by` bigint unsigned not null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_plans` add constraint `cloud_plans_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_plans` add unique `cloud_plans_public_id_unique`(`public_id`);
+
+create table `cloud_plan_versions` (`id` bigint unsigned not null auto_increment primary key, `cloud_plan_id` bigint unsigned not null, `revision` int unsigned not null, `schema_version` int unsigned not null, `conditions` json not null, `created_by` bigint unsigned not null, `reason` varchar(500) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_plan_versions` add constraint `cloud_plan_versions_cloud_plan_id_foreign` foreign key (`cloud_plan_id`) references `cloud_plans` (`id`) on delete restrict;
+
+alter table `cloud_plan_versions` add constraint `cloud_plan_versions_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_plan_versions` add unique `cloud_plan_versions_cloud_plan_id_revision_unique`(`cloud_plan_id`, `revision`);
+
+alter table `cloud_plan_versions` add unique `cloud_plan_versions_cloud_plan_id_id_unique`(`cloud_plan_id`, `id`);
+

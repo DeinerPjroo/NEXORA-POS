@@ -1,37 +1,6 @@
+import { fixtureCloud } from './cloud-helpers'
 import { test, expect } from '@playwright/test'
-import { spawnSync } from 'node:child_process'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { randomBytes } from 'node:crypto'
 import { fixtureWorkspace } from './helpers'
-async function fixtureCloud() {
-  const backend = fileURLToPath(new URL('../../backend/', import.meta.url))
-  const email = `cloud-${crypto.randomUUID()}@example.test`
-  const password = `Cloud-${crypto.randomUUID()}A1!`
-  const result = spawnSync('php', [resolve(backend, '../scripts/create-e2e-cloud-user.php')], {
-    cwd: backend,
-    input: JSON.stringify({ name: 'Propietario Cloud', email, password, role: 'owner' }),
-    encoding: 'utf8',
-    windowsHide: true,
-    env: {
-      ...process.env,
-      NEXORA_E2E_FIXTURE: '1',
-      APP_ENV: 'testing',
-      APP_DEBUG: 'false',
-      APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
-      DB_CONNECTION: 'sqlite',
-      DB_DATABASE: resolve(backend, 'database/e2e.sqlite'),
-      DB_URL: '',
-      SESSION_DRIVER: 'array',
-      CACHE_STORE: 'array',
-      MAIL_MAILER: 'array',
-      QUEUE_CONNECTION: 'sync',
-      BCRYPT_ROUNDS: '4',
-    },
-  })
-  expect(result.status, result.stderr).toBe(0)
-  return { email, password }
-}
 test('Cloud has an independent login, CSRF, audit and sessions without logging the restaurant out', async ({
   page,
 }) => {

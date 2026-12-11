@@ -1,3 +1,4 @@
+import { CloudPlans } from './CloudPlans'
 import { CloudCompanies } from './CloudCompanies'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -278,13 +279,15 @@ export function CloudApplication() {
   const tab =
     pathname === '/cloud/empresas' || companyMatch
       ? 'companies'
-      : pathname === '/cloud/sesiones'
-        ? 'sessions'
-        : pathname === '/cloud/auditoria'
-          ? 'audit'
-          : pathname === '/cloud' || pathname === '/cloud/ingresar'
-            ? 'dashboard'
-            : 'unknown'
+      : pathname === '/cloud/planes'
+        ? 'plans'
+        : pathname === '/cloud/sesiones'
+          ? 'sessions'
+          : pathname === '/cloud/auditoria'
+            ? 'audit'
+            : pathname === '/cloud' || pathname === '/cloud/ingresar'
+              ? 'dashboard'
+              : 'unknown'
   return (
     <div className="cloud-environment">
       <header className="cloud-header">
@@ -300,6 +303,11 @@ export function CloudApplication() {
             <Link to="/cloud/empresas" aria-current={tab === 'companies' ? 'page' : undefined}>
               <Building2 size={17} />
               Empresas
+            </Link>
+          )}
+          {can('cloud.plans.view') && (
+            <Link to="/cloud/planes" aria-current={tab === 'plans' ? 'page' : undefined}>
+              Planes
             </Link>
           )}
           {can('cloud.sessions.view') && (
@@ -349,6 +357,8 @@ export function CloudApplication() {
             userId={user.id}
             companyId={companyMatch?.[1]}
           />
+        ) : tab === 'plans' && can('cloud.plans.view') ? (
+          <CloudPlans userId={user.id} canManage={can('cloud.plans.manage')} />
         ) : tab === 'sessions' && can('cloud.sessions.view') ? (
           <Sessions userId={user.id} />
         ) : tab === 'audit' && can('cloud.audit.view') ? (
