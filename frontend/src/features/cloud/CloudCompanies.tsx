@@ -1,3 +1,5 @@
+import { CloudCompanyCreate } from './CloudCompanyCreate'
+import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -20,7 +22,17 @@ type Company = {
   owners: Owner[]
   branches?: { id: number; name: string; is_active: boolean }[]
 }
-export function CloudCompanies({ userId, companyId }: { userId: number; companyId?: string }) {
+export function CloudCompanies({
+  userId,
+  companyId,
+  canManage,
+}: {
+  userId: number
+  companyId?: string
+  canManage: boolean
+}) {
+  const navigate = useNavigate()
+  const [creating, setCreating] = useState(false)
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('q') ?? '')
   const [status, setStatus] = useState(params.get('status') ?? 'all')
@@ -114,6 +126,20 @@ export function CloudCompanies({ userId, companyId }: { userId: number; companyI
           licencia o suscripcion comercial.
         </p>
       </div>
+      {canManage && (
+        <button className="cloud-action" onClick={() => setCreating(true)}>
+          Nueva empresa
+        </button>
+      )}
+      {creating && (
+        <CloudCompanyCreate
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false)
+            navigate(`/cloud/empresas/${id}`)
+          }}
+        />
+      )}
       <form
         className="cloud-company-filters"
         onSubmit={(e) => {

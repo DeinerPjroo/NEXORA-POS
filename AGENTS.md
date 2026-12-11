@@ -315,3 +315,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B1: directorio de metadatos Tenant/Branch/User bajo permiso Cloud propio, nunca sesiones de restaurante ni operaciones privadas. Propietarios actuales no equivalen a propietario historico unico; estado operativo no es licencia. Lecturas auditadas y campos permitidos explicitos; seguir5-B2 sin duplicar RegisterCompany ni activar suspensiones/cobros automaticos.
+
+
+- Cloud5-B2A: altas reutilizan RegisterCompany, reglas existentes y sesion Cloud independiente. Solo propietario Cloud manage; CloudUser lock/version/UUID por actor y recibo CloudAuditLog con HMAC del DTO (sin secretos planos), replay antes de unique y auditoria atomica. No pasar CloudUser al kernel financiero tenant ni iniciar sesion empresarial. UI conserva DTO/UUID incierto. Sin planes/cobros/suspension automaticos; seguir edicion/ciclo seguro5-B2B, no cerrar5-B.

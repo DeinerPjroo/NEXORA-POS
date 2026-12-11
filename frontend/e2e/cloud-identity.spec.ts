@@ -67,6 +67,41 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   await page.getByRole('link', { name: 'Volver a empresas', exact: true }).click()
   await expect(page.getByLabel('Buscar empresa', { exact: true })).toHaveValue(companyName)
   await page.screenshot({ path: 'test-results/cloud-companies.png', fullPage: true })
+  await page.getByRole('button', { name: 'Nueva empresa', exact: true }).click()
+  const create = page.getByRole('dialog', { name: 'Nueva empresa', exact: true })
+  const createdName = `Alta Cloud ${crypto.randomUUID().slice(0, 8)}`
+  await create.getByLabel('Nombre de empresa', { exact: true }).fill(createdName)
+  await create.getByLabel('Primera sucursal', { exact: true }).fill('Principal')
+  await create.getByLabel('Nombre del propietario', { exact: true }).fill('Propietario nuevo')
+  await create
+    .getByLabel('Correo del propietario', { exact: true })
+    .fill(`owner-${crypto.randomUUID()}@example.test`)
+  await create.getByLabel('Contrasena inicial', { exact: true }).fill('InicialSegura123!')
+  await create.getByLabel('Repetir contrasena inicial', { exact: true }).fill('InicialSegura123!')
+  await create.getByLabel('Motivo del alta', { exact: true }).fill('Alta autorizada de prueba')
+  await create.getByRole('checkbox').check()
+  await page.screenshot({ path: 'test-results/cloud-company-create.png', fullPage: true })
+  const attempts: unknown[] = []
+  await page.route('**/api/v1/cloud/companies', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    attempts.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    if (attempts.length === 1) {
+      await response.dispose()
+      return route.abort('failed')
+    }
+    await route.fulfill({ response })
+  })
+  await create.getByRole('button', { name: 'Crear empresa', exact: true }).click()
+  await expect(create.getByRole('button', { name: 'Reintentar alta', exact: true })).toBeVisible()
+  await expect(create.getByLabel('Nombre de empresa', { exact: true })).toBeDisabled()
+  await create.getByRole('button', { name: 'Reintentar alta', exact: true }).click()
+  await expect.poll(() => attempts.length).toBe(2)
+  expect(attempts[1]).toEqual(attempts[0])
+  await expect(page.getByRole('heading', { name: createdName, exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Administradores propietarios', exact: true }),
+  ).toBeVisible()
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')

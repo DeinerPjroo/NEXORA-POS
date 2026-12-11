@@ -340,7 +340,11 @@ export function CloudApplication() {
       <main className="cloud-content">
         <ErrorNotice error={error} />
         {tab === 'companies' && can('cloud.companies.view') ? (
-          <CloudCompanies userId={user.id} companyId={companyMatch?.[1]} />
+          <CloudCompanies
+            canManage={can('cloud.companies.manage')}
+            userId={user.id}
+            companyId={companyMatch?.[1]}
+          />
         ) : tab === 'sessions' && can('cloud.sessions.view') ? (
           <Sessions userId={user.id} />
         ) : tab === 'audit' && can('cloud.audit.view') ? (

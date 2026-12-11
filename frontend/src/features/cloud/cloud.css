@@ -205,3 +205,10 @@
   min-width: min(100%, 220px);
   flex: 1;
 }
+
+.cloud-company-create-fields {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  padding: 12px 0;
+}

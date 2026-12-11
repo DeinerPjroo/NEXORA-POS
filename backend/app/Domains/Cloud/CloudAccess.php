@@ -11,7 +11,7 @@ final class CloudAccess
         $own = ['cloud.dashboard.view', 'cloud.sessions.view', 'cloud.sessions.revoke'];
 
         return match ($role) {
-            'owner' => [...$own, 'cloud.audit.view', 'cloud.companies.view'],
+            'owner' => [...$own, 'cloud.audit.view', 'cloud.companies.view', 'cloud.companies.manage'],
             'auditor' => [...$own, 'cloud.audit.view'],
             'operator' => $own,
             default => [],

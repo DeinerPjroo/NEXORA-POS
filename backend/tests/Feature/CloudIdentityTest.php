@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Domains\Identity\RegisterCompany;
 use App\Models\CloudAuditLog;
 use App\Models\CloudUser;
+use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class CloudIdentityTest extends TestCase
@@ -156,6 +158,46 @@ final class CloudIdentityTest extends TestCase
         $this->sendCloud('GET', 'companies')->assertForbidden();
         $this->sendCloud('GET', 'companies/'.$owner->tenant_id)->assertForbidden();
         $this->assertDatabaseCount('tenants', 1);
+    }
+
+    public function test_cloud_company_creation_is_atomic_idempotent_and_never_authenticates_the_restaurant(): void
+    {
+        $this->user();
+        $this->login();
+        $payload = ['operation_id' => (string) Str::uuid(), 'confirmed' => true, 'reason' => 'Alta autorizada', 'company_name' => 'Nueva pizzeria', 'business_type' => 'pizzeria', 'branch_name' => 'Principal', 'name' => 'Propietario local', 'email' => ' NEW@example.test ', 'password' => 'SeguraEmpresa123!', 'password_confirmation' => 'SeguraEmpresa123!'];
+        $first = $this->sendCloud('POST', 'companies', $payload)->assertCreated()->json('data.id');
+        $this->sendCloud('POST', 'companies', $payload)->assertCreated()->assertJsonPath('data.id', $first);
+        $this->assertDatabaseCount('tenants', 1);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('branches', 1);
+        $owner = User::where('email', 'new@example.test')->firstOrFail();
+        $this->assertTrue(Hash::check($payload['password'], $owner->password));
+        $this->assertTrue((bool) Role::withoutGlobalScopes()->where('tenant_id', $owner->tenant_id)->findOrFail($owner->role_id)->is_owner);
+        $receipt = CloudAuditLog::where('action', 'cloud.company.created')->firstOrFail();
+        $this->assertStringNotContainsString($payload['password'], json_encode($receipt->context));
+        $this->sendCloud('POST', 'companies', [...$payload, 'company_name' => 'Otro nombre'])->assertConflict();
+        $this->sendCloud('POST', 'companies', [...$payload, 'operation_id' => (string) Str::uuid(), 'tenant_id' => $first])->assertUnprocessable();
+        $this->withUnencryptedCookies($this->cookies)->getJson('/api/v1/auth/me', ['Origin' => 'http://127.0.0.1:5173'])->assertUnauthorized();
+        $this->assertDatabaseCount('cloud_users', 1);
+    }
+
+    public function test_cloud_company_creation_rejects_operators_and_rolls_back_when_audit_fails(): void
+    {
+        $actor = $this->user('operator');
+        $this->login();
+        $this->sendCloud('POST', 'companies', [])->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $payload = ['operation_id' => (string) Str::uuid(), 'confirmed' => true, 'reason' => 'Alta autorizada', 'company_name' => 'Rollback', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Owner', 'email' => 'rollback@example.test', 'password' => 'SeguraEmpresa123!', 'password_confirmation' => 'SeguraEmpresa123!'];
+        $this->sendCloud('POST', 'companies', [...$payload, 'confirmed' => false])->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.company.created') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', 'companies', $payload)->assertServerError();
+        $this->assertDatabaseCount('tenants', 0);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseCount('branches', 0);
     }
 
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void

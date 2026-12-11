@@ -3,17 +3,47 @@
 namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Catalog\CatalogSearch;
+use App\Domains\Identity\RegisterCompany;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RegisterCompanyRequest;
 use App\Models\Branch;
 use App\Models\CloudAuditLog;
+use App\Models\CloudUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 final class CloudCompanyController extends Controller
 {
+    public function store(Request $request)
+    {
+        $request->validate(['operation_id' => ['required', 'uuid'], 'confirmed' => ['required', 'accepted'], 'reason' => ['required', 'string', 'max:500']]);
+        $data = $request->only(['company_name', 'business_type', 'branch_name', 'name', 'email', 'password', 'password_confirmation', 'tenant_id', 'role_id', 'reason', 'confirmed']);
+        $data['email'] = strtolower(trim((string) ($data['email'] ?? '')));
+        $fingerprint = hash_hmac('sha256', json_encode($data, JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $data, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.companies.manage'), 403);
+            $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->where('action', 'cloud.company.created')->where('context->operation_id', $request->input('operation_id'))->first();
+            if ($receipt) {
+                abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'La operacion ya existe con otros datos.');
+
+                return response()->json(['data' => ['id' => $receipt->context['tenant_id']]], 201);
+            }
+            $rules = (new RegisterCompanyRequest)->rules();
+            $validated = Validator::make($data, $rules)->validate();
+            $owner = app(RegisterCompany::class)->execute($validated);
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.company.created', 'context' => ['operation_id' => $request->input('operation_id'), 'fingerprint' => $fingerprint, 'tenant_id' => $owner->tenant_id, 'owner_id' => $owner->id, 'reason' => $data['reason']], 'created_at' => now()]);
+
+            return response()->json(['data' => ['id' => $owner->tenant_id]], 201);
+        });
+    }
+
     private function owners(array $ids)
     {
         // Explicit platform metadata scope; never serialize user credentials or tenant operations.
