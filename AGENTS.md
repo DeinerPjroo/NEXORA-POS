@@ -330,3 +330,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B3A: perfil1:1 Tenant en tabla87, datos comerciales/contacto/tributarios declarados y primary_admin_id con FK tenant/user, solo propietario propio activo al seleccionar. Sin otorgar roles ni verificacion fiscal; no exponer perfil en auth/me empresarial ni recotizar comprobantes. CloudUser->Tenant lock/revision/UUID/HMAC/auditoria, UI conserva DTO incierto. Migracion87 solo3318 aplicada90/90,322FK. Seguir5-B3B sucursales/configuracion/resumen, modulos contratados dependen5-E; no cerrar5-B/fase5.
+
+
+- Cloud5-B3B1: crear/editar Branch reutiliza BranchRequest.branchRules/DefaultRegister, permiso branches.manage de owner Cloud, CloudUser->Tenant lock y contexto tenant de ruta. HMAC de contenido/UUID/recibo/auditoria atomicos, sin duplicar caja en replay ni abrir sesiones/asignar empleados. is_active prohibido: siguiente5-B3B2 con guardas operativas. Sin migracion; no cerrar5-B.

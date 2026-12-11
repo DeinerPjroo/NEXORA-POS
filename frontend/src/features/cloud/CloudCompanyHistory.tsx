@@ -11,7 +11,20 @@ const actionLabels: Record<string, string> = {
   'cloud.company.updated': 'Edicion de empresa',
   'cloud.company.access': 'Acceso comercial',
   'cloud.company.profile': 'Perfil comercial',
+  'cloud.branch.saved': 'Sucursal',
 }
+const fieldLabels: Record<string, string> = {
+  ...profileFields,
+  name: 'Nombre',
+  business_type: 'Tipo',
+  state: 'Acceso',
+  code: 'Codigo',
+  phone: 'Telefono',
+  is_active: 'Estado',
+  primary_admin_id: 'Administrador principal',
+}
+const valueLabel = (value: string | number | boolean | null | undefined) =>
+  typeof value === 'boolean' ? (value ? 'Activa' : 'Inactiva') : (value ?? 'Sin registro')
 type Event = {
   id: number
   action: string
@@ -19,8 +32,8 @@ type Event = {
   actor_id: number | null
   actor_name_current: string | null
   reason: string | null
-  before: Record<string, string | number | null>
-  after: Record<string, string | number | null>
+  before: Record<string, string | number | boolean | null>
+  after: Record<string, string | number | boolean | null>
 }
 export function CloudCompanyHistory({ companyId, userId }: { companyId: number; userId: number }) {
   const [open, setOpen] = useState(false)
@@ -79,17 +92,8 @@ export function CloudCompanyHistory({ companyId, userId }: { companyId: number; 
                           <td>
                             {Object.entries(event.after).map(([field, value]) => (
                               <div key={field}>
-                                {field === 'name'
-                                  ? 'Nombre'
-                                  : field in profileFields
-                                    ? profileFields[field as keyof typeof profileFields]
-                                    : field === 'primary_admin_id'
-                                      ? 'Administrador principal'
-                                      : field === 'state'
-                                        ? 'Acceso'
-                                        : 'Tipo'}
-                                : {event.before[field] ?? 'Sin registro'} a{' '}
-                                {value ?? 'Sin registrar'}
+                                {fieldLabels[field] ?? field}: {valueLabel(event.before[field])} a{' '}
+                                {valueLabel(value)}
                               </div>
                             ))}
                           </td>

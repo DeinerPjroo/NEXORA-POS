@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudCompanyProfileController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
@@ -23,6 +24,8 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::post('companies/{company}/access', [CloudCompanyController::class, 'access'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.access');
         Route::get('companies/{company}/history', [CloudCompanyController::class, 'history'])->whereNumber('company')->middleware([RequireCloudUser::class.':cloud.companies.view', RequireCloudUser::class.':cloud.audit.view']);
         Route::patch('companies/{company}', [CloudCompanyController::class, 'update'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.manage');
+        Route::post('companies/{company}/branches', [CloudBranchController::class, 'store'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.branches.manage');
+        Route::patch('companies/{company}/branches/{cloudBranch}', [CloudBranchController::class, 'update'])->whereNumber('company')->whereNumber('cloudBranch')->middleware(RequireCloudUser::class.':cloud.branches.manage');
         Route::get('companies/{company}', [CloudCompanyController::class, 'show'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.view');
         Route::post('logout', [CloudIdentityController::class, 'logout']);
         Route::get('sessions', [CloudIdentityController::class, 'sessions'])->middleware(RequireCloudUser::class.':cloud.sessions.view');

@@ -88,15 +88,15 @@ final class CloudCompanyController extends Controller
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         Tenant::findOrFail($company);
         // Only known company mutations; never return arbitrary audit context or credentials.
-        $events = CloudAuditLog::whereIn('action', ['cloud.company.created', 'cloud.company.updated', 'cloud.company.access', 'cloud.company.profile'])
+        $events = CloudAuditLog::whereIn('action', ['cloud.company.created', 'cloud.company.updated', 'cloud.company.access', 'cloud.company.profile', 'cloud.branch.saved'])
             ->where('context->tenant_id', (int) $company)->latest('id')->paginate(20);
         $actors = CloudUser::whereIn('id', $events->getCollection()->pluck('cloud_user_id')->filter()->unique())->pluck('name', 'id');
         $events->setCollection($events->getCollection()->map(function ($event) use ($actors) {
             $context = $event->context;
-            $fields = fn ($value) => collect(is_array($value) ? $value : [])->only(['name', 'business_type', 'state', ...CloudCompanyProfileController::FIELDS])->all();
+            $fields = fn ($value) => collect(is_array($value) ? $value : [])->only(['name', 'business_type', 'state', 'code', 'phone', 'is_active', ...CloudCompanyProfileController::FIELDS])->all();
 
             return ['id' => $event->id, 'action' => $event->action, 'created_at' => $event->created_at->toISOString(),
-                'actor_id' => $event->cloud_user_id, 'actor_name_current' => $actors[$event->cloud_user_id] ?? null,
+                'branch_id' => $context['branch_id'] ?? null, 'actor_id' => $event->cloud_user_id, 'actor_name_current' => $actors[$event->cloud_user_id] ?? null,
                 'reason' => $context['reason'] ?? null, 'before' => $fields($context['before'] ?? []), 'after' => $fields($context['after'] ?? [])];
         }));
 
@@ -172,12 +172,12 @@ final class CloudCompanyController extends Controller
     {
         return DB::transaction(function () use ($company) {
             $tenant = Tenant::findOrFail($company);
-            $branches = Branch::withoutGlobalScopes()->where('tenant_id', $tenant->id)->orderBy('id')->limit(2001)->get(['id', 'name', 'is_active']);
+            $branches = Branch::withoutGlobalScopes()->where('tenant_id', $tenant->id)->orderBy('id')->limit(2001)->get(['id', 'tenant_id', 'name', 'code', 'address', 'city', 'phone', 'is_active']);
             abort_if($branches->count() > 2000, 422, 'Mas de 2000 sucursales; reduce la consulta antes de abrir el detalle.');
             $owners = $this->owners([$tenant->id]);
             $this->audit('cloud.company.viewed', ['tenant_id' => $tenant->id]);
 
-            return ['data' => [...$this->dto($tenant, $owners->get($tenant->id, collect()), $branches->count()), 'profile' => CloudCompanyProfileController::profile($tenant->id), 'commercial_access' => CompanyAccess::state($tenant->id), 'branches' => $branches->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'is_active' => (bool) $b->is_active])->all()]];
+            return ['data' => [...$this->dto($tenant, $owners->get($tenant->id, collect()), $branches->count()), 'profile' => CloudCompanyProfileController::profile($tenant->id), 'commercial_access' => CompanyAccess::state($tenant->id), 'branches' => $branches->map(fn ($b) => CloudBranchController::dto($b))->all()]];
         });
     }
 }

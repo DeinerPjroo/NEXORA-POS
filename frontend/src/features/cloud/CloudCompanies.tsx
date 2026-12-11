@@ -1,3 +1,4 @@
+import { CloudBranchEditor, type CloudBranch } from './CloudBranchEditor'
 import { CloudCompanyProfile, profileFields, type CompanyProfile } from './CloudCompanyProfile'
 import { CloudCompanyAccess } from './CloudCompanyAccess'
 import { CloudCompanyHistory } from './CloudCompanyHistory'
@@ -27,7 +28,7 @@ type Company = {
   created_at: string
   branches_count: number
   owners: Owner[]
-  branches?: { id: number; name: string; is_active: boolean }[]
+  branches?: CloudBranch[]
 }
 export function CloudCompanies({
   userId,
@@ -35,15 +36,18 @@ export function CloudCompanies({
   canManage,
   canAudit,
   canAccess,
+  canBranches,
 }: {
   userId: number
   companyId?: string
   canManage: boolean
   canAudit: boolean
   canAccess: boolean
+  canBranches: boolean
 }) {
   const navigate = useNavigate()
   const [accessing, setAccessing] = useState(false)
+  const [branchEditor, setBranchEditor] = useState<CloudBranch | null | undefined>(undefined)
   const [profiling, setProfiling] = useState(false)
   const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -194,10 +198,36 @@ export function CloudCompanies({
                 </p>
               </article>
               <h2>Sucursales registradas</h2>
+              {canBranches && (
+                <button className="cloud-action" onClick={() => setBranchEditor(null)}>
+                  Nueva sucursal
+                </button>
+              )}
+              {branchEditor !== undefined && (
+                <CloudBranchEditor
+                  companyId={company.id}
+                  branch={branchEditor}
+                  onClose={() => setBranchEditor(undefined)}
+                  onSaved={() => {
+                    setBranchEditor(undefined)
+                    void detail.refetch()
+                  }}
+                />
+              )}
               <div className="cloud-account-grid">
                 {company.branches?.map((b) => (
                   <article className="panel" key={b.id}>
                     <strong>{b.name}</strong>
+                    <p>{b.code}</p>
+                    <p>
+                      {[b.address, b.city, b.phone].filter(Boolean).join(' / ') ||
+                        'Sin contacto registrado'}
+                    </p>
+                    {canBranches && (
+                      <button className="cloud-action" onClick={() => setBranchEditor(b)}>
+                        Editar {b.name}
+                      </button>
+                    )}
                     <span>{b.is_active ? 'Activa' : 'Inactiva'}</span>
                   </article>
                 ))}

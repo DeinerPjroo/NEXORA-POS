@@ -398,6 +398,55 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_company_profiles', 0);
     }
 
+    public function test_cloud_branches_reuse_register_creation_and_guard_scopes_revisions_and_replays(): void
+    {
+        $owner = $this->restaurant('branches-cloud@example.test', 'Sucursales');
+        $other = $this->restaurant('branches-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/branches';
+        $data = ['operation_id' => (string) Str::uuid(), 'reason' => 'Alta autorizada', 'confirmed' => true, 'name' => 'Norte', 'code' => 'norte', 'address' => 'Calle 1', 'city' => 'Riohacha', 'phone' => '3000000000'];
+        $id = $this->sendCloud('POST', $path, $data)->assertCreated()->json('data.id');
+        $this->sendCloud('POST', $path, $data)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->assertDatabaseCount('branches', 3);
+        $this->assertDatabaseCount('cash_registers', 3);
+        $this->assertDatabaseCount('cash_sessions', 0);
+        $this->assertDatabaseHas('branches', ['id' => $id, 'tenant_id' => $owner->tenant_id, 'code' => 'NORTE']);
+        $this->sendCloud('POST', $path, [...$data, 'operation_id' => (string) Str::uuid()])->assertUnprocessable();
+        $branches = $this->sendCloud('GET', 'companies/'.$owner->tenant_id)->assertOk()->json('data.branches');
+        $branch = collect($branches)->firstWhere('id', $id);
+        $edit = [...$data, 'operation_id' => (string) Str::uuid(), 'expected_revision' => $branch['revision'], 'name' => 'Norte nueva'];
+        $this->sendCloud('PATCH', $path.'/'.$id, $edit)->assertOk();
+        $this->sendCloud('PATCH', $path.'/'.$id, $edit)->assertOk();
+        $this->sendCloud('PATCH', $path.'/'.$id, [...$edit, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->sendCloud('PATCH', 'companies/'.$other->tenant_id.'/branches/'.$id, $edit)->assertNotFound();
+        $this->sendCloud('PATCH', $path.'/'.$id, [...$edit, 'is_active' => false])->assertUnprocessable();
+        $this->assertDatabaseCount('cash_registers', 3);
+        $this->assertSame(2, CloudAuditLog::where('action', 'cloud.branch.saved')->count());
+        $this->assertDatabaseHas('branches', ['id' => $id, 'name' => 'Norte nueva', 'is_active' => true]);
+    }
+
+    public function test_cloud_branch_creation_requires_platform_permission_and_rolls_back_register_on_audit_failure(): void
+    {
+        $owner = $this->restaurant('branch-rollback@example.test', 'Sucursales');
+        $actor = $this->user('operator');
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/branches';
+        $data = ['operation_id' => (string) Str::uuid(), 'reason' => 'Alta', 'confirmed' => true, 'name' => 'Sur', 'code' => 'SUR'];
+        $this->sendCloud('POST', $path, $data)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.branch.saved') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path, $data)->assertServerError();
+        $this->assertDatabaseCount('branches', 1);
+        $this->assertDatabaseCount('cash_registers', 1);
+        DB::table('cloud_company_access')->insert(['tenant_id' => $owner->tenant_id, 'state' => 'suspended', 'revision' => 1, 'cloud_user_id' => $actor->id, 'updated_at' => now()]);
+        $this->sendCloud('POST', $path, $data)->assertForbidden();
+    }
+
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
     {
         $this->artisan('cloud:create-owner', ['email' => 'bootstrap@example.test', '--name' => 'Propietario Cloud'])->expectsQuestion('Contrasena nueva de plataforma', 'BootstrapSegura123!')->expectsQuestion('Repite la contrasena', 'BootstrapSegura123!')->assertSuccessful();
