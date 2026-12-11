@@ -44,6 +44,43 @@ final class CloudCompanyController extends Controller
         });
     }
 
+    private function metadataRevision(Tenant $company): string
+    {
+        return hash_hmac('sha256', json_encode([$company->id, $company->name, $company->business_type, $company->currency, $company->timezone, $company->status], JSON_THROW_ON_ERROR), config('app.key'));
+    }
+
+    public function update(Request $request, string $company)
+    {
+        $data = $request->validate([
+            'operation_id' => ['required', 'uuid'], 'expected_revision' => ['required', 'string', 'size:64'],
+            'name' => ['required', 'string', 'max:120'],
+            'business_type' => (new RegisterCompanyRequest)->rules()['business_type'],
+            'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'],
+            'status' => ['prohibited'], 'currency' => ['prohibited'], 'timezone' => ['prohibited'],
+            'tenant_id' => ['prohibited'], 'owner_id' => ['prohibited'],
+        ]);
+        $fingerprint = hash_hmac('sha256', json_encode([$company, $data], JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $company, $data, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.companies.manage'), 403);
+            $tenant = Tenant::whereKey($company)->lockForUpdate()->firstOrFail();
+            $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->where('action', 'cloud.company.updated')->where('context->operation_id', $data['operation_id'])->first();
+            if ($receipt) {
+                abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'La operacion ya existe con otros datos.');
+
+                return ['data' => ['id' => $tenant->id]];
+            }
+            abort_unless(hash_equals($this->metadataRevision($tenant), $data['expected_revision']), 409, 'La empresa cambio. Cierra el formulario y actualiza el detalle antes de editar.');
+            $before = ['name' => $tenant->name, 'business_type' => $tenant->business_type];
+            $tenant->update(['name' => $data['name'], 'business_type' => $data['business_type']]);
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.company.updated', 'context' => ['operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'tenant_id' => $tenant->id, 'reason' => $data['reason'], 'before' => $before, 'after' => ['name' => $tenant->name, 'business_type' => $tenant->business_type]], 'created_at' => now()]);
+
+            return ['data' => ['id' => $tenant->id]];
+        });
+    }
+
     private function owners(array $ids)
     {
         // Explicit platform metadata scope; never serialize user credentials or tenant operations.
@@ -55,7 +92,7 @@ final class CloudCompanyController extends Controller
 
     private function dto(Tenant $company, $owners, int $branches): array
     {
-        return ['id' => $company->id, 'public_id' => $company->public_id, 'name' => $company->name, 'business_type' => $company->business_type, 'currency' => $company->currency, 'timezone' => $company->timezone, 'status' => $company->status, 'created_at' => $company->created_at->toISOString(), 'branches_count' => $branches, 'owners' => $owners->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'is_active' => (bool) $u->is_active])->values()->all()];
+        return ['revision' => $this->metadataRevision($company), 'id' => $company->id, 'public_id' => $company->public_id, 'name' => $company->name, 'business_type' => $company->business_type, 'currency' => $company->currency, 'timezone' => $company->timezone, 'status' => $company->status, 'created_at' => $company->created_at->toISOString(), 'branches_count' => $branches, 'owners' => $owners->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'is_active' => (bool) $u->is_active])->values()->all()];
     }
 
     private function audit(string $action, array $context): void

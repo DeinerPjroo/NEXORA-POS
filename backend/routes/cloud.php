@@ -18,6 +18,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::get('me', [CloudIdentityController::class, 'me']);
         Route::post('companies', [CloudCompanyController::class, 'store'])->middleware(RequireCloudUser::class.':cloud.companies.manage');
         Route::get('companies', [CloudCompanyController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.companies.view');
+        Route::patch('companies/{company}', [CloudCompanyController::class, 'update'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.manage');
         Route::get('companies/{company}', [CloudCompanyController::class, 'show'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.view');
         Route::post('logout', [CloudIdentityController::class, 'logout']);
         Route::get('sessions', [CloudIdentityController::class, 'sessions'])->middleware(RequireCloudUser::class.':cloud.sessions.view');

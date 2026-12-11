@@ -200,6 +200,46 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('branches', 0);
     }
 
+    public function test_cloud_metadata_edits_check_snapshot_replay_permissions_and_protected_fields(): void
+    {
+        $owner = $this->restaurant('edit@example.test', 'Original');
+        $this->user();
+        $this->login();
+        $id = $owner->tenant_id;
+        $revision = $this->sendCloud('GET', 'companies/'.$id)->assertOk()->json('data.revision');
+        $data = ['operation_id' => (string) Str::uuid(), 'expected_revision' => $revision, 'name' => 'Editada', 'business_type' => 'pizzeria', 'reason' => 'Nombre actualizado', 'confirmed' => true];
+        $this->sendCloud('PATCH', 'companies/'.$id, $data)->assertOk();
+        $this->sendCloud('PATCH', 'companies/'.$id, $data)->assertOk();
+        $this->assertSame(1, CloudAuditLog::where('action', 'cloud.company.updated')->count());
+        $this->sendCloud('PATCH', 'companies/'.$id, [...$data, 'name' => 'Distinta'])->assertConflict();
+        $this->sendCloud('PATCH', 'companies/'.$id, [...$data, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->sendCloud('PATCH', 'companies/'.$id, [...$data, 'status' => 'suspended'])->assertUnprocessable();
+        $this->sendCloud('PATCH', 'companies/'.$id, [...$data, 'currency' => 'USD'])->assertUnprocessable();
+        $this->assertDatabaseHas('tenants', ['id' => $id, 'name' => 'Editada', 'status' => 'active', 'currency' => 'COP']);
+        $this->assertDatabaseCount('users', 1);
+        $this->sendCloud('GET', 'companies/'.$id)->assertOk()->assertJsonPath('data.business_type', 'pizzeria');
+        $this->assertNotSame($revision, $this->sendCloud('GET', 'companies/'.$id)->json('data.revision'));
+        $this->sendCloud('PATCH', 'companies/999999', $data)->assertNotFound();
+    }
+
+    public function test_cloud_metadata_edits_roll_back_on_audit_failure_and_deny_operators(): void
+    {
+        $owner = $this->restaurant('edit-rollback@example.test', 'Intacta');
+        $actor = $this->user('operator');
+        $this->login();
+        $id = $owner->tenant_id;
+        $this->sendCloud('PATCH', 'companies/'.$id, [])->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $revision = $this->sendCloud('GET', 'companies/'.$id)->assertOk()->json('data.revision');
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.company.updated') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('PATCH', 'companies/'.$id, ['operation_id' => (string) Str::uuid(), 'expected_revision' => $revision, 'name' => 'No persistir', 'business_type' => 'bar', 'reason' => 'Prueba atomica', 'confirmed' => true])->assertServerError();
+        $this->assertDatabaseHas('tenants', ['id' => $id, 'name' => 'Intacta', 'business_type' => 'restaurant']);
+    }
+
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
     {
         $this->artisan('cloud:create-owner', ['email' => 'bootstrap@example.test', '--name' => 'Propietario Cloud'])->expectsQuestion('Contrasena nueva de plataforma', 'BootstrapSegura123!')->expectsQuestion('Repite la contrasena', 'BootstrapSegura123!')->assertSuccessful();

@@ -102,6 +102,18 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   await expect(
     page.getByRole('heading', { name: 'Administradores propietarios', exact: true }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Editar empresa', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Editar empresa', exact: true })
+  await edit.getByLabel('Nombre de empresa', { exact: true }).fill(`${createdName} renovada`)
+  await edit.getByLabel('Tipo de negocio', { exact: true }).selectOption('pizzeria')
+  await edit.getByLabel('Motivo del cambio', { exact: true }).fill('Actualizacion autorizada')
+  await edit.getByRole('checkbox').check()
+  await page.screenshot({ path: 'test-results/cloud-company-edit.png', fullPage: true })
+  await edit.getByRole('button', { name: 'Guardar cambios', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: `${createdName} renovada`, exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('Tipo: pizzeria', { exact: true })).toBeVisible()
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')

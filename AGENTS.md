@@ -318,3 +318,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B2A: altas reutilizan RegisterCompany, reglas existentes y sesion Cloud independiente. Solo propietario Cloud manage; CloudUser lock/version/UUID por actor y recibo CloudAuditLog con HMAC del DTO (sin secretos planos), replay antes de unique y auditoria atomica. No pasar CloudUser al kernel financiero tenant ni iniciar sesion empresarial. UI conserva DTO/UUID incierto. Sin planes/cobros/suspension automaticos; seguir edicion/ciclo seguro5-B2B, no cerrar5-B.
+
+
+- Cloud5-B2B1: editar solo nombre/tipo bajo CloudUser y Tenant locks, permiso/version Cloud, HMAC del snapshot actual y UUID/recibo/auditoria before-after atomicos. Token es revision de contenido, no contador historico. Replay no reaplica; no editar moneda/zona/estado/propietario por esta ruta. Modal conserva contexto incierto y conflicto requiere refresco explicito. Seguir ciclo empresarial controlado5-B2B2; no cerrar5-B ni activar suspensiones automaticas.

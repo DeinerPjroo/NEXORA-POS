@@ -1,3 +1,4 @@
+import { CloudCompanyEdit } from './CloudCompanyEdit'
 import { CloudCompanyCreate } from './CloudCompanyCreate'
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
@@ -11,6 +12,7 @@ import { cloudApi } from './cloud-api'
 type Owner = { id: number; name: string; email: string; is_active: boolean }
 type Company = {
   id: number
+  revision: string
   public_id: string
   name: string
   business_type: string
@@ -32,6 +34,7 @@ export function CloudCompanies({
   canManage: boolean
 }) {
   const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState(params.get('q') ?? '')
@@ -76,6 +79,21 @@ export function CloudCompanies({
                 <h1>{company.name}</h1>
                 <p>{company.public_id}</p>
               </div>
+              {canManage && (
+                <button className="cloud-action" onClick={() => setEditing(true)}>
+                  Editar empresa
+                </button>
+              )}
+              {editing && (
+                <CloudCompanyEdit
+                  company={company}
+                  onClose={() => setEditing(false)}
+                  onSaved={() => {
+                    setEditing(false)
+                    void detail.refetch()
+                  }}
+                />
+              )}
               <div className="cloud-account-grid">
                 <article className="panel">
                   <h2>Informacion registrada</h2>
