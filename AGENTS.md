@@ -336,3 +336,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B3B2: BranchLifecycle compartido Admin/Cloud valida desactivacion por sede bajo Tenant lock. Reutiliza assertQuiescent(tenant,branch), deuda/custodia exactas y reservas/turnos sin cancelar; no bloquear por operaciones de otra sede. Activar/desactivar requiere permiso Cloud/revision de contenido/UUID/motivo/confirmacion/auditoria; sin borrar historia/cambiar caja/empleados. SQL9/80 con carreras caja/estado y regresion global; sin migracion. Seguir5-B3C configuracion/resumen, luego5-C.
+
+
+- Cloud5-B3C: configuracion inicial moneda/zona/idioma opcional al registrar via CompanyRequest/RegisterCompany, conserva defaults sin editar historia. Overview propio con companies.activity, counts/ultima auditoria sin PII/dinero/licencias; consulta explicita sin polling y keys unicas por superficie. Base empresarial verificada; consulta de derechos5-BE queda pendiente5-E, no inventar contratado a partir de permisos. Seguir5-C planes configurables/versionados sin precios definitivos/cobros.

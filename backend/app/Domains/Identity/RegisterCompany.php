@@ -24,6 +24,7 @@ final class RegisterCompany
             $tenant = Tenant::create([
                 'name' => $data['company_name'], 'public_id' => (string) Str::uuid(),
                 'business_type' => $data['business_type'],
+                ...array_intersect_key($data, array_flip(['currency', 'timezone', 'locale'])),
             ]);
 
             return app(TenantContext::class)->run($tenant->id, function () use ($tenant, $data) {

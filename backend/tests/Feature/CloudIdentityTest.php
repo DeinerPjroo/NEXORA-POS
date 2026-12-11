@@ -517,6 +517,40 @@ final class CloudIdentityTest extends TestCase
         $this->assertSame(0, CloudAuditLog::where('action', 'cloud.branch.state')->count());
     }
 
+    public function test_cloud_initial_configuration_reuses_company_rules_and_preserves_registration_defaults(): void
+    {
+        $this->user();
+        $this->login();
+        $data = ['operation_id' => (string) Str::uuid(), 'reason' => 'Alta configurada', 'confirmed' => true, 'company_name' => 'Configured', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Owner', 'email' => 'configured@example.test', 'password' => 'SeguraEmpresa123!', 'password_confirmation' => 'SeguraEmpresa123!', 'currency' => 'USD', 'timezone' => 'America/New_York', 'locale' => 'es-CO'];
+        $this->sendCloud('POST', 'companies', [...$data, 'timezone' => 'Invalid/Zone'])->assertUnprocessable();
+        $this->sendCloud('POST', 'companies', [...$data, 'currency' => 'INVALID'])->assertUnprocessable();
+        $id = $this->sendCloud('POST', 'companies', $data)->assertCreated()->json('data.id');
+        $this->sendCloud('POST', 'companies', $data)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->assertDatabaseHas('tenants', ['id' => $id, 'currency' => 'USD', 'timezone' => 'America/New_York', 'locale' => 'es-CO']);
+        $legacy = $this->restaurant('defaults@example.test', 'Defaults');
+        $this->assertDatabaseHas('tenants', ['id' => $legacy->tenant_id, 'currency' => 'COP', 'timezone' => 'America/Bogota']);
+        $this->assertDatabaseCount('cash_sessions', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_cloud_company_overview_is_scoped_authorized_and_exposes_no_operational_details(): void
+    {
+        $owner = $this->restaurant('overview@example.test', 'Vista');
+        $other = $this->restaurant('overview-other@example.test', 'Otra');
+        app(TenantContext::class)->run($other->tenant_id, fn () => Branch::create(['name' => 'Solo ajena', 'code' => 'OTRA']));
+        $actor = $this->user('operator');
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/overview';
+        $this->sendCloud('GET', $path)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.counts.branches', 1)->assertJsonPath('data.counts.accounts', 1)->assertJsonPath('data.counts.orders', 0)->assertJsonPath('data.configuration.currency', 'COP')->assertJsonPath('data.configuration.checkout_confirmed', false)->assertJsonPath('data.configuration.primary_admin_active', false)->assertJsonMissingPath('data.payments')->assertJsonMissingPath('data.password')->assertJsonMissingPath('data.revenue');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/overview')->assertOk()->assertJsonPath('data.counts.branches', 2);
+        $this->sendCloud('GET', 'companies/999999/overview')->assertNotFound();
+        $this->assertDatabaseHas('cloud_audit_logs', ['action' => 'cloud.company.overview']);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
     {
         $this->artisan('cloud:create-owner', ['email' => 'bootstrap@example.test', '--name' => 'Propietario Cloud'])->expectsQuestion('Contrasena nueva de plataforma', 'BootstrapSegura123!')->expectsQuestion('Repite la contrasena', 'BootstrapSegura123!')->assertSuccessful();

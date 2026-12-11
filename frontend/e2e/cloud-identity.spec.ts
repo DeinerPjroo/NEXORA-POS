@@ -71,6 +71,8 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   const create = page.getByRole('dialog', { name: 'Nueva empresa', exact: true })
   const createdName = `Alta Cloud ${crypto.randomUUID().slice(0, 8)}`
   await create.getByLabel('Nombre de empresa', { exact: true }).fill(createdName)
+  await create.getByLabel('Moneda inicial', { exact: true }).selectOption('USD')
+  await create.getByLabel('Zona horaria inicial', { exact: true }).fill('UTC')
   await create.getByLabel('Primera sucursal', { exact: true }).fill('Principal')
   await create.getByLabel('Nombre del propietario', { exact: true }).fill('Propietario nuevo')
   await create
@@ -207,6 +209,20 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   await expect(
     page.getByRole('button', { name: 'Desactivar Sucursal Norte renovada', exact: true }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Resumen y configuracion', exact: true }).click()
+  const overview = page.getByRole('table', { name: 'Resumen empresarial', exact: true })
+  await expect(
+    overview.getByRole('row').filter({ hasText: 'Sucursales registradas' }),
+  ).toContainText('2')
+  await expect(overview.getByRole('row').filter({ hasText: 'Cuentas registradas' })).toContainText(
+    '1',
+  )
+  await expect(page.getByText('Moneda: USD', { exact: true }).last()).toBeVisible()
+  await expect(page.getByText('Zona horaria: UTC', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Administrador principal activo designado: Si', { exact: true }),
+  ).toBeVisible()
+  await page.screenshot({ path: 'test-results/cloud-company-overview.png', fullPage: true })
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')

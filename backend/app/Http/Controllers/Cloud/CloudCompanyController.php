@@ -23,7 +23,7 @@ final class CloudCompanyController extends Controller
     public function store(Request $request)
     {
         $request->validate(['operation_id' => ['required', 'uuid'], 'confirmed' => ['required', 'accepted'], 'reason' => ['required', 'string', 'max:500']]);
-        $data = $request->only(['company_name', 'business_type', 'branch_name', 'name', 'email', 'password', 'password_confirmation', 'tenant_id', 'role_id', 'reason', 'confirmed']);
+        $data = $request->only(['company_name', 'business_type', 'branch_name', 'name', 'email', 'password', 'password_confirmation', 'currency', 'timezone', 'locale', 'tenant_id', 'role_id', 'reason', 'confirmed']);
         $data['email'] = strtolower(trim((string) ($data['email'] ?? '')));
         $fingerprint = hash_hmac('sha256', json_encode($data, JSON_THROW_ON_ERROR), config('app.key'));
 

@@ -1,3 +1,4 @@
+import { CloudCompanyOverview } from './CloudCompanyOverview'
 import { CloudBranchState } from './CloudBranchState'
 import { CloudBranchEditor, type CloudBranch } from './CloudBranchEditor'
 import { CloudCompanyProfile, profileFields, type CompanyProfile } from './CloudCompanyProfile'
@@ -38,6 +39,7 @@ export function CloudCompanies({
   canAudit,
   canAccess,
   canBranches,
+  canActivity,
 }: {
   userId: number
   companyId?: string
@@ -45,6 +47,7 @@ export function CloudCompanies({
   canAudit: boolean
   canAccess: boolean
   canBranches: boolean
+  canActivity: boolean
 }) {
   const navigate = useNavigate()
   const [accessing, setAccessing] = useState(false)
@@ -157,7 +160,11 @@ export function CloudCompanies({
                 </article>
               </div>
               {canAudit && (
-                <CloudCompanyHistory key={company.id} companyId={company.id} userId={userId} />
+                <CloudCompanyHistory
+                  key={`history-${company.id}`}
+                  companyId={company.id}
+                  userId={userId}
+                />
               )}
               <article className="panel">
                 <h2>Perfil comercial y tributario declarado</h2>
@@ -199,6 +206,13 @@ export function CloudCompanies({
                   historicos.
                 </p>
               </article>
+              {canActivity && (
+                <CloudCompanyOverview
+                  key={`overview-${company.id}`}
+                  companyId={company.id}
+                  userId={userId}
+                />
+              )}
               <h2>Sucursales registradas</h2>
               {canBranches && (
                 <button className="cloud-action" onClick={() => setBranchEditor(null)}>

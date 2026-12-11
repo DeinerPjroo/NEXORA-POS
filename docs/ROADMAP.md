@@ -35,3 +35,6 @@ Recharts al existir estadísticas comerciales; dnd-kit para editor de mesas y St
 ## Ampliacion Cloud 2026-12-11
 
 Prioridad: finalizar5-B2B y gestion5-B, planes configurables/versionados5-C, suscripciones/licencias manuales5-D, derechos centralizados5-E, facturacion SaaS independiente, dashboard5-F, soporte5-G, pagina publica5-H, prospectos y configuracion. Estabilizar fase5 antes de preparar arquitectura fase6; no implementar fase6 sin autorizacion. Compatibilidad explicita para empresas sin suscripcion: ninguna migracion/default debe bloquearlas. Sin precios definitivos, cobros reales, pasarelas, DIAN ni suspension automatica. Estados empresa/suscripcion/licencia/permisos separados. Historial empresarial Cloud disponible; acceso comercial seguro aun pendiente.
+
+
+Base de gestion empresarial5-B verificada hasta5-B3C (alta/configuracion inicial, metadatos/perfil, sedes/ciclo, historial/resumen). Consulta de derechos comerciales5-BE queda dependiente5-E; no simular licencias. Activo5-C: planes configurables con versiones de condiciones; sin precios predeterminados aprobados ni cobros reales.

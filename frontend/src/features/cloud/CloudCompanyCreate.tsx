@@ -70,6 +70,21 @@ export function CloudCompanyCreate({
               <option value="other">Otro</option>
             </select>
           </Field>
+          <Field label="Moneda inicial">
+            <select name="currency" defaultValue="COP">
+              <option value="COP">COP</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </Field>
+          <Field label="Zona horaria inicial">
+            <input name="timezone" required defaultValue="America/Bogota" maxLength={64} />
+          </Field>
+          <Field label="Idioma inicial">
+            <select name="locale">
+              <option value="es-CO">Espanol (Colombia)</option>
+            </select>
+          </Field>
           <Field label="Primera sucursal">
             <input name="branch_name" required maxLength={100} />
           </Field>
