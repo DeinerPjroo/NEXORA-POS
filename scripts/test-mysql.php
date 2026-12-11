@@ -2,20 +2,21 @@
 
 // Usa las credenciales locales sin imprimirlas y prueba SOLO una base nueva de nombre aleatorio.
 $testArguments = array_slice($argv, 1);
-if (count($testArguments) > 1 || (isset($testArguments[0]) && !preg_match('/\A--filter=[A-Za-z0-9_:|.]{1,200}\z/', $testArguments[0]))) {
+if (count($testArguments) > 1 || (isset($testArguments[0]) && ! preg_match('/\A--filter=[A-Za-z0-9_:|.]{1,200}\z/', $testArguments[0]))) {
     fwrite(STDERR, "Uso: php scripts/test-mysql.php [--filter=NombreDePrueba]\n");
     exit(2);
 }
 require __DIR__.'/../backend/vendor/autoload.php';
 $app = require __DIR__.'/../backend/bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\Process\Process;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
+use Symfony\Component\Process\Process;
 
 $driver = config('database.default');
-if (!in_array($driver, ['mysql', 'mariadb'], true)) {
+if (! in_array($driver, ['mysql', 'mariadb'], true)) {
     fwrite(STDERR, "Configura MySQL o MariaDB en backend/.env antes de esta prueba.\n");
     exit(1);
 }
@@ -25,6 +26,8 @@ if (app()->configurationIsCached()) {
 }
 $connection = DB::connection();
 $config = $connection->getConfig();
+require_once __DIR__.'/lib/NexoraDatabaseIdentity.php';
+NexoraDatabaseIdentity::inspect($connection);
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
 $created = false;
 $status = 1;
@@ -43,7 +46,7 @@ try {
         'MAIL_MAILER' => 'array', 'BCRYPT_ROUNDS' => '4',
     ]);
     $process->setTimeout($testTimeout);
-    $status = $process->run(fn ($type, $output) => print($output));
+    $status = $process->run(fn ($type, $output) => print ($output));
 } catch (ProcessTimedOutException $error) {
     fwrite(STDERR, 'La ejecución excedió el límite de '.$testTimeout.' segundos; sus resultados son parciales.'.PHP_EOL);
 } catch (Throwable $error) {

@@ -1,0 +1,30 @@
+<?php
+
+require __DIR__.'/lib/NexoraDatabaseIdentity.php';
+$config = ['host' => '127.0.0.1', 'port' => 3318];
+$row = ['port' => 3318, 'datadir' => NexoraDatabaseIdentity::DATA, 'database_name' => 'nexora_pos', 'recovery' => 0];
+NexoraDatabaseIdentity::verify($config, $row);
+$count = 1;
+$reject = function ($config, $row, $testing = false) use (&$count) {
+    try {
+        NexoraDatabaseIdentity::verify($config, $row, $testing);
+    } catch (LogicException) {
+        $count++;
+
+        return;
+    }
+    throw new RuntimeException('Se acepto una identidad insegura.');
+};
+foreach ([3308, 3306, 3319] as $port) {
+    $reject(array_replace($config, ['port' => $port]), $row);
+}
+$reject($config, array_replace($row, ['datadir' => 'C:/xampp/mysql/data']));
+$reject($config, array_replace($row, ['port' => 3308]));
+$reject($config, array_replace($row, ['recovery' => 1]));
+$reject($config, array_replace($row, ['database_name' => 'otro_proyecto']));
+$reject($config, $row, true);
+$reject(array_replace($config, ['url' => 'mysql://localhost']), $row);
+$reject(array_replace($config, ['write' => ['host' => 'localhost']]), $row);
+NexoraDatabaseIdentity::verify($config, array_replace($row, ['database_name' => 'nexora_test_0123456789abcdef']), true);
+$count++;
+echo $count." verificaciones de identidad aprobadas, sin conexion ni escrituras SQL.\n";

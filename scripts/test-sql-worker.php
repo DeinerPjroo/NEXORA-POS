@@ -34,8 +34,13 @@ use App\Domains\Sales\PartialRefund;
 use App\Domains\Studio\ChangeStudioVersion;
 use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
+use App\Http\Controllers\Cloud\CloudBranchController;
+use App\Http\Controllers\Cloud\CloudCompanyController;
+use App\Http\Controllers\Cloud\CloudPlanController;
+use App\Http\Controllers\Cloud\CloudSubscriptionController;
 use App\Models\CashRegister;
 use App\Models\CashSession;
+use App\Models\CloudUser;
 use App\Models\Coupon;
 use App\Models\CourierCollection;
 use App\Models\Customer;
@@ -58,7 +63,9 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -82,6 +89,8 @@ if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)
     exit(2);
 }
 try {
+    require_once __DIR__.'/lib/NexoraDatabaseIdentity.php';
+    NexoraDatabaseIdentity::inspect(DB::connection(), true);
     $barrier = realpath((string) getenv('NEXORA_SQL_BARRIER'));
     $runtime = realpath(__DIR__.'/../.runtime');
     $participant = getenv('NEXORA_SQL_PARTICIPANT');
@@ -103,21 +112,21 @@ try {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
     } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create'], true)) {
-        $cloud = \App\Models\CloudUser::findOrFail($input['actor_id']);
+        $cloud = CloudUser::findOrFail($input['actor_id']);
         Auth::guard('cloud')->setUser($cloud);
-        $request = \Illuminate\Http\Request::create('/', 'POST', $input['data']);
+        $request = Request::create('/', 'POST', $input['data']);
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
         if ($operation === 'cloud.subscription.create') {
-            app(\App\Http\Controllers\Cloud\CloudSubscriptionController::class)->store($request, (string) $input['resource_id']);
+            app(CloudSubscriptionController::class)->store($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.plan.state') {
-            app(\App\Http\Controllers\Cloud\CloudPlanController::class)->state($request, (string) $input['resource_id']);
+            app(CloudPlanController::class)->state($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.plan.save') {
-            app(\App\Http\Controllers\Cloud\CloudPlanController::class)->update($request, (string) $input['resource_id']);
+            app(CloudPlanController::class)->update($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.branch.state') {
-            app(\App\Http\Controllers\Cloud\CloudBranchController::class)->state($request, (string) $input['company_id'], (string) $input['resource_id']);
+            app(CloudBranchController::class)->state($request, (string) $input['company_id'], (string) $input['resource_id']);
         } else {
-        app(\App\Http\Controllers\Cloud\CloudCompanyController::class)->access($request, (string) $input['resource_id']);
+            app(CloudCompanyController::class)->access($request, (string) $input['resource_id']);
         }
         $result = ['accepted' => true, 'status' => 200];
     } else {

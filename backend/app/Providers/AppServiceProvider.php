@@ -28,8 +28,11 @@ use App\Policies\RolePolicy;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -51,6 +54,29 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->runningInConsole()) {
+            Event::listen(CommandStarting::class, function ($event) {
+                $command = (string) $event->command;
+                if (! str_starts_with($command, 'migrate') && ! in_array($command, ['db:wipe', 'db:seed'], true)) {
+                    return;
+                }
+                $driver = config('database.default');
+                if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                    require_once base_path('../scripts/lib/NexoraDatabaseIdentity.php');
+                    $connection = DB::connection();
+                    $name = $connection->getDatabaseName();
+                    $test = app()->environment('testing') && getenv('NEXORA_ISOLATED_DATABASE') === $name;
+                    \NexoraDatabaseIdentity::inspect($connection, $test);
+                    if (! $test && in_array($command, ['migrate:fresh', 'migrate:reset', 'migrate:refresh', 'migrate:rollback', 'db:wipe', 'db:seed'], true)) {
+                        throw new \LogicException('Operacion destructiva/seed no autorizada en desarrollo.');
+                    }
+                    if ($event->input->hasParameterOption('--database')) {
+                        throw new \LogicException('No se permiten conexiones alternativas en comandos protegidos.');
+                    }
+                }
+            });
+        }
+
         RateLimiter::for('cloud-login', fn (Request $request) => [Limit::perMinute(5)->by('identity:'.hash('sha256', mb_strtolower((string) $request->input('email')).'|'.$request->ip())), Limit::perMinute(20)->by('ip:'.$request->ip())]);
 
         KitchenTicket::saved([KitchenRealtime::class, 'changed']);
