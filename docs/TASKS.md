@@ -319,3 +319,15 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 5-B2B1 | COMPLETED | Edicion de nombre/tipo con snapshot, UUID, auditoria y locks, permisos/rollback/replay; SQL2/24 y Chromium aprobados | 5-B2A |
 
 5-B2B1 COMPLETED: edicion Cloud limitada a nombre/tipo reutiliza Tenant, permiso companies.manage y CloudUser lock/version seguido de Tenant lock. Token HMAC de snapshot actual (no contador historico) detecta diferencias, UUID/recibo por actor y auditoria before/after atomicos; replay exacto no reaplica. Prohibe estado/moneda/zona/propietario, sin cambiar documentos historicos ni sesion empresarial. Modal fija contexto/DTO inciertos y conflicto exige cerrar/actualizar explicitamente. SQLite2/24 y SQL2/24 en nexora_test_e2d851207809dd0d; Chromium1/51s incluye alta, respuesta perdida, edicion y coexistencia de sesiones; build/TS/Pint/Prettier/vista aprobados. Sin migracion ni datos empresariales reales modificados. Sigue5-B2B2 ciclo de acceso empresarial controlado, antes de5-C planes; 5-B/fase5 abiertos.
+
+
+| 5-B2B2A | COMPLETED | Historial de modificaciones empresarial real y paginado, DTO cerrado/permisos, SQL1/17 y Chromium aprobados | 5-B2B1 |
+| 5-B2B2B | PENDING | Control comercial de acceso separado, suspension/reactivacion manual segura, compatibilidad legado e historiales | 5-B2B2A |
+| 5-B3 | PENDING | Contacto/datos comerciales e identificacion tributaria declarada, administrador principal explicito, sucursales/configuracion inicial y resumen autorizado | 5-B2B2B |
+| 5-SAAS-BILL | PENDING | Documentos/pagos/ajustes SaaS independientes de ventas/caja, monedas exactas y exportaciones | 5-E |
+| 5-LEADS | PENDING | Prospectos y conversion mediante registro empresarial existente, sin suscripcion automatica | 5-H |
+| 5-CONFIG | PENDING | Configuracion plataforma y whitelist publica sin secretos | 5-LEADS |
+| 5-STAB | PENDING | Estabilizacion dirigida integral Cloud y compatibilidad nucleo | 5-CONFIG |
+| 6-DESIGN | PENDING | Solo arquitectura Desktop/Mobile/offline/sync/impresion/QR/DIAN/pasarelas; implementacion requiere nueva autorizacion | 5-STAB |
+
+5-B2B2A COMPLETED: historial empresarial paginado20 reutiliza CloudAuditLog append-only, solo altas/ediciones de empresa seleccionada, permisos companies.view+audit.view. DTO cerrado excluye fingerprint/UUID/credenciales/contexto arbitrario; actorID y nombre actual explicitamente rotulado, sin backfill de historia previa. UI consulta solo al abrir/actualizar, sin polling. SQLite1/17 y SQL1/17 en nexora_test_f10147ab88caba28; Chromium1/45s, build/TS/Pint/Prettier aprobados. Sin migracion ni cambios de empresas reales. Ciclo de acceso5-B2B2 sigue abierto: Tenant.status actual bloquea login/lectura; no reutilizarlo directamente para suspension comercial que preserve historiales y operaciones. Seguir control comercial separado y compatibilidad legado; luego resto5-B y5-C.

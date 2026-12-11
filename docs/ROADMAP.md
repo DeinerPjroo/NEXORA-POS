@@ -30,3 +30,8 @@ Recharts al existir estadísticas comerciales; dnd-kit para editor de mesas y St
 ## Inicio progresivo de fase5
 
 5-A identidad de plataforma verificada (sesiones/guard/CSRF/usuarios separados, bootstrap por consola, auditoria y sesiones propias). Activo5-B gestion empresarial sobre Tenant/Branch; despues5-C planes,5-D suscripciones,5-E limites/modulos,5-F dashboard comercial,5-G soporte temporal autorizado y5-H pagina comercial. No afirmar cobros reales, pasarelas, suspension automatica, integraciones no disponibles ni entrega estable global de fases anteriores.
+
+
+## Ampliacion Cloud 2026-12-11
+
+Prioridad: finalizar5-B2B y gestion5-B, planes configurables/versionados5-C, suscripciones/licencias manuales5-D, derechos centralizados5-E, facturacion SaaS independiente, dashboard5-F, soporte5-G, pagina publica5-H, prospectos y configuracion. Estabilizar fase5 antes de preparar arquitectura fase6; no implementar fase6 sin autorizacion. Compatibilidad explicita para empresas sin suscripcion: ninguna migracion/default debe bloquearlas. Sin precios definitivos, cobros reales, pasarelas, DIAN ni suspension automatica. Estados empresa/suscripcion/licencia/permisos separados. Historial empresarial Cloud disponible; acceso comercial seguro aun pendiente.

@@ -1,3 +1,4 @@
+import { CloudCompanyHistory } from './CloudCompanyHistory'
 import { CloudCompanyEdit } from './CloudCompanyEdit'
 import { CloudCompanyCreate } from './CloudCompanyCreate'
 import { useNavigate } from 'react-router-dom'
@@ -28,10 +29,12 @@ export function CloudCompanies({
   userId,
   companyId,
   canManage,
+  canAudit,
 }: {
   userId: number
   companyId?: string
   canManage: boolean
+  canAudit: boolean
 }) {
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
@@ -114,6 +117,9 @@ export function CloudCompanies({
                   ))}
                 </article>
               </div>
+              {canAudit && (
+                <CloudCompanyHistory key={company.id} companyId={company.id} userId={userId} />
+              )}
               <h2>Sucursales registradas</h2>
               <div className="cloud-account-grid">
                 {company.branches?.map((b) => (

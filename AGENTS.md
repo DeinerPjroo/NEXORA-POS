@@ -321,3 +321,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B2B1: editar solo nombre/tipo bajo CloudUser y Tenant locks, permiso/version Cloud, HMAC del snapshot actual y UUID/recibo/auditoria before-after atomicos. Token es revision de contenido, no contador historico. Replay no reaplica; no editar moneda/zona/estado/propietario por esta ruta. Modal conserva contexto incierto y conflicto requiere refresco explicito. Seguir ciclo empresarial controlado5-B2B2; no cerrar5-B ni activar suspensiones automaticas.
+
+
+- Cloud5-B2B2A: historial empresarial consulta solo altas/ediciones Cloud, permisos companies.view+audit.view y DTO cerrado sin fingerprints/credenciales. Actor nombre actual rotulado; sin historia inventada. Seguir5-B2B2B control comercial separado de Tenant.status que hoy bloquea tambien lectura/login. Solicitud2026-12-11 amplia fase5 a facturacion SaaS independiente/prospectos/configuracion y solo diseno fase6 tras estabilizacion; no bloquear legado por defaults ni implementar fase6.

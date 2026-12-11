@@ -114,6 +114,11 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
     page.getByRole('heading', { name: `${createdName} renovada`, exact: true }),
   ).toBeVisible()
   await expect(page.getByText('Tipo: pizzeria', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Historial de empresa', exact: true }).click()
+  const history = page.getByRole('table', { name: 'Historial de empresa', exact: true })
+  await expect(history).toContainText('Actualizacion autorizada')
+  await expect(history).toContainText(`${createdName} renovada`)
+  await expect(history).toContainText('Alta autorizada de prueba')
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')

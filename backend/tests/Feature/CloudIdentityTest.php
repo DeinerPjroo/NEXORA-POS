@@ -240,6 +240,29 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseHas('tenants', ['id' => $id, 'name' => 'Intacta', 'business_type' => 'restaurant']);
     }
 
+    public function test_cloud_company_history_is_paginated_scoped_and_excludes_private_audit_context(): void
+    {
+        $a = $this->restaurant('history-a@example.test', 'Historia A');
+        $b = $this->restaurant('history-b@example.test', 'Historia B');
+        $actor = $this->user();
+        $this->login();
+        foreach (range(1, 21) as $n) {
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.company.updated', 'context' => ['tenant_id' => $a->tenant_id, 'reason' => 'Cambio '.$n, 'before' => ['name' => 'Anterior', 'password' => 'hidden'], 'after' => ['name' => 'Actual', 'business_type' => 'pizzeria', 'secret' => 'hidden'], 'fingerprint' => 'private-fingerprint', 'password' => 'hidden'], 'created_at' => now()]);
+        }
+        CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.company.updated', 'context' => ['tenant_id' => $b->tenant_id, 'reason' => 'Otra empresa'], 'created_at' => now()]);
+        CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.company.viewed', 'context' => ['tenant_id' => $a->tenant_id], 'created_at' => now()]);
+        $result = $this->sendCloud('GET', 'companies/'.$a->tenant_id.'/history')->assertOk()->assertJsonPath('meta.total', 21)->assertJsonCount(20, 'data')->assertJsonPath('data.0.reason', 'Cambio 21')->assertJsonPath('data.0.actor_name_current', 'Cloud account');
+        $this->assertStringNotContainsString('hidden', $result->getContent());
+        $this->assertStringNotContainsString('private-fingerprint', $result->getContent());
+        $this->assertStringNotContainsString('Otra empresa', $result->getContent());
+        $this->sendCloud('GET', 'companies/'.$a->tenant_id.'/history?page=2')->assertOk()->assertJsonCount(1, 'data');
+        $this->sendCloud('GET', 'companies/'.$b->tenant_id.'/history?page=0')->assertUnprocessable();
+        $this->sendCloud('GET', 'companies/999999/history')->assertNotFound();
+        $actor->update(['role' => 'auditor']);
+        $this->sendCloud('GET', 'companies/'.$a->tenant_id.'/history')->assertForbidden();
+        $this->assertDatabaseCount('tenants', 2);
+    }
+
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
     {
         $this->artisan('cloud:create-owner', ['email' => 'bootstrap@example.test', '--name' => 'Propietario Cloud'])->expectsQuestion('Contrasena nueva de plataforma', 'BootstrapSegura123!')->expectsQuestion('Repite la contrasena', 'BootstrapSegura123!')->assertSuccessful();

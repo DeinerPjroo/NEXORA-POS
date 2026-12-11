@@ -12,6 +12,7 @@ use App\Models\CloudUser;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -79,6 +80,26 @@ final class CloudCompanyController extends Controller
 
             return ['data' => ['id' => $tenant->id]];
         });
+    }
+
+    public function history(Request $request, string $company)
+    {
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        Tenant::findOrFail($company);
+        // Only known company mutations; never return arbitrary audit context or credentials.
+        $events = CloudAuditLog::whereIn('action', ['cloud.company.created', 'cloud.company.updated'])
+            ->where('context->tenant_id', (int) $company)->latest('id')->paginate(20);
+        $actors = CloudUser::whereIn('id', $events->getCollection()->pluck('cloud_user_id')->filter()->unique())->pluck('name', 'id');
+        $events->setCollection($events->getCollection()->map(function ($event) use ($actors) {
+            $context = $event->context;
+            $fields = fn ($value) => collect(is_array($value) ? $value : [])->only(['name', 'business_type'])->all();
+
+            return ['id' => $event->id, 'action' => $event->action, 'created_at' => $event->created_at->toISOString(),
+                'actor_id' => $event->cloud_user_id, 'actor_name_current' => $actors[$event->cloud_user_id] ?? null,
+                'reason' => $context['reason'] ?? null, 'before' => $fields($context['before'] ?? []), 'after' => $fields($context['after'] ?? [])];
+        }));
+
+        return JsonResource::collection($events);
     }
 
     private function owners(array $ids)
