@@ -1,0 +1,39 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Identity\PermissionCatalog;
+use App\Domains\Identity\RegisterCompany;
+use App\Models\CloudPlan;
+use App\Models\CloudPlanVersion;
+use App\Models\CloudUser;
+use Illuminate\Support\Str;
+use Tests\SqlConcurrencyTestCase;
+
+final class CloudSubscriptionConcurrencyTest extends SqlConcurrencyTestCase
+{
+    public function test_competing_initial_assignments_create_one_company_subscription_and_replay_exactly(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Company', 'business_type' => 'restaurant', 'branch_name' => 'Main', 'name' => 'Owner', 'email' => 'subscription-race@example.test', 'password' => 'SeguraNexora123!']);
+        $a = CloudUser::create(['name' => 'A', 'email' => 'sub-a@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $b = CloudUser::create(['name' => 'B', 'email' => 'sub-b@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $plan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $a->id]);
+        $version = CloudPlanVersion::create(['cloud_plan_id' => $plan->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => ['name' => 'Plan', 'state' => 'active', 'visible' => false, 'currency' => 'COP', 'monthly_price' => '100.10', 'annual_price' => null, 'trial_days' => 0, 'branch_limit' => 1, 'employee_limit' => 1, 'terminal_limit' => 1, 'modules' => ['pos']], 'reason' => 'Fixture', 'created_by' => $a->id, 'created_at' => now()]);
+        $job = ['operation' => 'cloud.subscription.create', 'actor_id' => $a->id, 'resource_id' => $owner->tenant_id, 'data' => ['operation_id' => (string) Str::uuid(), 'plan_id' => $plan->id, 'plan_version_id' => $version->id, 'plan_revision' => 1, 'cycle' => 'monthly', 'expected_price' => '100.10', 'expected_currency' => 'COP', 'expected_timezone' => 'America/Bogota', 'reason' => 'Asignar', 'observations' => null, 'confirmed' => true]];
+        $other = [...$job, 'actor_id' => $b->id, 'data' => [...$job['data'], 'operation_id' => (string) Str::uuid()]];
+        $results = $this->race([$job, $other]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $winner = $results[0]['accepted'] ? $job : $other;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseCount('cloud_audit_logs', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+}

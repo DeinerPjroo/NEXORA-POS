@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Models;
+
+use App\Domains\Operations\AppendOnly;
+use Illuminate\Database\Eloquent\Model;
+
+final class CloudSubscription extends Model
+{
+    use AppendOnly;
+
+    public $timestamps = false;
+
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['created_at' => 'datetime'];
+    }
+}

@@ -102,13 +102,15 @@ try {
     if ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
-    } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state'], true)) {
+    } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create'], true)) {
         $cloud = \App\Models\CloudUser::findOrFail($input['actor_id']);
         Auth::guard('cloud')->setUser($cloud);
         $request = \Illuminate\Http\Request::create('/', 'POST', $input['data']);
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
-        if ($operation === 'cloud.plan.state') {
+        if ($operation === 'cloud.subscription.create') {
+            app(\App\Http\Controllers\Cloud\CloudSubscriptionController::class)->store($request, (string) $input['resource_id']);
+        } elseif ($operation === 'cloud.plan.state') {
             app(\App\Http\Controllers\Cloud\CloudPlanController::class)->state($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.plan.save') {
             app(\App\Http\Controllers\Cloud\CloudPlanController::class)->update($request, (string) $input['resource_id']);

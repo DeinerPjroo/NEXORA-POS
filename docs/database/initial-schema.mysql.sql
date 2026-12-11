@@ -1659,3 +1659,27 @@ alter table `cloud_plan_versions` add unique `cloud_plan_versions_cloud_plan_id_
 
 alter table `cloud_plan_versions` add unique `cloud_plan_versions_cloud_plan_id_id_unique`(`cloud_plan_id`, `id`);
 
+create table `cloud_subscriptions` (`id` bigint unsigned not null auto_increment primary key, `public_id` char(36) not null, `tenant_id` bigint unsigned not null, `created_by` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_subscriptions` add constraint `cloud_subscriptions_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `cloud_subscriptions` add constraint `cloud_subscriptions_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_subscriptions` add unique `cloud_subscriptions_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `cloud_subscriptions` add unique `cloud_subscriptions_public_id_unique`(`public_id`);
+
+alter table `cloud_subscriptions` add unique `cloud_subscriptions_tenant_id_unique`(`tenant_id`);
+
+create table `cloud_subscription_events` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `cloud_subscription_id` bigint unsigned not null, `cloud_plan_id` bigint unsigned not null, `cloud_plan_version_id` bigint unsigned not null, `revision` int unsigned not null, `schema_version` int unsigned not null, `kind` varchar(30) not null, `cycle` varchar(12) not null, `company_name` varchar(120) not null, `currency` varchar(3) not null, `amount` decimal(19, 2) not null, `timezone` varchar(64) not null, `starts_at` datetime not null, `ends_at` datetime not null, `conditions` json not null, `reason` varchar(500) not null, `observations` text null, `created_by` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_subscription_events` add constraint `cloud_sub_event_subscription_fk` foreign key (`tenant_id`, `cloud_subscription_id`) references `cloud_subscriptions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_subscription_events` add constraint `cloud_sub_event_plan_version_fk` foreign key (`cloud_plan_id`, `cloud_plan_version_id`) references `cloud_plan_versions` (`cloud_plan_id`, `id`) on delete restrict;
+
+alter table `cloud_subscription_events` add constraint `cloud_subscription_events_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_subscription_events` add unique `cloud_sub_event_revision_unique`(`cloud_subscription_id`, `revision`);
+
+alter table `cloud_subscription_events` add index `cloud_subscription_events_tenant_id_id_index`(`tenant_id`, `id`);
+

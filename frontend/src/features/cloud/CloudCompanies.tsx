@@ -1,3 +1,4 @@
+import { CloudCompanySubscription } from './CloudCompanySubscription'
 import { CloudCompanyOverview } from './CloudCompanyOverview'
 import { CloudBranchState } from './CloudBranchState'
 import { CloudBranchEditor, type CloudBranch } from './CloudBranchEditor'
@@ -40,6 +41,8 @@ export function CloudCompanies({
   canAccess,
   canBranches,
   canActivity,
+  canSubscriptions,
+  canManageSubscriptions,
 }: {
   userId: number
   companyId?: string
@@ -48,6 +51,8 @@ export function CloudCompanies({
   canAccess: boolean
   canBranches: boolean
   canActivity: boolean
+  canSubscriptions: boolean
+  canManageSubscriptions: boolean
 }) {
   const navigate = useNavigate()
   const [accessing, setAccessing] = useState(false)
@@ -211,6 +216,14 @@ export function CloudCompanies({
                   key={`overview-${company.id}`}
                   companyId={company.id}
                   userId={userId}
+                />
+              )}
+              {canSubscriptions && (
+                <CloudCompanySubscription
+                  key={`subscription-${company.id}`}
+                  companyId={company.id}
+                  userId={userId}
+                  canManage={canManageSubscriptions}
                 />
               )}
               <h2>Sucursales registradas</h2>

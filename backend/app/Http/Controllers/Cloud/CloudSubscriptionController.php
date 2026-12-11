@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Controllers\Cloud;
+
+use App\Domains\Cloud\CloudPlanTerms;
+use App\Domains\Cloud\CompanyAccess;
+use App\Domains\Operations\Money;
+use App\Http\Controllers\Controller;
+use App\Models\CloudAuditLog;
+use App\Models\CloudPlan;
+use App\Models\CloudPlanVersion;
+use App\Models\CloudSubscription;
+use App\Models\CloudSubscriptionEvent;
+use App\Models\CloudUser;
+use App\Models\Tenant;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class CloudSubscriptionController extends Controller
+{
+    private function event(CloudSubscriptionEvent $event): array
+    {
+        $now = now();
+        $status = $now->lt($event->starts_at) ? 'scheduled' : ($now->gte($event->ends_at) ? 'expired' : ($event->cycle === 'trial' ? 'trialing' : 'active'));
+
+        return ['id' => $event->id, 'revision' => $event->revision, 'kind' => $event->kind, 'cycle' => $event->cycle, 'plan_id' => $event->cloud_plan_id, 'plan_version_id' => $event->cloud_plan_version_id, 'company_name' => $event->company_name, 'currency' => $event->currency, 'amount' => $event->amount, 'timezone' => $event->timezone, 'starts_at' => $event->starts_at->toISOString(), 'ends_at' => $event->ends_at->toISOString(), 'status' => $status, 'conditions' => $event->conditions, 'reason' => $event->reason, 'observations' => $event->observations, 'created_at' => $event->created_at->toISOString()];
+    }
+
+    public function show(string $company)
+    {
+        return DB::transaction(function () use ($company) {
+            $tenant = Tenant::findOrFail($company);
+            $root = CloudSubscription::where('tenant_id', $tenant->id)->first();
+            $current = $root ? CloudSubscriptionEvent::where('tenant_id', $tenant->id)->where('cloud_subscription_id', $root->id)->latest('revision')->firstOrFail() : null;
+
+            return ['data' => ['server_now' => now()->toISOString(), 'timezone' => $tenant->timezone, 'can_create' => ! $root && $tenant->status === 'active' && CompanyAccess::state($tenant->id)['state'] === 'enabled', 'subscription' => $root ? ['id' => $root->id, 'public_id' => $root->public_id, 'current' => $this->event($current)] : null]];
+        });
+    }
+
+    public function store(Request $request, string $company)
+    {
+        $data = $request->validate(['operation_id' => ['required', 'uuid'], 'plan_id' => ['required', 'integer', 'min:1'], 'plan_version_id' => ['required', 'integer', 'min:1'], 'plan_revision' => ['required', 'integer', 'min:1'], 'cycle' => ['required', 'in:monthly,annual,trial'], 'expected_price' => ['required', ...Money::rules()], 'expected_currency' => ['required', 'string', 'size:3'], 'expected_timezone' => ['required', 'timezone'], 'reason' => ['required', 'string', 'max:500'], 'observations' => ['present', 'nullable', 'string', 'max:1000'], 'confirmed' => ['required', 'accepted'], 'starts_at' => ['prohibited'], 'ends_at' => ['prohibited'], 'status' => ['prohibited'], 'tenant_id' => ['prohibited'], 'amount' => ['prohibited']]);
+        $fingerprint = hash_hmac('sha256', json_encode([$company, $data], JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $company, $data, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.subscriptions.manage'), 403);
+            $tenant = Tenant::whereKey($company)->lockForUpdate()->firstOrFail();
+            $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->where('action', 'cloud.subscription.created')->where('context->operation_id', $data['operation_id'])->first();
+            if ($receipt) {
+                abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'Operacion ya utilizada con otros datos.');
+
+                return response()->json(['data' => $receipt->context['result']], 201);
+            }
+            abort_unless($tenant->status === 'active', 409, 'La empresa no esta activa.');
+            CompanyAccess::assertWritable($tenant->id);
+            abort_if(CloudSubscription::where('tenant_id', $tenant->id)->exists(), 409, 'La empresa ya tiene una suscripcion registrada.');
+            abort_unless($tenant->timezone === $data['expected_timezone'], 409, 'La zona de la empresa cambio. Actualiza el contexto.');
+            $plan = CloudPlan::whereKey($data['plan_id'])->lockForUpdate()->firstOrFail();
+            abort_unless($plan->revision === (int) $data['plan_revision'], 409, 'El plan cambio. Selecciona sus condiciones actuales.');
+            $version = CloudPlanVersion::where('cloud_plan_id', $plan->id)->where('revision', $plan->revision)->firstOrFail();
+            abort_unless($version->id === (int) $data['plan_version_id'] && $version->schema_version === 1, 409, 'La version seleccionada no corresponde a las condiciones actuales.');
+            $terms = $version->conditions;
+            abort_unless($terms['state'] === 'active', 409, 'Selecciona un plan activo.');
+            CloudPlanTerms::assertReady($terms);
+            $price = $data['cycle'] === 'trial' ? '0.00' : $terms[$data['cycle'] === 'monthly' ? 'monthly_price' : 'annual_price'];
+            abort_if($price === null || ($data['cycle'] === 'trial' && $terms['trial_days'] <= 0), 422, 'El plan no tiene configurado ese periodo.');
+            abort_unless($terms['currency'] === $data['expected_currency'] && bccomp($price, $data['expected_price'], 4) === 0, 409, 'El importe o la moneda esperados no coinciden.');
+            $start = CarbonImmutable::now($tenant->timezone)->startOfSecond();
+            $end = match ($data['cycle']) {
+                'monthly' => $start->addMonthNoOverflow(),'annual' => $start->addYearNoOverflow(),'trial' => $start->addDays($terms['trial_days'])
+            };
+            $root = CloudSubscription::create(['public_id' => (string) Str::uuid(), 'tenant_id' => $tenant->id, 'created_by' => $actor->id, 'created_at' => now()]);
+            $event = CloudSubscriptionEvent::create(['tenant_id' => $tenant->id, 'cloud_subscription_id' => $root->id, 'cloud_plan_id' => $plan->id, 'cloud_plan_version_id' => $version->id, 'revision' => 1, 'schema_version' => 1, 'kind' => 'assigned', 'cycle' => $data['cycle'], 'company_name' => $tenant->name, 'currency' => $terms['currency'], 'amount' => $price, 'timezone' => $tenant->timezone, 'starts_at' => $start->setTimezone(config('app.timezone')), 'ends_at' => $end->setTimezone(config('app.timezone')), 'conditions' => $terms, 'reason' => $data['reason'], 'observations' => $data['observations'], 'created_by' => $actor->id, 'created_at' => now()]);
+            $result = ['id' => $root->id, 'event_id' => $event->id];
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.subscription.created', 'context' => ['tenant_id' => $tenant->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'result' => $result], 'created_at' => now()]);
+
+            return response()->json(['data' => $result],201);
+        });
+    }
+}

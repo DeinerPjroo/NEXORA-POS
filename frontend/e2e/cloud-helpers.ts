@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,4 +30,25 @@ export async function fixtureCloud() {
   })
   expect(result.status, result.stderr).toBe(0)
   return { email, password }
+}
+
+export async function writeCloud<T>(
+  page: Page,
+  method: 'POST' | 'PUT',
+  path: string,
+  body: unknown,
+): Promise<T> {
+  await page.request.get('/api/v1/cloud/csrf')
+  const cookie = (await page.context().cookies()).find((c) => c.name === 'NEXORA-CLOUD-XSRF')!
+  const response = await page.request.fetch(`/api/v1/cloud/${path}`, {
+    method,
+    data: body,
+    headers: {
+      Origin: 'http://127.0.0.1:5199',
+      Accept: 'application/json',
+      'X-XSRF-TOKEN': decodeURIComponent(cookie.value),
+    },
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  return response.json()
 }

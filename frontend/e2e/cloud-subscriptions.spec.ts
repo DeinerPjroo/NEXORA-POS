@@ -1,0 +1,106 @@
+import { test, expect } from '@playwright/test'
+import { fixtureCloud, writeCloud } from './cloud-helpers'
+import { fixtureWorkspace, readApi } from './helpers'
+test('manual company subscription keeps a fixed plan version and replays a lost response after plan changes', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const companyName = `Suscripcion ${crypto.randomUUID().slice(0, 8)}`
+  await fixtureWorkspace(page, companyName)
+  const company = (await readApi<{ company: { id: number } }>(page, 'auth/me')).company
+  const user = await fixtureCloud()
+  await page.goto('/cloud')
+  await page.getByLabel('Correo de plataforma', { exact: true }).fill(user.email)
+  await page.getByLabel('Contrasena de plataforma', { exact: true }).fill(user.password)
+  await page.getByRole('button', { name: 'Entrar a Nexora Cloud', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Bienvenido a Nexora Cloud', exact: true }),
+  ).toBeVisible()
+  const name = `Plan sub ${crypto.randomUUID().slice(0, 8)}`
+  const conditions = {
+    operation_id: crypto.randomUUID(),
+    revision: 0,
+    confirmed: true,
+    reason: 'Plan de prueba',
+    name,
+    description: 'Condiciones de prueba',
+    currency: 'COP',
+    monthly_price: '100.10',
+    annual_price: '1000.00',
+    trial_days: 7,
+    branch_limit: 1,
+    employee_limit: 10,
+    terminal_limit: 2,
+    modules: ['pos', 'cash'],
+    features: [],
+    support_level: null,
+    display_order: 0,
+  }
+  const created = await writeCloud<{ data: { id: number } }>(page, 'POST', 'plans', conditions)
+  await writeCloud(page, 'POST', `plans/${created.data.id}/state`, {
+    operation_id: crypto.randomUUID(),
+    revision: 1,
+    state: 'active',
+    visible: false,
+    reason: 'Activar para prueba',
+    confirmed: true,
+  })
+  await page.goto(`/cloud/empresas/${company.id}`)
+  await page.getByRole('button', { name: 'Suscripcion de empresa', exact: true }).click()
+  await expect(
+    page.getByText('Sin suscripcion registrada. Los accesos existentes se conservan.', {
+      exact: true,
+    }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Asignar suscripcion', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Asignar suscripcion', exact: true })
+  await dialog.getByLabel('Buscar plan activo', { exact: true }).fill(name)
+  await dialog.getByRole('button', { name: 'Buscar planes activos', exact: true }).click()
+  await dialog.getByRole('button', { name: `Elegir ${name}`, exact: true }).click()
+  await dialog.getByLabel('Periodo de suscripcion', { exact: true }).selectOption('monthly')
+  await dialog
+    .getByLabel('Motivo de asignacion', { exact: true })
+    .fill('Asignacion manual de prueba')
+  await dialog
+    .getByLabel('Observaciones administrativas', { exact: true })
+    .fill('Sin cobro ni cambios automaticos')
+  await dialog
+    .getByRole('checkbox', { name: 'Confirmo el plan, periodo e importe indicados.', exact: true })
+    .check()
+  await page.screenshot({ path: 'test-results/cloud-subscription-assign.png', fullPage: true })
+  const attempts: unknown[] = []
+  await page.route(`**/api/v1/cloud/companies/${company.id}/subscription`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    attempts.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    if (attempts.length === 1) {
+      await response.dispose()
+      return route.abort('failed')
+    }
+    await route.fulfill({ response })
+  })
+  await dialog.getByRole('button', { name: 'Confirmar suscripcion', exact: true }).click()
+  await expect(
+    dialog.getByRole('button', { name: 'Reintentar asignacion', exact: true }),
+  ).toBeVisible()
+  await expect(dialog.getByLabel('Motivo de asignacion', { exact: true })).toBeDisabled()
+  await writeCloud(page, 'PUT', `plans/${created.data.id}`, {
+    ...conditions,
+    operation_id: crypto.randomUUID(),
+    revision: 2,
+    monthly_price: '333.00',
+  })
+  await dialog.getByRole('button', { name: 'Reintentar asignacion', exact: true }).click()
+  await expect.poll(() => attempts.length).toBe(2)
+  expect(attempts[1]).toEqual(attempts[0])
+  await expect(page.getByRole('heading', { name: `${name} / Activa`, exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Importe contratado del periodo: 100.10 COP', { exact: true }),
+  ).toBeVisible()
+  const business = await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')
+  expect(business.commercial_access.state).toBe('enabled')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true)
+})

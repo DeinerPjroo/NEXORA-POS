@@ -13,12 +13,15 @@ use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\CloudAuditLog;
 use App\Models\CloudPlanVersion;
+use App\Models\CloudSubscriptionEvent;
 use App\Models\CloudUser;
 use App\Models\Order;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\Tenant;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -660,6 +663,116 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_plan_versions', 3);
         $actor->update(['role' => 'operator']);
         $this->sendCloud('POST', $path, [...$state, 'revision' => 3])->assertForbidden();
+    }
+
+    private function subscriptionPlan(): array
+    {
+        $data = [...$this->planData(), 'name' => 'Plan suscripcion', 'currency' => 'USD', 'monthly_price' => '100.10', 'annual_price' => '1000.00', 'trial_days' => 14, 'branch_limit' => 2];
+        $root = $this->sendCloud('POST', 'plans', $data)->assertCreated()->json('data');
+
+        return $this->sendCloud('POST', 'plans/'.$root['id'].'/state', ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'state' => 'active', 'visible' => false, 'reason' => 'Activar', 'confirmed' => true])->assertOk()->json('data');
+    }
+
+    private function subscriptionData(array $plan): array
+    {
+        return ['operation_id' => (string) Str::uuid(), 'plan_id' => $plan['id'], 'plan_version_id' => $plan['version_id'], 'plan_revision' => $plan['revision'], 'cycle' => 'monthly', 'expected_price' => '100.10', 'expected_currency' => 'USD', 'expected_timezone' => 'America/Bogota', 'reason' => 'Asignacion manual', 'observations' => null, 'confirmed' => true];
+    }
+
+    public function test_cloud_subscription_fixes_plan_terms_calendar_and_retries_without_charging_or_blocking(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-31 15:00:00', 'America/Bogota'));
+        $owner = $this->restaurant('subscription@example.test', 'Empresa');
+        $other = $this->restaurant('subscription-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $data = $this->subscriptionData($plan);
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $id = $this->sendCloud('POST', $path, $data)->assertCreated()->json('data.id');
+        $this->sendCloud('POST', $path, $data)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->sendCloud('POST', $path, [...$data, 'cycle' => 'annual'])->assertConflict();
+        $this->sendCloud('POST', $path, [...$data, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $view = $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.amount', '100.10')->assertJsonPath('data.subscription.current.currency', 'USD')->assertJsonPath('data.subscription.current.status', 'active')->assertJsonPath('data.subscription.current.starts_at', '2028-01-31T20:00:00.000000Z')->assertJsonPath('data.subscription.current.ends_at', '2028-02-29T20:00:00.000000Z');
+        $edit = [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'USD', 'branch_limit' => 2, 'monthly_price' => '999.99'];
+        $this->sendCloud('PUT', 'plans/'.$plan['id'], $edit)->assertOk();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.conditions.monthly_price', '100.10');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/subscription')->assertOk()->assertJsonPath('data.subscription', null);
+        $this->travelTo(CarbonImmutable::parse($view->json('data.subscription.current.ends_at')));
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.status', 'expired');
+        $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
+        $this->assertDatabaseHas('tenants', ['id' => $owner->tenant_id, 'currency' => 'COP', 'status' => 'active']);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    public function test_cloud_subscription_permissions_stale_quote_and_audit_failure_are_atomic(): void
+    {
+        $owner = $this->restaurant('subscription-rollback@example.test', 'Empresa');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $data = $this->subscriptionData($plan);
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('GET', $path)->assertForbidden();
+        $this->sendCloud('POST', $path, $data)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('POST', $path, [...$data, 'plan_revision' => 1])->assertConflict();
+        $this->sendCloud('POST', $path, [...$data, 'expected_price' => '0'])->assertConflict();
+        $this->sendCloud('POST', $path, [...$data, 'expected_timezone' => 'UTC'])->assertConflict();
+        $this->sendCloud('POST', $path, [...$data, 'starts_at' => '2000-01-01'])->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.subscription.created') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path, $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
+        $this->assertDatabaseCount('cloud_subscription_events', 0);
+    }
+
+    public function test_cloud_subscription_trial_is_explicit_and_ends_without_converting_to_a_paid_period(): void
+    {
+        $owner = $this->restaurant('subscription-trial@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $data = [...$this->subscriptionData($plan), 'cycle' => 'trial', 'expected_price' => '0.00'];
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $data)->assertCreated();
+        $view = $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.status', 'trialing')->assertJsonPath('data.subscription.current.amount', '0.00');
+        $this->travelTo(CarbonImmutable::parse($view->json('data.subscription.current.ends_at')));
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.status', 'expired');
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
+    }
+
+    public function test_cloud_subscription_annual_calendar_and_composite_tenant_foreign_key(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-02-29T12:00:00Z'));
+        $owner = $this->restaurant('subscription-annual@example.test', 'Anual');
+        $other = $this->restaurant('subscription-fk@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', [...$this->subscriptionData($plan), 'cycle' => 'annual', 'expected_price' => '1000.00'])->assertCreated();
+        $this->sendCloud('GET', 'companies/'.$owner->tenant_id.'/subscription')->assertOk()->assertJsonPath('data.subscription.current.amount', '1000.00')->assertJsonPath('data.subscription.current.ends_at', '2029-02-28T12:00:00.000000Z');
+        $row = CloudSubscriptionEvent::firstOrFail()->getRawOriginal();
+        unset($row['id']);
+        $row['tenant_id'] = $other->tenant_id;
+        $row['revision'] = 2;
+        try {
+            DB::transaction(fn () => DB::table('cloud_subscription_events')->insert($row));
+            $this->fail('La FK permitio mezclar empresas.');
+        } catch (QueryException) {
+            $this->assertDatabaseCount('cloud_subscription_events', 1);
+        }
     }
 
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void
