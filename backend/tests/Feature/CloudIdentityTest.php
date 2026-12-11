@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Cash\DefaultRegister;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Tenancy\TenantContext;
+use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\CashSession;
@@ -445,6 +447,74 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cash_registers', 1);
         DB::table('cloud_company_access')->insert(['tenant_id' => $owner->tenant_id, 'state' => 'suspended', 'revision' => 1, 'cloud_user_id' => $actor->id, 'updated_at' => now()]);
         $this->sendCloud('POST', $path, $data)->assertForbidden();
+    }
+
+    public function test_cloud_branch_state_scopes_pending_work_and_preserves_history_and_replays(): void
+    {
+        $owner = $this->restaurant('branch-state@example.test', 'Sedes');
+        [$branch,$busy] = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $original = Branch::firstOrFail();
+            $empty = Branch::create(['name' => 'Vacia', 'code' => 'VACIA']);
+            DefaultRegister::create($empty);
+            $register = CashRegister::where('branch_id', $original->id)->firstOrFail();
+            CashSession::create(['branch_id' => $original->id, 'cash_register_id' => $register->id, 'opened_by' => $owner->id, 'opened_at' => now(), 'opening_amount' => '0', 'expected_amount' => '0', 'currency' => 'COP', 'status' => 'open', 'revision' => 1]);
+
+            return [$empty->refresh(), $original];
+        });
+        $actor = $this->user();
+        $this->login();
+        $data = ['operation_id' => (string) Str::uuid(), 'expected_revision' => CloudBranchController::dto($branch)['revision'], 'is_active' => false, 'confirmed' => true, 'reason' => 'Desactivar sede sin pendientes'];
+        $path = 'companies/'.$owner->tenant_id.'/branches/'.$branch->id.'/state';
+        $this->sendCloud('POST', $path, $data)->assertOk();
+        $this->sendCloud('POST', $path, $data)->assertOk();
+        $this->assertDatabaseHas('branches', ['id' => $branch->id, 'is_active' => false]);
+        $this->assertDatabaseHas('branches', ['id' => $busy->id, 'is_active' => true]);
+        $busyData = [...$data, 'operation_id' => (string) Str::uuid(), 'expected_revision' => CloudBranchController::dto($busy)['revision']];
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/branches/'.$busy->id.'/state', $busyData)->assertConflict();
+        $this->sendCloud('POST', $path, [...$data, 'operation_id' => (string) Str::uuid(), 'is_active' => true])->assertConflict();
+        $revision = CloudBranchController::dto($branch->fresh())['revision'];
+        $this->sendCloud('POST', $path, [...$data, 'operation_id' => (string) Str::uuid(), 'expected_revision' => $revision, 'is_active' => true])->assertOk();
+        $this->assertDatabaseCount('cash_registers', 2);
+        $this->assertDatabaseCount('cash_sessions', 1);
+        $this->assertSame(2, CloudAuditLog::where('action', 'cloud.branch.state')->count());
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path, $data)->assertForbidden();
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5173')->putJson('/api/v1/branches/'.$busy->id, ['name' => $busy->name, 'code' => $busy->code, 'is_active' => false])->assertConflict();
+    }
+
+    public function test_cloud_branch_state_rolls_back_if_audit_fails(): void
+    {
+        $owner = $this->restaurant('branch-state-rollback@example.test', 'Sedes');
+        $branch = Branch::withoutGlobalScopes()->where('tenant_id', $owner->tenant_id)->firstOrFail();
+        $this->user();
+        $this->login();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.branch.state') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/branches/'.$branch->id.'/state', ['operation_id' => (string) Str::uuid(), 'expected_revision' => CloudBranchController::dto($branch)['revision'], 'is_active' => false, 'confirmed' => true, 'reason' => 'Manual'])->assertServerError();
+        $this->assertDatabaseHas('branches', ['id' => $branch->id, 'is_active' => true]);
+    }
+
+    public function test_cloud_branch_state_rejects_pending_reservations_and_shifts(): void
+    {
+        $a = $this->restaurant('branch-booked@example.test', 'Reservas');
+        $b = $this->restaurant('branch-shift@example.test', 'Turnos');
+        $branchA = Branch::withoutGlobalScopes()->where('tenant_id', $a->tenant_id)->firstOrFail();
+        $branchB = Branch::withoutGlobalScopes()->where('tenant_id', $b->tenant_id)->firstOrFail();
+        DB::table('dining_reservations')->insert(['tenant_id' => $a->tenant_id, 'branch_id' => $branchA->id, 'created_by' => $a->id, 'guest_name' => 'Reserva', 'guest_count' => 2, 'status' => 'booked', 'booking_timezone' => 'America/Bogota', 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHour(), 'revision' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        app(TenantContext::class)->run($b->tenant_id, function () use ($b, $branchB) {
+            $employee = User::factory()->create(['role_id' => Role::where('name', 'Mesero')->firstOrFail()->id]);
+            DB::table('employee_shifts')->insert(['tenant_id' => $b->tenant_id, 'branch_id' => $branchB->id, 'employee_id' => $employee->id, 'actor_id' => $b->id, 'employee_revision' => 1, 'revision' => 1, 'employee_name' => $employee->name, 'timezone' => 'America/Bogota', 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHour(), 'reason' => 'Turno', 'created_at' => now()]);
+        });
+        $this->user();
+        $this->login();
+        foreach ([$branchA, $branchB] as $branch) {
+            $this->sendCloud('POST', 'companies/'.$branch->tenant_id.'/branches/'.$branch->id.'/state', ['operation_id' => (string) Str::uuid(), 'expected_revision' => CloudBranchController::dto($branch)['revision'], 'is_active' => false, 'confirmed' => true, 'reason' => 'Manual'])->assertConflict();
+            $this->assertDatabaseHas('branches', ['id' => $branch->id, 'is_active' => true]);
+        }
+        $this->assertSame(0, CloudAuditLog::where('action', 'cloud.branch.state')->count());
     }
 
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void

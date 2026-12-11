@@ -343,6 +343,11 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 
 
 | 5-B3B1 | COMPLETED | Alta/edicion Branch en Cloud, reglas y caja inicial compartidas, UUID/snapshot/scopes/auditoria; SQL3/32 y Chromium aprobados | 5-B3A |
-| 5-B3B2 | PENDING | Estado de sucursal con protecciones operativas y trazabilidad | 5-B3B1 |
+| 5-B3B2 | COMPLETED | Estado de sucursal con protecciones operativas y trazabilidad | 5-B3B1 |
 
 5-B3B1 COMPLETED: alta/edicion de metadatos Branch desde Cloud con permiso branches.manage exclusivo owner, TenantContext propio y CloudUser->Tenant lock. Comparte BranchRequest.branchRules y DefaultRegister: una caja principal al crear, ninguna sesion abierta ni empleados asignados. Token HMAC de contenido/UUID/recibo/auditoria atomicos; replay sin duplicados, scopes404/conflicto y rollback de sucursal+caja. Estado is_active prohibido en esta ruta: seguirB3B2 activacion/desactivacion segura. SQLite2/28 y SQL3/32 en nexora_test_15ae4f9456282ba7 incluye regresion alta Admin; Chromium1/1.1min, build/TS/Pint/Prettier/vista aprobados. Historial cerrado etiqueta sucursal y datos de contacto. Sin migracion ni sucursales reales creadas. 5-B sigue abierto; siguienteB3B2 y configuracion/resumen, luego5-C.
+
+
+| 5-B3C | PENDING | Configuracion inicial y resumen de actividad autorizados, sin metricas o licencias inventadas | 5-B3B2 |
+
+5-B3B2 COMPLETED: estado Branch separado de metadatos, permiso Cloud branches.manage, confirmacion/motivo/UUID/snapshot y auditoria atomica bajo CloudUser->Tenant lock. BranchLifecycle compartido con Admin; CompanyAccess.assertQuiescent admite scope de sucursal sin alterar modo empresa. Bloquea operaciones/deuda/custodia/asistencias de esa sede, reservas booked y turnos pendientes no cancelados; otras sedes operando no bloquean. Activar no crea cajas/asigna empleados, desactivar no elimina historia. Limites tecnicos5000 ventas/custodias y lotes200 conservados. SQLite3/28; SQL9/80 en nexora_test_c1e28bb4108769d6 incluye carrera real caja/desactivacion, regresion suspension empresa, Admin y reservas/turnos. Chromium final1/1.1min, build/TS/Pint/Prettier/vista aprobados. Intento navegador anterior fallo por esperar login en primera pagina de auditoria tras mas20 eventos; corregida expectativa a evento reciente. Sin migracion ni estados reales cambiados. Seguir5-B3C configuracion inicial/resumen empresarial; luego5-C, dependencia de modulos comerciales5-E conservada. 5-B/fase5 abiertos.

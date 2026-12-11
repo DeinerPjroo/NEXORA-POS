@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domains\Cash\DefaultRegister;
 use App\Domains\Identity\Audit;
+use App\Domains\Tenancy\BranchLifecycle;
 use App\Http\Requests\BranchRequest;
 use App\Models\Branch;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,12 @@ final class BranchController extends Controller
         Gate::authorize('update', $branch);
 
         return DB::transaction(function () use ($request, $branch) {
-            $branch->update($request->validated());
+            $values = $request->validated();
+            if (array_key_exists('is_active', $values)) {
+                BranchLifecycle::setActive($branch, (bool) $values['is_active']);
+                unset($values['is_active']);
+            }
+            $branch->update($values);
             Audit::record('branch.updated', 'Se actualizó la sucursal '.$branch->name.'.', $request->user(), ['branch_id' => $branch->id]);
 
             return $branch;

@@ -1,3 +1,4 @@
+import { CloudBranchState } from './CloudBranchState'
 import { CloudBranchEditor, type CloudBranch } from './CloudBranchEditor'
 import { CloudCompanyProfile, profileFields, type CompanyProfile } from './CloudCompanyProfile'
 import { CloudCompanyAccess } from './CloudCompanyAccess'
@@ -47,6 +48,7 @@ export function CloudCompanies({
 }) {
   const navigate = useNavigate()
   const [accessing, setAccessing] = useState(false)
+  const [branchState, setBranchState] = useState<CloudBranch | null>(null)
   const [branchEditor, setBranchEditor] = useState<CloudBranch | null | undefined>(undefined)
   const [profiling, setProfiling] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -214,6 +216,17 @@ export function CloudCompanies({
                   }}
                 />
               )}
+              {branchState && (
+                <CloudBranchState
+                  companyId={company.id}
+                  branch={branchState}
+                  onClose={() => setBranchState(null)}
+                  onSaved={() => {
+                    setBranchState(null)
+                    void detail.refetch()
+                  }}
+                />
+              )}
               <div className="cloud-account-grid">
                 {company.branches?.map((b) => (
                   <article className="panel" key={b.id}>
@@ -229,6 +242,11 @@ export function CloudCompanies({
                       </button>
                     )}
                     <span>{b.is_active ? 'Activa' : 'Inactiva'}</span>
+                    {canBranches && (
+                      <button className="cloud-action" onClick={() => setBranchState(b)}>
+                        {b.is_active ? 'Desactivar' : 'Activar'} {b.name}
+                      </button>
+                    )}
                   </article>
                 ))}
               </div>

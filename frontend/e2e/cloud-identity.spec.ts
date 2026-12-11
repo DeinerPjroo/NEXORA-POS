@@ -184,6 +184,29 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   await expect(page.getByText('Sucursal Norte renovada', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Actualizar historial', exact: true }).click()
   await expect(history).toContainText('Actualizar nombre de sucursal')
+  await page
+    .getByRole('button', { name: 'Desactivar Sucursal Norte renovada', exact: true })
+    .click()
+  const branchState = page.getByRole('dialog', { name: 'Desactivar sucursal', exact: true })
+  await branchState
+    .getByLabel('Motivo del cambio', { exact: true })
+    .fill('Desactivar sucursal sin pendientes')
+  await branchState.getByRole('checkbox').check()
+  await branchState.getByRole('button', { name: 'Confirmar estado', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Activar Sucursal Norte renovada', exact: true }),
+  ).toBeVisible()
+  await page.screenshot({ path: 'test-results/cloud-branch-inactive.png', fullPage: true })
+  await page.getByRole('button', { name: 'Activar Sucursal Norte renovada', exact: true }).click()
+  const reactivateBranch = page.getByRole('dialog', { name: 'Activar sucursal', exact: true })
+  await reactivateBranch
+    .getByLabel('Motivo del cambio', { exact: true })
+    .fill('Activar sucursal autorizada')
+  await reactivateBranch.getByRole('checkbox').check()
+  await reactivateBranch.getByRole('button', { name: 'Confirmar estado', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Desactivar Sucursal Norte renovada', exact: true }),
+  ).toBeVisible()
   const cookie = (await page.context().cookies()).find((c) => c.name === 'nexora_cloud_session')!
   expect(cookie.httpOnly).toBe(true)
   expect(cookie.path).toBe('/api/v1/cloud')
@@ -199,7 +222,7 @@ test('Cloud has an independent login, CSRF, audit and sessions without logging t
   expect(forged.status()).toBe(419)
   await page.getByRole('link', { name: 'Auditoria', exact: true }).click()
   await expect(page.getByRole('table', { name: 'Auditoria Cloud' })).toContainText(
-    'cloud.auth.login',
+    'cloud.branch.state',
   )
   await page.getByRole('link', { name: 'Sesiones', exact: true }).click()
   await expect(page.getByText('Este dispositivo', { exact: true })).toBeVisible()

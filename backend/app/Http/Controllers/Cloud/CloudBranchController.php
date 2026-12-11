@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Cash\DefaultRegister;
 use App\Domains\Cloud\CompanyAccess;
+use App\Domains\Tenancy\BranchLifecycle;
 use App\Domains\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BranchRequest;
@@ -33,6 +34,37 @@ final class CloudBranchController extends Controller
     public function update(Request $request, string $company, string $cloudBranch)
     {
         return $this->save($request, $company, $cloudBranch);
+    }
+
+    public function state(Request $request, string $company, string $cloudBranch)
+    {
+        $data = $request->validate(['operation_id' => ['required', 'uuid'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'expected_revision' => ['required', 'string', 'size:64'], 'is_active' => ['required', 'boolean']]);
+        $fingerprint = hash_hmac('sha256', json_encode([$company, $cloudBranch, $data], JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $company, $cloudBranch, $data, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.branches.manage'), 403);
+            $tenant = Tenant::whereKey($company)->lockForUpdate()->firstOrFail();
+
+            return app(TenantContext::class)->run($tenant->id, function () use ($tenant, $actor, $cloudBranch, $data, $fingerprint) {
+                $branch = Branch::whereKey($cloudBranch)->firstOrFail();
+                $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->where('action', 'cloud.branch.state')->where('context->operation_id', $data['operation_id'])->first();
+                if ($receipt) {
+                    abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'Operacion ya utilizada con otros datos.');
+
+                    return ['data' => ['id' => $branch->id]];
+                }
+                CompanyAccess::assertWritable($tenant->id);
+                $before = self::dto($branch);
+                abort_unless(hash_equals($before['revision'], $data['expected_revision']), 409, 'La sucursal cambio. Actualiza el detalle.');
+                abort_if($branch->is_active === (bool) $data['is_active'], 422, 'La sucursal ya tiene ese estado.');
+                BranchLifecycle::setActive($branch, (bool) $data['is_active']);
+                CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.branch.state', 'context' => ['tenant_id' => $tenant->id, 'branch_id' => $branch->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'reason' => $data['reason'], 'before' => $before, 'after' => self::dto($branch->refresh())], 'created_at' => now()]);
+
+                return ['data' => ['id' => $branch->id]];
+            });
+        });
     }
 
     private function save(Request $request, string $company, ?string $branchId)
@@ -72,7 +104,7 @@ final class CloudBranchController extends Controller
                 }
                 CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.branch.saved', 'context' => ['tenant_id' => $tenant->id, 'branch_id' => $branch->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'reason' => $data['reason'], 'before' => $before, 'after' => self::dto($branch->refresh())], 'created_at' => now()]);
 
-                return response()->json(['data' => ['id' => $branch->id]],$branchId ? 200 : 201);
+                return response()->json(['data' => ['id' => $branch->id]], $branchId ? 200 : 201);
             });
         });
     }

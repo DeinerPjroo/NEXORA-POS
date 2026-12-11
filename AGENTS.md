@@ -333,3 +333,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B3B1: crear/editar Branch reutiliza BranchRequest.branchRules/DefaultRegister, permiso branches.manage de owner Cloud, CloudUser->Tenant lock y contexto tenant de ruta. HMAC de contenido/UUID/recibo/auditoria atomicos, sin duplicar caja en replay ni abrir sesiones/asignar empleados. is_active prohibido: siguiente5-B3B2 con guardas operativas. Sin migracion; no cerrar5-B.
+
+
+- Cloud5-B3B2: BranchLifecycle compartido Admin/Cloud valida desactivacion por sede bajo Tenant lock. Reutiliza assertQuiescent(tenant,branch), deuda/custodia exactas y reservas/turnos sin cancelar; no bloquear por operaciones de otra sede. Activar/desactivar requiere permiso Cloud/revision de contenido/UUID/motivo/confirmacion/auditoria; sin borrar historia/cambiar caja/empleados. SQL9/80 con carreras caja/estado y regresion global; sin migracion. Seguir5-B3C configuracion/resumen, luego5-C.

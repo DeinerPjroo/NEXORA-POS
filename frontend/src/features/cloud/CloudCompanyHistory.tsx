@@ -12,6 +12,7 @@ const actionLabels: Record<string, string> = {
   'cloud.company.access': 'Acceso comercial',
   'cloud.company.profile': 'Perfil comercial',
   'cloud.branch.saved': 'Sucursal',
+  'cloud.branch.state': 'Estado de sucursal',
 }
 const fieldLabels: Record<string, string> = {
   ...profileFields,

@@ -88,7 +88,7 @@ final class CloudCompanyController extends Controller
         $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
         Tenant::findOrFail($company);
         // Only known company mutations; never return arbitrary audit context or credentials.
-        $events = CloudAuditLog::whereIn('action', ['cloud.company.created', 'cloud.company.updated', 'cloud.company.access', 'cloud.company.profile', 'cloud.branch.saved'])
+        $events = CloudAuditLog::whereIn('action', ['cloud.company.created', 'cloud.company.updated', 'cloud.company.access', 'cloud.company.profile', 'cloud.branch.saved', 'cloud.branch.state'])
             ->where('context->tenant_id', (int) $company)->latest('id')->paginate(20);
         $actors = CloudUser::whereIn('id', $events->getCollection()->pluck('cloud_user_id')->filter()->unique())->pluck('name', 'id');
         $events->setCollection($events->getCollection()->map(function ($event) use ($actors) {
