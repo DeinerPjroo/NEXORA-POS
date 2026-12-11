@@ -885,4 +885,93 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_subscription_events', 1);
         $this->assertDatabaseMissing('cloud_audit_logs', ['action' => 'cloud.subscription.renewed']);
     }
+
+    private function changePlanData(array $source, array $target, int $revision = 1): array
+    {
+        return [...$this->renewalData($source, $revision), 'target_plan_id' => $target['id'], 'target_plan_revision' => $target['revision'], 'target_plan_version_id' => $target['version_id'], 'reason' => 'Cambio de plan confirmado'];
+    }
+
+    public function test_cloud_plan_change_preserves_registered_periods_and_freezes_new_version(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-31T20:00:00Z'));
+        $owner = $this->restaurant('plan-change@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $source = $this->subscriptionPlan();
+        $target = $this->subscriptionPlan();
+        $edit = [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'USD', 'branch_limit' => 1, 'monthly_price' => '40.00'];
+        $target = $this->sendCloud('PUT', 'plans/'.$target['id'], $edit)->assertOk()->json('data');
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $initial = $this->sendCloud('POST', $path, $this->subscriptionData($source))->assertCreated()->json('data.event_id');
+        $queued = $this->sendCloud('POST', $path.'/renew', $this->renewalData($source))->assertCreated()->json('data.event_id');
+        $data = [...$this->changePlanData($source, $target, 2), 'expected_price' => '40.00'];
+        $changed = $this->sendCloud('POST', $path.'/change-plan', $data)->assertCreated()->json('data.event_id');
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.id', $initial)->assertJsonPath('data.subscription.upcoming.id', $queued)->assertJsonPath('data.subscription.latest.id', $changed)->assertJsonPath('data.subscription.latest.kind', 'plan_changed')->assertJsonPath('data.subscription.latest.starts_at', '2028-03-29T20:00:00.000000Z')->assertJsonPath('data.subscription.latest.amount', '40.00')->assertJsonPath('data.subscription.latest.conditions.branch_limit', 1);
+        $this->sendCloud('PUT', 'plans/'.$target['id'], [...$edit, 'operation_id' => (string) Str::uuid(), 'revision' => $target['revision'], 'monthly_price' => '90.00'])->assertOk();
+        $this->sendCloud('POST', $path.'/change-plan', $data)->assertCreated()->assertJsonPath('data.event_id', $changed);
+        $this->sendCloud('POST', $path.'/change-plan', [...$data, 'reason' => 'Otro motivo'])->assertConflict();
+        $this->sendCloud('POST', $path.'/change-plan', [...$data, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->travelTo(CarbonImmutable::parse('2028-03-29T20:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.id', $changed)->assertJsonPath('data.subscription.current.amount', '40.00');
+        $this->sendCloud('POST', $path.'/renew', [...$this->renewalData($target, 3), 'expected_price' => '40.00'])->assertCreated();
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 4);
+        $this->assertDatabaseHas('cloud_subscription_events', ['id' => $initial, 'amount' => '100.10']);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_cloud_plan_change_after_expiry_starts_now_and_does_not_convert_old_currency(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('plan-change-expired@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $source = $this->subscriptionPlan();
+        $target = $this->subscriptionPlan();
+        $target = $this->sendCloud('PUT', 'plans/'.$target['id'], [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'COP', 'branch_limit' => 5, 'monthly_price' => '200.00'])->assertOk()->json('data');
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $this->subscriptionData($source))->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2028-05-01T12:00:00Z'));
+        $this->login();
+        $data = [...$this->changePlanData($source, $target), 'expected_price' => '200.00'];
+        $this->sendCloud('POST', $path.'/change-plan', $data)->assertConflict();
+        $this->sendCloud('POST', $path.'/change-plan', [...$data, 'expected_currency' => 'COP'])->assertCreated();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.starts_at', '2028-05-01T12:00:00.000000Z')->assertJsonPath('data.subscription.current.currency', 'COP')->assertJsonPath('data.subscription.current.amount', '200.00');
+        $this->assertDatabaseHas('cloud_subscription_events', ['revision' => 1, 'currency' => 'USD', 'amount' => '100.10']);
+        $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    public function test_cloud_plan_change_permissions_versions_quotes_and_audit_are_atomic(): void
+    {
+        $owner = $this->restaurant('plan-change-check@example.test', 'Empresa');
+        $other = $this->restaurant('plan-change-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $source = $this->subscriptionPlan();
+        $target = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $this->subscriptionData($source))->assertCreated();
+        $data = $this->changePlanData($source, $target);
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path.'/change-plan', $data)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/subscription/change-plan', $data)->assertNotFound();
+        foreach (['revision' => 2, 'target_plan_revision' => 1, 'target_plan_version_id' => $source['version_id'], 'expected_price' => '0.00', 'expected_timezone' => 'UTC'] as $key => $value) {
+            $this->sendCloud('POST', $path.'/change-plan', [...$data, $key => $value])->assertConflict();
+        }
+        $this->sendCloud('POST', $path.'/change-plan', [...$data, 'cycle' => 'trial'])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/change-plan', [...$data, 'starts_at' => '2000-01-01'])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/change-plan', $this->changePlanData($source, $source))->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.subscription.plan_changed') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path.'/change-plan', $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseMissing('cloud_audit_logs', ['action' => 'cloud.subscription.plan_changed']);
+    }
 }

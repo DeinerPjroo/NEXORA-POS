@@ -50,6 +50,7 @@ function Assign({
   onClose,
   onSaved,
   renewal = false,
+  changePlan = false,
 }: {
   companyId: number
   context: Context
@@ -57,6 +58,7 @@ function Assign({
   onClose: () => void
   onSaved: () => void
   renewal?: boolean
+  changePlan?: boolean
 }) {
   const [fixed] = useState(context)
   const tail = fixed.subscription?.latest
@@ -82,7 +84,9 @@ function Assign({
   const conflict = error instanceof ApiError && error.status === 409
   const plans = useQuery({
     queryKey: ['cloud', 'subscription-plans', userId, filter, page],
-    enabled: !payload && !renewal,
+    enabled: !payload && !renewal && !selected,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
     queryFn: ({ signal }) =>
       cloudApi<CatalogPage<Plan>>(
         `plans?${new URLSearchParams({ state: 'active', search: filter, page: String(page) })}`,
@@ -110,10 +114,13 @@ function Assign({
     setBusy(true)
     setError(null)
     try {
-      await cloudApi(`companies/${companyId}/subscription${renewal ? '/renew' : ''}`, {
-        method: 'POST',
-        body: data,
-      })
+      await cloudApi(
+        `companies/${companyId}/subscription${renewal ? '/renew' : changePlan ? '/change-plan' : ''}`,
+        {
+          method: 'POST',
+          body: data,
+        },
+      )
       setPayload(null)
       onSaved()
     } catch (e) {
@@ -125,17 +132,26 @@ function Assign({
   }
   return (
     <Modal
-      title={renewal ? 'Renovar suscripcion' : 'Asignar suscripcion'}
+      title={renewal ? 'Renovar suscripcion' : changePlan ? 'Cambiar plan' : 'Asignar suscripcion'}
       className="modal cloud-plan-modal"
       onClose={onClose}
       locked={busy || (!!payload && !conflict)}
     >
       <p>
-        {renewal
-          ? 'Conserva las condiciones contratadas. Comienza al terminar el ultimo periodo registrado, o al confirmar si ya vencio.'
-          : 'Inicio al confirmar en el servidor. Fin por mes o ano calendario, o por los dias de prueba del plan.'}{' '}
+        {changePlan
+          ? 'Selecciona las condiciones del nuevo plan para un periodo posterior, sin alterar los ya registrados.'
+          : renewal
+            ? 'Conserva las condiciones contratadas. Comienza al terminar el ultimo periodo registrado, o al confirmar si ya vencio.'
+            : 'Inicio al confirmar en el servidor. Fin por mes o ano calendario, o por los dias de prueba del plan.'}{' '}
         Zona: {fixed.timezone}. Registrar no cobra ni modifica los accesos actuales.
       </p>
+      {changePlan && tail && (
+        <p>
+          Ultimo periodo registrado: {tail.conditions.name}, {tail.amount} {tail.currency}. El nuevo
+          plan se agrega despues de ese periodo, o desde ahora si vencio. No cancela periodos
+          registrados ni aplica prorrateos.
+        </p>
+      )}
       <ErrorNotice error={error ?? (renewal ? null : plans.error)} />
       {!selected && (
         <>
@@ -175,6 +191,7 @@ function Assign({
                           <td>
                             <button
                               className="cloud-action"
+                              disabled={plans.isFetching}
                               onClick={() => {
                                 setSelected(plan)
                                 setCycle(
@@ -205,8 +222,18 @@ function Assign({
             void save(
               payload ?? {
                 operation_id: crypto.randomUUID(),
-                ...(renewal
-                  ? { revision: tail!.revision, plan_version_id: tail!.plan_version_id }
+                ...(renewal || changePlan
+                  ? {
+                      revision: tail!.revision,
+                      plan_version_id: tail!.plan_version_id,
+                      ...(changePlan
+                        ? {
+                            target_plan_id: selected.id,
+                            target_plan_version_id: selected.version_id,
+                            target_plan_revision: selected.revision,
+                          }
+                        : {}),
+                    }
                   : {
                       plan_id: selected.id,
                       plan_version_id: selected.version_id,
@@ -237,7 +264,7 @@ function Assign({
                   <option value="monthly">Mensual</option>
                 )}
                 {selected.conditions.annual_price !== null && <option value="annual">Anual</option>}
-                {!renewal && selected.conditions.trial_days > 0 && (
+                {!renewal && !changePlan && selected.conditions.trial_days > 0 && (
                   <option value="trial">Prueba ({selected.conditions.trial_days} dias)</option>
                 )}
               </select>
@@ -278,7 +305,15 @@ function Assign({
             <Field label="Observaciones administrativas">
               <textarea name="observations" maxLength={1000} />
             </Field>
-            <Field label={renewal ? 'Motivo de renovacion' : 'Motivo de asignacion'}>
+            <Field
+              label={
+                renewal
+                  ? 'Motivo de renovacion'
+                  : changePlan
+                    ? 'Motivo de cambio de plan'
+                    : 'Motivo de asignacion'
+              }
+            >
               <input name="reason" maxLength={500} required />
             </Field>
             <label>
@@ -296,10 +331,14 @@ function Assign({
                 : payload
                   ? renewal
                     ? 'Reintentar renovacion'
-                    : 'Reintentar asignacion'
+                    : changePlan
+                      ? 'Reintentar cambio de plan'
+                      : 'Reintentar asignacion'
                   : renewal
                     ? 'Confirmar renovacion'
-                    : 'Confirmar suscripcion'}
+                    : changePlan
+                      ? 'Confirmar cambio de plan'
+                      : 'Confirmar suscripcion'}
             </button>
           )}
           {!!payload && !busy && !conflict && (
@@ -369,7 +408,9 @@ function SubscriptionHistory({ companyId, userId }: { companyId: number; userId:
                               ? 'Asignacion inicial'
                               : item.kind === 'renewed'
                                 ? 'Renovacion'
-                                : item.kind}
+                                : item.kind === 'plan_changed'
+                                  ? 'Cambio de plan'
+                                  : item.kind}
                             <br />
                             {date(item.created_at, item.timezone)}
                           </td>
@@ -427,6 +468,7 @@ export function CloudCompanySubscription({
   const [open, setOpen] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [renewing, setRenewing] = useState(false)
+  const [changingPlan, setChangingPlan] = useState(false)
   const query = useQuery({
     queryKey: ['cloud', 'company-subscription', userId, companyId],
     enabled: open && !assigning,
@@ -489,6 +531,7 @@ export function CloudCompanySubscription({
                 {context.subscription?.upcoming && (
                   <article aria-label="Proximo periodo de suscripcion">
                     <h3>Proximo periodo</h3>
+                    <p>{context.subscription.upcoming.conditions.name}</p>
                     <p>
                       {context.subscription.upcoming.amount}{' '}
                       {context.subscription.upcoming.currency}
@@ -505,16 +548,51 @@ export function CloudCompanySubscription({
                     </p>
                   </article>
                 )}
+                {context.subscription?.upcoming &&
+                  context.subscription.latest.id !== context.subscription.upcoming.id &&
+                  context.subscription.latest.status === 'scheduled' && (
+                    <article aria-label="Ultimo periodo programado">
+                      <h3>Programado despues del proximo periodo</h3>
+                      <p>{context.subscription.latest.conditions.name}</p>
+                      <p>
+                        {context.subscription.latest.amount} {context.subscription.latest.currency}
+                      </p>
+                      <p>
+                        Desde{' '}
+                        {new Date(context.subscription.latest.starts_at).toLocaleString('es-CO', {
+                          timeZone: context.subscription.latest.timezone,
+                        })}{' '}
+                        hasta{' '}
+                        {new Date(context.subscription.latest.ends_at).toLocaleString('es-CO', {
+                          timeZone: context.subscription.latest.timezone,
+                        })}
+                      </p>
+                    </article>
+                  )}
                 {event && canManage && (
                   <button
                     className="cloud-action"
                     disabled={!context.can_renew}
                     onClick={() => {
                       setRenewing(true)
+                      setChangingPlan(false)
                       setAssigning(true)
                     }}
                   >
                     Renovar suscripcion
+                  </button>
+                )}
+                {event && canManage && (
+                  <button
+                    className="cloud-action"
+                    disabled={!context.can_renew}
+                    onClick={() => {
+                      setChangingPlan(true)
+                      setRenewing(false)
+                      setAssigning(true)
+                    }}
+                  >
+                    Cambiar plan
                   </button>
                 )}
                 {event && !assigning && (
@@ -526,6 +604,7 @@ export function CloudCompanySubscription({
                     disabled={!context.can_create}
                     onClick={() => {
                       setRenewing(false)
+                      setChangingPlan(false)
                       setAssigning(true)
                     }}
                   >
@@ -539,11 +618,13 @@ export function CloudCompanySubscription({
                   <Assign
                     companyId={companyId}
                     renewal={renewing}
+                    changePlan={changingPlan}
                     context={context}
                     userId={userId}
                     onClose={() => {
                       setAssigning(false)
                       setRenewing(false)
+                      setChangingPlan(false)
                     }}
                     onSaved={() => {
                       void queryClient.invalidateQueries({

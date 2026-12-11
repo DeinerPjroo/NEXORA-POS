@@ -48,6 +48,21 @@ final class CloudSubscriptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('cloud_audit_logs', 2);
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
+        $targetPlan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $a->id]);
+        $targetVersion = CloudPlanVersion::create(['cloud_plan_id' => $targetPlan->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => [...$version->conditions, 'name' => 'Otro plan', 'monthly_price' => '200.00', 'branch_limit' => 5], 'reason' => 'Fixture cambio', 'created_by' => $a->id, 'created_at' => now()]);
+        $change = ['operation' => 'cloud.subscription.change', 'actor_id' => $a->id, 'resource_id' => $owner->tenant_id, 'data' => [...$renew['data'], 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'target_plan_id' => $targetPlan->id, 'target_plan_revision' => 1, 'target_plan_version_id' => $targetVersion->id, 'expected_price' => '200.00']];
+        $competingRenewal = [...$otherRenew, 'data' => [...$otherRenew['data'], 'operation_id' => (string) Str::uuid(), 'revision' => 2]];
+        $changed = $this->race([$change, $competingRenewal]);
+        $accepted = array_column($changed, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $winner = $changed[0]['accepted'] ? $change : $competingRenewal;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('cloud_subscription_events', 3);
+        $this->assertDatabaseCount('cloud_audit_logs', 3);
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('sales', 0);
 
     }
 }

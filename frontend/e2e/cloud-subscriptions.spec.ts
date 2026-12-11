@@ -139,6 +139,56 @@ test('manual company subscription keeps a fixed plan version and replays a lost 
   )
   await page.getByRole('button', { name: 'Historial de suscripcion', exact: true }).click()
   await expect(history.getByRole('cell').filter({ hasText: '100.10 COP' })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Cambiar plan', exact: true }).click()
+  const changeDialog = page.getByRole('dialog', { name: 'Cambiar plan', exact: true })
+  await changeDialog.getByLabel('Buscar plan activo', { exact: true }).fill(name)
+  await changeDialog.getByRole('button', { name: 'Buscar planes activos', exact: true }).click()
+  await changeDialog.getByRole('button', { name: `Elegir ${name}`, exact: true }).click()
+  await expect(changeDialog.getByText('333.00 COP', { exact: true })).toBeVisible()
+  await expect(changeDialog.getByRole('option', { name: /^Prueba/ })).toHaveCount(0)
+  await changeDialog
+    .getByLabel('Motivo de cambio de plan', { exact: true })
+    .fill('Nuevas condiciones futuras')
+  await changeDialog
+    .getByRole('checkbox', { name: 'Confirmo el plan, periodo e importe indicados.', exact: true })
+    .check()
+  await page.screenshot({ path: 'test-results/cloud-subscription-plan-change.png', fullPage: true })
+  const changes: unknown[] = []
+  await page.route(
+    `**/api/v1/cloud/companies/${company.id}/subscription/change-plan`,
+    async (route) => {
+      changes.push(route.request().postDataJSON())
+      const response = await route.fetch()
+      if (changes.length === 1) {
+        await response.dispose()
+        return route.abort('failed')
+      }
+      await route.fulfill({ response })
+    },
+  )
+  await changeDialog.getByRole('button', { name: 'Confirmar cambio de plan', exact: true }).click()
+  await expect(
+    changeDialog.getByRole('button', { name: 'Reintentar cambio de plan', exact: true }),
+  ).toBeVisible()
+  await expect(changeDialog.getByLabel('Motivo de cambio de plan', { exact: true })).toBeDisabled()
+  await writeCloud(page, 'PUT', `plans/${created.data.id}`, {
+    ...conditions,
+    operation_id: crypto.randomUUID(),
+    revision: 3,
+    monthly_price: '444.00',
+  })
+  await changeDialog.getByRole('button', { name: 'Reintentar cambio de plan', exact: true }).click()
+  await expect(changeDialog).toHaveCount(0)
+  expect(changes).toHaveLength(2)
+  expect(changes[1]).toEqual(changes[0])
+  await expect(page.getByRole('article', { name: 'Ultimo periodo programado' })).toContainText(
+    '333.00 COP',
+  )
+  await expect(page.getByRole('article', { name: 'Proximo periodo de suscripcion' })).toContainText(
+    '100.10 COP',
+  )
+  await page.getByRole('button', { name: 'Historial de suscripcion', exact: true }).click()
+  await expect(history.getByRole('cell').filter({ hasText: '333.00 COP' })).toHaveCount(1)
   const business = await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')
   expect(business.commercial_access.state).toBe('enabled')
   await page.setViewportSize({ width: 390, height: 844 })

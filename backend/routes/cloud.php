@@ -38,6 +38,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::patch('companies/{company}/branches/{cloudBranch}', [CloudBranchController::class, 'update'])->whereNumber('company')->whereNumber('cloudBranch')->middleware(RequireCloudUser::class.':cloud.branches.manage');
         Route::get('companies/{company}/subscription/history', [CloudSubscriptionController::class, 'history'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
         Route::get('companies/{company}/subscription', [CloudSubscriptionController::class, 'show'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
+        Route::post('companies/{company}/subscription/change-plan', [CloudSubscriptionController::class, 'changePlan'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::post('companies/{company}/subscription/renew', [CloudSubscriptionController::class, 'renew'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::post('companies/{company}/subscription', [CloudSubscriptionController::class, 'store'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::get('companies/{company}/overview', CloudCompanyOverviewController::class)->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.activity');
