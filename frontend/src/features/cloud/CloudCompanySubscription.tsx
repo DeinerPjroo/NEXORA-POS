@@ -269,6 +269,106 @@ function Assign({
     </Modal>
   )
 }
+function SubscriptionHistory({ companyId, userId }: { companyId: number; userId: number }) {
+  const [open, setOpen] = useState(false)
+  const [page, setPage] = useState(1)
+  const query = useQuery({
+    queryKey: ['cloud', 'subscription-history', userId, companyId, page],
+    enabled: open,
+    queryFn: ({ signal }) =>
+      cloudApi<
+        CatalogPage<
+          Event & { kind: string; actor_id: number; created_at: string; plan_version_id: number }
+        >
+      >(`companies/${companyId}/subscription/history?page=${page}`, { signal }),
+  })
+  const date = (value: string, zone: string) =>
+    new Date(value).toLocaleString('es-CO', { timeZone: zone })
+  return (
+    <section>
+      <button className="cloud-action" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Historial de suscripcion
+      </button>
+      {open && (
+        <>
+          <p>
+            Condiciones registradas en cada evento. Los importes contratados no acreditan pagos.
+          </p>
+          <button
+            className="cloud-action"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Actualizar historial de suscripcion
+          </button>
+          <ErrorNotice error={query.error} />
+          {query.isPending ? (
+            <Loading />
+          ) : (
+            query.data &&
+            !query.isError && (
+              <>
+                <div className="table-scroll">
+                  <table aria-label="Historial de suscripcion">
+                    <thead>
+                      <tr>
+                        <th>Registro</th>
+                        <th>Condiciones</th>
+                        <th>Periodo</th>
+                        <th>Responsable y motivo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {query.data.data.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            Revision {item.revision}
+                            <br />
+                            {item.kind === 'assigned' ? 'Asignacion inicial' : item.kind}
+                            <br />
+                            {date(item.created_at, item.timezone)}
+                          </td>
+                          <td>
+                            {item.conditions.name}
+                            <br />
+                            {item.amount} {item.currency}
+                            <br />
+                            Version de plan #{item.plan_version_id}
+                          </td>
+                          <td>
+                            {date(item.starts_at, item.timezone)}
+                            <br />
+                            hasta {date(item.ends_at, item.timezone)} (exclusivo)
+                            <br />
+                            {item.timezone}
+                          </td>
+                          <td>
+                            Operador #{item.actor_id}
+                            <br />
+                            {item.reason}
+                            <br />
+                            {item.observations}
+                          </td>
+                        </tr>
+                      ))}
+                      {query.data.data.length === 0 && (
+                        <tr>
+                          <td colSpan={4}>Sin eventos registrados.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination meta={query.data.meta} onPage={setPage} pending={query.isFetching} />
+              </>
+            )
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 export function CloudCompanySubscription({
   companyId,
   userId,
@@ -338,6 +438,9 @@ export function CloudCompanySubscription({
                       Registro administrativo; no acredita pago ni activa restricciones automaticas.
                     </p>
                   </article>
+                )}
+                {event && !assigning && (
+                  <SubscriptionHistory companyId={companyId} userId={userId} />
                 )}
                 {canManage && !event && (
                   <button

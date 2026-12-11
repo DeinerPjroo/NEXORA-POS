@@ -785,4 +785,26 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('tenants', 0);
         $this->assertDatabaseHas('cloud_audit_logs', ['action' => 'cloud.owner.bootstrapped']);
     }
+
+    public function test_cloud_subscription_history_is_scoped_frozen_and_permission_checked(): void
+    {
+        $owner = $this->restaurant('subscription-history@example.test', 'Empresa');
+        $other = $this->restaurant('subscription-history-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated();
+        $edit = [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'USD', 'branch_limit' => 2, 'monthly_price' => '999.99'];
+        $this->sendCloud('PUT', 'plans/'.$plan['id'], $edit)->assertOk();
+        $this->sendCloud('GET', $path.'/history')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.per_page', 20)->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.amount', '100.10')->assertJsonPath('data.0.conditions.monthly_price', '100.10')->assertJsonPath('data.0.actor_id', $actor->id)->assertJsonPath('data.0.kind', 'assigned')->assertJsonMissingPath('data.0.operation_id')->assertJsonMissingPath('data.0.fingerprint');
+        $this->sendCloud('GET', $path.'/history?page=2')->assertOk()->assertJsonCount(0, 'data');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/subscription/history')->assertOk()->assertJsonCount(0, 'data');
+        $this->sendCloud('GET', 'companies/999999/subscription/history')->assertNotFound();
+        $this->sendCloud('GET', $path.'/history?page=0')->assertUnprocessable();
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('GET', $path.'/history')->assertForbidden();
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseCount('sales', 0);
+    }
 }

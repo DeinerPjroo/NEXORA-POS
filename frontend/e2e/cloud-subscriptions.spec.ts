@@ -97,6 +97,12 @@ test('manual company subscription keeps a fixed plan version and replays a lost 
   await expect(
     page.getByText('Importe contratado del periodo: 100.10 COP', { exact: true }),
   ).toBeVisible()
+  await page.getByRole('button', { name: 'Historial de suscripcion', exact: true }).click()
+  const history = page.getByRole('table', { name: 'Historial de suscripcion', exact: true })
+  await expect(history.getByRole('cell').filter({ hasText: '100.10 COP' })).toBeVisible()
+  await expect(history.getByRole('cell').filter({ hasText: '333.00 COP' })).toHaveCount(0)
+  await expect(history.getByText('Asignacion inicial', { exact: false })).toBeVisible()
+  await page.screenshot({ path: 'test-results/cloud-subscription-history.png', fullPage: true })
   const business = await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')
   expect(business.commercial_access.state).toBe('enabled')
   await page.setViewportSize({ width: 390, height: 844 })

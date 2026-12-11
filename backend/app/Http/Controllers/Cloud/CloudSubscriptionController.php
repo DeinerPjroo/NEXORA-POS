@@ -15,6 +15,7 @@ use App\Models\CloudUser;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,6 +39,16 @@ final class CloudSubscriptionController extends Controller
 
             return ['data' => ['server_now' => now()->toISOString(), 'timezone' => $tenant->timezone, 'can_create' => ! $root && $tenant->status === 'active' && CompanyAccess::state($tenant->id)['state'] === 'enabled', 'subscription' => $root ? ['id' => $root->id, 'public_id' => $root->public_id, 'current' => $this->event($current)] : null]];
         });
+    }
+
+    public function history(Request $request, string $company)
+    {
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        Tenant::findOrFail($company);
+        $events = CloudSubscriptionEvent::where('tenant_id', (int) $company)->latest('id')->paginate(20);
+        $events->setCollection($events->getCollection()->map(fn ($event) => [...$this->event($event), 'actor_id' => $event->created_by]));
+
+        return JsonResource::collection($events);
     }
 
     public function store(Request $request, string $company)
@@ -79,7 +90,7 @@ final class CloudSubscriptionController extends Controller
             $result = ['id' => $root->id, 'event_id' => $event->id];
             CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.subscription.created', 'context' => ['tenant_id' => $tenant->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'result' => $result], 'created_at' => now()]);
 
-            return response()->json(['data' => $result],201);
+            return response()->json(['data' => $result], 201);
         });
     }
 }
