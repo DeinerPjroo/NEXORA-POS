@@ -2,10 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Cloud\CompanyAccess;
+use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Domains\Tenancy\TenantContext;
+use App\Models\Branch;
+use App\Models\CashRegister;
+use App\Models\CashSession;
 use App\Models\CloudAuditLog;
 use App\Models\CloudUser;
+use App\Models\Order;
 use App\Models\Role;
+use App\Models\Sale;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,6 +25,12 @@ use Tests\TestCase;
 final class CloudIdentityTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PermissionCatalog::seed();
+    }
 
     private array $cookies = [];
 
@@ -261,6 +275,77 @@ final class CloudIdentityTest extends TestCase
         $actor->update(['role' => 'auditor']);
         $this->sendCloud('GET', 'companies/'.$a->tenant_id.'/history')->assertForbidden();
         $this->assertDatabaseCount('tenants', 2);
+    }
+
+    public function test_cloud_access_suspension_preserves_login_reads_and_blocks_business_writes_until_reactivated(): void
+    {
+        config(['session.driver' => 'database']);
+        $owner = $this->restaurant('access@example.test', 'Acceso');
+        $other = $this->restaurant('access-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $data = ['operation_id' => (string) Str::uuid(), 'revision' => 0, 'state' => 'suspended', 'reason' => 'Suspension manual confirmada', 'confirmed' => true];
+        $path = 'companies/'.$owner->tenant_id.'/access';
+        $this->sendCloud('POST', $path, $data)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->sendCloud('POST', $path, $data)->assertOk();
+        $this->sendCloud('POST', $path, [...$data, 'reason' => 'Cambio'])->assertConflict();
+        $this->assertSame('active', Tenant::findOrFail($owner->tenant_id)->status);
+        $this->assertSame('enabled', CompanyAccess::state($other->tenant_id)['state']);
+        $business = $this->withUnencryptedCookies($this->cookies)->postJson('/api/v1/auth/login', ['email' => $owner->email, 'password' => 'Restaurante123!'], ['Origin' => 'http://127.0.0.1:5173'])->assertOk();
+        $this->capture($business);
+        $this->withUnencryptedCookies($this->cookies)->getJson('/api/v1/auth/me', ['Origin' => 'http://127.0.0.1:5173'])->assertOk()->assertJsonPath('commercial_access.state', 'suspended');
+        $this->withUnencryptedCookies($this->cookies)->getJson('/api/v1/branches', ['Origin' => 'http://127.0.0.1:5173'])->assertOk();
+        $this->withUnencryptedCookies($this->cookies)->postJson('/api/v1/branches', ['name' => 'No crear', 'code' => 'NO'], ['Origin' => 'http://127.0.0.1:5173'])->assertForbidden();
+        $this->sendCloud('POST', $path, [...$data, 'operation_id' => (string) Str::uuid(), 'state' => 'enabled'])->assertConflict();
+        $this->sendCloud('POST', $path, [...$data, 'operation_id' => (string) Str::uuid(), 'revision' => 1, 'state' => 'enabled'])->assertOk()->assertJsonPath('data.revision', 2);
+        $this->withUnencryptedCookies($this->cookies)->postJson('/api/v1/branches', ['name' => 'Nueva autorizada', 'code' => 'SI'], ['Origin' => 'http://127.0.0.1:5173'])->assertCreated();
+        $this->assertSame(2, CloudAuditLog::where('action', 'cloud.company.access')->count());
+    }
+
+    public function test_cloud_access_suspension_rejects_open_cash_and_audit_failure_rolls_back(): void
+    {
+        $owner = $this->restaurant('access-cash@example.test', 'Caja');
+        $actor = $this->user('operator');
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/access';
+        $data = ['operation_id' => (string) Str::uuid(), 'revision' => 0, 'state' => 'suspended', 'reason' => 'Suspension', 'confirmed' => true];
+        $this->sendCloud('POST', $path, $data)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $register = CashRegister::firstOrFail();
+            CashSession::create(['branch_id' => $register->branch_id, 'cash_register_id' => $register->id, 'opened_by' => $owner->id, 'opened_at' => now(), 'opening_amount' => '0', 'expected_amount' => '0', 'currency' => 'COP', 'status' => 'open', 'revision' => 1]);
+        });
+        $this->sendCloud('POST', $path, $data)->assertConflict();
+        $this->assertDatabaseCount('cloud_company_access', 0);
+        // Closing the fixture is not a financial workflow; audit rollback below uses another clean tenant.
+        $clean = $this->restaurant('access-clean@example.test', 'Limpia');
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.company.access') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', 'companies/'.$clean->tenant_id.'/access', $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_company_access', 0);
+    }
+
+    public function test_cloud_access_suspension_rejects_active_orders_and_delivered_unpaid_accounts(): void
+    {
+        $owner = $this->restaurant('access-order@example.test', 'Pedidos');
+        $order = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            return Order::create(['public_id' => (string) Str::uuid(), 'branch_id' => Branch::firstOrFail()->id, 'created_by' => $owner->id, 'channel' => 'takeaway', 'currency' => 'COP', 'subtotal' => '10', 'status' => 'pending']);
+        });
+        $this->user();
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/access';
+        $data = ['operation_id' => (string) Str::uuid(), 'revision' => 0, 'state' => 'suspended', 'reason' => 'Manual', 'confirmed' => true];
+        $this->sendCloud('POST', $path, $data)->assertConflict();
+        app(TenantContext::class)->run($owner->tenant_id, function () use ($order, $owner) {
+            $order->update(['status' => 'delivered']);
+            Sale::create(['branch_id' => $order->branch_id, 'order_id' => $order->id, 'created_by' => $owner->id, 'receipt_number' => 1, 'status' => 'pending', 'currency' => 'COP', 'business_name' => 'Pedidos', 'branch_name' => 'Principal', 'tax_mode' => 'none', 'tax_name' => 'Ninguno', 'tax_rate' => '0', 'catalog_subtotal' => '10', 'subtotal' => '10', 'discount_amount' => '0', 'taxable_base' => '10', 'tax_amount' => '0', 'total' => '10', 'rounding_adjustment' => '0', 'settings_revision' => 1]);
+        });
+        $this->sendCloud('POST', $path, $data)->assertConflict();
+        $this->assertDatabaseCount('cloud_company_access', 0);
+        $this->assertDatabaseHas('sales', ['total' => '10']);
     }
 
     public function test_cloud_bootstrap_command_hashes_password_without_elevating_tenant_users(): void

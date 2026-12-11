@@ -324,3 +324,6 @@ Producto comercial modular para restaurantes. Eslogan: «El futuro de tu restaur
 
 
 - Cloud5-B2B2A: historial empresarial consulta solo altas/ediciones Cloud, permisos companies.view+audit.view y DTO cerrado sin fingerprints/credenciales. Actor nombre actual rotulado; sin historia inventada. Seguir5-B2B2B control comercial separado de Tenant.status que hoy bloquea tambien lectura/login. Solicitud2026-12-11 amplia fase5 a facturacion SaaS independiente/prospectos/configuracion y solo diseno fase6 tras estabilizacion; no bloquear legado por defaults ni implementar fase6.
+
+
+- Cloud5-B2B2B: CompanyAccess en tabla86 separado de Tenant.status; legado sin fila habilitado. Suspension manual solo owner Cloud access con confirmacion/motivo/revision/UUID/auditoria y CloudUser->Tenant lock. No suspender con operaciones abiertas/deuda/custodia; limite5000 ventas/custodias rechaza sin truncar. Middleware serializa escrituras y kernel rechaza nuevos comandos suspendidos; GET/login/seguridad personal siguen sujetos a permisos y scopes existentes. No borrar historia ni activar suspensiones automaticas. Migracion86 SOLO3318 aplicada89/89,319FK. Siguiente5-B3 perfil/contactos/identificacion declarada/propietario principal y sucursales, sin afirmar fase5 terminada.

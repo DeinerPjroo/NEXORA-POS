@@ -15,6 +15,7 @@ export type Company = {
   locale: string
 }
 export type Session = {
+  commercial_access?: { state: 'enabled' | 'suspended'; revision: number }
   security: ScreenSecurity
   user: { id: number; name: string; email: string; email_verified_at: string | null }
   company: Company

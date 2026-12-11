@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\Audit;
 use App\Domains\Identity\MultiFactor;
 use App\Domains\Identity\RegisterCompany;
@@ -67,6 +68,7 @@ final class AuthController extends Controller
 
         return response()->json([
             'user' => $user->only('id', 'name', 'email', 'email_verified_at'), 'company' => $user->tenant,
+            'commercial_access' => CompanyAccess::state($user->tenant_id),
             'role' => $user->role->only('id', 'name', 'is_owner'),
             'permissions' => $user->role->permissions->pluck('key'), 'settings' => WorkspaceSetting::firstOrFail(),
             'security' => app(ScreenSecurity::class)->state($request),

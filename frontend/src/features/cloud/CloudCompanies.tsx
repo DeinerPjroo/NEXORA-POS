@@ -1,3 +1,4 @@
+import { CloudCompanyAccess } from './CloudCompanyAccess'
 import { CloudCompanyHistory } from './CloudCompanyHistory'
 import { CloudCompanyEdit } from './CloudCompanyEdit'
 import { CloudCompanyCreate } from './CloudCompanyCreate'
@@ -20,6 +21,7 @@ type Company = {
   currency: string
   timezone: string
   status: string
+  commercial_access: { state: string; revision: number }
   created_at: string
   branches_count: number
   owners: Owner[]
@@ -30,13 +32,16 @@ export function CloudCompanies({
   companyId,
   canManage,
   canAudit,
+  canAccess,
 }: {
   userId: number
   companyId?: string
   canManage: boolean
   canAudit: boolean
+  canAccess: boolean
 }) {
   const navigate = useNavigate()
+  const [accessing, setAccessing] = useState(false)
   const [editing, setEditing] = useState(false)
   const [creating, setCreating] = useState(false)
   const [params, setParams] = useSearchParams()
@@ -93,6 +98,31 @@ export function CloudCompanies({
                   onClose={() => setEditing(false)}
                   onSaved={() => {
                     setEditing(false)
+                    void detail.refetch()
+                  }}
+                />
+              )}
+              <p>
+                Acceso comercial:{' '}
+                <strong>
+                  {company.commercial_access.state === 'enabled'
+                    ? 'Habilitado'
+                    : 'Suspendida \u00b7 solo consulta'}
+                </strong>
+              </p>
+              {canAccess && (
+                <button className="cloud-action" onClick={() => setAccessing(true)}>
+                  {company.commercial_access.state === 'enabled'
+                    ? 'Suspender empresa'
+                    : 'Reactivar empresa'}
+                </button>
+              )}
+              {accessing && (
+                <CloudCompanyAccess
+                  company={company}
+                  onClose={() => setAccessing(false)}
+                  onSaved={() => {
+                    setAccessing(false)
                     void detail.refetch()
                   }}
                 />

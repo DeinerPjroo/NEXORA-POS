@@ -286,7 +286,7 @@ class DiningOccupancyTest extends TestCase
         $this->assertSame($input['dining_session_id'], $order['dining_snapshot']['session_id']);
         $this->postJson('/api/v1/orders/'.$order['id'].'/dining-transfer', $transfer)->assertOk();
         $this->postJson('/api/v1/orders/'.$order['id'].'/dining-transfer', [...$transfer, 'idempotency_key' => (string) Str::uuid()])->assertConflict();
-        $this->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertOk()->assertJsonPath('data.1.session.release_block_reason', 'Esta mesa tiene pedidos sin cobrar o cancelar.');
+        $this->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertOk()->assertJsonPath('data.1.session.release_block_reason', 'Hay pedidos sin cobrar o saldo pendiente.');
         $a = $this->detail($a['id']);
         $this->postJson('/api/v1/dining-sessions/'.$a['id'].'/close', $this->close($a))->assertOk();
         $this->putJson('/api/v1/sales/settings', ['revision' => 1, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Prueba', 'tax_rate' => '0'])->assertOk();
@@ -297,7 +297,7 @@ class DiningOccupancyTest extends TestCase
         $sale = $this->postJson('/api/v1/orders/'.$order['id'].'/collect', [...$collect, 'order_revision' => 2])->assertCreated()->assertJsonPath('data.total', '20.2500')->assertJsonPath('data.balance_due', '15.2500')->json('data');
         $b = $this->detail($b['id']);
         $this->postJson('/api/v1/dining-sessions/'.$b['id'].'/close', $this->close($b))->assertConflict();
-        $this->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertOk()->assertJsonPath('data.1.session.can_release', false)->assertJsonPath('data.1.session.paid_occupied', false)->assertJsonPath('data.1.session.release_block_reason', 'Esta mesa tiene una cuenta con saldo pendiente.');
+        $this->getJson('/api/v1/dining-rooms/'.$this->room['id'].'/occupancy')->assertOk()->assertJsonPath('data.1.session.can_release', false)->assertJsonPath('data.1.session.paid_occupied', false)->assertJsonPath('data.1.session.release_block_reason', 'Hay pedidos sin cobrar o saldo pendiente.');
         $this->getJson('/api/v1/dining-sessions/'.$b['id'].'/orders?pending=1&per_page=1')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $order['id'])->assertJsonPath('data.0.sale_id', $sale['id'])->assertJsonPath('data.0.items.0.product_name', 'Menú');
         $c = $this->open([2]);
         $this->postJson('/api/v1/orders/'.$order['id'].'/dining-transfer', [...$this->key(), 'order_revision' => 3, 'source_revision' => $b['revision'], 'target_session_id' => $c['id'], 'target_revision' => $c['revision']])->assertConflict();

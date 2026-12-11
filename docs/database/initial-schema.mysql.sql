@@ -1629,3 +1629,9 @@ alter table `cloud_audit_logs` add constraint `cloud_audit_logs_cloud_user_id_fo
 
 alter table `cloud_audit_logs` add index `cloud_audit_logs_cloud_user_id_id_index`(`cloud_user_id`, `id`);
 
+create table `cloud_company_access` (`tenant_id` bigint unsigned not null, `state` varchar(20) not null, `revision` int unsigned not null, `cloud_user_id` bigint unsigned not null, `updated_at` timestamp not null, primary key (`tenant_id`)) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_company_access` add constraint `cloud_company_access_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `cloud_company_access` add constraint `cloud_company_access_cloud_user_id_foreign` foreign key (`cloud_user_id`) references `cloud_users` (`id`) on delete restrict;
+

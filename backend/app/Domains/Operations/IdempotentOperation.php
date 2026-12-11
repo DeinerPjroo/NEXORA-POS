@@ -2,6 +2,7 @@
 
 namespace App\Domains\Operations;
 
+use App\Domains\Cloud\CompanyAccess;
 use App\Models\IdempotencyRecord;
 use App\Models\Tenant;
 use App\Models\User;
@@ -26,6 +27,7 @@ final class IdempotentOperation
 
                 return $model::findOrFail($record->resource_id);
             }
+            CompanyAccess::assertWritable($actor->tenant_id);
             $result = $operation($data);
             IdempotencyRecord::create(['key' => $key, 'actor_id' => $actor->id, 'action' => $action, 'request_hash' => $hash, 'resource_type' => $model, 'resource_id' => $result->id, 'created_at' => now()]);
 

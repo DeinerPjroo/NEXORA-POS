@@ -376,6 +376,12 @@ export function AppShell() {
             </div>
           )}
           <main id="contenido" tabIndex={-1} className="page-content">
+            {session.commercial_access?.state === 'suspended' && (
+              <div className="notice" role="status">
+                Empresa suspendida comercialmente: solo consulta. Contacta al administrador de
+                Nexora para reactivar las operaciones.
+              </div>
+            )}
             {terminalMode ? (
               <TerminalEnvironment onLock={() => void lock()} onLogout={() => void logout()}>
                 <Outlet />

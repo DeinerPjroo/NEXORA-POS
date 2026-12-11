@@ -76,8 +76,12 @@ export function CloudCompanyHistory({ companyId, userId }: { companyId: number; 
                           <td>
                             {Object.entries(event.after).map(([field, value]) => (
                               <div key={field}>
-                                {field === 'name' ? 'Nombre' : 'Tipo'}:{' '}
-                                {event.before[field] ?? 'Sin registro'} ? {value}
+                                {field === 'name'
+                                  ? 'Nombre'
+                                  : field === 'state'
+                                    ? 'Acceso'
+                                    : 'Tipo'}
+                                : {event.before[field] ?? 'Sin registro'} a {value}
                               </div>
                             ))}
                           </td>

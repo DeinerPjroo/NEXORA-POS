@@ -102,6 +102,14 @@ try {
     if ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
+    } elseif ($operation === 'cloud.access') {
+        $cloud = \App\Models\CloudUser::findOrFail($input['actor_id']);
+        Auth::guard('cloud')->setUser($cloud);
+        $request = \Illuminate\Http\Request::create('/', 'POST', $input['data']);
+        $request->setLaravelSession(app('session')->driver());
+        $request->session()->put('cloud.auth_version', $cloud->auth_version);
+        app(\App\Http\Controllers\Cloud\CloudCompanyController::class)->access($request, (string) $input['resource_id']);
+        $result = ['accepted' => true, 'status' => 200];
     } else {
         $actor = User::findOrFail($input['actor_id']);
         $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($input, $operation, $actor) {
