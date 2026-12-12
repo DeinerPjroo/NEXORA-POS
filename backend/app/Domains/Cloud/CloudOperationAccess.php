@@ -32,7 +32,37 @@ final class CloudOperationAccess
             return ['dining'];
         }
 
-        return $action === 'dining.reservation.create' ? ['reservations'] : [];
+        $starts = [
+            'dining.reservation.create' => 'reservations',
+            'inventory.item.create' => 'inventory',
+            'purchase.order.create' => 'purchasing',
+            'supplier.save.new' => 'purchasing',
+            'recipe.save.new' => 'recipes',
+            'customer.save.new' => 'customers',
+            'membership.program.new' => 'memberships',
+            'coupon.save.new' => 'coupons',
+            'employee.shift.create' => 'attendance',
+            'kitchen.station.create' => 'kitchen',
+            'employee.save.new' => 'employees',
+            'terminal.save.new' => 'pos',
+        ];
+        if (isset($starts[$action])) {
+            return [$starts[$action]];
+        }
+        if (str_starts_with($action, 'customer.membership.') && ($data['action'] ?? null) === 'enroll') {
+            return ['memberships'];
+        }
+        if ($action === 'employee.commission.policy' && filter_var($data['is_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return ['commissions'];
+        }
+        if ($action === 'customer.loyalty.policy' && (filter_var($data['is_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN) || filter_var($data['redemption_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN))) {
+            return ['loyalty'];
+        }
+        if (str_starts_with($action, 'inventory.cost.')) {
+            return ['costs'];
+        }
+
+        return [];
     }
 
     public static function assertStart(int $tenantId, string $action, array $data): void

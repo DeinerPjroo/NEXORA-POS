@@ -431,3 +431,14 @@ Diagnostico5-DB3318 actualizado: db.MAI privado215bytes contiene texto de una FK
 | 5-E4A | COMPLETED | Control de nuevos inicios POS/canales/caja/mesas/reservas y continuidad | 5-E3B2 |
 
 5-E4A COMPLETED en inicios POS/canales/caja/mesas/reservas: CloudOperationAccess central en IdempotentOperation despues del recibo y bajo Tenant lock; legado conserva acceso. Nuevo pedido exige POS y canal pickup/deliveries; append valida raiz existente y atencion abierta propia conserva continuidad. Abrir caja/crear registro requiere cash, sin afectar pagos/refunds/cierre de sesiones existentes. Nueva atencion exige POS+dining; llegada de reserva previa conserva excepcion interna, no controlada por cliente. Auth/me entrega derechos comerciales separados de permisos/sucursal; UI avisa condiciones y deshabilita nuevos pedidos/aperturas, sin ocultar historia ni exigir vinculacion de equipo. SQL42/461 (finanzas, reservas, nuevo caso de cobro/cierre tras retirar modulos), Chromium1/23.4s y revision visual/build/TS/Pint/Prettier aprobados. Sin migracion ni datos reales. Estado activo corregido5-E4; roadmap elimina condicion obsoleta de cobros reales y adopta adjunto vigente. Continuar5-E4B modulos administrativos y luego cobertura cocina/reportes; E4/BE/fase5 NO completos.
+
+Seguimiento vigente del adjunto de finalizacion Cloud:
+
+| Tarea | Estado | Alcance | Dependencia |
+| --- | --- | --- | --- |
+| 5-F | PENDING | Dashboard SaaS con metricas contractuales/facturadas/recibidas separadas por moneda | 5-SAAS-BILL |
+| 5-G | PENDING | Soporte con tickets, conversaciones, archivos privados y autorizaciones acotadas | 5-F |
+
+| 5-E4B | COMPLETED | Altas administrativas comerciales y continuidad de obligaciones existentes | 5-E4A |
+
+5-E4B COMPLETED en altas administrativas: registro central incorpora insumos, compras/proveedores, recetas, clientes, programas/membresias, cupones, turnos, estaciones, empleados y terminales; nuevas politicas habilitadas de comision/fidelizacion y costos requieren modulo. Cancelar membresia/deshabilitar politicas, recepciones, pagos/ajustes/recuperaciones y credenciales conservan continuacion. Cupos activos tambien exigen multi_branch/employees/POS segun recurso; crear sucursal inactiva no elude modulo. Fixtures de cupo ahora incluyen modulos explicitamente, sin cambiar contratos reales. Unit17/37 y SQL11 casos aprobados entre ejecuciones (6 carreras Cloud/cupos y permisos/replay/historia), caso final1/18 tras corregir URL de inventario del fixture. Sin UI nueva/migraciones/datos reales ni repetir build/browser ya aprobados. E4 sigue parcial: falta politica de cocina/beneficios en servicios nuevos e informes/calculos; no cerrarE4/BE/fase5.

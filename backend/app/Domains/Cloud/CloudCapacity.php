@@ -15,6 +15,7 @@ final class CloudCapacity
             return;
         }
         abort_unless(in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'], 409, 'No hay una licencia vigente que autorice ampliar sucursales. Las sucursales existentes conservan su acceso.');
+        CloudEntitlements::assertInLicense($license, 'multi_branch');
         $capacity = $license['terms']['limits']['branch'];
         abort_unless($capacity['configured'], 409, 'El cupo de sucursales no esta definido en la licencia.');
         if ($capacity['unlimited']) {
@@ -31,6 +32,7 @@ final class CloudCapacity
             return;
         }
         abort_unless(in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'], 409, 'No hay una licencia vigente que autorice ampliar empleados. Las cuentas existentes conservan su acceso.');
+        CloudEntitlements::assertInLicense($license, 'employees');
         $capacity = $license['terms']['limits']['employee'];
         abort_unless($capacity['configured'], 409, 'El cupo de empleados no esta definido en la licencia.');
         if ($capacity['unlimited']) {
@@ -50,6 +52,7 @@ final class CloudCapacity
             return;
         }
         abort_unless(in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'], 409, 'No hay una licencia vigente que autorice ampliar terminales.');
+        CloudEntitlements::assertInLicense($license, 'pos');
         $capacity = $license['terms']['limits']['terminal'];
         abort_unless($capacity['configured'], 409, 'El cupo de terminales no esta definido en la licencia.');
         if ($capacity['unlimited']) {

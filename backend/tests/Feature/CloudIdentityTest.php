@@ -671,9 +671,9 @@ final class CloudIdentityTest extends TestCase
         $this->sendCloud('POST', $path, [...$state, 'revision' => 3])->assertForbidden();
     }
 
-    private function subscriptionPlan(): array
+    private function subscriptionPlan(array $overrides = []): array
     {
-        $data = [...$this->planData(), 'name' => 'Plan suscripcion', 'currency' => 'USD', 'monthly_price' => '100.10', 'annual_price' => '1000.00', 'trial_days' => 14, 'branch_limit' => 2];
+        $data = [...$this->planData(), 'name' => 'Plan suscripcion', 'currency' => 'USD', 'monthly_price' => '100.10', 'annual_price' => '1000.00', 'trial_days' => 14, 'branch_limit' => 2, ...$overrides];
         $root = $this->sendCloud('POST', 'plans', $data)->assertCreated()->json('data');
 
         return $this->sendCloud('POST', 'plans/'.$root['id'].'/state', ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'state' => 'active', 'visible' => false, 'reason' => 'Activar', 'confirmed' => true])->assertOk()->json('data');
@@ -1406,7 +1406,7 @@ final class CloudIdentityTest extends TestCase
         $other = $this->restaurant('capacity-other@example.test', 'Otra');
         $this->user();
         $this->login();
-        $plan = $this->subscriptionPlan();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'multi_branch']]);
         $path = 'companies/'.$owner->tenant_id;
         $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
         $data = ['operation_id' => (string) Str::uuid(), 'reason' => 'Alta autorizada', 'confirmed' => true, 'name' => 'Norte', 'code' => 'NORTE'];
@@ -1427,7 +1427,7 @@ final class CloudIdentityTest extends TestCase
         $owner = $this->restaurant('capacity-business@example.test', 'Empresa');
         $this->user();
         $this->login();
-        $plan = $this->subscriptionPlan();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'multi_branch']]);
         $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
         $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
         $id = $this->postJson('/api/v1/branches', ['name' => 'Norte', 'code' => 'NORTE'])->assertCreated()->json('id');
@@ -1450,7 +1450,7 @@ final class CloudIdentityTest extends TestCase
         $other = $this->restaurant('employee-cap-other@example.test', 'Otra');
         $this->user();
         $this->login();
-        $plan = $this->subscriptionPlan();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'employees']]);
         $path = 'companies/'.$owner->tenant_id;
         $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
         $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'resource' => 'limit:employee', 'limit' => 1])->assertCreated();
@@ -1619,5 +1619,31 @@ final class CloudIdentityTest extends TestCase
         $this->postJson('/api/v1/dining-rooms', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'name' => 'Nuevo salon', 'color' => '#123456', 'is_active' => true])->assertForbidden();
         $this->assertDatabaseCount('dining_sessions', 1);
         $this->assertDatabaseCount('orders', 2);
+    }
+
+    public function test_cloud_administrative_starts_require_modules_without_hiding_inventory_history(): void
+    {
+        $owner = $this->restaurant('commercial-admin@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $data = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Harina', 'code' => 'HARINA', 'unit' => 'kg'];
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $this->postJson('/api/v1/inventory/items', $data)->assertForbidden();
+        $this->postJson('/api/v1/customers', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'name' => 'Cliente', 'phone' => '3001234567'])->assertForbidden();
+        $grant = [...$this->exceptionData(1, $period), 'resource' => 'module:inventory', 'enabled' => true, 'limit' => null, 'unlimited' => null];
+        $exception = $this->sendCloud('POST', $path.'/license/exceptions', $grant)->assertCreated()->json('data.exception_id');
+        $this->actingAs($owner, 'web');
+        $id = $this->postJson('/api/v1/inventory/items', $data)->assertCreated()->json('data.id');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$grant, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'action' => 'withdraw', 'expected_exception_id' => $exception, 'enabled' => null])->assertCreated();
+        $this->actingAs($owner, 'web');
+        $this->postJson('/api/v1/inventory/items', $data)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->postJson('/api/v1/inventory/items', [...$data, 'idempotency_key' => (string) Str::uuid(), 'code' => 'OTRA'])->assertForbidden();
+        $this->getJson('/api/v1/inventory?branch_id='.$branch)->assertOk()->assertJsonCount(1, 'data');
+        $this->assertDatabaseCount('inventory_items', 1);
+        $this->assertDatabaseCount('customers', 0);
     }
 }

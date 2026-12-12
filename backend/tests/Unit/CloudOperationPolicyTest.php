@@ -1,0 +1,42 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Domains\Cloud\CloudOperationAccess;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class CloudOperationPolicyTest extends TestCase
+{
+    #[DataProvider('starts')]
+    public function test_new_administrative_commitments_require_their_commercial_module(string $action, array $data, string $module): void
+    {
+        self::assertSame([$module], CloudOperationAccess::modulesFor($action, $data));
+    }
+
+    public static function starts(): array
+    {
+        return [
+            ['inventory.item.create', [], 'inventory'], ['purchase.order.create', [], 'purchasing'],
+            ['supplier.save.new', [], 'purchasing'], ['recipe.save.new', [], 'recipes'],
+            ['customer.save.new', [], 'customers'], ['membership.program.new', [], 'memberships'],
+            ['coupon.save.new', [], 'coupons'], ['employee.shift.create', [], 'attendance'],
+            ['kitchen.station.create', [], 'kitchen'], ['employee.save.new', [], 'employees'],
+            ['terminal.save.new', [], 'pos'], ['customer.membership.7', ['action' => 'enroll'], 'memberships'],
+            ['employee.commission.policy', ['is_enabled' => true], 'commissions'],
+            ['customer.loyalty.policy', ['is_enabled' => true], 'loyalty'],
+            ['customer.loyalty.policy', ['is_enabled' => false, 'redemption_enabled' => true], 'loyalty'],
+            ['inventory.cost.7', [], 'costs'],
+        ];
+    }
+
+    public function test_financial_completion_and_security_are_not_new_commercial_commitments(): void
+    {
+        foreach (['sale.collect.1', 'sale.payments.1', 'sale.refunds.1', 'cash.close.1', 'cash.movement.1', 'purchase.order.receive.1', 'purchase.order.cancel.1', 'supplier.payment.1', 'supplier.credit.1', 'supplier.recover.1', 'employee.attendance.leave.1', 'employee.shift.cancel.1', 'employee.security.1', 'terminal.binding.1', 'order.state.1', 'kitchen.dispatch.1', 'kitchen.ticket.state.1', 'inventory.consumption.resolve.1'] as $action) {
+            self::assertSame([], CloudOperationAccess::modulesFor($action, []), $action);
+        }
+        self::assertSame([], CloudOperationAccess::modulesFor('customer.membership.7', ['action' => 'cancel']));
+        self::assertSame([], CloudOperationAccess::modulesFor('employee.commission.policy', ['is_enabled' => false]));
+        self::assertSame([], CloudOperationAccess::modulesFor('customer.loyalty.policy', ['is_enabled' => false, 'redemption_enabled' => false]));
+    }
+}

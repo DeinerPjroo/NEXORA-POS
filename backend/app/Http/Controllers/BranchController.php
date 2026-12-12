@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domains\Cash\DefaultRegister;
 use App\Domains\Cloud\CloudCapacity;
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Identity\Audit;
 use App\Domains\Tenancy\BranchLifecycle;
 use App\Domains\Tenancy\TenantContext;
@@ -27,6 +28,8 @@ final class BranchController extends Controller
         $branch = DB::transaction(function () use ($request) {
             if ((bool) ($request->validated()['is_active'] ?? true)) {
                 CloudCapacity::assertBranchAvailable(app(TenantContext::class)->id());
+            } else {
+                CloudEntitlements::assertModuleChange(app(TenantContext::class)->id(), 'multi_branch');
             }
             $branch = Branch::create($request->validated());
             DefaultRegister::create($branch);
