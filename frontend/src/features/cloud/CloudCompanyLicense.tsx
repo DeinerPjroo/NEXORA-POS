@@ -11,6 +11,12 @@ import { ErrorNotice, Loading } from '../../components/ui'
 import { cloudApi } from './cloud-api'
 
 type LicenseTerms = {
+  payment_capabilities?: {
+    code: string
+    label: string
+    available_in_application: boolean
+    legacy_compatibility?: boolean
+  }[]
   plan_id: number
   plan_version_id: number
   plan_name: string | null
@@ -23,6 +29,8 @@ type LicenseTerms = {
   limits: Record<string, { configured: boolean; unlimited: boolean; limit: number | null }>
 }
 type License = {
+  payment_capability_catalog?: Record<string, string>
+  payment_usage?: Record<string, number>
   base_terms: LicenseTerms | null
   company_timezone: string
   module_catalog: Record<string, string>
@@ -66,6 +74,8 @@ const states: Record<string, string> = {
   unsupported_contract: 'Condiciones no compatibles para esta consulta',
 }
 const limitNames: Record<string, string> = {
+  payment_receiver: 'Cuentas receptoras activas',
+  payment_terminal: 'Datafonos activos',
   branch: 'Sucursales',
   employee: 'Empleados',
   terminal: 'Terminales',
@@ -104,6 +114,7 @@ export function CloudCompanyLicense({
         source: license.source,
         company_timezone: license.company_timezone,
         module_catalog: license.module_catalog,
+        payment_capability_catalog: license.payment_capability_catalog,
         exceptions: license.exceptions,
       },
       withdraw,
@@ -124,6 +135,12 @@ export function CloudCompanyLicense({
             Actualizar licencia
           </button>
           <ErrorNotice error={query.error} />
+          {license?.payment_usage && (
+            <p>
+              Uso real de Payments: {license.payment_usage.payment_receiver} cuentas activas,{' '}
+              {license.payment_usage.payment_terminal} datafonos activos.
+            </p>
+          )}
           {query.isFetching ? (
             <Loading />
           ) : (

@@ -27,6 +27,8 @@ export type MethodConfiguration = {
   usage_permission: string | null
 }
 export type PaymentMethod = {
+  instrument_available?: boolean
+  partial_mixed_available?: boolean
   configuration?: MethodConfiguration
   id: number
   code: string

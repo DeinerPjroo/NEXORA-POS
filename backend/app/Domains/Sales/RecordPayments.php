@@ -2,9 +2,11 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Cloud\CloudPaymentCapabilities;
 use App\Domains\Customers\SyncSaleLoyalty;
 use App\Domains\Operations\Money;
 use App\Domains\Orders\CourierCollections;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Sale;
@@ -17,6 +19,7 @@ final class RecordPayments
     public function execute(User $actor, Sale $sale, array $sessionData, array $lines): void
     {
         $sale->load('payments', 'refunds', 'accounts');
+        $capabilities = CloudPaymentCapabilities::forOrder(Order::findOrFail($sale->order_id), $sale);
         $custody = isset($sessionData['custody_delivery_id']);
         abort_if($custody && (count($lines) !== 1 || $sale->accounts->isNotEmpty() || $sale->payments->isNotEmpty() || bccomp($lines[0]['amount'], $sale->total, 4) !== 0), 422, 'El cobro en reparto inicial debe ser completo, sin división ni pagos anteriores.');
         $balance = app(SaleBalance::class)->amounts($sale)['balance_due'];
@@ -43,13 +46,23 @@ final class RecordPayments
         if (bccomp($sum, $balance, 4) > 0) {
             throw ValidationException::withMessages(['payments' => 'Los pagos superan el saldo pendiente de la venta.']);
         }
+        if (bccomp($sum, $balance, 4) < 0 || $sale->payments->isNotEmpty() || count($lines) > 1) {
+            CloudPaymentCapabilities::assertAllowed($capabilities, 'partial_mixed');
+        }
         foreach ($lines as $index => $line) {
             $method = PaymentMethod::when(isset($line['payment_method_id']), fn ($q) => $q->whereKey($line['payment_method_id']), fn ($q) => $q->where('code', 'cash'))->lockForUpdate()->firstOrFail();
             abort_unless($method->is_active, 409, 'El método de pago está inactivo.');
             abort_if(isset($line['payment_method_id']) && $method->revision !== (int) $line['method_revision'], 409, 'El método de pago cambió. Revisa sus datos.');
             $configuration = PaymentMethodPolicy::assertPayment($actor, $method, $sale, $lines, $sum, $balance);
+            $configuration['commercial_capabilities'] = $capabilities;
             $instrument = PaymentInstrumentSelection::resolve($method, $sale, $line);
             $cash = $method->kind === 'cash';
+            if (! $cash) {
+                CloudPaymentCapabilities::assertAllowed($capabilities, 'manual_electronic');
+            }
+            if ($instrument) {
+                CloudPaymentCapabilities::assertAllowed($capabilities, $instrument->kind === 'receiver' ? 'receivers' : 'card_terminals');
+            }
             abort_if($custody && ! $cash, 422, 'La custodia admite únicamente efectivo realmente recibido.');
             if (bccomp($line['received_amount'], $line['amount'], 4) < 0 || (! $cash && (($configuration['require_reference'] && ! filled($line['reference'] ?? null)) || bccomp($line['received_amount'], $line['amount'], 4) !== 0))) {
                 throw ValidationException::withMessages(['payments' => 'Revisa recibido y cambio; los pagos no efectivos exigen referencia e importe exacto.']);

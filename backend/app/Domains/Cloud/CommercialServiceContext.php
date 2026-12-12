@@ -19,7 +19,7 @@ final class CommercialServiceContext
         $covered = in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'];
         $allowed = $license['mode'] === 'legacy' ? array_keys(CloudModules::AVAILABLE) : ($covered ? array_column($license['terms']['modules'], 'code') : []);
 
-        return ['schema_version' => 1, 'captured_at' => $license['evaluated_at'], 'mode' => $license['mode'], 'revision' => $license['revision'], 'allowed_modules' => array_values(array_intersect($allowed, array_keys(CloudModules::AVAILABLE)))];
+        return ['allowed_payment_capabilities' => CloudPaymentCapabilities::codes($license), 'schema_version' => 1, 'captured_at' => $license['evaluated_at'], 'mode' => $license['mode'], 'revision' => $license['revision'], 'allowed_modules' => array_values(array_intersect($allowed, array_keys(CloudModules::AVAILABLE)))];
     }
 
     public static function permits(?array $context, string $module): bool
@@ -38,6 +38,7 @@ final class CommercialServiceContext
             return null;
         }
         $current = self::capture($tenantId);
+        $current['allowed_payment_capabilities'] = array_values(array_unique([...$current['allowed_payment_capabilities'], ...(($parent['schema_version'] ?? null) === 1 ? ($parent['allowed_payment_capabilities'] ?? CloudPaymentCapabilities::LEGACY) : [])]));
         if (($parent['schema_version'] ?? null) === 1 && is_array($parent['allowed_modules'] ?? null)) {
             $current['allowed_modules'] = array_values(array_unique([...$current['allowed_modules'], ...array_intersect(array_filter($parent['allowed_modules'], 'is_string'), array_keys(CloudModules::AVAILABLE))]));
         }

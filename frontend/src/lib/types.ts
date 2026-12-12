@@ -15,6 +15,7 @@ export type Company = {
   locale: string
 }
 export type CommercialRights = {
+  payment_capabilities?: Record<string, { label: string; can_start: boolean }>
   mode: 'legacy' | 'subscription'
   coverage_state: string
   modules: Record<string, { label: string; can_start: boolean }>

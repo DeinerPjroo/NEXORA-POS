@@ -18,6 +18,11 @@ test('Cloud plan drafts keep old versions and retry a lost response without dupl
   await editor.getByLabel('Limite de sucursales', { exact: true }).fill('2')
   await editor.getByRole('checkbox', { name: 'Terminal POS', exact: true }).check()
   await expect(editor.getByRole('checkbox', { name: 'Caja', exact: true })).toBeChecked()
+  await expect(
+    editor.getByRole('checkbox', { name: 'Pagos electronicos manuales', exact: true }),
+  ).toBeChecked()
+  await editor.getByRole('checkbox', { name: 'Cuentas receptoras', exact: true }).uncheck()
+  await editor.getByLabel('Cupo datafonos activos', { exact: true }).fill('2')
   await editor.getByRole('checkbox', { name: 'Caja', exact: true }).click()
   await expect(editor.getByRole('checkbox', { name: 'Caja', exact: true })).toBeChecked()
   await editor.getByLabel('Motivo del cambio', { exact: true }).fill('Crear borrador verificado')

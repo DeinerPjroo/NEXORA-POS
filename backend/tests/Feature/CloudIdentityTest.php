@@ -1846,6 +1846,71 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cash_sessions', 2);
     }
 
+    public function test_cloud_payment_capabilities_block_new_electronic_uses_but_preserve_previous_order(): void
+    {
+        $work = $this->commercialOperationWork('payment-caps@example.test');
+        $method = $this->postJson('/api/v1/payment-methods', ['idempotency_key' => (string) Str::uuid(), 'code' => 'transfer', 'name' => 'Transferencia', 'kind' => 'non_cash', 'is_active' => true])->assertCreated()->json('data');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'pickup'], 'payment_capabilities' => []]);
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $new = $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $this->getJson('/api/v1/payment-methods?status=active&branch_id='.$work['branch'].'&channel=takeaway&order_id='.$new['id'])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.kind', 'cash');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10', 'received_amount' => '10', 'payment_method_id' => $method['id'], 'method_revision' => 1, 'payment_reference' => 'Declaracion manual'];
+        $this->postJson('/api/v1/orders/'.$new['id'].'/collect', $body)->assertForbidden();
+        $this->assertDatabaseCount('payments', 0);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $body)->assertCreated()->assertJsonPath('data.status', 'paid');
+        $this->getJson('/api/v1/cash/sessions/'.$work['cash']['id'])->assertJsonPath('data.expected_amount', '100.0000');
+        $this->assertSame([], CloudSubscriptionEvent::firstOrFail()->conditions['payment_capabilities']);
+    }
+
+    public function test_cloud_payment_capability_exceptions_preserve_committed_partial_payment_after_withdrawal(): void
+    {
+        $work = $this->commercialOperationWork('payment-caps-exception@example.test');
+        $method = $this->postJson('/api/v1/payment-methods', ['idempotency_key' => (string) Str::uuid(), 'code' => 'transfer', 'name' => 'Transferencia', 'kind' => 'non_cash', 'is_active' => true])->assertCreated()->json('data');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'pickup'], 'payment_capabilities' => []]);
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->actingAs($work['owner'], 'web');
+        $order = $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $manual = [...$this->exceptionData(1, $period), 'resource' => 'capability:manual_electronic', 'enabled' => true, 'limit' => null, 'unlimited' => null];
+        $grant = $this->sendCloud('POST', $path.'/license/exceptions', $manual)->assertCreated()->json('data.exception_id');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$manual, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'resource' => 'capability:partial_mixed'])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $sale = $this->postJson('/api/v1/orders/'.$order['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10', 'payment_amount' => '4', 'received_amount' => '4', 'payment_method_id' => $method['id'], 'method_revision' => 1, 'payment_reference' => 'Primer abono'])->assertCreated()->json('data');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$manual, 'operation_id' => (string) Str::uuid(), 'revision' => 3, 'action' => 'withdraw', 'expected_exception_id' => $grant, 'enabled' => null])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 2, 'sale_revision' => $sale['revision'], 'expected_balance' => '6', 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => 1, 'amount' => '6', 'received_amount' => '6', 'reference' => 'Saldo final']]])->assertOk()->assertJsonPath('data.balance_due', '0.0000');
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseCount('sales', 1);
+    }
+
+    public function test_cloud_payment_instrument_capacity_uses_real_active_counts_and_authorized_limit_exceptions(): void
+    {
+        $work = $this->commercialOperationWork('payment-capacity@example.test');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash'], 'payment_capabilities' => ['receivers'], 'payment_receiver_limit' => 1, 'payment_receiver_unlimited' => false]);
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->actingAs($work['owner'], 'web');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'kind' => 'receiver', 'code' => 'demo1', 'name' => 'Cuenta DEMO', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => null, 'details' => ['institution' => 'DEMO', 'holder' => 'DEMO', 'identifier' => 'DEMO-NO-REAL', 'account_type' => 'wallet']];
+        $first = $this->postJson('/api/v1/payment-instruments', $body)->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/payment-instruments', $body)->assertCreated()->assertJsonPath('data.id', $first);
+        $second = [...$body, 'idempotency_key' => (string) Str::uuid(), 'code' => 'demo2', 'name' => 'Otra DEMO'];
+        $this->postJson('/api/v1/payment-instruments', $second)->assertConflict();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.payment_usage.payment_receiver', 1)->assertJsonPath('data.terms.limits.payment_receiver.limit', 1)->assertJsonMissingPath('data.payment_instruments');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'resource' => 'limit:payment_receiver', 'enabled' => null, 'limit' => 2, 'unlimited' => false])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $this->postJson('/api/v1/payment-instruments', $second)->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertJsonPath('data.payment_usage.payment_receiver', 2)->assertJsonPath('data.terms.limits.payment_receiver.limit', 2);
+        $this->assertSame(1, CloudSubscriptionEvent::firstOrFail()->conditions['payment_receiver_limit']);
+    }
+
     public function test_cloud_new_plans_require_cash_with_pos_and_keep_version_history(): void
     {
         $this->user();

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Cloud\CloudPaymentCapabilities;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
@@ -30,6 +31,12 @@ final class SavePaymentInstrument
                 throw ValidationException::withMessages(['code' => 'El codigo ya esta registrado.']);
             }
             $kind = $old?->kind ?? $data['kind'];
+            if (! $old || (! $old->is_active && $data['is_active'])) {
+                CloudPaymentCapabilities::assertChange($actor->tenant_id, $kind === 'receiver' ? 'receivers' : 'card_terminals');
+                if ($data['is_active']) {
+                    CloudPaymentCapabilities::assertInstrumentCapacity($actor->tenant_id, $kind);
+                }
+            }
             $ids = $data['branch_ids'] === null ? null : array_map('intval', $data['branch_ids']);
             abort_if($ids === null && ! $actor->all_branches, 403, 'Selecciona sucursales autorizadas.');
             foreach ($ids ?? [] as $id) {

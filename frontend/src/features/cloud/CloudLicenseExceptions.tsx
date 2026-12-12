@@ -25,6 +25,7 @@ export type LicenseException = {
 export type ExceptionContext = {
   revision: number
   company_timezone: string
+  payment_capability_catalog?: Record<string, string>
   module_catalog: Record<string, string>
   source: { period_id: number; ends_at: string; timezone: string }
   exceptions: LicenseException[]
@@ -61,7 +62,7 @@ export function LicenseExceptionModal({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const conflict = error instanceof ApiError && error.status === 409
-  const module = resource.startsWith('module:')
+  const module = resource.startsWith('module:') || resource.startsWith('capability:')
   useEffect(() => {
     if (!payload) return
     const warn = (event: BeforeUnloadEvent) => {
@@ -145,6 +146,13 @@ export function LicenseExceptionModal({
                   <option value="limit:branch">Sucursales</option>
                   <option value="limit:employee">Empleados</option>
                   <option value="limit:terminal">Terminales</option>
+                  <option value="limit:payment_receiver">Cuentas receptoras activas</option>
+                  <option value="limit:payment_terminal">Datafonos activos</option>
+                  {Object.entries(fixed.payment_capability_catalog ?? {}).map(([code, label]) => (
+                    <option key={code} value={`capability:${code}`}>
+                      Payments: {label}
+                    </option>
+                  ))}
                   {Object.entries(fixed.module_catalog).map(([code, label]) => (
                     <option key={code} value={`module:${code}`}>
                       Modulo: {label}

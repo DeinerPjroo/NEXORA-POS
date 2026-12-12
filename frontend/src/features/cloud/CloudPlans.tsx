@@ -8,6 +8,12 @@ import { ApiError } from '../../lib/api'
 import { cloudApi } from './cloud-api'
 
 type Conditions = {
+  payment_capabilities?: string[]
+  payment_capability_labels?: Record<string, string>
+  payment_receiver_limit?: number | null
+  payment_terminal_limit?: number | null
+  payment_receiver_unlimited?: boolean
+  payment_terminal_unlimited?: boolean
   name: string
   description: string | null
   currency: string
@@ -87,15 +93,28 @@ function PlanEditor({
       setBusy(false)
     }
   }
+  const paymentCatalog = useQuery({
+    queryKey: ['cloud', 'payment-catalog'],
+    queryFn: () =>
+      cloudApi<{
+        payment_capabilities: Record<string, string>
+        payment_limits: Record<string, string>
+      }>('plans/modules'),
+  })
   const value = context?.conditions
   const [selectedModules, setSelectedModules] = useState(() => [
     ...new Set([...(value?.modules ?? []), ...(value?.modules.includes('pos') ? ['cash'] : [])]),
   ])
+  const [selectedPayments, setSelectedPayments] = useState<string[] | null>(
+    value?.payment_capabilities ?? null,
+  )
   const isDraft = !context || context.conditions.state === 'draft'
   const [unlimited, setUnlimited] = useState<Record<string, boolean>>({
     branch_limit: value?.branch_unlimited ?? false,
     employee_limit: value?.employee_unlimited ?? false,
     terminal_limit: value?.terminal_unlimited ?? false,
+    payment_receiver_limit: value?.payment_receiver_unlimited ?? false,
+    payment_terminal_limit: value?.payment_terminal_unlimited ?? false,
   })
   return (
     <Modal
@@ -122,7 +141,7 @@ function PlanEditor({
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (busy || conflict) return
+          if (busy || conflict || paymentCatalog.isPending || paymentCatalog.isError) return
           const f = new FormData(e.currentTarget)
           const optional = (key: string) => String(f.get(key) ?? '').trim() || null
           const limit = (key: string) => (optional(key) === null ? null : Number(f.get(key)))
@@ -141,6 +160,17 @@ function PlanEditor({
               terminal_limit: unlimited.terminal_limit ? null : limit('terminal_limit'),
               terminal_unlimited: unlimited.terminal_limit,
               modules: f.getAll('modules'),
+              payment_capabilities: selectedModules.includes('cash')
+                ? f.getAll('payment_capabilities')
+                : [],
+              payment_receiver_limit: unlimited.payment_receiver_limit
+                ? null
+                : limit('payment_receiver_limit'),
+              payment_receiver_unlimited: unlimited.payment_receiver_limit,
+              payment_terminal_limit: unlimited.payment_terminal_limit
+                ? null
+                : limit('payment_terminal_limit'),
+              payment_terminal_unlimited: unlimited.payment_terminal_limit,
               features: String(f.get('features') ?? '')
                 .split(/\r?\n/)
                 .map((v) => v.trim())
@@ -266,6 +296,69 @@ function PlanEditor({
               </label>
             ))}
           </fieldset>
+          <fieldset
+            className="form-stack"
+            disabled={busy || !!payload || !selectedModules.includes('cash')}
+          >
+            <legend>Nexora Payments (requiere Caja)</legend>
+            <ErrorNotice error={paymentCatalog.error} />
+            {Object.entries(paymentCatalog.data?.payment_capabilities ?? {}).map(
+              ([code, label]) => (
+                <label key={code}>
+                  <input
+                    type="checkbox"
+                    name="payment_capabilities"
+                    value={code}
+                    checked={
+                      selectedModules.includes('cash') &&
+                      (
+                        selectedPayments ??
+                        Object.keys(paymentCatalog.data?.payment_capabilities ?? {})
+                      ).includes(code)
+                    }
+                    onChange={(e) => {
+                      const current =
+                        selectedPayments ??
+                        Object.keys(paymentCatalog.data?.payment_capabilities ?? {})
+                      setSelectedPayments(
+                        e.target.checked ? [...current, code] : current.filter((v) => v !== code),
+                      )
+                    }}
+                  />
+                  {label}
+                </label>
+              ),
+            )}
+            {(['payment_receiver_limit', 'payment_terminal_limit'] as const).map((key) => (
+              <div key={key}>
+                <Field
+                  label={
+                    key === 'payment_receiver_limit'
+                      ? 'Cupo cuentas receptoras activas'
+                      : 'Cupo datafonos activos'
+                  }
+                >
+                  <input
+                    type="number"
+                    name={key}
+                    min={1}
+                    max={1000000}
+                    disabled={unlimited[key]}
+                    defaultValue={value?.[key] ?? ''}
+                    placeholder="Sin definir"
+                  />
+                </Field>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={unlimited[key]}
+                    onChange={(e) => setUnlimited({ ...unlimited, [key]: e.target.checked })}
+                  />
+                  Sin limite (explicito)
+                </label>
+              </div>
+            ))}
+          </fieldset>
           <Field label="Motivo del cambio">
             <input name="reason" required maxLength={500} />
           </Field>
@@ -357,6 +450,26 @@ function PlanHistory({
                   {v.conditions.support_level ?? 'Sin definir'}
                 </p>
                 <p>{v.conditions.description}</p>
+                <p>
+                  Payments:{' '}
+                  {v.conditions.payment_capabilities
+                    ? v.conditions.payment_capabilities
+                        .map((code) => v.conditions.payment_capability_labels?.[code] ?? code)
+                        .join(', ') || 'Sin capacidades adicionales'
+                    : 'Compatibilidad anterior, sin clausula especifica registrada'}
+                  .
+                </p>
+                <p>
+                  Cuentas activas:{' '}
+                  {v.conditions.payment_receiver_unlimited
+                    ? 'Sin limite (explicito)'
+                    : (v.conditions.payment_receiver_limit ?? 'Sin definir')}{' '}
+                  / Datafonos activos:{' '}
+                  {v.conditions.payment_terminal_unlimited
+                    ? 'Sin limite (explicito)'
+                    : (v.conditions.payment_terminal_limit ?? 'Sin definir')}
+                  .
+                </p>
                 <p>
                   Modulos:{' '}
                   {v.conditions.modules

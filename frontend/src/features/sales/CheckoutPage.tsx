@@ -167,7 +167,7 @@ function CheckoutForm({
   const [result, setResult] = useState<Sale | null>(null)
   const [instrument, setInstrument] = useState<PaymentInstrument | null>(null)
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
-  const methods = useDefaultPaymentMethod(order.branch_id, order.channel)
+  const methods = useDefaultPaymentMethod(order.branch_id, order.channel, order.id)
   const method = chosenMethod ?? methods.data?.data[0]
   const isCash = method?.kind === 'cash'
   const quoteParams = new URLSearchParams(adjustments.params)
@@ -363,6 +363,7 @@ function CheckoutForm({
                   <PaymentMethodField
                     branchId={order.branch_id}
                     channel={order.channel}
+                    orderId={order.id}
                     method={method}
                     onPick={(value) => {
                       setChosenMethod(value)
@@ -375,6 +376,7 @@ function CheckoutForm({
               <PaymentMethodField
                 branchId={order.branch_id}
                 channel={order.channel}
+                orderId={order.id}
                 method={method}
                 onPick={(value) => {
                   setChosenMethod(value)
@@ -382,7 +384,8 @@ function CheckoutForm({
                 }}
               />
             )}
-            {method?.configuration?.instrument_kind &&
+            {method?.instrument_available !== false &&
+              method?.configuration?.instrument_kind &&
               method.configuration.instrument_requirement !== 'off' && (
                 <InstrumentSelector
                   branchId={order.branch_id}
@@ -678,6 +681,11 @@ function CheckoutForm({
               !method ||
               (method.configuration?.instrument_requirement === 'required' && !instrument) ||
               !paymentValid ||
+              (method.partial_mixed_available === false &&
+                ((paymentAmount !== null &&
+                  moneyUnits(paymentAmount.replace(',', '.')) !==
+                    moneyUnits(paymentLimit ?? '0')) ||
+                  !!splitCount)) ||
               methods.isError ||
               (isCash && change === null))
           }

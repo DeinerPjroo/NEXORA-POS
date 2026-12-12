@@ -8,12 +8,12 @@ import type { CatalogPage } from '../catalog/types'
 import { MethodVisual } from './MethodVisual'
 import type { PaymentMethod } from './types'
 
-export function useDefaultPaymentMethod(branchId?: number, channel?: string) {
+export function useDefaultPaymentMethod(branchId?: number, channel?: string, orderId?: number) {
   return useQuery({
-    queryKey: ['payment-methods', 'default-active', branchId, channel],
+    queryKey: ['payment-methods', 'default-active', branchId, channel, orderId],
     queryFn: () =>
       api<CatalogPage<PaymentMethod>>(
-        `payment-methods?status=active&per_page=10${branchId && channel ? `&branch_id=${branchId}&channel=${channel}` : ''}`,
+        `payment-methods?status=active&per_page=10${branchId && channel ? `&branch_id=${branchId}&channel=${channel}${orderId ? `&order_id=${orderId}` : ''}` : ''}`,
       ),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -25,10 +25,12 @@ export function PaymentMethodField({
   onPick,
   branchId,
   channel,
+  orderId,
 }: {
   method?: PaymentMethod
   branchId?: number
   channel?: string
+  orderId?: number
   onPick: (method: PaymentMethod) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -42,6 +44,7 @@ export function PaymentMethodField({
         <MethodPicker
           branchId={branchId}
           channel={channel}
+          orderId={orderId}
           onClose={() => setOpen(false)}
           onPick={(item) => {
             onPick(item)
@@ -58,18 +61,20 @@ function MethodPicker({
   onPick,
   branchId,
   channel,
+  orderId,
 }: {
   onClose: () => void
   branchId?: number
   channel?: string
+  orderId?: number
   onPick: (method: PaymentMethod) => void
 }) {
   const [page, setPage] = useState(1)
   const query = useQuery({
-    queryKey: ['payment-methods', 'picker', page, branchId, channel],
+    queryKey: ['payment-methods', 'picker', page, branchId, channel, orderId],
     queryFn: ({ signal }) =>
       api<CatalogPage<PaymentMethod>>(
-        `payment-methods?status=active&per_page=10&page=${page}${branchId && channel ? `&branch_id=${branchId}&channel=${channel}` : ''}`,
+        `payment-methods?status=active&per_page=10&page=${page}${branchId && channel ? `&branch_id=${branchId}&channel=${channel}${orderId ? `&order_id=${orderId}` : ''}` : ''}`,
         {
           signal,
         },

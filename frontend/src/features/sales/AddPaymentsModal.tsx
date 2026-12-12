@@ -51,7 +51,7 @@ export function AddPaymentsModal({
   const [received, setReceived] = useState('')
   const [reference, setReference] = useState('')
   const [accountId, setAccountId] = useState<number | null>(initialAccountId ?? null)
-  const methods = useDefaultPaymentMethod(snapshot.branch_id, snapshot.channel)
+  const methods = useDefaultPaymentMethod(snapshot.branch_id, snapshot.channel, snapshot.order_id)
   const method = chosen ?? methods.data?.data[0]
   const cash = useSalesCash(snapshot.branch_id)
   const selected =
@@ -81,6 +81,8 @@ export function AddPaymentsModal({
     (method.configuration?.instrument_requirement !== 'required' || !!instrument) &&
     (!snapshot.accounts.length || !!account) &&
     amountValid &&
+    (method.partial_mixed_available !== false ||
+      (moneyUnits(normalized) === moneyUnits(snapshot.balance_due) && lines.length === 0)) &&
     (isCash
       ? validMoney(tendered) && moneyUnits(tendered) >= moneyUnits(normalized)
       : (!(method?.configuration?.require_reference ?? true) || !!reference.trim()) &&
@@ -246,6 +248,7 @@ export function AddPaymentsModal({
                   <PaymentMethodField
                     branchId={snapshot.branch_id}
                     channel={snapshot.channel}
+                    orderId={snapshot.order_id}
                     method={method}
                     onPick={(value) => {
                       setChosen(value)
@@ -331,6 +334,7 @@ export function AddPaymentsModal({
                     <PaymentMethodField
                       branchId={snapshot.branch_id}
                       channel={snapshot.channel}
+                      orderId={snapshot.order_id}
                       method={method}
                       onPick={(value) => {
                         setChosen(value)
@@ -348,7 +352,8 @@ export function AddPaymentsModal({
                     </Field>
                   )}
                 </PaymentOptions>
-                {method?.configuration?.instrument_kind &&
+                {method?.instrument_available !== false &&
+                  method?.configuration?.instrument_kind &&
                   method.configuration.instrument_requirement !== 'off' && (
                     <InstrumentSelector
                       branchId={snapshot.branch_id}

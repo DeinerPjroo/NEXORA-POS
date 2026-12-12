@@ -29,7 +29,17 @@ final class CloudLicenseExceptions
             if ($row->action === 'withdraw') {
                 continue;
             }
-            if (str_starts_with($row->resource, 'module:')) {
+            if (str_starts_with($row->resource, 'capability:')) {
+                $code = substr($row->resource, 11);
+                if (! isset(CloudPaymentCapabilities::AVAILABLE[$code]) || ! is_bool($row->value['enabled'] ?? null)) {
+                    return ['terms' => null, 'active' => []];
+                }
+                $caps = array_column($terms['payment_capabilities'] ?? [], null, 'code');
+                unset($caps[$code]);
+                if ($row->value['enabled']) {
+                    $caps[$code] = ['code' => $code, 'label' => $row->resource_label, 'available_in_application' => true, 'legacy_compatibility' => false];
+                }$terms['payment_capabilities'] = array_values($caps);
+            } elseif (str_starts_with($row->resource, 'module:')) {
                 $code = substr($row->resource, 7);
                 if (! is_bool($row->value['enabled'] ?? null)) {
                     return ['terms' => null, 'active' => []];
@@ -41,7 +51,7 @@ final class CloudLicenseExceptions
                 }
             } else {
                 $kind = substr($row->resource, 6);
-                if (! str_starts_with($row->resource, 'limit:') || ! in_array($kind, ['branch', 'employee', 'terminal'], true) || ! is_bool($row->value['unlimited'] ?? null)) {
+                if (! str_starts_with($row->resource, 'limit:') || ! in_array($kind, ['branch', 'employee', 'terminal', ...array_keys(CloudPaymentCapabilities::LIMITS)], true) || ! is_bool($row->value['unlimited'] ?? null)) {
                     return ['terms' => null, 'active' => []];
                 }
                 $value = $row->value['limit'] ?? null;

@@ -475,7 +475,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-02 | COMPLETED | Configuracion y activacion de metodos | PAY-01 |
 | PAY-03 | IN_PROGRESS | Cuentas receptoras y datafonos | PAY-02 |
 | PAY-04 | IN_PROGRESS | Capacidades comerciales Cloud | PAY-03 |
-| PAY-05 | PENDING | Comprobantes privados | PAY-04 |
+| PAY-05 | IN_PROGRESS | Comprobantes privados | PAY-04 |
 | PAY-06 | PENDING | Capture QR temporal | PAY-05 |
 | PAY-07 | PENDING | Telefonos vinculados | PAY-06 |
 | PAY-08 | PENDING | Solicitudes y verificacion previa | PAY-07 |
@@ -505,3 +505,9 @@ PAY-02B COMPLETED: configuracion schema1 por metodo (icono/color/orden, sucursal
 | PAY-03B | PENDING | QR bancario privado opcional reutilizando comprobantes | PAY-05 |
 
 PAY-03A COMPLETED: directorio real PaymentInstrument (cuentas receptoras/datafonos), detalles cifrados encrypted:array, codigo/tipo estables, sucursales/moneda/estado/revision y cuenta de liquidacion validada. Permisos payments.instruments.view/manage nuevos solo propietarios; selector operativo sales.collect recibe datos enmascarados y exige sucursal autorizada. Pago valida instrumento activo/revision/tipo/moneda/sucursal bajo Tenant lock y conserva FK/snapshot sin numero bancario completo; historia/devoluciones no se reescriben. Replay revalida alcance antes de devolver detalles privados. UI Admin y selector en primer cobro/abonos integrados, con requisitos opcionales/obligatorios reales y DTO incierto. SQL33/438+caso final de replay1/5; Chromium final1/47.8s con cobro desde UI, build/TS/Pint/vista aprobados. Primer navegador agoto presupuesto45s, caso ampliado120s sin cambiar timeouts de negocio. Migracion99 SOLO3318 con backup+SHA256:135tablas/349FK/102migraciones/0pendientes; seis conteos intactos, pagos historicos sin instrumento inventado y0huerfanos nuevos. Exportador DDL conserva modo sin conexion. Louis tiene cuenta Bancolombia DEMO y datafono DEMO cifrados, seleccion opcional en sus metodos; sin ventas/pagos/empresa extra ni XAMPP intervenido. QR bancario privado opcional pendiente de PAY-05, PAY-03 padre abierto por esa dependencia; continuarPAY-04..16.
+
+
+| PAY-04A | COMPLETED | Capacidades/cupos Payments y continuidad comercial | PAY-03A |
+| PAY-04B | PENDING | Capacidades/cupos Capture/evidencias segun implementacion | PAY-05/06/07 |
+
+PAY-04A COMPLETED: capacidades Payments subordinadas a Caja (manual_electronic,partial_mixed,receivers,card_terminals), versiones de planes/excepciones y cupos de cuentas/datafonos activos con consumo real. Sin limite explicito distinto de sin definir; este ultimo impide expansion suscrita. Contratos anteriores mantienen compatibilidad de funciones ya existentes sin cambiar condiciones/precios; futuro Capture no pertenece a LEGACY. Nuevos pedidos congelan capacidades y pagos conservan concesiones aplicadas: retirar derechos no bloquea saldo de abono legitimo. Backend valida nuevas operaciones, selector por pedido oculta metodos no autorizados; opcionales de instrumentos se ocultan sin permiso comercial. Cloud recibe solo catalogo/cupos/conteos, no datos bancarios. SQL10 casosCloud aprobados entre ejecuciones (final4/112 tras ampliar whitelist de limites), regresion financiera34/453+carrera, Chromium1/43.7s y build/TS/Pint aprobados. Sin migracion ni contratos reales de Louis alterados:135tablas/349FK/102migraciones. Seguir PAY-05 evidencia privada y PAY04B capacidades/limites de Capture/almacenamiento junto a implementaciones reales; sin volver a Cloud general ni generar30dias.

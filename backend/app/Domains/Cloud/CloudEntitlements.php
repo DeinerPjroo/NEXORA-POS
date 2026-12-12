@@ -46,6 +46,11 @@ final class CloudEntitlements
             $modules[$code] = ['label' => $label, 'can_start' => $legacy || ($covered && in_array($code, $enabled, true))];
         }
 
-        return ['mode' => $license['mode'], 'coverage_state' => $license['coverage_state'], 'modules' => $modules, 'existing_operations_preserved' => true];
+        $caps = [];
+        foreach (CloudPaymentCapabilities::AVAILABLE as $code => $label) {
+            $caps[$code] = ['label' => $label, 'can_start' => in_array($code, CloudPaymentCapabilities::codes($license), true)];
+        }
+
+        return ['payment_capabilities' => $caps, 'mode' => $license['mode'], 'coverage_state' => $license['coverage_state'], 'modules' => $modules, 'existing_operations_preserved' => true];
     }
 }

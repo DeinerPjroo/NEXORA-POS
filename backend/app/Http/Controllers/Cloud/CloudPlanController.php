@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Cloud;
 use App\Domains\Catalog\CatalogSearch;
 use App\Domains\Cloud\CloudModuleDependencies;
 use App\Domains\Cloud\CloudModules;
+use App\Domains\Cloud\CloudPaymentCapabilities;
 use App\Domains\Cloud\CloudPlanTerms;
 use App\Domains\Operations\Money;
 use App\Http\Controllers\Controller;
@@ -23,7 +24,7 @@ final class CloudPlanController extends Controller
 {
     public function modules()
     {
-        return ['data' => CloudModules::AVAILABLE];
+        return ['data' => CloudModules::AVAILABLE, 'payment_capabilities' => CloudPaymentCapabilities::AVAILABLE, 'payment_limits' => CloudPaymentCapabilities::LIMITS];
     }
 
     public function index(Request $request)
@@ -107,6 +108,8 @@ final class CloudPlanController extends Controller
             'annual_price' => ['present', 'nullable', ...Money::rules(), 'regex:/^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/D'],
             'trial_days' => ['required', 'integer', 'min:0', 'max:366'], 'branch_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'employee_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'terminal_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'],
             'modules' => ['present', 'array', 'list', 'max:'.count(CloudModules::AVAILABLE)], 'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CloudModules::AVAILABLE))],
+            'payment_capabilities' => ['sometimes', 'array', 'list', 'max:20'], 'payment_capabilities.*' => ['string', 'distinct', Rule::in(array_keys(CloudPaymentCapabilities::AVAILABLE))],
+            'payment_receiver_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_receiver_unlimited' => ['sometimes', 'boolean'], 'payment_terminal_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_terminal_unlimited' => ['sometimes', 'boolean'],
             'features' => ['present', 'array', 'list', 'max:30'], 'features.*' => ['required', 'string', 'max:200', 'distinct'],
             'support_level' => ['present', 'nullable', 'string', 'max:100'], 'display_order' => ['required', 'integer', 'min:0', 'max:10000'],
             'branch_unlimited' => ['sometimes', 'boolean'], 'employee_unlimited' => ['sometimes', 'boolean'], 'terminal_unlimited' => ['sometimes', 'boolean'],
@@ -137,6 +140,15 @@ final class CloudPlanController extends Controller
             abort_if(($current['state'] ?? null) === 'archived', 409, 'El plan archivado no se edita.');
             foreach (['branch', 'employee', 'terminal'] as $kind) {
                 $conditions[$kind.'_unlimited'] = (bool) ($data[$kind.'_unlimited'] ?? false);
+            }
+            $cash = in_array('cash', $conditions['modules'], true);
+            $conditions['payment_capabilities'] = $data['payment_capabilities'] ?? ($cash ? ($current['payment_capabilities'] ?? CloudPaymentCapabilities::LEGACY) : []);
+            abort_if(! $cash && count($conditions['payment_capabilities']) > 0, 422, 'Payments requiere Caja en el plan.');
+            $conditions['payment_capability_labels'] = array_intersect_key(CloudPaymentCapabilities::AVAILABLE, array_flip($conditions['payment_capabilities']));
+            foreach (array_keys(CloudPaymentCapabilities::LIMITS) as $key) {
+                $conditions[$key.'_limit'] = array_key_exists($key.'_limit', $data) ? $data[$key.'_limit'] : ($current[$key.'_limit'] ?? null);
+                $conditions[$key.'_unlimited'] = (bool) ($data[$key.'_unlimited'] ?? $current[$key.'_unlimited'] ?? false);
+                abort_if($conditions[$key.'_unlimited'] && $conditions[$key.'_limit'] !== null, 422, 'El limite y sin limite son excluyentes.');
             }
             $conditions['module_labels'] = array_intersect_key(CloudModules::AVAILABLE, array_flip($conditions['modules']));
             $conditions['state'] = $current['state'] ?? 'draft';
