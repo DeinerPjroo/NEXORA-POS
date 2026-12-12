@@ -1683,3 +1683,13 @@ alter table `cloud_subscription_events` add unique `cloud_sub_event_revision_uni
 
 alter table `cloud_subscription_events` add index `cloud_subscription_events_tenant_id_id_index`(`tenant_id`, `id`);
 
+create table `cloud_subscription_transitions` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `cloud_subscription_id` bigint unsigned not null, `revision` int unsigned not null, `from_state` varchar(20) not null, `to_state` varchar(20) not null, `timezone` varchar(64) not null, `reason` varchar(500) not null, `created_by` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_subscription_transitions` add constraint `cloud_sub_transition_root_fk` foreign key (`tenant_id`, `cloud_subscription_id`) references `cloud_subscriptions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_subscription_transitions` add constraint `cloud_subscription_transitions_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_subscription_transitions` add unique `cloud_sub_transition_revision_unique`(`cloud_subscription_id`, `revision`);
+
+alter table `cloud_subscription_transitions` add index `cloud_subscription_transitions_tenant_id_id_index`(`tenant_id`, `id`);
+

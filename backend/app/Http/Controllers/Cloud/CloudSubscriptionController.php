@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Cloud\CloudPlanTerms;
+use App\Domains\Cloud\CloudSubscriptionState;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Operations\Money;
 use App\Http\Controllers\Controller;
@@ -11,6 +12,7 @@ use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
+use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use App\Models\Tenant;
 use Carbon\CarbonImmutable;
@@ -40,8 +42,9 @@ final class CloudSubscriptionController extends Controller
             $current = $root ? (clone $events)->where('starts_at', '<=', now())->where('ends_at', '>', now())->latest('revision')->first() : null;
             $current ??= $root ? (clone $events)->where('starts_at', '<=', now())->latest('revision')->first() ?? $latest : null;
             $upcoming = $root ? (clone $events)->where('starts_at', '>', now())->orderBy('starts_at')->orderBy('revision')->first() : null;
+            $state = $root ? CloudSubscriptionState::snapshot($root, $latest) : null;
 
-            return ['data' => ['server_now' => now()->toISOString(), 'timezone' => $tenant->timezone, 'can_create' => ! $root && $tenant->status === 'active' && CompanyAccess::state($tenant->id)['state'] === 'enabled', 'subscription' => $root ? ['id' => $root->id, 'public_id' => $root->public_id, 'current' => $this->event($current), 'latest' => $this->event($latest), 'upcoming' => $upcoming ? $this->event($upcoming) : null] : null, 'can_renew' => (bool) $root && $tenant->status === 'active' && CompanyAccess::state($tenant->id)['state'] === 'enabled']];
+            return ['data' => ['server_now' => now()->toISOString(), 'timezone' => $tenant->timezone, 'can_create' => ! $root && $tenant->status === 'active' && CompanyAccess::state($tenant->id)['state'] === 'enabled', 'subscription' => $root ? ['id' => $root->id, 'public_id' => $root->public_id, ...$state, 'current' => $this->event($current), 'latest' => $this->event($latest), 'upcoming' => $upcoming ? $this->event($upcoming) : null] : null, 'can_renew' => (bool) $root && $state['continuation'] === 'enabled' && $tenant->status === 'active' && CompanyAccess::state($tenant->id)['state'] === 'enabled']];
         });
     }
 
@@ -134,7 +137,9 @@ final class CloudSubscriptionController extends Controller
             abort_unless($tenant->timezone === $data['expected_timezone'], 409, 'La zona de la empresa cambio. Actualiza el contexto.');
             $root = CloudSubscription::where('tenant_id', $tenant->id)->firstOrFail();
             $last = CloudSubscriptionEvent::where('tenant_id', $tenant->id)->where('cloud_subscription_id', $root->id)->latest('revision')->firstOrFail();
-            abort_unless($last->revision === (int) $data['revision'] && $last->cloud_plan_version_id === (int) $data['plan_version_id'], 409, 'La suscripcion cambio. Actualiza sus condiciones.');
+            $state = CloudSubscriptionState::snapshot($root, $last);
+            abort_unless($state['continuation'] === 'enabled', 409, 'Reactiva la suscripcion antes de registrar nuevos periodos.');
+            abort_unless($state['revision'] === (int) $data['revision'] && $last->cloud_plan_version_id === (int) $data['plan_version_id'], 409, 'La suscripcion cambio. Actualiza sus condiciones.');
             abort_unless($last->schema_version === 1 && in_array($last->kind, ['assigned', 'renewed', 'plan_changed'], true), 409, 'Este evento no admite renovacion.');
             $planId = $last->cloud_plan_id;
             $versionId = $last->cloud_plan_version_id;
@@ -157,8 +162,48 @@ final class CloudSubscriptionController extends Controller
             $now = CarbonImmutable::now($tenant->timezone)->startOfSecond();
             $start = $last->ends_at->greaterThan($now) ? $last->ends_at->setTimezone($tenant->timezone) : $now;
             $end = $data['cycle'] === 'monthly' ? $start->addMonthNoOverflow() : $start->addYearNoOverflow();
-            $event = CloudSubscriptionEvent::create(['tenant_id' => $tenant->id, 'cloud_subscription_id' => $root->id, 'cloud_plan_id' => $planId, 'cloud_plan_version_id' => $versionId, 'revision' => $last->revision + 1, 'schema_version' => 1, 'kind' => $changing ? 'plan_changed' : 'renewed', 'cycle' => $data['cycle'], 'company_name' => $tenant->name, 'currency' => $terms['currency'], 'amount' => $price, 'timezone' => $tenant->timezone, 'starts_at' => $start->setTimezone(config('app.timezone')), 'ends_at' => $end->setTimezone(config('app.timezone')), 'conditions' => $terms, 'reason' => $data['reason'], 'observations' => $data['observations'], 'created_by' => $actor->id, 'created_at' => now()]);
+            $event = CloudSubscriptionEvent::create(['tenant_id' => $tenant->id, 'cloud_subscription_id' => $root->id, 'cloud_plan_id' => $planId, 'cloud_plan_version_id' => $versionId, 'revision' => $state['revision'] + 1, 'schema_version' => 1, 'kind' => $changing ? 'plan_changed' : 'renewed', 'cycle' => $data['cycle'], 'company_name' => $tenant->name, 'currency' => $terms['currency'], 'amount' => $price, 'timezone' => $tenant->timezone, 'starts_at' => $start->setTimezone(config('app.timezone')), 'ends_at' => $end->setTimezone(config('app.timezone')), 'conditions' => $terms, 'reason' => $data['reason'], 'observations' => $data['observations'], 'created_by' => $actor->id, 'created_at' => now()]);
             $result = ['id' => $root->id, 'event_id' => $event->id];
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => $action, 'context' => ['tenant_id' => $tenant->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'result' => $result], 'created_at' => now()]);
+
+            return response()->json(['data' => $result], 201);
+        });
+    }
+
+    public function transitions(Request $request, string $company)
+    {
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        Tenant::findOrFail($company);
+        $events = CloudSubscriptionTransition::where('tenant_id', (int) $company)->latest('revision')->paginate(20);
+        $events->setCollection($events->getCollection()->map(fn ($event) => CloudSubscriptionState::transition($event)));
+
+        return JsonResource::collection($events);
+    }
+
+    public function state(Request $request, string $company)
+    {
+        $data = $request->validate(['operation_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:1'], 'expected_state' => ['required', 'in:enabled,cancelled'], 'state' => ['required', 'in:enabled,cancelled'], 'expected_timezone' => ['required', 'timezone'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'created_at' => ['prohibited'], 'ends_at' => ['prohibited'], 'amount' => ['prohibited'], 'tenant_id' => ['prohibited']]);
+        $action = $data['state'] === 'cancelled' ? 'cloud.subscription.cancelled' : 'cloud.subscription.reactivated';
+        $fingerprint = hash_hmac('sha256', json_encode([$company, $data], JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $company, $data, $action, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.subscriptions.manage'), 403);
+            $tenant = Tenant::whereKey($company)->lockForUpdate()->firstOrFail();
+            $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->whereIn('action', ['cloud.subscription.cancelled', 'cloud.subscription.reactivated'])->where('context->operation_id', $data['operation_id'])->first();
+            if ($receipt) {
+                abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'Operacion ya utilizada con otros datos.');
+
+                return response()->json(['data' => $receipt->context['result']], 201);
+            }
+            $root = CloudSubscription::where('tenant_id', $tenant->id)->firstOrFail();
+            $state = CloudSubscriptionState::snapshot($root);
+            abort_unless($state['revision'] === (int) $data['revision'] && $state['continuation'] === $data['expected_state'], 409, 'La suscripcion cambio. Actualiza el contexto.');
+            abort_if($state['continuation'] === $data['state'], 409, 'La suscripcion ya tiene esa continuidad registrada.');
+            abort_unless($tenant->timezone === $data['expected_timezone'], 409, 'La zona de la empresa cambio. Actualiza el contexto.');
+            $transition = CloudSubscriptionTransition::create(['tenant_id' => $tenant->id, 'cloud_subscription_id' => $root->id, 'revision' => $state['revision'] + 1, 'from_state' => $state['continuation'], 'to_state' => $data['state'], 'timezone' => $tenant->timezone, 'reason' => $data['reason'], 'created_by' => $actor->id, 'created_at' => now()]);
+            $result = ['id' => $root->id, 'transition_id' => $transition->id];
             CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => $action, 'context' => ['tenant_id' => $tenant->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'result' => $result], 'created_at' => now()]);
 
             return response()->json(['data' => $result], 201);

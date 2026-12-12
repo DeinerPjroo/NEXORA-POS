@@ -34,8 +34,13 @@ try {
             $applied = $connection->table('migrations')->pluck('migration')->all();
             $files = array_map(fn ($file) => basename($file, '.php'), glob(__DIR__.'/../backend/database/migrations/*.php'));
             $pending = array_values(array_diff($files, $applied));
-            if ($pending !== ['2026_12_11_000089_create_cloud_subscriptions']) {
-                throw new LogicException('Solo migracion89 revisada; pendientes distintos requieren revision explicita.');
+            $reviewed = ['2026_12_11_000089_create_cloud_subscriptions', '2026_12_11_000090_create_cloud_subscription_transitions'];
+            if (! $pending) {
+                echo "No hay migraciones pendientes.\n";
+                exit(0);
+            }
+            if (array_diff($pending, $reviewed)) {
+                throw new LogicException('Solo migraciones89/90 revisadas; otras requieren revision explicita.');
             }
         }
         if ($connection->table('information_schema.TABLES')->where('TABLE_SCHEMA', 'nexora_pos')->where('TABLE_TYPE', 'BASE TABLE')->where('ENGINE', '<>', 'InnoDB')->exists()) {
@@ -64,7 +69,7 @@ try {
         echo 'Respaldo terminado: '.$file.PHP_EOL;
         if ($action === 'migrate') {
             NexoraDatabaseIdentity::inspect($connection);
-            $status = Artisan::call('migrate', ['--path' => 'database/migrations/2026_12_11_000089_create_cloud_subscriptions.php']);
+            $status = Artisan::call('migrate', ['--path' => array_map(fn ($migration) => 'database/migrations/'.$migration.'.php', $pending)]);
             echo Artisan::output();
             exit($status);
         }

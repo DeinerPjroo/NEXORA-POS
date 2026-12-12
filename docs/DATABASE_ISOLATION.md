@@ -1,3 +1,5 @@
+Actualizacion vigente: migracion90 aditiva aplicada SOLO3318 tras respaldo logico SHA256;130tablas/332FK/93migraciones/0pendientes y0huerfanos en transiciones. Scripts migrate admiten solo pendientes89/90 revisadas y no escriben si no hay pendientes. Estado historico de promocion89 conservado abajo. XAMPP/original/runtime intactos.
+
 # Estado vigente: promocion verificada2026-12-11
 
 Nexora desarrollo usa exclusivamente127.0.0.1:3318/base nexora_pos, datadir C:/xampp/htdocs/NEXORA POS/.runtime/recovery3319/clean-data y my.ini de ese directorio. El nombre recovery3319 es historico: el puerto activo es3318. PID/log/tmp exclusivos en .runtime/mysql3318. NO borrar .runtime: contiene la base activa, credenciales privadas y respaldos; todo esta excluido de Git. Original C:/Users/USUARIO/Nexora-Recovery-20261209 conservado integro y detenido. XAMPP3308PID12664 intacto;3306 no intervenido.

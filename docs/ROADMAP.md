@@ -44,3 +44,5 @@ Base de gestion empresarial5-B verificada hasta5-B3C (alta/configuracion inicial
 5-D2A2 renovacion manual completada: condiciones congeladas/periodos sin solapamiento y vigente/proximo separados; seguir cambios de plan prospectivos, cancelaciones/reactivaciones/gracia/licencias antes de5-E. Sin cobros reales ni suspension automatica.
 
 5-D2B completado: cambio prospectivo de condiciones/plan reutiliza periodos y conserva vigentes/futuros; siguiente cancelacion/reactivacion, gracia/licencias. Sin restricciones operativas5-E ni pagos implementados por este incremento.
+
+5-D2C continuidad de suscripciones completada: cancelacion/reactivacion sin alterar periodos/dinero/acceso empresarial; seguir gracia/licencias explicitas antes de5-E.

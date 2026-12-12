@@ -1,3 +1,8 @@
+import {
+  SubscriptionStateModal,
+  SubscriptionTransitionHistory,
+  type ContinuationSnapshot,
+} from './CloudSubscriptionLifecycle'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorNotice, Field, Loading, Modal } from '../../components/ui'
@@ -31,6 +36,8 @@ type Context = {
   can_renew: boolean
   subscription: {
     id: number
+    revision: number
+    continuation: 'enabled' | 'cancelled'
     public_id: string
     current: Event
     latest: Event
@@ -224,7 +231,7 @@ function Assign({
                 operation_id: crypto.randomUUID(),
                 ...(renewal || changePlan
                   ? {
-                      revision: tail!.revision,
+                      revision: fixed.subscription!.revision,
                       plan_version_id: tail!.plan_version_id,
                       ...(changePlan
                         ? {
@@ -467,11 +474,12 @@ export function CloudCompanySubscription({
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [assigning, setAssigning] = useState(false)
+  const [lifecycle, setLifecycle] = useState<ContinuationSnapshot | null>(null)
   const [renewing, setRenewing] = useState(false)
   const [changingPlan, setChangingPlan] = useState(false)
   const query = useQuery({
     queryKey: ['cloud', 'company-subscription', userId, companyId],
-    enabled: open && !assigning,
+    enabled: open && !assigning && !lifecycle,
     queryFn: ({ signal }) =>
       cloudApi<{ data: Context }>(`companies/${companyId}/subscription`, { signal }),
   })
@@ -489,7 +497,7 @@ export function CloudCompanySubscription({
           <ErrorNotice error={query.error} />
           <button
             className="cloud-action"
-            disabled={query.isFetching || assigning}
+            disabled={query.isFetching || assigning || !!lifecycle}
             onClick={() => void query.refetch()}
           >
             Actualizar suscripcion
@@ -569,6 +577,50 @@ export function CloudCompanySubscription({
                       </p>
                     </article>
                   )}
+                {context.subscription && (
+                  <section aria-label="Continuidad de suscripcion">
+                    <p>
+                      {context.subscription.continuation === 'cancelled'
+                        ? 'Continuidad cancelada: los periodos registrados se conservan.'
+                        : 'Continuidad habilitada: permite registrar nuevos periodos.'}
+                    </p>
+                    {canManage && (
+                      <button
+                        className="cloud-action"
+                        disabled={query.isFetching || assigning || !!lifecycle}
+                        onClick={() =>
+                          setLifecycle({
+                            revision: context.subscription!.revision,
+                            continuation: context.subscription!.continuation,
+                            timezone: context.timezone,
+                          })
+                        }
+                      >
+                        {context.subscription.continuation === 'cancelled'
+                          ? 'Reactivar suscripcion'
+                          : 'Cancelar suscripcion'}
+                      </button>
+                    )}
+                    {!assigning && !lifecycle && (
+                      <SubscriptionTransitionHistory companyId={companyId} userId={userId} />
+                    )}
+                  </section>
+                )}
+                {lifecycle && (
+                  <SubscriptionStateModal
+                    companyId={companyId}
+                    snapshot={lifecycle}
+                    onClose={() => setLifecycle(null)}
+                    onSaved={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: ['cloud', 'subscription-transitions', userId, companyId],
+                        refetchType: 'none',
+                      })
+                      setLifecycle(null)
+                      void query.refetch()
+                    }}
+                  />
+                )}
                 {event && canManage && (
                   <button
                     className="cloud-action"

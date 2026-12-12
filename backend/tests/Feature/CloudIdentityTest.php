@@ -14,6 +14,7 @@ use App\Models\CashSession;
 use App\Models\CloudAuditLog;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscriptionEvent;
+use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use App\Models\Order;
 use App\Models\Role;
@@ -973,5 +974,103 @@ final class CloudIdentityTest extends TestCase
         $this->sendCloud('POST', $path.'/change-plan', $data)->assertServerError();
         $this->assertDatabaseCount('cloud_subscription_events', 1);
         $this->assertDatabaseMissing('cloud_audit_logs', ['action' => 'cloud.subscription.plan_changed']);
+    }
+
+    private function continuationData(int $revision, string $from = 'enabled', string $to = 'cancelled'): array
+    {
+        return ['operation_id' => (string) Str::uuid(), 'revision' => $revision, 'expected_state' => $from, 'state' => $to, 'expected_timezone' => 'America/Bogota', 'reason' => 'Cambio de continuidad confirmado', 'confirmed' => true];
+    }
+
+    public function test_cloud_continuation_cancellation_preserves_periods_replay_and_shared_revision(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('continuation@example.test', 'Empresa');
+        $other = $this->restaurant('continuation-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $initial = $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $renew = $this->renewalData($plan);
+        $queued = $this->sendCloud('POST', $path.'/renew', $renew)->assertCreated()->json('data.event_id');
+        $cancel = $this->continuationData(2);
+        $receipt = $this->sendCloud('POST', $path.'/state', $cancel)->assertCreated()->json('data.transition_id');
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.continuation', 'cancelled')->assertJsonPath('data.subscription.revision', 3)->assertJsonPath('data.subscription.current.id', $initial)->assertJsonPath('data.subscription.current.status', 'active')->assertJsonPath('data.subscription.upcoming.id', $queued)->assertJsonPath('data.can_renew', false);
+        $this->sendCloud('POST', $path.'/renew', $renew)->assertCreated()->assertJsonPath('data.event_id', $queued);
+        $this->sendCloud('POST', $path.'/renew', [...$this->renewalData($plan, 3)])->assertConflict();
+        $this->sendCloud('POST', $path.'/change-plan', $this->changePlanData($plan, $plan, 3))->assertConflict();
+        $this->sendCloud('POST', $path.'/state', $cancel)->assertCreated()->assertJsonPath('data.transition_id', $receipt);
+        $this->sendCloud('POST', $path.'/state', [...$cancel, 'revision' => 3, 'expected_state' => 'cancelled', 'state' => 'enabled'])->assertConflict();
+        $this->sendCloud('POST', $path.'/state', $this->continuationData(3, 'cancelled', 'enabled'))->assertCreated();
+        $this->sendCloud('POST', $path.'/state', $cancel)->assertCreated()->assertJsonPath('data.transition_id', $receipt);
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.continuation', 'enabled')->assertJsonPath('data.subscription.revision', 4)->assertJsonPath('data.subscription.latest.revision', 2)->assertJsonPath('data.can_renew', true);
+        $this->sendCloud('POST', $path.'/renew', $this->renewalData($plan, 2))->assertConflict();
+        $this->sendCloud('POST', $path.'/renew', $this->renewalData($plan, 4))->assertCreated();
+        $this->sendCloud('GET', $path.'/transitions')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.per_page', 20)->assertJsonPath('data.0.to_state', 'enabled')->assertJsonMissingPath('data.0.amount')->assertJsonMissingPath('data.0.operation_id');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/subscription/transitions')->assertOk()->assertJsonCount(0, 'data');
+        $row = CloudSubscriptionTransition::firstOrFail()->getRawOriginal();
+        unset($row['id']);
+        $row['tenant_id'] = $other->tenant_id;
+        $row['revision'] = 6;
+        try {
+            DB::transaction(fn () => DB::table('cloud_subscription_transitions')->insert($row));
+            $this->fail('Se permitio mezclar empresas.');
+        } catch (QueryException) {
+            $this->assertDatabaseCount('cloud_subscription_transitions', 2);
+        }
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 3);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
+    }
+
+    public function test_cloud_continuation_reactivation_does_not_grant_coverage_or_record_payment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('reactivate-expired@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated();
+        $this->sendCloud('POST', $path.'/state', $this->continuationData(1))->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2028-03-01T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('POST', $path.'/state', $this->continuationData(2, 'cancelled', 'enabled'))->assertCreated();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.current.status', 'expired')->assertJsonPath('data.subscription.current.ends_at', '2028-02-01T12:00:00.000000Z')->assertJsonPath('data.subscription.revision', 3)->assertJsonPath('data.subscription.continuation', 'enabled');
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    public function test_cloud_continuation_permissions_context_and_audit_rollback(): void
+    {
+        $owner = $this->restaurant('continuation-acl@example.test', 'Empresa');
+        $other = $this->restaurant('continuation-acl-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated();
+        $data = $this->continuationData(1);
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path.'/state', $data)->assertForbidden();
+        $this->sendCloud('GET', $path.'/transitions')->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/subscription/state', $data)->assertNotFound();
+        foreach (['revision' => 2, 'expected_state' => 'cancelled', 'expected_timezone' => 'UTC', 'state' => 'enabled'] as $key => $value) {
+            $this->sendCloud('POST', $path.'/state', [...$data, $key => $value])->assertConflict();
+        }
+        $this->sendCloud('POST', $path.'/state', [...$data, 'created_at' => '2000-01-01'])->assertUnprocessable();
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.subscription.cancelled') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path.'/state', $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_subscription_transitions', 0);
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseMissing('cloud_audit_logs', ['action' => 'cloud.subscription.cancelled']);
     }
 }

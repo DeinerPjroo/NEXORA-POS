@@ -189,6 +189,83 @@ test('manual company subscription keeps a fixed plan version and replays a lost 
   )
   await page.getByRole('button', { name: 'Historial de suscripcion', exact: true }).click()
   await expect(history.getByRole('cell').filter({ hasText: '333.00 COP' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Cancelar suscripcion', exact: true }).click()
+  const cancelDialog = page.getByRole('dialog', { name: 'Cancelar suscripcion', exact: true })
+  await cancelDialog
+    .getByLabel('Motivo del cambio de continuidad')
+    .fill('Cancelar continuidad conservando periodos')
+  await cancelDialog
+    .getByRole('checkbox', {
+      name: 'Confirmo el cambio sin modificar los periodos ni los pagos.',
+      exact: true,
+    })
+    .check()
+  await page.screenshot({
+    path: 'test-results/cloud-subscription-cancellation.png',
+    fullPage: true,
+  })
+  const stateAttempts: unknown[] = []
+  await page.route(`**/api/v1/cloud/companies/${company.id}/subscription/state`, async (route) => {
+    stateAttempts.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    if (stateAttempts.length === 1) {
+      await response.dispose()
+      return route.abort('failed')
+    }
+    await route.fulfill({ response })
+  })
+  await cancelDialog
+    .getByRole('button', { name: 'Confirmar cambio de continuidad', exact: true })
+    .click()
+  await expect(
+    cancelDialog.getByRole('button', { name: 'Reintentar cambio de continuidad', exact: true }),
+  ).toBeVisible()
+  await expect(cancelDialog.getByLabel('Motivo del cambio de continuidad')).toBeDisabled()
+  await cancelDialog
+    .getByRole('button', { name: 'Reintentar cambio de continuidad', exact: true })
+    .click()
+  await expect(cancelDialog).toHaveCount(0)
+  expect(stateAttempts[1]).toEqual(stateAttempts[0])
+  await expect(
+    page.getByRole('button', { name: 'Reactivar suscripcion', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Renovar suscripcion', exact: true }),
+  ).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Cambiar plan', exact: true })).toBeDisabled()
+  await expect(page.getByRole('article', { name: 'Ultimo periodo programado' })).toContainText(
+    '333.00 COP',
+  )
+  await page
+    .getByRole('button', { name: 'Historial de cancelaciones y reactivaciones', exact: true })
+    .click()
+  const transitions = page.getByRole('table', { name: 'Cambios de continuidad', exact: true })
+  await expect(transitions.getByText('Habilitada a Cancelada', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Reactivar suscripcion', exact: true }).click()
+  const reactivateDialog = page.getByRole('dialog', { name: 'Reactivar suscripcion', exact: true })
+  await reactivateDialog
+    .getByLabel('Motivo del cambio de continuidad')
+    .fill('Habilitar nuevos periodos')
+  await reactivateDialog
+    .getByRole('checkbox', {
+      name: 'Confirmo el cambio sin modificar los periodos ni los pagos.',
+      exact: true,
+    })
+    .check()
+  await reactivateDialog
+    .getByRole('button', { name: 'Confirmar cambio de continuidad', exact: true })
+    .click()
+  await expect(reactivateDialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Renovar suscripcion', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Renovar suscripcion', exact: true }).click()
+  const afterReactivation = page.getByRole('dialog', { name: 'Renovar suscripcion', exact: true })
+  await afterReactivation.getByLabel('Motivo de renovacion').fill('Renovar tras reactivacion')
+  await afterReactivation
+    .getByRole('checkbox', { name: 'Confirmo el plan, periodo e importe indicados.', exact: true })
+    .check()
+  await afterReactivation.getByRole('button', { name: 'Confirmar renovacion', exact: true }).click()
+  await expect(afterReactivation).toHaveCount(0)
+  expect(renewals[2]).toMatchObject({ revision: 5, expected_price: '333.00' })
   const business = await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')
   expect(business.commercial_access.state).toBe('enabled')
   await page.setViewportSize({ width: 390, height: 844 })
