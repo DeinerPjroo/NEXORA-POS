@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudSubscriptionState;
+use App\Domains\Identity\ManagePosTerminal;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Domains\Tenancy\TenantContext;
 use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscription;
@@ -210,5 +212,26 @@ final class CloudSubscriptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
         $this->assertDatabaseCount('pos_terminals', 1);
         $this->assertDatabaseCount('idempotency_records', 1);
+    }
+
+    public function test_competing_terminal_binding_commands_issue_one_current_credential(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Company', 'business_type' => 'restaurant', 'branch_name' => 'Main', 'name' => 'Owner', 'email' => 'binding-race@example.test', 'password' => 'SeguraNexora123!']);
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $terminal = app(TenantContext::class)->run($owner->tenant_id, fn () => app(ManagePosTerminal::class)->execute($owner, ['idempotency_key' => (string) Str::uuid(), 'name' => 'Caja', 'branch_id' => $branch, 'is_active' => true]));
+        $job = ['operation' => 'terminal.binding', 'actor_id' => $owner->id, 'resource_id' => $terminal->id, 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'action' => 'bind', 'reason' => 'Vincular equipo', 'confirmed' => true]];
+        $other = [...$job, 'data' => [...$job['data'], 'idempotency_key' => (string) Str::uuid()]];
+        $results = $this->race([$job, $other]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseCount('pos_terminal_bindings', 1);
+        $this->assertSame(2, DB::table('pos_terminals')->value('revision'));
+        $winner = $results[0]['accepted'] ? $job : $other;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('pos_terminal_bindings', 1);
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'terminal.binding.bound')->count());
     }
 }

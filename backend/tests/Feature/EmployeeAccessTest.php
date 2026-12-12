@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domains\Identity\PermissionCatalog;
+use App\Domains\Identity\PosTerminalBindings;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Tenancy\TenantContext;
@@ -265,5 +266,91 @@ class EmployeeAccessTest extends TestCase
         });
         $this->postJson('/api/v1/pos-terminals', $body)->assertServerError();
         $this->assertDatabaseCount('pos_terminals', 0);
+    }
+
+    private function terminalFixture(): array
+    {
+        return $this->postJson('/api/v1/pos-terminals', ['idempotency_key' => (string) Str::uuid(), 'name' => 'Mostrador', 'branch_id' => $this->branch, 'is_active' => true])->assertCreated()->json('data');
+    }
+
+    private function deviceCookie($response): string
+    {
+        $this->withCredentials();
+        foreach ($response->headers->getCookies() as $cookie) {
+            if ($cookie->getName() === PosTerminalBindings::COOKIE) {
+                $this->assertTrue($cookie->isHttpOnly());
+                $this->assertSame('/api/v1', $cookie->getPath());
+                $this->assertSame('lax', $cookie->getSameSite());
+
+                return $cookie->getValue();
+            }
+        }
+        $this->fail('Missing device cookie');
+    }
+
+    public function test_terminal_binding_cookie_rotation_revocation_and_exact_replay_do_not_grant_login(): void
+    {
+        $terminal = $this->terminalFixture();
+        $path = '/api/v1/pos-terminals/'.$terminal['id'].'/binding';
+        $body = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'action' => 'bind', 'reason' => 'Puesto de caja', 'confirmed' => true];
+        $response = $this->postJson($path, $body)->assertOk()->assertJsonPath('data.revision', 2)->assertJsonMissingPath('data.credential_hash');
+        $cookie = $this->deviceCookie($response);
+        $this->postJson($path, $body)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->assertDatabaseCount('pos_terminal_bindings', 1);
+        $this->withUnencryptedCookies([PosTerminalBindings::COOKIE => $cookie])->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data.id', $terminal['id']);
+        $this->postJson($path, [...$body, 'reason' => 'Alterado'])->assertConflict();
+        $new = $this->postJson($path, [...$body, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2])->assertOk()->assertJsonPath('data.revision', 3);
+        $newCookie = $this->deviceCookie($new);
+        $this->withUnencryptedCookies([PosTerminalBindings::COOKIE => $cookie])->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data', null);
+        $this->withUnencryptedCookies([PosTerminalBindings::COOKIE => $newCookie])->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data.id', $terminal['id']);
+        $revoke = [...$body, 'idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'action' => 'revoke'];
+        $this->postJson($path, $revoke)->assertOk()->assertJsonPath('data.binding_state', 'unlinked');
+        $this->postJson($path, $revoke)->assertOk();
+        $this->postJson($path, $body)->assertConflict();
+        $this->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data', null);
+        $this->assertDatabaseCount('pos_terminal_bindings', 3);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_terminal_binding_deactivation_and_expiry_never_resurrect_old_cookie(): void
+    {
+        $terminal = $this->terminalFixture();
+        $path = '/api/v1/pos-terminals/'.$terminal['id'];
+        $body = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'action' => 'bind', 'reason' => 'Puesto autorizado', 'confirmed' => true];
+        $cookie = $this->deviceCookie($this->postJson($path.'/binding', $body)->assertOk());
+        $edit = ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'name' => 'Caja', 'branch_id' => $this->branch, 'is_active' => false];
+        $this->putJson($path, $edit)->assertOk()->assertJsonPath('data.binding_state', 'unlinked');
+        $this->putJson($path, [...$edit, 'idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'is_active' => true])->assertOk();
+        $this->withUnencryptedCookies([PosTerminalBindings::COOKIE => $cookie])->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data', null);
+        $cookie = $this->deviceCookie($this->postJson($path.'/binding', [...$body, 'idempotency_key' => (string) Str::uuid(), 'revision' => 4])->assertOk());
+        $this->withUnencryptedCookies([PosTerminalBindings::COOKIE => $cookie.'tamper'])->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data', null);
+        $this->travel(31)->days();
+        $this->withUnencryptedCookies([PosTerminalBindings::COOKIE => $cookie])->getJson('/api/v1/pos-terminals/current')->assertOk()->assertJsonPath('data', null);
+        $this->getJson('/api/v1/workspace/team')->assertOk();
+    }
+
+    public function test_terminal_binding_permissions_tenant_scope_and_audit_failure_are_atomic(): void
+    {
+        $terminal = $this->terminalFixture();
+        $path = '/api/v1/pos-terminals/'.$terminal['id'].'/binding';
+        $body = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'action' => 'bind', 'reason' => 'Autorizado', 'confirmed' => true];
+        $chef = $this->create('binding-chef@example.test');
+        $this->actingAs(User::findOrFail($chef['id']));
+        $this->postJson($path, $body)->assertForbidden();
+        $this->actingAs($this->owner);
+        $this->postJson($path, [...$body, 'confirmed' => false])->assertUnprocessable();
+        $other = $this->company('binding-other@example.test');
+        $this->actingAs($other);
+        $this->postJson($path, $body)->assertNotFound();
+        $this->actingAs($this->owner);
+        AuditLog::creating(function ($log) {
+            if ($log->action === 'terminal.binding.bound') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->postJson($path, $body)->assertServerError();
+        $this->getJson('/api/v1/pos-terminals')->assertOk()->assertJsonPath('data.0.revision', 1);
+        $this->assertDatabaseCount('pos_terminal_bindings', 0);
     }
 }

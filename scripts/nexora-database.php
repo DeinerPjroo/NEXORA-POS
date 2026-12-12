@@ -34,13 +34,13 @@ try {
             $applied = $connection->table('migrations')->pluck('migration')->all();
             $files = array_map(fn ($file) => basename($file, '.php'), glob(__DIR__.'/../backend/database/migrations/*.php'));
             $pending = array_values(array_diff($files, $applied));
-            $reviewed = ['2026_12_11_000089_create_cloud_subscriptions', '2026_12_11_000090_create_cloud_subscription_transitions', '2026_12_11_000091_create_cloud_subscription_graces', '2026_12_11_000092_unique_cloud_subscription_period_tenant', '2026_12_12_000093_create_cloud_license_exceptions', '2026_12_12_000094_create_pos_terminals'];
+            $reviewed = ['2026_12_11_000089_create_cloud_subscriptions', '2026_12_11_000090_create_cloud_subscription_transitions', '2026_12_11_000091_create_cloud_subscription_graces', '2026_12_11_000092_unique_cloud_subscription_period_tenant', '2026_12_12_000093_create_cloud_license_exceptions', '2026_12_12_000094_create_pos_terminals', '2026_12_12_000095_create_pos_terminal_bindings'];
             if (! $pending) {
                 echo "No hay migraciones pendientes.\n";
                 exit(0);
             }
             if (array_diff($pending, $reviewed)) {
-                throw new LogicException('Solo migraciones89/90/91/92/93/94 revisadas; otras requieren revision explicita.');
+                throw new LogicException('Solo migraciones89/90/91/92/93/94/95 revisadas; otras requieren revision explicita.');
             }
         }
         if ($connection->table('information_schema.TABLES')->where('TABLE_SCHEMA', 'nexora_pos')->where('TABLE_TYPE', 'BASE TABLE')->where('ENGINE', '<>', 'InnoDB')->exists()) {

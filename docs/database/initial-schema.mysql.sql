@@ -1735,3 +1735,15 @@ alter table `pos_terminals` add index `pos_terminals_tenant_id_is_active_index`(
 
 alter table `pos_terminals` add unique `pos_terminals_public_id_unique`(`public_id`);
 
+alter table `pos_terminals` add unique `pos_terminal_branch_identity`(`tenant_id`, `branch_id`, `id`);
+
+create table `pos_terminal_bindings` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `pos_terminal_id` bigint unsigned not null, `public_id` char(36) not null, `revision` int unsigned not null, `kind` varchar(12) not null, `credential_hash` varchar(64) null, `expires_at` datetime null, `reason` varchar(300) not null, `created_by` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `pos_terminal_bindings` add constraint `pos_binding_terminal_fk` foreign key (`tenant_id`, `branch_id`, `pos_terminal_id`) references `pos_terminals` (`tenant_id`, `branch_id`, `id`) on delete restrict;
+
+alter table `pos_terminal_bindings` add constraint `pos_binding_actor_fk` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `pos_terminal_bindings` add unique `pos_binding_revision_unique`(`pos_terminal_id`, `revision`);
+
+alter table `pos_terminal_bindings` add unique `pos_terminal_bindings_public_id_unique`(`public_id`);
+

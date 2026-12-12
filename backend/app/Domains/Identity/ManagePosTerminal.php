@@ -40,6 +40,9 @@ final class ManagePosTerminal
             }
             $target->fill(['branch_id' => $branch->id, 'name' => trim($data['name']), 'is_active' => (bool) $data['is_active'], 'revision' => $terminal ? $target->revision + 1 : 1]);
             $target->save();
+            if (! $target->is_active && PosTerminalBindings::latest($target)?->kind === 'bound') {
+                PosTerminalBindings::record($target, $actor, 'revoked', 'Terminal desactivada');
+            }
             Audit::record('terminal.saved', 'Se actualizo el registro de una terminal POS.', $actor, ['terminal_id' => $target->id, 'branch_id' => $branch->id, 'revision' => $target->revision, 'is_active' => $target->is_active]);
 
             return $target;

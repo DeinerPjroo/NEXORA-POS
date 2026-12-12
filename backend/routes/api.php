@@ -404,6 +404,8 @@ Route::prefix('v1')->group(function () {
         Route::post('studio/pos/draft', [StudioLayoutController::class, 'save']);
         Route::post('studio/pos/publish', [StudioLayoutController::class, 'publish']);
         Route::put('workspace/theme', [WorkspaceController::class, 'publishTheme']);
+        Route::get('pos-terminals/current', [PosTerminalController::class, 'current']);
+        Route::post('pos-terminals/{posTerminal}/binding', [PosTerminalController::class, 'binding'])->middleware('throttle:10,1');
         Route::get('pos-terminals', [PosTerminalController::class, 'index']);
         Route::post('pos-terminals', [PosTerminalController::class, 'save']);
         Route::put('pos-terminals/{posTerminal}', [PosTerminalController::class, 'save']);

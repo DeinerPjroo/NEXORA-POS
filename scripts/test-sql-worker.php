@@ -10,6 +10,7 @@ use App\Domains\Employees\SaveCommissionPolicy;
 use App\Domains\Identity\ManageEmployee;
 use App\Domains\Identity\ManagePosTerminal;
 use App\Domains\Identity\MultiFactor;
+use App\Domains\Identity\PosTerminalBindings;
 use App\Domains\Inventory\InventoryCosts;
 use App\Domains\Inventory\InventoryOperations;
 use App\Domains\Inventory\ResolveConsumption;
@@ -152,6 +153,7 @@ try {
             $resource = $input['resource_id'];
             $data = $input['data'];
             $model = match ($operation) {
+                'terminal.binding' => app(PosTerminalBindings::class)->execute($actor, PosTerminal::findOrFail($resource), $data),
                 'terminal.save' => app(ManagePosTerminal::class)->execute($actor, $data, $resource ? PosTerminal::findOrFail($resource) : null),
                 'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),
                 'sale.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail($resource), $data),

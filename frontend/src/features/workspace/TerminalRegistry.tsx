@@ -12,19 +12,29 @@ type Terminal = {
   name: string
   is_active: boolean
   revision: number
+  binding_state: 'linked' | 'expired' | 'unlinked'
+  binding_expires_at: string | null
 }
 
 export function TerminalRegistry({ branches }: { branches: Branch[] }) {
   const [open, setOpen] = useState(false)
   const [page, setPage] = useState(1)
+  const [binding, setBinding] = useState<{ terminal: Terminal; action: 'bind' | 'revoke' } | null>(
+    null,
+  )
   const [editing, setEditing] = useState<Terminal | 'new' | null>(null)
+  const current = useQuery({
+    queryKey: ['pos-terminal-current'],
+    queryFn: () => api<{ data: Terminal | null }>('pos-terminals/current'),
+    enabled: open && !binding && !editing,
+  })
   const query = useQuery({
     queryKey: ['pos-terminals', page],
     queryFn: () =>
       api<{ data: Terminal[]; meta: { page: number; last_page: number } }>(
         `pos-terminals?page=${page}`,
       ),
-    enabled: open && !editing,
+    enabled: open && !editing && !binding,
   })
   return (
     <section className="panel" style={{ marginTop: 20, padding: 20 }}>
@@ -41,10 +51,19 @@ export function TerminalRegistry({ branches }: { branches: Branch[] }) {
       {open && (
         <>
           <p className="muted">
-            Equipos registrados por sucursal. Este registro no inicia sesiones ni vincula
-            automaticamente este navegador.
+            Vincula este perfil de navegador durante 30 dias. Cada empleado inicia sesion con sus
+            propios accesos. Una nueva vinculacion sustituye a la anterior.
           </p>
-          <ErrorNotice error={query.error} />
+          <ErrorNotice error={query.error ?? current.error} />
+          <p role="status">
+            {current.isFetching
+              ? 'Comprobando navegador...'
+              : current.error
+                ? 'No se pudo comprobar la vinculacion.'
+                : current.data?.data
+                  ? `Este navegador: ${current.data.data.name}`
+                  : 'Este navegador no tiene una terminal vinculada.'}
+          </p>
           {query.isPending ? (
             <Loading />
           ) : (
@@ -56,6 +75,7 @@ export function TerminalRegistry({ branches }: { branches: Branch[] }) {
                       <th>Terminal</th>
                       <th>Sucursal</th>
                       <th>Estado</th>
+                      <th>Vinculacion</th>
                       <th>Accion</th>
                     </tr>
                   </thead>
@@ -75,12 +95,36 @@ export function TerminalRegistry({ branches }: { branches: Branch[] }) {
                           </span>
                         </td>
                         <td>
+                          {row.binding_state === 'linked'
+                            ? 'Vinculada'
+                            : row.binding_state === 'expired'
+                              ? 'Vencida'
+                              : 'Sin vincular'}
+                        </td>
+                        <td>
                           <button
                             className="button"
+                            disabled={query.isFetching}
                             onClick={() => setEditing(row)}
                             aria-label={`Editar terminal ${row.name}`}
                           >
                             Editar
+                          </button>
+                          <button
+                            className="button"
+                            disabled={query.isFetching || !row.is_active}
+                            onClick={() => setBinding({ terminal: row, action: 'bind' })}
+                            aria-label={`Vincular navegador a ${row.name}`}
+                          >
+                            Vincular navegador
+                          </button>
+                          <button
+                            className="button"
+                            disabled={query.isFetching || row.binding_state === 'unlinked'}
+                            onClick={() => setBinding({ terminal: row, action: 'revoke' })}
+                            aria-label={`Revocar vinculacion de ${row.name}`}
+                          >
+                            Revocar
                           </button>
                         </td>
                       </tr>
@@ -108,6 +152,18 @@ export function TerminalRegistry({ branches }: { branches: Branch[] }) {
           )}
         </>
       )}
+      {binding && (
+        <TerminalBindingEditor
+          terminal={binding.terminal}
+          action={binding.action}
+          onClose={() => setBinding(null)}
+          onSaved={() => {
+            setBinding(null)
+            void query.refetch()
+            void current.refetch()
+          }}
+        />
+      )}
       {editing && (
         <TerminalEditor
           terminal={editing === 'new' ? null : editing}
@@ -116,6 +172,7 @@ export function TerminalRegistry({ branches }: { branches: Branch[] }) {
           onSaved={() => {
             setEditing(null)
             void query.refetch()
+            void current.refetch()
           }}
         />
       )}
@@ -236,6 +293,105 @@ function TerminalEditor({
         ) : (
           <button className="button primary" type="submit" disabled={busy}>
             {busy ? 'Guardando...' : payload ? 'Reintentar registro' : 'Guardar terminal'}
+          </button>
+        )}
+      </form>
+    </Modal>
+  )
+}
+
+function TerminalBindingEditor({
+  terminal,
+  action,
+  onClose,
+  onSaved,
+}: {
+  terminal: Terminal
+  action: 'bind' | 'revoke'
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const [payload, setPayload] = useState<Record<string, unknown> | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const conflict = error instanceof ApiError && error.status === 409
+  useEffect(() => {
+    if (!payload) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [payload])
+  async function save(data: Record<string, unknown>) {
+    setPayload(data)
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`pos-terminals/${terminal.id}/binding`, { method: 'POST', body: data })
+      setPayload(null)
+      onSaved()
+    } catch (e) {
+      setError(e)
+      if (e instanceof ApiError && [401, 403, 404, 419, 422, 429].includes(e.status))
+        setPayload(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      title={action === 'bind' ? 'Vincular este navegador' : 'Revocar vinculacion'}
+      onClose={onClose}
+      locked={busy || (!!payload && !conflict)}
+    >
+      <p>
+        <strong>{terminal.name}</strong>
+      </p>
+      <p>
+        {action === 'bind'
+          ? 'Se vinculara este perfil de navegador durante 30 dias y se invalidara la vinculacion anterior de esta terminal. No sustituye el inicio de sesion del empleado.'
+          : 'La credencial anterior dejara de identificar esta terminal. No se eliminan pedidos ni se cierran sesiones de empleados.'}
+      </p>
+      <ErrorNotice error={error} />
+      <form
+        className="form-stack"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (busy || conflict) return
+          void save(
+            payload ?? {
+              idempotency_key: crypto.randomUUID(),
+              revision: terminal.revision,
+              action,
+              reason: new FormData(event.currentTarget).get('reason'),
+              confirmed: true,
+            },
+          )
+        }}
+      >
+        <fieldset className="form-stack" disabled={busy || !!payload}>
+          <Field label="Motivo de la vinculacion">
+            <textarea name="reason" required minLength={3} maxLength={300} />
+          </Field>
+          <label>
+            <input type="checkbox" required /> Confirmo el cambio de vinculacion de esta terminal.
+          </label>
+        </fieldset>
+        {conflict ? (
+          <button type="button" className="button" onClick={onSaved}>
+            Actualizar terminales
+          </button>
+        ) : (
+          <button className="button primary" disabled={busy}>
+            {busy
+              ? 'Procesando...'
+              : payload
+                ? 'Reintentar vinculacion'
+                : action === 'bind'
+                  ? 'Confirmar vinculacion'
+                  : 'Confirmar revocacion'}
           </button>
         )}
       </form>
