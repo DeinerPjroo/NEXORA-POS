@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Cash\DefaultRegister;
+use App\Domains\Cloud\CloudCapacity;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Tenancy\BranchLifecycle;
 use App\Domains\Tenancy\TenantContext;
@@ -99,6 +100,7 @@ final class CloudBranchController extends Controller
                 if ($branch) {
                     $branch->update($values);
                 } else {
+                    CloudCapacity::assertBranchAvailable($tenant->id);
                     $branch = Branch::create($values);
                     DefaultRegister::create($branch);
                 }

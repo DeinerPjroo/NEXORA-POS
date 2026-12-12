@@ -2,6 +2,7 @@
 
 namespace App\Domains\Tenancy;
 
+use App\Domains\Cloud\CloudCapacity;
 use App\Domains\Cloud\CompanyAccess;
 use App\Models\Branch;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,9 @@ final class BranchLifecycle
     {
         if ($branch->is_active === $active) {
             return;
+        }
+        if ($active) {
+            CloudCapacity::assertBranchAvailable($branch->tenant_id);
         }
         if (! $active) {
             CompanyAccess::assertQuiescent($branch->tenant_id, $branch->id);

@@ -125,4 +125,31 @@ final class CloudSubscriptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
     }
+
+    public function test_competing_cloud_branch_expansions_cannot_exceed_the_contracted_capacity(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Company', 'business_type' => 'restaurant', 'branch_name' => 'Main', 'name' => 'Owner', 'email' => 'subscription-race@example.test', 'password' => 'SeguraNexora123!']);
+        $a = CloudUser::create(['name' => 'A', 'email' => 'sub-a@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $b = CloudUser::create(['name' => 'B', 'email' => 'sub-b@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $plan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $a->id]);
+        $version = CloudPlanVersion::create(['cloud_plan_id' => $plan->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => ['name' => 'Plan', 'state' => 'active', 'visible' => false, 'currency' => 'COP', 'monthly_price' => '100.10', 'annual_price' => null, 'trial_days' => 0, 'branch_limit' => 2, 'employee_limit' => 1, 'terminal_limit' => 1, 'modules' => ['pos']], 'reason' => 'Fixture', 'created_by' => $a->id, 'created_at' => now()]);
+
+        $root = CloudSubscription::create(['tenant_id' => $owner->tenant_id, 'public_id' => (string) Str::uuid(), 'created_by' => $a->id, 'created_at' => now()]);
+        CloudSubscriptionEvent::create(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $root->id, 'cloud_plan_id' => $plan->id, 'cloud_plan_version_id' => $version->id, 'revision' => 1, 'schema_version' => 1, 'kind' => 'assigned', 'cycle' => 'monthly', 'company_name' => 'Company', 'conditions' => $version->conditions, 'amount' => '100.10', 'currency' => 'COP', 'timezone' => 'America/Bogota', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'reason' => 'Fixture', 'created_by' => $a->id, 'created_at' => now()]);
+        $job = ['operation' => 'cloud.branch.create', 'actor_id' => $a->id, 'resource_id' => $owner->tenant_id, 'data' => ['operation_id' => (string) Str::uuid(), 'reason' => 'Alta', 'confirmed' => true, 'name' => 'Norte', 'code' => 'NORTE']];
+        $other = [...$job, 'actor_id' => $b->id, 'data' => [...$job['data'], 'operation_id' => (string) Str::uuid(), 'code' => 'SUR']];
+        $results = $this->race([$job, $other]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $this->assertDatabaseCount('branches', 2);
+        $this->assertDatabaseCount('cash_registers', 2);
+        $this->assertDatabaseCount('cloud_audit_logs', 1);
+        $winner = $results[0]['accepted'] ? $job : $other;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('branches', 2);
+        $this->assertDatabaseCount('cash_registers', 2);
+    }
 }

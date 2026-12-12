@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Cash\DefaultRegister;
+use App\Domains\Cloud\CloudCapacity;
 use App\Domains\Identity\Audit;
 use App\Domains\Tenancy\BranchLifecycle;
+use App\Domains\Tenancy\TenantContext;
 use App\Http\Requests\BranchRequest;
 use App\Models\Branch;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,9 @@ final class BranchController extends Controller
     {
         Gate::authorize('create', Branch::class);
         $branch = DB::transaction(function () use ($request) {
+            if ((bool) ($request->validated()['is_active'] ?? true)) {
+                CloudCapacity::assertBranchAvailable(app(TenantContext::class)->id());
+            }
             $branch = Branch::create($request->validated());
             DefaultRegister::create($branch);
             Audit::record('branch.created', 'Se creó la sucursal '.$branch->name.'.', $request->user(), ['branch_id' => $branch->id]);

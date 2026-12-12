@@ -1394,4 +1394,48 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_license_exceptions', 1);
         $this->assertDatabaseCount('cloud_subscription_events', 2);
     }
+
+    public function test_cloud_branch_capacity_limits_expansion_and_preserves_legacy_replays_and_existing_sites(): void
+    {
+        $owner = $this->restaurant('capacity@example.test', 'Empresa');
+        $other = $this->restaurant('capacity-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $data = ['operation_id' => (string) Str::uuid(), 'reason' => 'Alta autorizada', 'confirmed' => true, 'name' => 'Norte', 'code' => 'NORTE'];
+        $id = $this->sendCloud('POST', $path.'/branches', $data)->assertCreated()->json('data.id');
+        $this->sendCloud('POST', $path.'/branches', $data)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->sendCloud('POST', $path.'/branches', [...$data, 'operation_id' => (string) Str::uuid(), 'code' => 'SUR'])->assertConflict();
+        $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/branches', [...$data, 'operation_id' => (string) Str::uuid()])->assertCreated();
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'limit' => 3])->assertCreated();
+        $this->sendCloud('POST', $path.'/branches', [...$data, 'operation_id' => (string) Str::uuid(), 'code' => 'SUR'])->assertCreated();
+        $this->assertSame(3, DB::table('branches')->where('tenant_id', $owner->tenant_id)->where('is_active', true)->count());
+        $this->assertDatabaseCount('cash_registers', 5);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_branch_capacity_guards_business_create_and_reactivation_but_not_edits_or_deactivation(): void
+    {
+        $owner = $this->restaurant('capacity-business@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $id = $this->postJson('/api/v1/branches', ['name' => 'Norte', 'code' => 'NORTE'])->assertCreated()->json('id');
+        $this->postJson('/api/v1/branches', ['name' => 'Sur', 'code' => 'SUR'])->assertConflict();
+        $inactive = $this->postJson('/api/v1/branches', ['name' => 'Inactiva', 'code' => 'OFF', 'is_active' => false])->assertCreated()->json('id');
+        $this->putJson('/api/v1/branches/'.$inactive, ['name' => 'Inactiva', 'code' => 'OFF', 'is_active' => true])->assertConflict();
+        $this->putJson('/api/v1/branches/'.$id, ['name' => 'Norte editada', 'code' => 'NORTE'])->assertOk();
+        $this->putJson('/api/v1/branches/'.$id, ['name' => 'Norte editada', 'code' => 'NORTE', 'is_active' => false])->assertOk();
+        $this->putJson('/api/v1/branches/'.$inactive, ['name' => 'Inactiva', 'code' => 'OFF', 'is_active' => true])->assertOk();
+        $this->assertSame(2, DB::table('branches')->where('tenant_id', $owner->tenant_id)->where('is_active', true)->count());
+        $this->travel(2)->months();
+        $this->postJson('/api/v1/branches', ['name' => 'Expirada', 'code' => 'EXP'])->assertConflict();
+        $this->getJson('/api/v1/branches')->assertOk();
+        $this->putJson('/api/v1/branches/'.$inactive, ['name' => 'Sigue operativa', 'code' => 'OFF'])->assertOk();
+    }
 }
