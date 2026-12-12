@@ -2,6 +2,7 @@
 
 namespace App\Domains\Studio;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\StudioTemplate;
@@ -16,6 +17,7 @@ final class SaveStudioTemplate
         Gate::authorize('studio.edit');
 
         return app(IdempotentOperation::class)->run($actor, 'studio.template.'.$data['action'], $data, StudioTemplate::class, function ($data) use ($actor) {
+            CloudEntitlements::assertModuleChange($actor->tenant_id, 'studio');
             $source = $data['action'] === 'create' ? null : StudioTemplate::where('surface', 'pos')->whereKey($data['template_id'])->lockForUpdate()->firstOrFail();
             abort_if($source && $source->revision !== (int) $data['revision'], 409, 'La plantilla cambió. Carga la revisión actual.');
             $name = trim($data['name']);

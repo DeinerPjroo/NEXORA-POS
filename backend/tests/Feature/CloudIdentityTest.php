@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Domains\Cash\DefaultRegister;
+use App\Domains\Cloud\CloudEntitlements;
+use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Domains\Studio\PosLayoutSchema;
 use App\Domains\Tenancy\TenantContext;
 use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Models\Branch;
@@ -1471,6 +1474,52 @@ final class CloudIdentityTest extends TestCase
         $this->getJson('/api/v1/workspace/team')->assertOk();
         $this->assertTrue($owner->fresh()->is_active);
         $this->assertTrue($other->fresh()->is_active);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_studio_entitlement_guards_all_new_changes_preserves_runtime_and_replays(): void
+    {
+        $owner = $this->restaurant('module-studio@example.test', 'Empresa');
+        $other = $this->restaurant('module-legacy@example.test', 'Legado');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $configuration = PosLayoutSchema::defaults();
+        $draft = ['idempotency_key' => (string) Str::uuid(), 'revision' => 0, 'configuration' => $configuration];
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $this->postJson('/api/v1/studio/pos/draft', $draft)->assertForbidden();
+        $this->getJson('/api/v1/studio/pos/active')->assertOk()->assertJsonPath('data.revision', 0);
+        $grant = [...$this->exceptionData(1, $period), 'resource' => 'module:studio', 'enabled' => true, 'limit' => null, 'unlimited' => null];
+        $exception = $this->sendCloud('POST', $path.'/license/exceptions', $grant)->assertCreated()->json('data.exception_id');
+        $this->actingAs($owner, 'web');
+        $this->postJson('/api/v1/studio/pos/draft', $draft)->assertOk()->assertJsonPath('data.revision', 1);
+        $publish = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1];
+        $this->postJson('/api/v1/studio/pos/publish', $publish)->assertOk()->assertJsonPath('data.revision', 2);
+        $version = $this->getJson('/api/v1/studio/pos/versions')->assertOk()->json('data.0.id');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$grant, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'action' => 'withdraw', 'expected_exception_id' => $exception, 'enabled' => null])->assertCreated();
+        $this->actingAs($owner, 'web');
+        $this->postJson('/api/v1/studio/pos/publish', $publish)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->postJson('/api/v1/studio/pos/draft', [...$draft, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2])->assertForbidden();
+        $this->postJson('/api/v1/studio/pos/publish', [...$publish, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2])->assertForbidden();
+        foreach (['restore', 'archive'] as $action) {
+            $this->postJson('/api/v1/studio/pos/'.$action, ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'version_id' => $version, 'reason' => 'Cambio autorizado'])->assertForbidden();
+        }
+        $this->postJson('/api/v1/studio/pos/templates', ['idempotency_key' => (string) Str::uuid(), 'action' => 'create', 'name' => 'Plantilla', 'configuration' => $configuration])->assertForbidden();
+        $this->postJson('/api/v1/studio/pos/import', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'envelope' => ['format' => 'nexora-studio', 'version' => 1, 'surface' => 'pos', 'configuration' => $configuration]])->assertForbidden();
+        $this->putJson('/api/v1/workspace/theme', ['revision' => 1, 'theme' => ['primary' => '#123456', 'secondary' => '#654321', 'mode' => 'light', 'radius' => 'soft']])->assertForbidden();
+        $this->getJson('/api/v1/studio/pos/active')->assertOk()->assertJsonPath('data.revision', 2)->assertJsonPath('data.configuration', $configuration);
+        $this->getJson('/api/v1/studio/pos')->assertOk()->assertJsonPath('data.revision', 2);
+        $this->assertDatabaseCount('studio_layouts', 1);
+        $this->assertDatabaseCount('studio_templates', 0);
+        $this->assertDatabaseCount('studio_version_archives', 0);
+        $this->travel(2)->months();
+        $this->postJson('/api/v1/studio/pos/draft', [...$draft, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2])->assertConflict();
+        $this->getJson('/api/v1/studio/pos/active')->assertOk()->assertJsonPath('data.revision', 2);
+        $this->assertSame('legacy', CloudLicense::forCompany($other->tenant_id)['mode']);
+        CloudEntitlements::assertModuleChange($other->tenant_id, 'studio');
+        $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
     }
 }

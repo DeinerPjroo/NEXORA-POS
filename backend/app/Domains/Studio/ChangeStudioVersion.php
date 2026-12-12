@@ -2,6 +2,7 @@
 
 namespace App\Domains\Studio;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\StudioLayout;
@@ -18,6 +19,7 @@ final class ChangeStudioVersion
         LayoutScope::query($data);
 
         return app(IdempotentOperation::class)->run($actor, 'studio.'.StudioSurface::name($data).($archive ? '.archive' : '.restore'), $data, StudioLayout::class, function ($data) use ($actor, $archive) {
+            CloudEntitlements::assertModuleChange($actor->tenant_id, 'studio');
             $layout = LayoutScope::query($data)->lockForUpdate()->firstOrFail();
             abort_unless($layout->revision === (int) $data['revision'], 409, 'El diseño cambió. Recarga antes de continuar.');
             $version = $layout->versions()->whereKey($data['version_id'])->firstOrFail();

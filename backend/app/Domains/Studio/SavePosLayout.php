@@ -2,6 +2,7 @@
 
 namespace App\Domains\Studio;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\StudioLayout;
@@ -17,6 +18,7 @@ final class SavePosLayout
         LayoutScope::query($data);
 
         return app(IdempotentOperation::class)->run($actor, 'studio.'.StudioSurface::name($data).($publish ? '.publish' : '.save'), $data, StudioLayout::class, function ($data) use ($actor, $publish) {
+            CloudEntitlements::assertModuleChange($actor->tenant_id, 'studio');
             $layout = LayoutScope::query($data)->lockForUpdate()->first();
             abort_unless(($layout?->revision ?? 0) === (int) $data['revision'], 409, 'Otro administrador cambió el diseño. Conserva tus cambios y carga la revisión actual.');
             if ($publish) {
