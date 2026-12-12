@@ -47,9 +47,10 @@ final class RecordPayments
             $method = PaymentMethod::when(isset($line['payment_method_id']), fn ($q) => $q->whereKey($line['payment_method_id']), fn ($q) => $q->where('code', 'cash'))->lockForUpdate()->firstOrFail();
             abort_unless($method->is_active, 409, 'El método de pago está inactivo.');
             abort_if(isset($line['payment_method_id']) && $method->revision !== (int) $line['method_revision'], 409, 'El método de pago cambió. Revisa sus datos.');
+            $configuration = PaymentMethodPolicy::assertPayment($actor, $method, $sale, $lines, $sum, $balance);
             $cash = $method->kind === 'cash';
             abort_if($custody && ! $cash, 422, 'La custodia admite únicamente efectivo realmente recibido.');
-            if (bccomp($line['received_amount'], $line['amount'], 4) < 0 || (! $cash && (! filled($line['reference'] ?? null) || bccomp($line['received_amount'], $line['amount'], 4) !== 0))) {
+            if (bccomp($line['received_amount'], $line['amount'], 4) < 0 || (! $cash && (($configuration['require_reference'] && ! filled($line['reference'] ?? null)) || bccomp($line['received_amount'], $line['amount'], 4) !== 0))) {
                 throw ValidationException::withMessages(['payments' => 'Revisa recibido y cambio; los pagos no efectivos exigen referencia e importe exacto.']);
             }
             // Cada línea del mismo comando avanza la revisión bajo el bloqueo común.
@@ -60,7 +61,7 @@ final class RecordPayments
             }
             $payment = Payment::create(['sale_id' => $sale->id, 'account_id' => $line['account_id'] ?? null, 'branch_id' => $sale->branch_id, 'cash_session_id' => $custody ? null : $sessionData['cash_session_id'],
                 'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'amount' => Money::normalize($line['amount']), 'method' => $method->code,
-                'payment_method_id' => $method->id, 'method_name' => $method->name, 'method_kind' => $method->kind, 'method_revision' => $method->revision,
+                'payment_method_id' => $method->id, 'method_configuration' => $configuration, 'method_name' => $method->name, 'method_kind' => $method->kind, 'method_revision' => $method->revision,
                 'provenance' => $custody ? 'courier_cash' : 'operator', 'reference' => $line['reference'] ?? null, 'received_amount' => Money::normalize($line['received_amount']),
                 'change_amount' => bcsub($line['received_amount'], $line['amount'], 4), 'created_at' => now()]);
             if ($custody) {

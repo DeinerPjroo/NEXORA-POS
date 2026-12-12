@@ -1,3 +1,4 @@
+import { MethodVisual, methodColors } from './MethodVisual'
 import { useEffect, useState } from 'react'
 import { ModifierDetails } from '../orders/ModifierDetails'
 import { PriceDetails } from '../orders/PriceDetails'
@@ -6,7 +7,7 @@ import { SavedCombos } from '../orders/SavedCombos'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Banknote, RefreshCw, WalletCards, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, Banknote, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import { formatMoney, moneyUnits, unitsToMoney } from '../../lib/money'
 import { ErrorNotice, Field, Loading, PageTitle, Submit } from '../../components/ui'
@@ -163,7 +164,7 @@ function CheckoutForm({
   const [accountNumber, setAccountNumber] = useState('1')
   const [result, setResult] = useState<Sale | null>(null)
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
-  const methods = useDefaultPaymentMethod()
+  const methods = useDefaultPaymentMethod(order.branch_id, order.channel)
   const method = chosenMethod ?? methods.data?.data[0]
   const isCash = method?.kind === 'cash'
   const quoteParams = new URLSearchParams(adjustments.params)
@@ -337,23 +338,34 @@ function CheckoutForm({
               <div className="digital-payment-methods" role="group" aria-label="Métodos de pago">
                 {methods.data?.data.map((item) => (
                   <button
+                    style={{ borderColor: methodColors[item.configuration?.color ?? 'ocean'] }}
                     key={item.id}
                     type="button"
                     aria-label={`Pagar con ${item.name}`}
                     aria-pressed={item.id === method?.id}
                     onClick={() => setChosenMethod(item)}
                   >
-                    {item.kind === 'cash' ? <Banknote size={22} /> : <WalletCards size={22} />}
+                    <MethodVisual method={item} />
                     <span>{item.name}</span>
                     <small>{item.kind === 'cash' ? 'Efectivo' : 'Registro manual'}</small>
                   </button>
                 ))}
                 {(methods.data?.meta.last_page ?? 1) > 1 && (
-                  <PaymentMethodField method={method} onPick={setChosenMethod} />
+                  <PaymentMethodField
+                    branchId={order.branch_id}
+                    channel={order.channel}
+                    method={method}
+                    onPick={setChosenMethod}
+                  />
                 )}
               </div>
             ) : (
-              <PaymentMethodField method={method} onPick={setChosenMethod} />
+              <PaymentMethodField
+                branchId={order.branch_id}
+                channel={order.channel}
+                method={method}
+                onPick={setChosenMethod}
+              />
             )}
             {!isCash && method && (
               <>
@@ -362,7 +374,11 @@ function CheckoutForm({
                   efectivo de caja.
                 </p>
                 <Field label="Referencia del pago">
-                  <input name="payment_reference" required maxLength={120} />
+                  <input
+                    name="payment_reference"
+                    required={method.configuration?.require_reference ?? true}
+                    maxLength={120}
+                  />
                 </Field>
               </>
             )}

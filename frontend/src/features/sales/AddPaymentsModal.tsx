@@ -1,3 +1,4 @@
+import { MethodVisual, methodColors } from './MethodVisual'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -46,7 +47,7 @@ export function AddPaymentsModal({
   const [received, setReceived] = useState('')
   const [reference, setReference] = useState('')
   const [accountId, setAccountId] = useState<number | null>(initialAccountId ?? null)
-  const methods = useDefaultPaymentMethod()
+  const methods = useDefaultPaymentMethod(snapshot.branch_id, snapshot.channel)
   const method = chosen ?? methods.data?.data[0]
   const cash = useSalesCash(snapshot.branch_id)
   const selected =
@@ -77,7 +78,8 @@ export function AddPaymentsModal({
     amountValid &&
     (isCash
       ? validMoney(tendered) && moneyUnits(tendered) >= moneyUnits(normalized)
-      : !!reference.trim() && reference.length <= 120)
+      : (!(method?.configuration?.require_reference ?? true) || !!reference.trim()) &&
+        reference.length <= 120)
   const cashLines = lines.filter((line) => line.method.kind === 'cash')
   const preparedChange = cashLines.reduce(
     (sum, line) => sum + moneyUnits(line.received_amount) - moneyUnits(line.amount),
@@ -217,16 +219,23 @@ export function AddPaymentsModal({
                 {methods.data?.data.map((item) => (
                   <button
                     type="button"
+                    style={{ borderColor: methodColors[item.configuration?.color ?? 'ocean'] }}
                     key={item.id}
                     aria-pressed={method?.id === item.id}
                     onClick={() => setChosen(item)}
                   >
+                    <MethodVisual method={item} />
                     <strong>{item.name}</strong>
                     <small>{item.kind === 'cash' ? 'Efectivo' : 'Registro manual'}</small>
                   </button>
                 ))}
                 {(methods.data?.meta.last_page ?? 1) > 1 && (
-                  <PaymentMethodField method={method} onPick={setChosen} />
+                  <PaymentMethodField
+                    branchId={snapshot.branch_id}
+                    channel={snapshot.channel}
+                    method={method}
+                    onPick={setChosen}
+                  />
                 )}
               </div>
             )}
@@ -302,7 +311,14 @@ export function AddPaymentsModal({
                       </select>
                     </Field>
                   )}
-                  {!embedded && <PaymentMethodField method={method} onPick={setChosen} />}
+                  {!embedded && (
+                    <PaymentMethodField
+                      branchId={snapshot.branch_id}
+                      channel={snapshot.channel}
+                      method={method}
+                      onPick={setChosen}
+                    />
+                  )}
                   {(!embedded || isCash) && (
                     <Field label="Importe a agregar">
                       <input

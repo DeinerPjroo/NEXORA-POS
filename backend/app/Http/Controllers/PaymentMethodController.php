@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Sales\PaymentMethodPolicy;
 use App\Domains\Sales\SavePaymentMethod;
 use App\Http\Requests\PaymentMethodRequest;
 use App\Http\Resources\PaymentMethodResource;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\PaymentMethod;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 
 final class PaymentMethodController extends Controller
@@ -15,9 +18,21 @@ final class PaymentMethodController extends Controller
     public function index(Request $request)
     {
         abort_unless(collect(['sales.configure', 'sales.collect', 'sales.view'])->contains(fn ($p) => $request->user()->hasPermission($p)), 403);
-        $data = $request->validate(['status' => ['sometimes', Rule::in(['active', 'inactive'])], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:50']]);
+        $data = $request->validate(['branch_id' => ['required_with:channel', 'integer', 'min:1'], 'channel' => ['required_with:branch_id', Rule::in(['dine_in', 'takeaway', 'delivery'])], 'status' => ['sometimes', Rule::in(['active', 'inactive'])], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:50']]);
 
-        return PaymentMethodResource::collection(PaymentMethod::when(isset($data['status']), fn ($q) => $q->where('is_active', $data['status'] === 'active'))->orderByDesc('is_system')->orderBy('name')->orderBy('id')->paginate($data['per_page'] ?? 20));
+        $query = PaymentMethod::when(isset($data['status']), fn ($q) => $q->where('is_active', $data['status'] === 'active'));
+        if (isset($data['branch_id'])) {
+            $branch = Branch::findOrFail($data['branch_id']);
+            abort_unless($request->user()->canAccessBranch($branch->id), 403);
+            $methods = $query->get()->filter(fn ($method) => PaymentMethodPolicy::available($method, $request->user(), $branch->id, $data['channel']));
+        } else {
+            $methods = $query->get();
+        }
+        $methods = $methods->sortBy(fn ($method) => [PaymentMethodPolicy::effective($method)['sort_order'], ! $method->is_system, $method->name, $method->id])->values();
+        $page = (int) ($data['page'] ?? 1);
+        $size = (int) ($data['per_page'] ?? 20);
+
+        return PaymentMethodResource::collection(new LengthAwarePaginator($methods->forPage($page, $size)->values(), $methods->count(), $size, $page, ['path' => $request->url()]));
     }
 
     public function history(Request $request, PaymentMethod $paymentMethod)

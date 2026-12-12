@@ -133,6 +133,58 @@ class PaymentMethodTest extends TestCase
         $this->getJson('/api/v1/payment-methods/'.$method['id'].'/history')->assertJsonPath('meta.total', 2);
     }
 
+    private function policy(array $extra = []): array
+    {
+        return ['schema_version' => 1, 'icon' => 'landmark', 'color' => 'emerald', 'sort_order' => 3, 'branch_ids' => null, 'channels' => ['takeaway'], 'allow_partial' => true, 'allow_mixed' => true, 'require_reference' => true, 'usage_permission' => null, ...$extra];
+    }
+
+    public function test_method_policy_filters_branch_channel_and_enforces_optional_reference_with_frozen_snapshot(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $branch = $this->getJson('/api/v1/cash/registers')->json('data.0.branch_id');
+        $method = $this->method(['configuration' => $this->policy(['branch_ids' => [$branch], 'require_reference' => false])]);
+        $this->getJson('/api/v1/payment-methods?status=active&branch_id='.$branch.'&channel=dine_in')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/payment-methods?status=active&branch_id='.$branch.'&channel=takeaway')->assertOk()->assertJsonCount(2, 'data');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $method, ['payment_reference' => null]))->assertCreated()->assertJsonPath('data.payment.method_configuration.require_reference', false)->json('data');
+        $this->putJson('/api/v1/payment-methods/'.$method['id'], ['name' => $method['name'], 'is_active' => true, 'revision' => 1, 'configuration' => $this->policy(['require_reference' => true])])->assertOk();
+        $this->getJson('/api/v1/sales/'.$sale['id'])->assertOk()->assertJsonPath('data.payment.method_configuration.require_reference', false);
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertJsonPath('data.expected_amount', '0.0000');
+    }
+
+    public function test_method_policy_rejects_partial_payments_disallowed_channels_and_forged_configuration(): void
+    {
+        $work = $this->work($this->owner());
+        $method = $this->method(['configuration' => $this->policy(['allow_partial' => false])]);
+        $path = '/api/v1/orders/'.$work['order']['id'].'/collect';
+        $this->postJson($path, $this->payload($work, $method, ['payment_amount' => '10', 'received_amount' => '10']))->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->putJson('/api/v1/payment-methods/'.$method['id'], ['name' => $method['name'], 'is_active' => true, 'revision' => 1, 'configuration' => $this->policy(['channels' => ['dine_in']])])->assertOk();
+        $this->postJson($path, $this->payload($work, $method, ['method_revision' => 2]))->assertConflict();
+        foreach ([['icon' => 'script'], ['channels' => []], ['branch_ids' => []], ['schema_version' => 2], ['usage_permission' => 'platform.owner']] as $extra) {
+            $this->putJson('/api/v1/payment-methods/'.$method['id'], ['name' => $method['name'], 'is_active' => true, 'revision' => 2, 'configuration' => $this->policy($extra)])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_method_policy_preserves_non_mixing_rule_from_original_payment_and_validates_foreign_branches(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $method = $this->method(['configuration' => $this->policy(['allow_mixed' => false])]);
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $method, ['payment_amount' => '40', 'received_amount' => '40']))->assertCreated()->json('data');
+        $cash = $this->getJson('/api/v1/payment-methods')->json('data.0');
+        $payment = ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'sale_revision' => $sale['revision'], 'expected_balance' => '60.01', 'payments' => [['payment_method_id' => $cash['id'], 'method_revision' => 1, 'amount' => '60.01', 'received_amount' => '60.01']]];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', $payment)->assertUnprocessable();
+        $payment['payments'][0] = ['payment_method_id' => $method['id'], 'method_revision' => 1, 'amount' => '60.01', 'received_amount' => '60.01', 'reference' => 'Segundo pago mismo metodo'];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', $payment)->assertOk()->assertJsonPath('data.status', 'paid');
+        $other = $this->owner('policy-other@example.test');
+        $foreign = app(TenantContext::class)->run($other->tenant_id, fn () => Branch::firstOrFail()->id);
+        $this->actingAs($owner);
+        $this->putJson('/api/v1/payment-methods/'.$method['id'], ['name' => $method['name'], 'is_active' => true, 'revision' => 1, 'configuration' => $this->policy(['branch_ids' => [$foreign]])])->assertNotFound();
+    }
+
     public function test_manual_non_cash_payment_preserves_snapshot_and_never_changes_cash(): void
     {
         $work = $this->work($this->owner());

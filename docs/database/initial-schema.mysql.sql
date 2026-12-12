@@ -1759,3 +1759,7 @@ alter table `cash_sessions` add `completion_context` json null;
 
 alter table `cash_sessions` add constraint `cash_completion_order_fk` foreign key (`tenant_id`, `completion_order_id`) references `orders` (`tenant_id`, `id`) on delete restrict;
 
+alter table `payment_methods` add `configuration` json null;
+
+alter table `payments` add `method_configuration` json null;
+

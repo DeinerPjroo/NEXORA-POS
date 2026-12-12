@@ -12,7 +12,20 @@ export type DeliveryCharge = TaxLine & {
   goods_taxable_base?: string
 }
 
+export type MethodConfiguration = {
+  schema_version: 1
+  icon: 'banknote' | 'landmark' | 'credit-card' | 'wallet'
+  color: 'ocean' | 'emerald' | 'amber' | 'violet' | 'slate'
+  sort_order: number
+  branch_ids: number[] | null
+  channels: ('dine_in' | 'takeaway' | 'delivery')[]
+  allow_partial: boolean
+  allow_mixed: boolean
+  require_reference: boolean
+  usage_permission: string | null
+}
 export type PaymentMethod = {
+  configuration?: MethodConfiguration
   id: number
   code: string
   name: string

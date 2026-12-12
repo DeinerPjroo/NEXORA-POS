@@ -17,7 +17,9 @@ import { CatalogError, Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { OperationNotice } from '../operations/OperationNotice'
 import { useOperation } from '../operations/useOperation'
-import type { PaymentMethod } from './types'
+import { useOperationContext } from '../operations/OperationalBranchPicker'
+import { MethodVisual, methodColors } from './MethodVisual'
+import type { MethodConfiguration, PaymentMethod } from './types'
 import { useSession } from '../auth/SessionProvider'
 
 const methodPresets = [
@@ -118,7 +120,9 @@ export function PaymentMethodsPage() {
                 {query.data.data.map((method) => (
                   <tr key={method.id}>
                     <td>
-                      <strong>{method.name}</strong>
+                      <strong>
+                        <MethodVisual method={method} /> {method.name}
+                      </strong>
                       <small className="sale-order-id">{method.code}</small>
                     </td>
                     <td>{method.kind === 'cash' ? 'Efectivo' : 'No efectivo · Manual'}</td>
@@ -177,6 +181,28 @@ function PaymentMethodEditor({
   initial: PaymentMethod | null
   onClose: () => void
 }) {
+  const branches = useOperationContext()
+  const [configuration, setConfiguration] = useState<MethodConfiguration>(
+    initial?.configuration ?? {
+      schema_version: 1,
+      icon:
+        preset?.code === 'card'
+          ? 'credit-card'
+          : preset?.code === 'transfer'
+            ? 'landmark'
+            : initial?.kind === 'cash'
+              ? 'banknote'
+              : 'wallet',
+      color: 'ocean',
+      sort_order: 0,
+      branch_ids: null,
+      channels: ['dine_in', 'takeaway', 'delivery'],
+      allow_partial: true,
+      allow_mixed: true,
+      require_reference: (initial?.kind ?? preset?.kind ?? 'non_cash') !== 'cash',
+      usage_permission: null,
+    },
+  )
   const [revision] = useState(initial?.revision)
   const [kind, setKind] = useState(initial?.kind ?? preset?.kind ?? 'non_cash')
   const [active, setActive] = useState(initial?.is_active ?? true)
@@ -198,7 +224,14 @@ function PaymentMethodEditor({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    const body = { name: fields.get('name'), is_active: active }
+    const body = {
+      name: fields.get('name'),
+      is_active: active,
+      configuration: {
+        ...configuration,
+        require_reference: kind === 'cash' ? false : configuration.require_reference,
+      },
+    }
     if (initial) update.send({ ...body, revision })
     else create.send({ ...body, code: fields.get('code'), kind })
   }
@@ -255,6 +288,154 @@ function PaymentMethodEditor({
               ? 'Registra ingreso o salida de efectivo en caja.'
               : 'Exige referencia y no modifica el efectivo de caja. El operador declara el pago; no hay confirmación de banco o pasarela.'}
           </p>
+          <details>
+            <summary>Aspecto y reglas de uso</summary>
+            <div className="form-stack">
+              <div className="form-grid">
+                <Field label="Icono">
+                  <select
+                    value={configuration.icon}
+                    onChange={(e) =>
+                      setConfiguration({
+                        ...configuration,
+                        icon: e.target.value as MethodConfiguration['icon'],
+                      })
+                    }
+                  >
+                    <option value="banknote">Efectivo</option>
+                    <option value="landmark">Banco</option>
+                    <option value="credit-card">Tarjeta</option>
+                    <option value="wallet">Billetera</option>
+                  </select>
+                </Field>
+                <Field label="Color">
+                  <select
+                    value={configuration.color}
+                    onChange={(e) =>
+                      setConfiguration({
+                        ...configuration,
+                        color: e.target.value as MethodConfiguration['color'],
+                      })
+                    }
+                  >
+                    {Object.keys(methodColors).map((color) => (
+                      <option key={color} value={color}>
+                        {color}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Orden en caja">
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    value={configuration.sort_order}
+                    onChange={(e) =>
+                      setConfiguration({ ...configuration, sort_order: Number(e.target.value) })
+                    }
+                  />
+                </Field>
+                <Field label="Permiso adicional de uso">
+                  <select
+                    value={configuration.usage_permission ?? ''}
+                    onChange={(e) =>
+                      setConfiguration({
+                        ...configuration,
+                        usage_permission: e.target.value || null,
+                      })
+                    }
+                  >
+                    <option value="">Solo permiso de cobro</option>
+                    <option value="cash.manage">Gestionar caja</option>
+                    <option value="sales.reconcile">Revisar pagos</option>
+                  </select>
+                </Field>
+              </div>
+              <p className="muted">Canales autorizados</p>
+              {(['dine_in', 'takeaway', 'delivery'] as const).map((channel) => (
+                <label className="check-line" key={channel}>
+                  <input
+                    type="checkbox"
+                    checked={configuration.channels.includes(channel)}
+                    onChange={(e) =>
+                      setConfiguration({
+                        ...configuration,
+                        channels: e.target.checked
+                          ? [...configuration.channels, channel]
+                          : configuration.channels.filter((c) => c !== channel),
+                      })
+                    }
+                  />
+                  {{ dine_in: 'Mesas', takeaway: 'Recogidas', delivery: 'Domicilios' }[channel]}
+                </label>
+              ))}
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  checked={configuration.branch_ids === null}
+                  onChange={(e) =>
+                    setConfiguration({ ...configuration, branch_ids: e.target.checked ? null : [] })
+                  }
+                />
+                Todas las sucursales
+              </label>
+              {configuration.branch_ids !== null && (
+                <>
+                  <ErrorNotice error={branches.error} />
+                  {branches.data?.branches.map((branch) => (
+                    <label key={branch.id} className="check-line">
+                      <input
+                        type="checkbox"
+                        checked={configuration.branch_ids!.includes(branch.id)}
+                        onChange={(e) =>
+                          setConfiguration({
+                            ...configuration,
+                            branch_ids: e.target.checked
+                              ? [...configuration.branch_ids!, branch.id]
+                              : configuration.branch_ids!.filter((id) => id !== branch.id),
+                          })
+                        }
+                      />
+                      {branch.name}
+                    </label>
+                  ))}
+                </>
+              )}
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  checked={configuration.allow_partial}
+                  onChange={(e) =>
+                    setConfiguration({ ...configuration, allow_partial: e.target.checked })
+                  }
+                />
+                Permitir dejar saldo pendiente tras este envio
+              </label>
+              <label className="check-line">
+                <input
+                  type="checkbox"
+                  checked={configuration.allow_mixed}
+                  onChange={(e) =>
+                    setConfiguration({ ...configuration, allow_mixed: e.target.checked })
+                  }
+                />
+                Permitir combinar con otros metodos en la cuenta
+              </label>
+              {kind !== 'cash' && (
+                <label className="check-line">
+                  <input
+                    type="checkbox"
+                    checked={configuration.require_reference}
+                    onChange={(e) =>
+                      setConfiguration({ ...configuration, require_reference: e.target.checked })
+                    }
+                  />
+                  Exigir referencia
+                </label>
+              )}
+            </div>
+          </details>
           <label className="check-line">
             <input
               type="checkbox"

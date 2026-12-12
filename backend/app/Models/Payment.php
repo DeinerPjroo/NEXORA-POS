@@ -20,7 +20,7 @@ final class Payment extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:4', 'received_amount' => 'decimal:4', 'change_amount' => 'decimal:4', 'created_at' => 'datetime'];
+        return ['method_configuration' => 'array', 'amount' => 'decimal:4', 'received_amount' => 'decimal:4', 'change_amount' => 'decimal:4', 'created_at' => 'datetime'];
     }
 
     public function courierCollection(): HasOne

@@ -18,6 +18,9 @@ final class SavePaymentMethod
         Gate::authorize('sales.configure');
 
         return app(IdempotentOperation::class)->run($actor, 'payment-method.create', $data, PaymentMethod::class, function ($data) use ($actor) {
+            if (isset($data['configuration'])) {
+                $data['configuration'] = PaymentMethodPolicy::validate($actor, $data['configuration'], $data['kind']);
+            }
             $this->unique($data);
             $method = PaymentMethod::create($data);
             Audit::record('payment-method.created', 'Se creó un método de pago manual.', $actor, ['payment_method_id' => $method->id, 'kind' => $method->kind, 'configuration' => $this->snapshot($method->refresh())]);
@@ -35,6 +38,9 @@ final class SavePaymentMethod
             $method = PaymentMethod::whereKey($method->id)->lockForUpdate()->firstOrFail();
             abort_unless($method->revision === (int) $data['revision'], 409, 'El método cambió. Recarga antes de guardarlo.');
             abort_if($method->is_active && ! $data['is_active'] && ! PaymentMethod::where('id', '!=', $method->id)->where('is_active', true)->exists(), 422, 'Conserva al menos un metodo activo para nuevos cobros.');
+            if (isset($data['configuration'])) {
+                $data['configuration'] = PaymentMethodPolicy::validate($actor, $data['configuration'], $method->kind);
+            }
             $before = $this->snapshot($method);
             $this->unique($data, $method->id);
             $method->fill($data);
@@ -54,7 +60,7 @@ final class SavePaymentMethod
 
     private function snapshot(PaymentMethod $method): array
     {
-        return $method->only('code', 'name', 'kind', 'is_active', 'is_system', 'revision');
+        return $method->only('code', 'name', 'kind', 'is_active', 'is_system', 'revision', 'configuration');
     }
 
     private function unique(array $data, ?int $except = null): void

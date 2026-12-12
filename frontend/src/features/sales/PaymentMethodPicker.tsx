@@ -5,12 +5,16 @@ import { api } from '../../lib/api'
 import { Loading, Modal } from '../../components/ui'
 import { CatalogError, Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
+import { MethodVisual } from './MethodVisual'
 import type { PaymentMethod } from './types'
 
-export function useDefaultPaymentMethod() {
+export function useDefaultPaymentMethod(branchId?: number, channel?: string) {
   return useQuery({
-    queryKey: ['payment-methods', 'default-active'],
-    queryFn: () => api<CatalogPage<PaymentMethod>>('payment-methods?status=active&per_page=10'),
+    queryKey: ['payment-methods', 'default-active', branchId, channel],
+    queryFn: () =>
+      api<CatalogPage<PaymentMethod>>(
+        `payment-methods?status=active&per_page=10${branchId && channel ? `&branch_id=${branchId}&channel=${channel}` : ''}`,
+      ),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
@@ -19,8 +23,12 @@ export function useDefaultPaymentMethod() {
 export function PaymentMethodField({
   method,
   onPick,
+  branchId,
+  channel,
 }: {
   method?: PaymentMethod
+  branchId?: number
+  channel?: string
   onPick: (method: PaymentMethod) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -32,6 +40,8 @@ export function PaymentMethodField({
       </button>
       {open && (
         <MethodPicker
+          branchId={branchId}
+          channel={channel}
           onClose={() => setOpen(false)}
           onPick={(item) => {
             onPick(item)
@@ -46,17 +56,24 @@ export function PaymentMethodField({
 function MethodPicker({
   onClose,
   onPick,
+  branchId,
+  channel,
 }: {
   onClose: () => void
+  branchId?: number
+  channel?: string
   onPick: (method: PaymentMethod) => void
 }) {
   const [page, setPage] = useState(1)
   const query = useQuery({
-    queryKey: ['payment-methods', 'picker', page],
+    queryKey: ['payment-methods', 'picker', page, branchId, channel],
     queryFn: ({ signal }) =>
-      api<CatalogPage<PaymentMethod>>(`payment-methods?status=active&per_page=10&page=${page}`, {
-        signal,
-      }),
+      api<CatalogPage<PaymentMethod>>(
+        `payment-methods?status=active&per_page=10&page=${page}${branchId && channel ? `&branch_id=${branchId}&channel=${channel}` : ''}`,
+        {
+          signal,
+        },
+      ),
   })
   return (
     <Modal title="Elige un método de pago" onClose={onClose}>
@@ -73,7 +90,7 @@ function MethodPicker({
                 key={method.id}
                 onClick={() => onPick(method)}
               >
-                <WalletCards size={18} />
+                <MethodVisual method={method} />
                 <span>
                   <strong>{method.name}</strong>
                   <small>
