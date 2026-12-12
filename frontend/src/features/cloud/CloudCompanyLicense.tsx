@@ -14,7 +14,12 @@ type LicenseTerms = {
   plan_id: number
   plan_version_id: number
   plan_name: string | null
-  modules: { code: string; label: string; available_in_application: boolean }[]
+  modules: {
+    code: string
+    label: string
+    available_in_application: boolean
+    included_by?: string
+  }[]
   limits: Record<string, { configured: boolean; unlimited: boolean; limit: number | null }>
 }
 type License = {
@@ -42,7 +47,12 @@ type License = {
     plan_id: number
     plan_version_id: number
     plan_name: string | null
-    modules: { code: string; label: string; available_in_application: boolean }[]
+    modules: {
+      code: string
+      label: string
+      available_in_application: boolean
+      included_by?: string
+    }[]
     limits: Record<string, { configured: boolean; unlimited: boolean; limit: number | null }>
   } | null
 }
@@ -171,6 +181,8 @@ export function CloudCompanyLicense({
                           {license.terms.modules.map((module) => (
                             <li key={module.code}>
                               {module.label}
+                              {module.included_by === 'pos' &&
+                                ' (incluida por Terminal POS; contrato original conservado)'}
                               {!module.available_in_application &&
                                 ' (sin disponibilidad en esta version del software)'}
                             </li>

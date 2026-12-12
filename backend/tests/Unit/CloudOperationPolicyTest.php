@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Domains\Cloud\CloudModuleDependencies;
 use App\Domains\Cloud\CloudOperationAccess;
 use App\Domains\Cloud\CommercialServiceContext;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -54,5 +55,16 @@ final class CloudOperationPolicyTest extends TestCase
         self::assertFalse(CommercialServiceContext::permits(['schema_version' => 99, 'allowed_modules' => ['kitchen']], 'kitchen'));
         $this->expectException(\LogicException::class);
         CommercialServiceContext::permits(null, 'unknown_module');
+    }
+
+    public function test_pos_cash_dependency_is_effective_without_mutating_frozen_input(): void
+    {
+        $terms = ['modules' => [['code' => 'pos', 'label' => 'POS anterior', 'available_in_application' => true]], 'limits' => ['terminal' => ['configured' => false]]];
+        $effective = CloudModuleDependencies::effective($terms);
+        self::assertCount(1, $terms['modules']);
+        self::assertSame('cash', $effective['modules'][1]['code']);
+        self::assertSame('pos', $effective['modules'][1]['included_by']);
+        self::assertSame($terms['limits'], $effective['limits']);
+        self::assertTrue(CommercialServiceContext::permits(['schema_version' => 1, 'allowed_modules' => ['pos']], 'cash'));
     }
 }

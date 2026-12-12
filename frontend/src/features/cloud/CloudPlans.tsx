@@ -88,6 +88,9 @@ function PlanEditor({
     }
   }
   const value = context?.conditions
+  const [selectedModules, setSelectedModules] = useState(() => [
+    ...new Set([...(value?.modules ?? []), ...(value?.modules.includes('pos') ? ['cash'] : [])]),
+  ])
   const isDraft = !context || context.conditions.state === 'draft'
   const [unlimited, setUnlimited] = useState<Record<string, boolean>>({
     branch_limit: value?.branch_unlimited ?? false,
@@ -243,13 +246,21 @@ function PlanEditor({
           </Field>
           <fieldset className="cloud-plan-modules">
             <legend>Modulos incluidos en el borrador</legend>
+            <p>Terminal POS incluye Caja. Las versiones contratadas anteriores se conservan.</p>
             {Object.entries(modules).map(([key, label]) => (
               <label key={key}>
                 <input
                   type="checkbox"
                   name="modules"
                   value={key}
-                  defaultChecked={value?.modules.includes(key) ?? false}
+                  checked={selectedModules.includes(key)}
+                  onChange={(event) => {
+                    const next = event.target.checked
+                      ? [...selectedModules, key]
+                      : selectedModules.filter((code) => code !== key)
+                    if (next.includes('pos') && !next.includes('cash')) next.push('cash')
+                    setSelectedModules([...new Set(next)])
+                  }}
                 />
                 {label}
               </label>

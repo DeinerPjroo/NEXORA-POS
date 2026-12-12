@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudLicenseExceptions;
+use App\Domains\Cloud\CloudModuleDependencies;
 use App\Domains\Cloud\CloudModules;
 use App\Domains\Cloud\CompanyAccess;
 use App\Http\Controllers\Controller;
@@ -66,6 +67,13 @@ final class CloudLicenseExceptionController extends Controller
                 CompanyAccess::assertWritable($tenant->id);
                 if ($module) {
                     abort_unless($data['enabled'] !== null && $data['limit'] === null && $data['unlimited'] === null, 422, 'Indica solo el estado del modulo.');
+                    $codes = array_column($license['terms']['modules'], 'code');
+                    $code = substr($data['resource'], 7);
+                    $codes = array_values(array_diff($codes, [$code]));
+                    if ($data['enabled']) {
+                        $codes[] = $code;
+                    }
+                    CloudModuleDependencies::validateNew($codes);
                     $value = ['enabled' => (bool) $data['enabled']];
                 } else {
                     abort_unless($data['enabled'] === null && $data['unlimited'] !== null && ((bool) $data['unlimited'] ? $data['limit'] === null : $data['limit'] !== null), 422, 'Define un limite o selecciona sin limite explicitamente.');

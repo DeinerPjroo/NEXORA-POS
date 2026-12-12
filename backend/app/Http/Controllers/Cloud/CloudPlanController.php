@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Catalog\CatalogSearch;
+use App\Domains\Cloud\CloudModuleDependencies;
 use App\Domains\Cloud\CloudModules;
 use App\Domains\Cloud\CloudPlanTerms;
 use App\Domains\Operations\Money;
@@ -83,6 +84,7 @@ final class CloudPlanController extends Controller
             abort_if($terms['state'] === 'draft' && $data['state'] === 'inactive', 422, 'Un borrador debe activarse o archivarse.');
             abort_if($terms['state'] === $data['state'] && $terms['visible'] === (bool) $data['visible'], 422, 'El plan ya tiene ese estado y visibilidad.');
             if ($data['state'] === 'active') {
+                CloudModuleDependencies::validateNew($terms['modules']);
                 CloudPlanTerms::assertReady($terms);
             }
             $terms['state'] = $data['state'];
@@ -125,6 +127,7 @@ final class CloudPlanController extends Controller
             }
             abort_unless(($root?->revision ?? 0) === (int) $data['revision'], 409, 'El plan cambio. Actualiza antes de editar.');
             $conditions = collect($data)->except(['operation_id', 'revision', 'reason', 'confirmed'])->all();
+            CloudModuleDependencies::validateNew($conditions['modules']);
             foreach (['monthly_price', 'annual_price'] as $field) {
                 if ($conditions[$field] !== null) {
                     $conditions[$field] = bcadd(Money::bounded($conditions[$field]), '0', 2);

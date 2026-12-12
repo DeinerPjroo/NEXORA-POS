@@ -29,7 +29,7 @@ final class CommercialServiceContext
         }
 
         // Missing historical context is intentionally preserved, never backfilled with invented terms.
-        return $context === null || (($context['schema_version'] ?? null) === 1 && is_array($context['allowed_modules'] ?? null) && in_array($module, $context['allowed_modules'], true));
+        return $context === null || (($context['schema_version'] ?? null) === 1 && is_array($context['allowed_modules'] ?? null) && (in_array($module, $context['allowed_modules'], true) || ($module === 'cash' && in_array('pos', $context['allowed_modules'], true))));
     }
 
     public static function inherit(int $tenantId, ?array $parent): ?array

@@ -16,7 +16,9 @@ use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\Category;
 use App\Models\CloudAuditLog;
+use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
+use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
 use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
@@ -1703,5 +1705,41 @@ final class CloudIdentityTest extends TestCase
         $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk();
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_cloud_new_plans_require_cash_with_pos_and_keep_version_history(): void
+    {
+        $this->user();
+        $this->login();
+        $this->sendCloud('POST', 'plans', [...$this->planData(), 'modules' => ['pos']])->assertUnprocessable()->assertJsonValidationErrors('modules');
+        $this->assertDatabaseCount('cloud_plans', 0);
+        $plan = $this->subscriptionPlan();
+        $this->sendCloud('PUT', 'plans/'.$plan['id'], [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => $plan['revision'], 'modules' => ['pos']])->assertUnprocessable();
+        $this->assertDatabaseCount('cloud_plan_versions', 2);
+    }
+
+    public function test_cloud_previous_pos_contract_includes_cash_operationally_without_rewriting_terms(): void
+    {
+        $owner = $this->restaurant('dependency-old@example.test', 'Contrato anterior');
+        $actor = $this->user();
+        $this->login();
+        $conditions = [...$this->planData(), 'state' => 'active', 'visible' => false, 'monthly_price' => '100.10', 'currency' => 'USD', 'branch_limit' => 1, 'modules' => ['pos']];
+        unset($conditions['operation_id'], $conditions['revision'], $conditions['confirmed'], $conditions['reason']);
+        $plan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $actor->id]);
+        $version = CloudPlanVersion::create(['cloud_plan_id' => $plan->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => $conditions, 'reason' => 'Fixture anterior a dependencia', 'created_by' => $actor->id, 'created_at' => now()]);
+        $root = CloudSubscription::create(['tenant_id' => $owner->tenant_id, 'public_id' => (string) Str::uuid(), 'created_by' => $actor->id, 'created_at' => now()]);
+        $period = CloudSubscriptionEvent::create(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $root->id, 'cloud_plan_id' => $plan->id, 'cloud_plan_version_id' => $version->id, 'revision' => 1, 'schema_version' => 1, 'kind' => 'assigned', 'cycle' => 'monthly', 'company_name' => 'Contrato anterior', 'currency' => 'USD', 'amount' => '100.10', 'timezone' => 'America/Bogota', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'conditions' => $conditions, 'reason' => 'Fixture anterior', 'created_by' => $actor->id, 'created_at' => now()]);
+        $path = 'companies/'.$owner->tenant_id;
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonCount(1, 'data.base_terms.modules')->assertJsonPath('data.terms.modules.1.code', 'cash')->assertJsonPath('data.terms.modules.1.included_by', 'pos');
+        $exception = [...$this->exceptionData(1, $period->id), 'resource' => 'module:cash', 'enabled' => false, 'limit' => null, 'unlimited' => null];
+        $this->sendCloud('POST', $path.'/license/exceptions', $exception)->assertUnprocessable();
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('commercial_rights.modules.cash.can_start', true);
+        $register = $this->getJson('/api/v1/cash/registers')->assertOk()->json('data.0.id');
+        $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP'])->assertCreated();
+        $this->assertSame(['pos'], $period->fresh()->conditions['modules']);
+        $this->assertSame(['pos'], $version->fresh()->conditions['modules']);
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseCount('cloud_license_exceptions', 0);
     }
 }

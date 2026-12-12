@@ -69,6 +69,8 @@ final class CloudLicense
                 }
             }
 
+            $terms = CloudModuleDependencies::effective($terms);
+
             return [...$base, 'mode' => 'subscription', 'coverage_state' => $coverage, 'contract_id' => $root->public_id, 'revision' => $state['revision'], 'continuation' => $state['continuation'], 'source' => $reference, 'base_terms' => $baseTerms, 'exceptions' => $exceptions, 'terms' => $terms];
         });
     }
