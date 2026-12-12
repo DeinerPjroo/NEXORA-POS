@@ -13,6 +13,7 @@ import {
   Submit,
   useToast,
 } from '../../components/ui'
+import { TerminalRegistry } from './TerminalRegistry'
 import { useCan } from '../auth/SessionProvider'
 
 export function BranchesPage() {
@@ -103,6 +104,7 @@ export function BranchesPage() {
           )}
         </div>
       )}
+      {can('branches.manage') && <TerminalRegistry branches={query.data ?? []} />}
       {editing && (
         <BranchEditor
           branch={editing === 'new' ? null : editing}

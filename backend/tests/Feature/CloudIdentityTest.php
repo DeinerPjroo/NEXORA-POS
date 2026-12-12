@@ -1522,4 +1522,31 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
     }
+
+    public function test_cloud_terminal_capacity_counts_registered_active_equipment_not_sessions(): void
+    {
+        $owner = $this->restaurant('terminal-cap@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'resource' => 'limit:terminal', 'limit' => 1])->assertCreated();
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $data = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Caja', 'branch_id' => $branch, 'is_active' => true];
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $id = $this->postJson('/api/v1/pos-terminals', $data)->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/pos-terminals', $data)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->postJson('/api/v1/pos-terminals', [...$data, 'idempotency_key' => (string) Str::uuid()])->assertConflict();
+        $off = $this->postJson('/api/v1/pos-terminals', [...$data, 'idempotency_key' => (string) Str::uuid(), 'is_active' => false])->assertCreated()->json('data.id');
+        $change = [...$data, 'idempotency_key' => (string) Str::uuid(), 'revision' => 1];
+        $this->putJson('/api/v1/pos-terminals/'.$off, $change)->assertConflict();
+        $this->putJson('/api/v1/pos-terminals/'.$id, [...$change, 'idempotency_key' => (string) Str::uuid(), 'is_active' => false])->assertOk();
+        $this->putJson('/api/v1/pos-terminals/'.$off, $change)->assertOk();
+        $this->travel(2)->months();
+        $this->putJson('/api/v1/pos-terminals/'.$off, [...$change, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'name' => 'Nombre actualizado'])->assertOk();
+        $this->putJson('/api/v1/pos-terminals/'.$id, [...$change, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2])->assertConflict();
+        $this->getJson('/api/v1/pos-terminals')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertDatabaseCount('sales', 0);
+    }
 }

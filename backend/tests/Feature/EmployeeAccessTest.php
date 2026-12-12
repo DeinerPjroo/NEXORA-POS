@@ -229,4 +229,41 @@ class EmployeeAccessTest extends TestCase
         $this->postJson('/api/v1/dining-sessions', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'tables' => [['id' => $table['id'], 'revision' => 1]], 'guest_count' => 2, 'waiter_id' => $employee['id']])->assertUnprocessable();
         $this->assertDatabaseCount('dining_sessions', 0);
     }
+
+    public function test_terminal_registry_replays_revisions_and_preserves_business_data(): void
+    {
+        $body = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Mostrador', 'branch_id' => $this->branch, 'is_active' => true];
+        $id = $this->postJson('/api/v1/pos-terminals', $body)->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/pos-terminals', $body)->assertCreated()->assertJsonPath('data.id', $id);
+        $this->postJson('/api/v1/pos-terminals', [...$body, 'name' => 'Otro'])->assertConflict();
+        $this->getJson('/api/v1/pos-terminals')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.revision', 1)->assertJsonMissingPath('data.0.created_by');
+        $edit = [...$body, 'idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'is_active' => false];
+        $this->putJson('/api/v1/pos-terminals/'.$id, $edit)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->putJson('/api/v1/pos-terminals/'.$id, $edit)->assertOk();
+        $this->putJson('/api/v1/pos-terminals/'.$id, [...$edit, 'idempotency_key' => (string) Str::uuid()])->assertConflict();
+        $this->assertDatabaseCount('pos_terminals', 1);
+        $this->assertDatabaseCount('sessions', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_terminal_registry_permissions_scopes_and_audit_rollback(): void
+    {
+        $other = $this->company('terminal-other@example.test');
+        $foreign = app(TenantContext::class)->run($other->tenant_id, fn () => Branch::firstOrFail()->id);
+        $body = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Mostrador', 'branch_id' => $this->branch, 'is_active' => true];
+        $this->postJson('/api/v1/pos-terminals', [...$body, 'branch_id' => $foreign])->assertNotFound();
+        $this->postJson('/api/v1/pos-terminals', [...$body, 'tenant_id' => $other->tenant_id])->assertUnprocessable();
+        $chef = $this->create('terminal-chef@example.test');
+        $this->actingAs(User::findOrFail($chef['id']));
+        $this->getJson('/api/v1/pos-terminals')->assertForbidden();
+        $this->postJson('/api/v1/pos-terminals', $body)->assertForbidden();
+        $this->actingAs($this->owner);
+        AuditLog::creating(function ($log) {
+            if ($log->action === 'terminal.saved') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->postJson('/api/v1/pos-terminals', $body)->assertServerError();
+        $this->assertDatabaseCount('pos_terminals', 0);
+    }
 }

@@ -42,4 +42,20 @@ final class CloudCapacity
         })->where('users.tenant_id', $tenantId)->where('users.is_active', true)->where('roles.is_owner', false)->count();
         abort_if($active >= $capacity['limit'], 409, 'Se alcanzo el cupo de empleados activos de la licencia.');
     }
+
+    public static function assertTerminalAvailable(int $tenantId): void
+    {
+        $license = CloudLicense::forCompany($tenantId);
+        if ($license['mode'] === 'legacy') {
+            return;
+        }
+        abort_unless(in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'], 409, 'No hay una licencia vigente que autorice ampliar terminales.');
+        $capacity = $license['terms']['limits']['terminal'];
+        abort_unless($capacity['configured'], 409, 'El cupo de terminales no esta definido en la licencia.');
+        if ($capacity['unlimited']) {
+            return;
+        }
+        $active = DB::table('pos_terminals')->where('tenant_id', $tenantId)->where('is_active', true)->count();
+        abort_if($active >= $capacity['limit'], 409, 'Se alcanzo el cupo de terminales registradas activas de la licencia.');
+    }
 }

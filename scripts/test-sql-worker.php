@@ -8,6 +8,7 @@ use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
 use App\Domains\Employees\SaveCommissionPolicy;
 use App\Domains\Identity\ManageEmployee;
+use App\Domains\Identity\ManagePosTerminal;
 use App\Domains\Identity\MultiFactor;
 use App\Domains\Inventory\InventoryCosts;
 use App\Domains\Inventory\InventoryOperations;
@@ -55,6 +56,7 @@ use App\Models\KitchenTicket;
 use App\Models\MembershipProgram;
 use App\Models\Order;
 use App\Models\OrderDelivery;
+use App\Models\PosTerminal;
 use App\Models\PurchaseOrder;
 use App\Models\Recipe;
 use App\Models\Sale;
@@ -150,6 +152,7 @@ try {
             $resource = $input['resource_id'];
             $data = $input['data'];
             $model = match ($operation) {
+                'terminal.save' => app(ManagePosTerminal::class)->execute($actor, $data, $resource ? PosTerminal::findOrFail($resource) : null),
                 'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),
                 'sale.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail($resource), $data),
                 'sale.payments' => app(AddPayments::class)->execute($actor, Sale::findOrFail($resource), $data),

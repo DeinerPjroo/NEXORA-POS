@@ -44,6 +44,7 @@ use App\Http\Controllers\PaymentHistoryController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PaymentReportController;
 use App\Http\Controllers\PaymentReviewController;
+use App\Http\Controllers\PosTerminalController;
 use App\Http\Controllers\ProductAvailabilityController;
 use App\Http\Controllers\ProductComboController;
 use App\Http\Controllers\ProductController;
@@ -403,6 +404,9 @@ Route::prefix('v1')->group(function () {
         Route::post('studio/pos/draft', [StudioLayoutController::class, 'save']);
         Route::post('studio/pos/publish', [StudioLayoutController::class, 'publish']);
         Route::put('workspace/theme', [WorkspaceController::class, 'publishTheme']);
+        Route::get('pos-terminals', [PosTerminalController::class, 'index']);
+        Route::post('pos-terminals', [PosTerminalController::class, 'save']);
+        Route::put('pos-terminals/{posTerminal}', [PosTerminalController::class, 'save']);
         Route::get('branches', [BranchController::class, 'index']);
         Route::post('branches', [BranchController::class, 'store']);
         Route::put('branches/{branch}', [BranchController::class, 'update']);

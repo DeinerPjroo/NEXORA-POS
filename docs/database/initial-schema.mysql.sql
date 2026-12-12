@@ -1723,3 +1723,15 @@ alter table `cloud_license_exceptions` add constraint `cloud_exception_previous_
 
 alter table `cloud_license_exceptions` add index `cloud_exception_resource_index`(`tenant_id`, `source_event_id`, `resource`);
 
+create table `pos_terminals` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `public_id` char(36) not null, `name` varchar(80) not null, `is_active` tinyint(1) not null, `revision` int unsigned not null, `created_by` bigint unsigned not null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `pos_terminals` add constraint `pos_terminals_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `pos_terminals` add constraint `pos_terminals_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `pos_terminals` add constraint `pos_terminals_tenant_id_created_by_foreign` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `pos_terminals` add index `pos_terminals_tenant_id_is_active_index`(`tenant_id`, `is_active`);
+
+alter table `pos_terminals` add unique `pos_terminals_public_id_unique`(`public_id`);
+
