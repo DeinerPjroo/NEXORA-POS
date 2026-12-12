@@ -2,6 +2,7 @@
 
 namespace App\Domains\Employees;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
@@ -49,6 +50,9 @@ final class RecordEmployeeAttendance
                 $shift = EmployeeShift::where('branch_id', $branch->id)->where('employee_id', $employee->id)->lockForUpdate()->findOrFail($data['employee_shift_id']);
                 $day = $now->setTimezone($shift->timezone)->format('Y-m-d');
                 abort_unless($shift->revision === (int) $data['shift_revision'] && ! $shift->cancellation()->exists() && ! EmployeeAttendance::where('employee_shift_id', $shift->id)->exists() && $day >= $shift->starts_at->setTimezone($shift->timezone)->format('Y-m-d') && $day <= $shift->ends_at->setTimezone($shift->timezone)->format('Y-m-d') && $now->lessThan($shift->ends_at), 409, 'El turno no esta disponible para esta entrada. Puedes registrar una entrada sin turno con motivo.');
+            }
+            if ($shift === null) {
+                CloudEntitlements::assertModuleChange($actor->tenant_id, 'attendance');
             }
             $entry = EmployeeAttendance::create(['branch_id' => $branch->id, 'employee_id' => $employee->id, 'actor_id' => $actor->id, 'employee_shift_id' => $shift?->id, 'employee_revision' => $employee->employee_revision, 'revision' => 1, 'employee_name' => $employee->name, 'timezone' => $timezone, 'started_at' => $now, 'reason' => $data['reason'], 'confirmed_present' => true, 'created_at' => $now]);
             EmployeeAttendanceOpen::create(['branch_id' => $branch->id, 'employee_id' => $employee->id, 'employee_attendance_id' => $entry->id]);

@@ -455,3 +455,8 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | 5-E4DEP | COMPLETED | Dependencia POS/Caja y compatibilidad contractual | 5-E4C2 |
 
 5-E4DEP COMPLETED: decision explicita POS incluye Caja. Planes nuevos/activacion y nuevas excepciones validan dependencia; editor selecciona Caja con POS. Contratos/versiones anteriores intactos: licencia efectiva identifica Caja incluida por POS, sin cambiar precios ni condiciones originales; contextos de servicio POS conservan continuidad de Caja. SQL16 casos aprobados y concurrencia final2/18, Unit22/53, Chromium1/43.9s, build/TypeScript y revision visual aprobados. Sin migracion ni cambios en XAMPP. Seguir5-E4C3 continuidad de obligaciones sin caja abierta, cuentas por pagar/asistencia; E4/fase5 siguen abiertos.
+
+
+| 5-E4C3A | COMPLETED | Continuidad de asistencia programada y control de nuevas entradas | 5-E4DEP |
+
+5-E4C3A COMPLETED: asistencia sin turno requiere modulo attendance bajo Tenant lock y despues del recibo idempotente. Entrada de turno previamente programado conserva continuidad solo tras validar turno real, empleado/sucursal, revision, vigencia y ausencia de cancelacion/asistencia anterior. Salida, replay y auditoria conservados; no genera nomina ni pagos. SQL6 regresiones de asistencia/permisos/aislamiento/concurrencia aprobadas; caso comercial final1/27 tras corregir expectativas y separar cambio de identidad del fixture Cloud. Pint/diff aprobados. Sin cambios UI, migracion ni base principal. Pendientes E4C3: caja restringida para obligaciones anteriores sin sesion abierta y cuentas por pagar; E4/fase5 siguen abiertos.

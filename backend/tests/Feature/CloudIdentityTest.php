@@ -1707,6 +1707,50 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('orders', 1);
     }
 
+    public function test_cloud_attendance_preserves_planned_shifts_and_exits_without_allowing_unlicensed_new_entries(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-12T08:00:00-05:00'));
+        $owner = $this->restaurant('commercial-attendance@example.test', 'Asistencia comercial');
+        [$branch, $otherBranch, $employee] = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $branch = Branch::firstOrFail()->id;
+            $other = Branch::create(['code' => 'OTRA', 'name' => 'Otra sede', 'is_active' => true])->id;
+            $employee = User::forceCreate(['tenant_id' => $owner->tenant_id, 'role_id' => Role::where('name', 'Cocinero')->firstOrFail()->id, 'name' => 'Chef', 'email' => 'commercial-chef@example.test', 'password' => 'EmpleadoSeguro123', 'is_active' => true, 'all_branches' => false, 'employee_revision' => 1]);
+            $employee->branches()->syncWithPivotValues([$branch, $other], ['tenant_id' => $owner->tenant_id]);
+
+            return [$branch, $other, $employee];
+        });
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $shiftBody = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'employee_id' => $employee->id, 'employee_revision' => 1, 'expected_timezone' => 'America/Bogota', 'starts_at' => '2026-12-12T09:00:00-05:00', 'ends_at' => '2026-12-12T17:00:00-05:00', 'reason' => 'Turno autorizado'];
+        $shift = $this->postJson('/api/v1/employee-shifts', $shiftBody)->assertCreated()->json('data');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash']]);
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->actingAs($owner, 'web');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'employee_id' => $employee->id, 'employee_revision' => 1, 'expected_timezone' => 'America/Bogota', 'confirmed_present' => true, 'reason' => 'Presencia confirmada'];
+        $this->postJson('/api/v1/employee-attendances', $body)->assertForbidden();
+        $this->assertDatabaseCount('employee_attendances', 0);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $this->postJson('/api/v1/employee-shifts', [...$shiftBody, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $scheduled = [...$body, 'employee_shift_id' => $shift['id'], 'shift_revision' => 1];
+        $this->postJson('/api/v1/employee-attendances', [...$scheduled, 'branch_id' => $otherBranch])->assertNotFound();
+        $this->postJson('/api/v1/employee-attendances', [...$scheduled, 'shift_revision' => 99])->assertConflict();
+        $this->postJson('/api/v1/employee-attendances', [...$scheduled, 'employee_shift_id' => 999999])->assertNotFound();
+        $entry = $this->postJson('/api/v1/employee-attendances', $scheduled)->assertCreated()->json('data');
+        $this->postJson('/api/v1/employee-attendances', $scheduled)->assertCreated()->assertJsonPath('data.id', $entry['id']);
+        $leave = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'confirmed_departure' => true, 'reason' => 'Salida confirmada'];
+        $this->travelTo(CarbonImmutable::parse('2026-12-12T10:00:00-05:00'));
+        $this->postJson('/api/v1/employee-attendances/'.$entry['id'].'/leave', $leave)->assertOk()->assertJsonPath('data.elapsed_seconds', 7200);
+        $this->postJson('/api/v1/employee-attendances/'.$entry['id'].'/leave', $leave)->assertOk();
+        $this->postJson('/api/v1/employee-attendances', [...$body, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson('/api/v1/employee-attendances', [...$scheduled, 'idempotency_key' => (string) Str::uuid()])->assertConflict();
+        $this->assertDatabaseCount('employee_attendances', 1);
+        $this->assertDatabaseCount('employee_attendance_exits', 1);
+        $this->assertDatabaseCount('employee_attendance_opens', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
     public function test_cloud_new_plans_require_cash_with_pos_and_keep_version_history(): void
     {
         $this->user();
