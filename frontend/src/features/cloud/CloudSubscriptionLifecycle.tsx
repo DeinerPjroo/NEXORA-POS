@@ -73,7 +73,7 @@ export function SubscriptionStateModal({
       <p>
         {target === 'cancelled'
           ? 'Conserva todos los periodos registrados e impide agregar nuevos hasta reactivar. No suspende el restaurante ni devuelve pagos.'
-          : 'Permite registrar nuevos periodos. No agrega vigencia, registra pagos ni reactiva el acceso comercial de la empresa.'}
+          : 'Permite registrar nuevos periodos. No agrega vigencia ni registra pagos; tampoco reactiva el acceso comercial de la empresa.'}
       </p>
       <ErrorNotice error={error} />
       <form

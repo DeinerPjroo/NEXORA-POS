@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Cloud\CloudSubscriptionState;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
+use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
+use App\Models\CloudSubscriptionGrace;
 use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use Illuminate\Support\Str;
@@ -80,5 +83,33 @@ final class CloudSubscriptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('sales', 0);
 
+    }
+
+    public function test_grace_and_cancellation_race_share_revision_without_creating_a_paid_period(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Grace', 'business_type' => 'restaurant', 'branch_name' => 'Main', 'name' => 'Owner', 'email' => 'grace-race@example.test', 'password' => 'SeguraNexora123!']);
+        $a = CloudUser::create(['name' => 'A', 'email' => 'grace-a@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $b = CloudUser::create(['name' => 'B', 'email' => 'grace-b@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $plan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $a->id]);
+        $terms = ['name' => 'Plan', 'state' => 'active', 'currency' => 'COP', 'monthly_price' => '100.10', 'annual_price' => null, 'trial_days' => 0, 'branch_limit' => 1, 'employee_limit' => 1, 'terminal_limit' => 1, 'modules' => ['pos']];
+        $version = CloudPlanVersion::create(['cloud_plan_id' => $plan->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => $terms, 'reason' => 'Fixture', 'created_by' => $a->id, 'created_at' => now()]);
+        $root = CloudSubscription::create(['tenant_id' => $owner->tenant_id, 'public_id' => (string) Str::uuid(), 'created_by' => $a->id, 'created_at' => now()]);
+        $period = CloudSubscriptionEvent::create(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $root->id, 'cloud_plan_id' => $plan->id, 'cloud_plan_version_id' => $version->id, 'revision' => 1, 'schema_version' => 1, 'kind' => 'assigned', 'cycle' => 'monthly', 'company_name' => 'Grace', 'currency' => 'COP', 'amount' => '100.10', 'timezone' => 'America/Bogota', 'starts_at' => '2020-01-01 00:00:00', 'ends_at' => '2020-02-01 00:00:00', 'conditions' => $terms, 'reason' => 'Fixture vencido', 'created_by' => $a->id, 'created_at' => now()]);
+        $grace = ['operation' => 'cloud.subscription.grace', 'actor_id' => $a->id, 'resource_id' => $owner->tenant_id, 'data' => ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'source_event_id' => $period->id, 'days' => 2, 'expected_timezone' => 'America/Bogota', 'reason' => 'Gracia', 'confirmed' => true]];
+        $cancel = ['operation' => 'cloud.subscription.state', 'actor_id' => $b->id, 'resource_id' => $owner->tenant_id, 'data' => ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'expected_state' => 'enabled', 'state' => 'cancelled', 'expected_timezone' => 'America/Bogota', 'reason' => 'Cancelar', 'confirmed' => true]];
+        $results = $this->race([$grace, $cancel]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $winner = $results[0]['accepted'] ? $grace : $cancel;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertSame(2, CloudSubscriptionState::snapshot($root)['revision']);
+        $this->assertSame(1, CloudSubscriptionGrace::count() + CloudSubscriptionTransition::count());
+        $this->assertDatabaseCount('cloud_subscription_events', 1);
+        $this->assertDatabaseCount('cloud_audit_logs', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
     }
 }

@@ -1693,3 +1693,17 @@ alter table `cloud_subscription_transitions` add unique `cloud_sub_transition_re
 
 alter table `cloud_subscription_transitions` add index `cloud_subscription_transitions_tenant_id_id_index`(`tenant_id`, `id`);
 
+create table `cloud_subscription_graces` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `cloud_subscription_id` bigint unsigned not null, `source_event_id` bigint unsigned not null, `revision` int unsigned not null, `schema_version` int unsigned not null, `granted_days` int unsigned not null, `timezone` varchar(64) not null, `starts_at` datetime not null, `ends_at` datetime not null, `reason` varchar(500) not null, `created_by` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_subscription_graces` add constraint `cloud_sub_grace_root_fk` foreign key (`tenant_id`, `cloud_subscription_id`) references `cloud_subscriptions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_subscription_graces` add constraint `cloud_sub_grace_period_fk` foreign key (`tenant_id`, `source_event_id`) references `cloud_subscription_events` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_subscription_graces` add constraint `cloud_subscription_graces_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_subscription_graces` add unique `cloud_sub_grace_revision_unique`(`cloud_subscription_id`, `revision`);
+
+alter table `cloud_subscription_graces` add index `cloud_subscription_graces_tenant_id_id_index`(`tenant_id`, `id`);
+
+alter table `cloud_subscription_events` add unique `cloud_sub_period_tenant_unique`(`tenant_id`, `id`);
+

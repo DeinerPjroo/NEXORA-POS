@@ -1,4 +1,11 @@
 import {
+  GraceModal,
+  GraceSummary,
+  GraceHistory,
+  type Grace,
+  type GraceSnapshot,
+} from './CloudSubscriptionGrace'
+import {
   SubscriptionStateModal,
   SubscriptionTransitionHistory,
   type ContinuationSnapshot,
@@ -38,6 +45,7 @@ type Context = {
     id: number
     revision: number
     continuation: 'enabled' | 'cancelled'
+    grace: Grace | null
     public_id: string
     current: Event
     latest: Event
@@ -474,12 +482,13 @@ export function CloudCompanySubscription({
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [assigning, setAssigning] = useState(false)
+  const [graceDialog, setGraceDialog] = useState<GraceSnapshot | null>(null)
   const [lifecycle, setLifecycle] = useState<ContinuationSnapshot | null>(null)
   const [renewing, setRenewing] = useState(false)
   const [changingPlan, setChangingPlan] = useState(false)
   const query = useQuery({
     queryKey: ['cloud', 'company-subscription', userId, companyId],
-    enabled: open && !assigning && !lifecycle,
+    enabled: open && !assigning && !lifecycle && !graceDialog,
     queryFn: ({ signal }) =>
       cloudApi<{ data: Context }>(`companies/${companyId}/subscription`, { signal }),
   })
@@ -497,7 +506,7 @@ export function CloudCompanySubscription({
           <ErrorNotice error={query.error} />
           <button
             className="cloud-action"
-            disabled={query.isFetching || assigning || !!lifecycle}
+            disabled={query.isFetching || assigning || !!lifecycle || !!graceDialog}
             onClick={() => void query.refetch()}
           >
             Actualizar suscripcion
@@ -587,7 +596,7 @@ export function CloudCompanySubscription({
                     {canManage && (
                       <button
                         className="cloud-action"
-                        disabled={query.isFetching || assigning || !!lifecycle}
+                        disabled={query.isFetching || assigning || !!lifecycle || !!graceDialog}
                         onClick={() =>
                           setLifecycle({
                             revision: context.subscription!.revision,
@@ -617,6 +626,44 @@ export function CloudCompanySubscription({
                         refetchType: 'none',
                       })
                       setLifecycle(null)
+                      void query.refetch()
+                    }}
+                  />
+                )}
+                {context.subscription?.grace && <GraceSummary grace={context.subscription.grace} />}
+                {context.subscription && canManage && (
+                  <button
+                    className="cloud-action"
+                    disabled={
+                      !context.can_renew ||
+                      context.subscription.latest.status !== 'expired' ||
+                      ['active', 'scheduled'].includes(context.subscription.grace?.status ?? '')
+                    }
+                    onClick={() =>
+                      setGraceDialog({
+                        revision: context.subscription!.revision,
+                        sourceEventId: context.subscription!.latest.id,
+                        timezone: context.timezone,
+                      })
+                    }
+                  >
+                    Conceder gracia
+                  </button>
+                )}
+                {context.subscription && !assigning && !lifecycle && !graceDialog && (
+                  <GraceHistory companyId={companyId} userId={userId} />
+                )}
+                {graceDialog && (
+                  <GraceModal
+                    companyId={companyId}
+                    snapshot={graceDialog}
+                    onClose={() => setGraceDialog(null)}
+                    onSaved={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: ['cloud', 'subscription-graces', userId, companyId],
+                        refetchType: 'none',
+                      })
+                      setGraceDialog(null)
                       void query.refetch()
                     }}
                   />
@@ -681,6 +728,10 @@ export function CloudCompanySubscription({
                     onSaved={() => {
                       void queryClient.invalidateQueries({
                         queryKey: ['cloud', 'subscription-history', userId, companyId],
+                        refetchType: 'none',
+                      })
+                      void queryClient.invalidateQueries({
+                        queryKey: ['cloud', 'subscription-graces', userId, companyId],
                         refetchType: 'none',
                       })
                       setAssigning(false)

@@ -1073,4 +1073,125 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_subscription_events', 1);
         $this->assertDatabaseMissing('cloud_audit_logs', ['action' => 'cloud.subscription.cancelled']);
     }
+
+    private function graceData(int $revision, int $period, int $days = 3): array
+    {
+        return ['operation_id' => (string) Str::uuid(), 'revision' => $revision, 'source_event_id' => $period, 'days' => $days, 'expected_timezone' => 'America/Bogota', 'reason' => 'Gracia autorizada', 'confirmed' => true];
+    }
+
+    public function test_cloud_grace_is_non_monetary_expires_and_is_superseded_by_renewal(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('grace@example.test', 'Empresa');
+        $other = $this->restaurant('grace-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $period = $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->travelTo(CarbonImmutable::parse('2028-03-01T12:00:00Z'));
+        $this->login();
+        $data = $this->graceData(1, $period);
+        $id = $this->sendCloud('POST', $path.'/graces', $data)->assertCreated()->json('data.grace_id');
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.revision', 2)->assertJsonPath('data.subscription.current.status', 'expired')->assertJsonPath('data.subscription.current.ends_at', '2028-02-01T12:00:00.000000Z')->assertJsonPath('data.subscription.grace.status', 'active')->assertJsonPath('data.subscription.grace.ends_at', '2028-03-04T12:00:00.000000Z');
+        $this->sendCloud('POST', $path.'/graces', $data)->assertCreated()->assertJsonPath('data.grace_id', $id);
+        $this->sendCloud('POST', $path.'/graces', [...$data, 'days' => 4])->assertConflict();
+        $this->sendCloud('POST', $path.'/graces', $this->graceData(2, $period))->assertConflict();
+        $this->travelTo(CarbonImmutable::parse('2028-03-04T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.grace.status', 'expired');
+        $this->sendCloud('POST', $path.'/graces', $this->graceData(2, $period, 2))->assertCreated();
+        $this->sendCloud('POST', $path.'/renew', $this->renewalData($plan, 3))->assertCreated();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.grace.status', 'superseded')->assertJsonPath('data.subscription.current.starts_at', '2028-03-04T12:00:00.000000Z')->assertJsonPath('data.subscription.revision', 4);
+        $this->sendCloud('GET', $path.'/graces')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.per_page', 20)->assertJsonPath('data.0.status', 'superseded')->assertJsonMissingPath('data.0.amount');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/subscription/graces')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseCount('cloud_subscription_events', 2);
+        $this->assertDatabaseCount('cloud_subscription_graces', 2);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    public function test_cloud_grace_uses_fresh_timezone_calendar_and_freezes_it_for_replay(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('grace-zone@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $period = $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        Tenant::whereKey($owner->tenant_id)->update(['timezone' => 'America/New_York']);
+        $this->travelTo(CarbonImmutable::parse('2028-03-11T17:00:00Z'));
+        $this->login();
+        $data = $this->graceData(1, $period, 1);
+        $this->sendCloud('POST', $path.'/graces', $data)->assertConflict();
+        $data['expected_timezone'] = 'America/New_York';
+        $id = $this->sendCloud('POST', $path.'/graces', $data)->assertCreated()->json('data.grace_id');
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.grace.ends_at', '2028-03-12T16:00:00.000000Z')->assertJsonPath('data.subscription.grace.timezone', 'America/New_York');
+        Tenant::whereKey($owner->tenant_id)->update(['timezone' => 'America/Los_Angeles']);
+        $this->sendCloud('POST', $path.'/graces', $data)->assertCreated()->assertJsonPath('data.grace_id', $id);
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.grace.timezone', 'America/New_York');
+    }
+
+    public function test_cloud_grace_permissions_scope_validation_and_audit_rollback(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('grace-acl@example.test', 'Empresa');
+        $other = $this->restaurant('grace-acl-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $period = $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $otherPeriod = $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $data = $this->graceData(1, $period);
+        $this->sendCloud('POST', $path.'/graces', $data)->assertConflict();
+        $this->travelTo(CarbonImmutable::parse('2028-03-01T12:00:00Z'));
+        $this->login();
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path.'/graces', $data)->assertForbidden();
+        $this->sendCloud('GET', $path.'/graces')->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $this->sendCloud('POST', $path.'/graces', [...$data, 'source_event_id' => $otherPeriod])->assertConflict();
+        foreach ([0, 367, 1.5] as $days) {
+            $this->sendCloud('POST', $path.'/graces', [...$data, 'days' => $days])->assertUnprocessable();
+        }
+        $this->sendCloud('POST', $path.'/graces', [...$data, 'starts_at' => '2000-01-01'])->assertUnprocessable();
+        $root = DB::table('cloud_subscriptions')->where('tenant_id', $owner->tenant_id)->first();
+        try {
+            DB::transaction(fn () => DB::table('cloud_subscription_graces')->insert(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $root->id, 'source_event_id' => $otherPeriod, 'revision' => 2, 'schema_version' => 1, 'granted_days' => 1, 'timezone' => 'America/Bogota', 'starts_at' => now(), 'ends_at' => now()->addDay(), 'reason' => 'Fixture FK', 'created_by' => $actor->id, 'created_at' => now()]));
+            $this->fail('Periodo ajeno admitido');
+        } catch (QueryException) {
+            $this->assertDatabaseCount('cloud_subscription_graces', 0);
+        }
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.subscription.grace') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path.'/graces', $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_subscription_graces', 0);
+        $this->assertDatabaseCount('cloud_subscription_events', 2);
+    }
+
+    public function test_cloud_grace_respects_continuation_and_shared_revision(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('grace-state@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id.'/subscription';
+        $period = $this->sendCloud('POST', $path, $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->travelTo(CarbonImmutable::parse('2028-03-01T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('POST', $path.'/state', $this->continuationData(1))->assertCreated();
+        $this->sendCloud('POST', $path.'/graces', $this->graceData(2, $period))->assertConflict();
+        $this->sendCloud('POST', $path.'/state', $this->continuationData(2, 'cancelled', 'enabled'))->assertCreated();
+        $this->sendCloud('POST', $path.'/graces', $this->graceData(3, $period))->assertCreated();
+        $this->sendCloud('POST', $path.'/state', $this->continuationData(4))->assertCreated();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.revision', 5)->assertJsonPath('data.subscription.continuation', 'cancelled')->assertJsonPath('data.subscription.grace.status', 'active');
+        $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
+    }
 }

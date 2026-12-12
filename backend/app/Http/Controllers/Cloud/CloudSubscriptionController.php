@@ -12,6 +12,7 @@ use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
+use App\Models\CloudSubscriptionGrace;
 use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use App\Models\Tenant;
@@ -205,6 +206,54 @@ final class CloudSubscriptionController extends Controller
             $transition = CloudSubscriptionTransition::create(['tenant_id' => $tenant->id, 'cloud_subscription_id' => $root->id, 'revision' => $state['revision'] + 1, 'from_state' => $state['continuation'], 'to_state' => $data['state'], 'timezone' => $tenant->timezone, 'reason' => $data['reason'], 'created_by' => $actor->id, 'created_at' => now()]);
             $result = ['id' => $root->id, 'transition_id' => $transition->id];
             CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => $action, 'context' => ['tenant_id' => $tenant->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'result' => $result], 'created_at' => now()]);
+
+            return response()->json(['data' => $result], 201);
+        });
+    }
+
+    public function graces(Request $request, string $company)
+    {
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        Tenant::findOrFail($company);
+        $root = CloudSubscription::where('tenant_id', (int) $company)->first();
+        $latest = $root ? CloudSubscriptionEvent::where('tenant_id', (int) $company)->where('cloud_subscription_id', $root->id)->latest('revision')->firstOrFail() : null;
+        $events = CloudSubscriptionGrace::where('tenant_id', (int) $company)->latest('revision')->paginate(20);
+        $events->setCollection($events->getCollection()->map(fn ($event) => CloudSubscriptionState::grace($event, $latest->id)));
+
+        return JsonResource::collection($events);
+    }
+
+    public function grantGrace(Request $request, string $company)
+    {
+        $data = $request->validate(['operation_id' => ['required', 'uuid'], 'revision' => ['required', 'integer', 'min:1'], 'source_event_id' => ['required', 'integer', 'min:1'], 'days' => ['required', 'integer', 'min:1', 'max:366'], 'expected_timezone' => ['required', 'timezone'], 'reason' => ['required', 'string', 'max:500'], 'confirmed' => ['required', 'accepted'], 'starts_at' => ['prohibited'], 'ends_at' => ['prohibited'], 'amount' => ['prohibited'], 'tenant_id' => ['prohibited']]);
+        $fingerprint = hash_hmac('sha256', json_encode([$company, $data], JSON_THROW_ON_ERROR), config('app.key'));
+
+        return DB::transaction(function () use ($request, $company, $data, $fingerprint) {
+            $actor = CloudUser::whereKey(Auth::guard('cloud')->id())->lockForUpdate()->firstOrFail();
+            abort_unless($actor->is_active && $actor->auth_version === $request->session()->get('cloud.auth_version'), 401);
+            abort_unless($actor->canAccess('cloud.subscriptions.manage'), 403);
+            $tenant = Tenant::whereKey($company)->lockForUpdate()->firstOrFail();
+            $receipt = CloudAuditLog::where('cloud_user_id', $actor->id)->where('action', 'cloud.subscription.grace')->where('context->operation_id', $data['operation_id'])->first();
+            if ($receipt) {
+                abort_unless(hash_equals($receipt->context['fingerprint'], $fingerprint), 409, 'Operacion ya utilizada con otros datos.');
+
+                return response()->json(['data' => $receipt->context['result']], 201);
+            }
+            abort_unless($tenant->status === 'active', 409, 'La empresa no esta activa.');
+            CompanyAccess::assertWritable($tenant->id);
+            abort_unless($tenant->timezone === $data['expected_timezone'], 409, 'La zona de la empresa cambio. Actualiza el contexto.');
+            $root = CloudSubscription::where('tenant_id', $tenant->id)->firstOrFail();
+            $latest = CloudSubscriptionEvent::where('tenant_id', $tenant->id)->where('cloud_subscription_id', $root->id)->latest('revision')->firstOrFail();
+            $state = CloudSubscriptionState::snapshot($root, $latest);
+            abort_unless($state['revision'] === (int) $data['revision'] && $latest->id === (int) $data['source_event_id'], 409, 'La suscripcion cambio. Actualiza el contexto.');
+            abort_unless($state['continuation'] === 'enabled', 409, 'Reactiva la continuidad antes de conceder gracia.');
+            abort_unless(now()->gte($latest->ends_at), 409, 'El ultimo periodo registrado todavia no ha vencido.');
+            abort_if($state['grace'] && in_array($state['grace']['status'], ['active', 'scheduled'], true), 409, 'Ya existe una gracia vigente.');
+            $start = CarbonImmutable::now($tenant->timezone)->startOfSecond();
+            $end = $start->addDays((int) $data['days']);
+            $grace = CloudSubscriptionGrace::create(['tenant_id' => $tenant->id, 'cloud_subscription_id' => $root->id, 'source_event_id' => $latest->id, 'revision' => $state['revision'] + 1, 'schema_version' => 1, 'granted_days' => $data['days'], 'timezone' => $tenant->timezone, 'starts_at' => $start->setTimezone(config('app.timezone')), 'ends_at' => $end->setTimezone(config('app.timezone')), 'reason' => $data['reason'], 'created_by' => $actor->id, 'created_at' => now()]);
+            $result = ['id' => $root->id, 'grace_id' => $grace->id];
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.subscription.grace', 'context' => ['tenant_id' => $tenant->id, 'operation_id' => $data['operation_id'], 'fingerprint' => $fingerprint, 'result' => $result], 'created_at' => now()]);
 
             return response()->json(['data' => $result], 201);
         });

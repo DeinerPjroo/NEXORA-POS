@@ -3,13 +3,19 @@ import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
-export async function fixtureCloud() {
+export async function fixtureCloud(expiredCompanyId?: number) {
   const backend = fileURLToPath(new URL('../../backend/', import.meta.url))
   const email = `cloud-${crypto.randomUUID()}@example.test`
   const password = `Cloud-${crypto.randomUUID()}A1!`
   const result = spawnSync('php', [resolve(backend, '../scripts/create-e2e-cloud-user.php')], {
     cwd: backend,
-    input: JSON.stringify({ name: 'Propietario Cloud', email, password, role: 'owner' }),
+    input: JSON.stringify({
+      name: 'Propietario Cloud',
+      email,
+      password,
+      role: 'owner',
+      ...(expiredCompanyId ? { expired_subscription_for_company_id: expiredCompanyId } : {}),
+    }),
     encoding: 'utf8',
     windowsHide: true,
     env: {

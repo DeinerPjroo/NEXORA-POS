@@ -1,3 +1,5 @@
+Actualizacion vigente91/92:131tablas/335FK/95migraciones/0pendientes en3318, respaldos previos conservados y0huerfanos en gracias.91 solo agrega diario;92 unique tenant/id de periodos sin cambiar datos, obligatorio para SQLite. migrate solo permite89..92 revisadas. Rollback del indice se bloquea mientras exista su FK; nunca ejecutar rollback/fresh/wipe en desarrollo. XAMPP/original/runtime protegidos.
+
 Actualizacion vigente: migracion90 aditiva aplicada SOLO3318 tras respaldo logico SHA256;130tablas/332FK/93migraciones/0pendientes y0huerfanos en transiciones. Scripts migrate admiten solo pendientes89/90 revisadas y no escriben si no hay pendientes. Estado historico de promocion89 conservado abajo. XAMPP/original/runtime intactos.
 
 # Estado vigente: promocion verificada2026-12-11
