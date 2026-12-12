@@ -1438,4 +1438,39 @@ final class CloudIdentityTest extends TestCase
         $this->getJson('/api/v1/branches')->assertOk();
         $this->putJson('/api/v1/branches/'.$inactive, ['name' => 'Sigue operativa', 'code' => 'OFF'])->assertOk();
     }
+
+    public function test_cloud_employee_capacity_guards_creation_reactivation_and_preserves_credentials_and_existing_access(): void
+    {
+        $owner = $this->restaurant('employee-cap@example.test', 'Empresa');
+        $other = $this->restaurant('employee-cap-other@example.test', 'Otra');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'resource' => 'limit:employee', 'limit' => 1])->assertCreated();
+        $role = DB::table('roles')->where('tenant_id', $owner->tenant_id)->where('is_owner', false)->value('id');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $data = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Empleado', 'email' => 'seat1@example.test', 'role_id' => $role, 'is_active' => true, 'branch_ids' => [$branch], 'password' => 'EmpleadoSeguro123', 'password_confirmation' => 'EmpleadoSeguro123'];
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $first = $this->postJson('/api/v1/employees', $data)->assertCreated()->json('data');
+        $this->postJson('/api/v1/employees', $data)->assertCreated()->assertJsonPath('data.id', $first['id']);
+        $this->postJson('/api/v1/employees', [...$data, 'idempotency_key' => (string) Str::uuid(), 'email' => 'seat2@example.test'])->assertConflict();
+        $inactive = $this->postJson('/api/v1/employees', [...$data, 'idempotency_key' => (string) Str::uuid(), 'email' => 'seat-off@example.test', 'is_active' => false])->assertCreated()->json('data');
+        unset($data['password'], $data['password_confirmation']);
+        $update = [...$data, 'idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'email' => $inactive['email']];
+        $this->putJson('/api/v1/employees/'.$inactive['id'], $update)->assertConflict();
+        $edit = [...$data, 'idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'name' => 'Actualizado'];
+        $this->putJson('/api/v1/employees/'.$first['id'], $edit)->assertOk();
+        $this->postJson('/api/v1/employees/'.$first['id'].'/security', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'action' => 'revoke'])->assertOk();
+        $this->putJson('/api/v1/employees/'.$first['id'], [...$edit, 'idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'is_active' => false])->assertOk();
+        $this->putJson('/api/v1/employees/'.$inactive['id'], $update)->assertOk();
+        $this->travel(2)->months();
+        $this->postJson('/api/v1/employees', [...$data, 'idempotency_key' => (string) Str::uuid(), 'email' => 'expired@example.test', 'password' => 'EmpleadoSeguro123', 'password_confirmation' => 'EmpleadoSeguro123'])->assertConflict();
+        $this->putJson('/api/v1/employees/'.$inactive['id'], [...$update, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'name' => 'Sigue activo'])->assertOk();
+        $this->getJson('/api/v1/workspace/team')->assertOk();
+        $this->assertTrue($owner->fresh()->is_active);
+        $this->assertTrue($other->fresh()->is_active);
+        $this->assertDatabaseCount('payments', 0);
+    }
 }

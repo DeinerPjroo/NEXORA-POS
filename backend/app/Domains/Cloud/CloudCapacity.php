@@ -23,4 +23,23 @@ final class CloudCapacity
         $active = DB::table('branches')->where('tenant_id', $tenantId)->where('is_active', true)->count();
         abort_if($active >= $capacity['limit'], 409, 'Se alcanzo el cupo de sucursales activas de la licencia.');
     }
+
+    public static function assertEmployeeAvailable(int $tenantId): void
+    {
+        $license = CloudLicense::forCompany($tenantId);
+        if ($license['mode'] === 'legacy') {
+            return;
+        }
+        abort_unless(in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'], 409, 'No hay una licencia vigente que autorice ampliar empleados. Las cuentas existentes conservan su acceso.');
+        $capacity = $license['terms']['limits']['employee'];
+        abort_unless($capacity['configured'], 409, 'El cupo de empleados no esta definido en la licencia.');
+        if ($capacity['unlimited']) {
+            return;
+        }
+        // Owners are protected administrative accounts, not employee seats.
+        $active = DB::table('users')->join('roles', function ($join) {
+            $join->on('roles.id', '=', 'users.role_id')->on('roles.tenant_id', '=', 'users.tenant_id');
+        })->where('users.tenant_id', $tenantId)->where('users.is_active', true)->where('roles.is_owner', false)->count();
+        abort_if($active >= $capacity['limit'], 409, 'Se alcanzo el cupo de empleados activos de la licencia.');
+    }
 }

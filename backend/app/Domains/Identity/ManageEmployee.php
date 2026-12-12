@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity;
 
+use App\Domains\Cloud\CloudCapacity;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
 use App\Models\Role;
@@ -67,6 +68,9 @@ final class ManageEmployee
                 if ($employee && $target->email !== $data['email']) {
                     DB::table('password_reset_tokens')->where('email', $target->email)->delete();
                     $target->email_verified_at = null;
+                }
+                if ((bool) $data['is_active'] && (! $employee || ! $target->is_active)) {
+                    CloudCapacity::assertEmployeeAvailable($actor->tenant_id);
                 }
                 $target->fill(['name' => $data['name'], 'email' => $data['email']]);
                 $target->tenant_id = $actor->tenant_id;

@@ -7,6 +7,7 @@ use App\Domains\Customers\SaveLoyaltyPolicy;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
 use App\Domains\Employees\SaveCommissionPolicy;
+use App\Domains\Identity\ManageEmployee;
 use App\Domains\Identity\MultiFactor;
 use App\Domains\Inventory\InventoryCosts;
 use App\Domains\Inventory\InventoryOperations;
@@ -149,6 +150,7 @@ try {
             $resource = $input['resource_id'];
             $data = $input['data'];
             $model = match ($operation) {
+                'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),
                 'sale.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail($resource), $data),
                 'sale.payments' => app(AddPayments::class)->execute($actor, Sale::findOrFail($resource), $data),
                 'sale.refunds' => app(PartialRefund::class)->execute($actor, Sale::findOrFail($resource), $data),
