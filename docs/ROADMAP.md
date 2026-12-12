@@ -8,12 +8,12 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 | 2 · Operación | Catálogo, dashboard comercial, POS, salones/mesas, pedidos, ventas, pagos y caja | Venta/pago/caja transaccionales, idempotencia, impuestos/rounding definidos, anulaciones compensatorias y E2E operativo |
 | 3 · Gestión avanzada | KDS con Reverb, inventario/recetas, compras/proveedores, empleados y reportes | Consumos reproducibles, concurrencia, kardex íntegro, canales privados y métricas desde operaciones reales |
 | 4 · Nexora Studio | Editor visual, layouts por rol/dispositivo, widgets, documentos, campos y automatizaciones | Schemas versionados, undo/redo, borradores/publicación, importación/exportación, acciones autorizadas y pruebas de contenido malicioso |
-| 5 · Plataforma SaaS | Superadministración, planes/precios/módulos, suscripciones y landing comercial | Restricciones de plan en servidor, auditoría de acceso excepcional, cobro real con proveedor elegido y métricas sin datos ajenos expuestos |
+| 5 · Plataforma SaaS | Superadministración, planes/precios/módulos, suscripciones y landing comercial | Restricciones de plan en servidor, auditoría de acceso excepcional, facturacion comercial interna manual, sin cobros reales ni pasarelas y métricas sin datos ajenos expuestos |
 | 6 · Expansión | Expo/React Native, Electron/SQLite, offline/sync, QR, domicilios, hardware y DIAN | Pruebas de fallos/conflictos, deduplicación, dispositivos físicos y habilitación real por integración |
 
-## Prioridad vigente (2026-12-10)
+## Prioridad vigente (2026-12-12)
 
-3.7-C3A costos y C3B rentabilidad estimada COMPLETED funcionalmente; C3C inventario COMPLETED funcionalmente; C4 Analytics/3.7 COMPLETED funcionalmente; prioridad actual estabilizacion dirigida de fase3 (incluido alcance pendiente3.DEL-4), revision de esquema/migraciones solo en instancia aislada3318 y estabilizacion Studio. Fases3/4 abiertas; Nexora Cloud fase5: diseno e implementacion progresiva autorizados tras estabilizar dependencias del nucleo/Studio; sin cobros reales, pasarelas ni suspensiones automaticas. Conservar interfaces actuales de Terminal y mejoras de mesas/cantidades.
+Fase5 activa: seguir5-E4,5-BE, consolidacion de empresas/suscripciones/limites,5-SAAS-BILL,5-F,5-G,5-H,5-LEADS,5-CONFIG, consolidacion visual y5-STAB. Preparar6-DESIGN solamente despues de verificar Cloud; no implementar fase6. Base privada3318 aislada:98 migraciones/134 tablas/344 relaciones verificadas al cerrar5-E3B2; XAMPP3308 y servidores compartidos intocables. Operaciones previas y datos historicos conservados ante cambios comerciales. Fases3/4 no se declaran entrega estable general.
 
 ## Siguiente incremento (referencias historicas)
 

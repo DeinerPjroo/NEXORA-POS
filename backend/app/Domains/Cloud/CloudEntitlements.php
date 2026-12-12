@@ -7,10 +7,14 @@ final class CloudEntitlements
     // Caller holds the Tenant lock. Protect new changes, never erase published state.
     public static function assertModuleChange(int $tenantId, string $module): void
     {
+        self::assertInLicense(CloudLicense::forCompany($tenantId), $module);
+    }
+
+    public static function assertInLicense(array $license, string $module): void
+    {
         if (! array_key_exists($module, CloudModules::AVAILABLE)) {
             throw new \LogicException('Modulo comercial desconocido.');
         }
-        $license = CloudLicense::forCompany($tenantId);
         if ($license['mode'] === 'legacy') {
             return;
         }
@@ -21,5 +25,19 @@ final class CloudEntitlements
             }
         }
         abort(403, 'La licencia no incluye el modulo '.CloudModules::AVAILABLE[$module].'.');
+    }
+
+    public static function summary(int $tenantId): array
+    {
+        $license = CloudLicense::forCompany($tenantId);
+        $legacy = $license['mode'] === 'legacy';
+        $covered = in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'];
+        $enabled = $covered ? array_column($license['terms']['modules'], 'code') : [];
+        $modules = [];
+        foreach (CloudModules::AVAILABLE as $code => $label) {
+            $modules[$code] = ['label' => $label, 'can_start' => $legacy || ($covered && in_array($code, $enabled, true))];
+        }
+
+        return ['mode' => $license['mode'], 'coverage_state' => $license['coverage_state'], 'modules' => $modules, 'existing_operations_preserved' => true];
     }
 }

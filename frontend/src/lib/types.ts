@@ -14,7 +14,14 @@ export type Company = {
   timezone: string
   locale: string
 }
+export type CommercialRights = {
+  mode: 'legacy' | 'subscription'
+  coverage_state: string
+  modules: Record<string, { label: string; can_start: boolean }>
+  existing_operations_preserved: boolean
+}
 export type Session = {
+  commercial_rights?: CommercialRights
   commercial_access?: { state: 'enabled' | 'suspended'; revision: number }
   security: ScreenSecurity
   user: { id: number; name: string; email: string; email_verified_at: string | null }

@@ -14,12 +14,14 @@ use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\CashSession;
+use App\Models\Category;
 use App\Models\CloudAuditLog;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscriptionEvent;
 use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\Tenant;
@@ -1548,5 +1550,74 @@ final class CloudIdentityTest extends TestCase
         $this->putJson('/api/v1/pos-terminals/'.$id, [...$change, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2])->assertConflict();
         $this->getJson('/api/v1/pos-terminals')->assertOk()->assertJsonCount(2, 'data');
         $this->assertDatabaseCount('sales', 0);
+    }
+
+    private function commercialOperationWork(string $email): array
+    {
+        $owner = $this->restaurant($email, 'Operaciones');
+        $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
+        $work = app(TenantContext::class)->run($owner->tenant_id, function () {
+            $category = Category::create(['name' => 'Menu', 'color' => '#123456']);
+            $product = Product::create(['name' => 'Pizza', 'sku' => 'PIZZA', 'category_id' => $category->id, 'sale_price' => '10.00', 'is_active' => true, 'is_available' => true])->refresh();
+
+            return ['branch' => Branch::firstOrFail()->id, 'product' => $product];
+        });
+        $body = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $work['product']->id, 'quantity' => 1, 'expected_unit_price' => '10.00', 'product_revision' => 1]]];
+        $order = $this->postJson('/api/v1/orders', $body)->assertCreated()->json('data');
+        $register = $this->getJson('/api/v1/cash/registers')->assertOk()->json('data.0');
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '100', 'currency' => 'COP'];
+        $cash = $this->postJson('/api/v1/cash/registers/'.$register['id'].'/open', $opening)->assertCreated()->json('data');
+        $this->putJson('/api/v1/sales/settings', ['revision' => 1, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Impuesto', 'tax_rate' => '0'])->assertOk();
+
+        return [...$work, 'owner' => $owner, 'body' => $body, 'order' => $order, 'register' => $register, 'opening' => $opening, 'cash' => $cash];
+    }
+
+    public function test_cloud_start_controls_preserve_active_cash_collection_close_and_receipts(): void
+    {
+        $work = $this->commercialOperationWork('commercial-cash@example.test');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        foreach (['pos', 'cash'] as $index => $module) {
+            $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData($index + 1, $period), 'resource' => 'module:'.$module, 'enabled' => false, 'limit' => null, 'unlimited' => null])->assertCreated();
+        }
+        $this->actingAs($work['owner'], 'web');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('commercial_rights.modules.pos.can_start', false)->assertJsonPath('commercial_access.state', 'enabled');
+        $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson('/api/v1/orders', $work['body'])->assertCreated()->assertJsonPath('data.id', $work['order']['id']);
+        $this->postJson('/api/v1/cash/registers/'.$work['register']['id'].'/open', $work['opening'])->assertCreated()->assertJsonPath('data.id', $work['cash']['id']);
+        $this->postJson('/api/v1/cash/registers', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'name' => 'Otra caja', 'code' => 'OTRA'])->assertForbidden();
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10.00', 'received_amount' => '10.00'])->assertCreated()->json('data');
+        $this->assertSame('paid', $sale['status']);
+        $this->postJson('/api/v1/cash/sessions/'.$work['cash']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '110', 'closing_note' => 'Cierre autorizado'])->assertOk();
+        $this->postJson('/api/v1/cash/registers/'.$work['register']['id'].'/open', [...$work['opening'], 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->getJson('/api/v1/sales/'.$sale['id'])->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_cloud_start_controls_keep_existing_table_service_and_reject_new_tables_and_channels(): void
+    {
+        $work = $this->commercialOperationWork('commercial-dining@example.test');
+        $room = $this->postJson('/api/v1/dining-rooms', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'name' => 'Salon', 'color' => '#123456', 'is_active' => true])->assertCreated()->json('data');
+        $table = $this->postJson('/api/v1/dining-rooms/'.$room['id'].'/tables', ['idempotency_key' => (string) Str::uuid(), 'room_revision' => 1, 'name' => 'Mesa 1', 'shape' => 'square', 'color' => '#123456', 'capacity' => 4, 'is_active' => true])->assertCreated()->json('data');
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'guest_count' => null, 'waiter_id' => null, 'tables' => [['id' => $table['id'], 'revision' => 1]]];
+        $dining = $this->postJson('/api/v1/dining-sessions', $opening)->assertCreated()->json('data');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'resource' => 'module:pos', 'enabled' => false, 'limit' => null, 'unlimited' => null])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $this->postJson('/api/v1/dining-sessions', [...$opening, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid(), 'channel' => 'dine_in', 'dining_session_id' => $dining['id'], 'dining_session_revision' => $dining['revision']])->assertCreated();
+        $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson('/api/v1/dining-rooms', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'name' => 'Nuevo salon', 'color' => '#123456', 'is_active' => true])->assertForbidden();
+        $this->assertDatabaseCount('dining_sessions', 1);
+        $this->assertDatabaseCount('orders', 2);
     }
 }

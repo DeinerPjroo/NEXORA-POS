@@ -18,6 +18,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { adminPath, terminalPath } from '../auth/home'
+import { CommercialRightsNotice } from '../auth/CommercialRightsNotice'
 import { posPermissions } from './pos-permissions'
 import './environment.css'
 
@@ -169,6 +170,7 @@ export function TerminalEnvironment({
                   </Link>
                 ))}
             </nav>
+            <CommercialRightsNotice compact />
             <span className="terminal-operator" title={session?.user.name}>
               <UserRound size={16} aria-hidden="true" />
               <span>{session?.user.name}</span>

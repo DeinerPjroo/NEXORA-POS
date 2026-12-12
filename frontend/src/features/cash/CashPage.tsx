@@ -6,7 +6,7 @@ import { ArrowUpRight, Plus, Wallet } from 'lucide-react'
 import { api } from '../../lib/api'
 import { formatMoney } from '../../lib/money'
 import { Loading, PageTitle } from '../../components/ui'
-import { useCan, useSession } from '../auth/SessionProvider'
+import { useCan, useCanStart, useSession } from '../auth/SessionProvider'
 import { CatalogError, Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { OperationalBranchPicker, useOperationContext } from '../operations/OperationalBranchPicker'
@@ -21,6 +21,7 @@ export function CashPage() {
   const [opening, setOpening] = useState<CashRegister | null>(null)
   const [creating, setCreating] = useState(false)
   const can = useCan()
+  const canStart = useCanStart()
   const { session } = useSession()
   const selected =
     branch ??
@@ -126,7 +127,12 @@ export function CashPage() {
                     can('cash.manage') && (
                       <button
                         className="button primary"
-                        disabled={!active || !register.is_active}
+                        disabled={!active || !register.is_active || !canStart('cash')}
+                        title={
+                          !canStart('cash')
+                            ? 'La licencia no permite abrir nuevas cajas. Las sesiones abiertas siguen disponibles.'
+                            : undefined
+                        }
                         onClick={() => setOpening(register)}
                       >
                         Abrir caja

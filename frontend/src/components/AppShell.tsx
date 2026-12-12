@@ -1,3 +1,4 @@
+import { CommercialRightsNotice } from '../features/auth/CommercialRightsNotice'
 import { canAccessAnalytics } from '../features/analytics/report-catalog'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -376,6 +377,7 @@ export function AppShell() {
             </div>
           )}
           <main id="contenido" tabIndex={-1} className="page-content">
+            {!terminalMode && <CommercialRightsNotice />}
             {session.commercial_access?.state === 'suspended' && (
               <div className="notice" role="status">
                 Empresa suspendida comercialmente: solo consulta. Contacta al administrador de

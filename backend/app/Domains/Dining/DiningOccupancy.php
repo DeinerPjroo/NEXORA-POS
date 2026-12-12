@@ -2,6 +2,8 @@
 
 namespace App\Domains\Dining;
 
+use App\Domains\Cloud\CloudEntitlements;
+use App\Domains\Cloud\CloudLicense;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Sales\SaleBalance;
@@ -26,6 +28,12 @@ final class DiningOccupancy
             if ($existing) {
                 $session = $this->lock($session->id, (int) $data['revision']);
             } else {
+                if ($reservationId === null) {
+                    $license = CloudLicense::forCompany($actor->tenant_id);
+                    foreach (['pos', 'dining'] as $module) {
+                        CloudEntitlements::assertInLicense($license, $module);
+                    }
+                }
                 $branch = Branch::whereKey($data['branch_id'])->lockForUpdate()->firstOrFail();
                 abort_unless($branch->is_active, 409, 'La sucursal está inactiva.');
                 $session = new DiningSession(['branch_id' => $branch->id, 'opened_by' => $actor->id, 'opened_at' => now(), 'status' => 'open', 'revision' => 0]);

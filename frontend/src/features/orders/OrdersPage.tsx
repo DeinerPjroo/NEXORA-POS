@@ -5,7 +5,7 @@ import { ChevronRight, Clock3, Plus, ClipboardList, RefreshCw } from 'lucide-rea
 import { api } from '../../lib/api'
 import { formatMoney } from '../../lib/money'
 import { Loading, PageTitle } from '../../components/ui'
-import { useCan, useSession } from '../auth/SessionProvider'
+import { useCan, useCanStart, useSession } from '../auth/SessionProvider'
 import { CatalogError, Pagination } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 import { OperationalBranchPicker, useOperationContext } from '../operations/OperationalBranchPicker'
@@ -18,6 +18,7 @@ export function OrdersPage({ channel }: { channel?: 'takeaway' }) {
   const context = useOperationContext()
   const { session } = useSession()
   const can = useCan()
+  const canStart = useCanStart()
   const [searchParams] = useSearchParams()
   const [activeChannel, setActiveChannel] = useState<Order['channel'] | ''>(
     () =>
@@ -63,12 +64,28 @@ export function OrdersPage({ channel }: { channel?: 'takeaway' }) {
         description="Consulta lo que está pendiente, sigue la preparación y conserva su historia."
         action={
           can('orders.manage') &&
-          can('catalog.view') && (
+          can('catalog.view') &&
+          (!canStart(
+            'pos',
+            ...(activeChannel === 'takeaway'
+              ? ['pickup']
+              : activeChannel === 'delivery'
+                ? ['deliveries']
+                : []),
+          ) ? (
+            <button
+              className="button primary"
+              disabled
+              title="La licencia no permite iniciar este tipo de pedido. Los pedidos existentes siguen disponibles."
+            >
+              Nuevo pedido
+            </button>
+          ) : (
             <Link className="button primary" to={newOrderPath}>
               <Plus size={17} />
               Nuevo pedido
             </Link>
-          )
+          ))
         }
       />
       <div className="operation-toolbar">
@@ -195,12 +212,29 @@ export function OrdersPage({ channel }: { channel?: 'takeaway' }) {
                   ? 'No hay pedidos con este estado en la sucursal.'
                   : 'Los pedidos que registres se conservarán en este espacio.'}
               </p>
-              {can('orders.manage') && can('catalog.view') && (
-                <Link className="button primary" to={newOrderPath}>
-                  Tomar el primer pedido
-                  <Plus size={16} />
-                </Link>
-              )}
+              {can('orders.manage') &&
+                can('catalog.view') &&
+                (!canStart(
+                  'pos',
+                  ...(activeChannel === 'takeaway'
+                    ? ['pickup']
+                    : activeChannel === 'delivery'
+                      ? ['deliveries']
+                      : []),
+                ) ? (
+                  <button
+                    className="button primary"
+                    disabled
+                    title="La licencia no permite iniciar este tipo de pedido. Los pedidos existentes siguen disponibles."
+                  >
+                    Nuevo pedido
+                  </button>
+                ) : (
+                  <Link className="button primary" to={newOrderPath}>
+                    Tomar el primer pedido
+                    <Plus size={16} />
+                  </Link>
+                ))}
             </div>
           )}
           <Pagination meta={query.data.meta} onPage={setPage} pending={query.isFetching} />

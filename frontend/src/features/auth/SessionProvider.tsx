@@ -84,3 +84,11 @@ export function useCan() {
   const { session } = useSession()
   return (permission: string) => session?.permissions.includes(permission) ?? false
 }
+
+export function useCanStart() {
+  const { session } = useSession()
+  return (...modules: string[]) =>
+    !session?.commercial_rights ||
+    session.commercial_rights.mode === 'legacy' ||
+    modules.every((module) => session.commercial_rights?.modules[module]?.can_start === true)
+}
