@@ -41,6 +41,7 @@ use App\Http\Controllers\MultiFactorController;
 use App\Http\Controllers\OperationsController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentHistoryController;
+use App\Http\Controllers\PaymentInstrumentController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PaymentReportController;
 use App\Http\Controllers\PaymentReviewController;
@@ -279,6 +280,9 @@ Route::prefix('v1')->group(function () {
             Route::put('dining-rooms/{diningRoom}/tables/{diningTable}', 'updateTable');
             Route::put('dining-rooms/{diningRoom}/layout', 'layout');
         });
+        Route::get('payment-instruments', [PaymentInstrumentController::class, 'index']);
+        Route::post('payment-instruments', [PaymentInstrumentController::class, 'store']);
+        Route::put('payment-instruments/{paymentInstrument}', [PaymentInstrumentController::class, 'update']);
         Route::get('payment-methods', [PaymentMethodController::class, 'index']);
         Route::get('payment-methods/{paymentMethod}/history', [PaymentMethodController::class, 'history']);
         Route::get('tax-profiles', [TaxProfileController::class, 'index']);

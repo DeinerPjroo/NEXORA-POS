@@ -1763,3 +1763,21 @@ alter table `payment_methods` add `configuration` json null;
 
 alter table `payments` add `method_configuration` json null;
 
+create table `payment_instruments` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `kind` varchar(24) not null, `code` varchar(24) not null, `name` varchar(80) not null, `currency` char(3) not null, `is_active` tinyint(1) not null, `revision` int unsigned not null, `branch_ids` json null, `details` text not null, `settlement_receiver_id` bigint unsigned null, `created_by` bigint unsigned not null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_instruments` add constraint `payment_instruments_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_instruments` add unique `payment_instruments_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_instruments` add unique `payment_instruments_tenant_id_code_unique`(`tenant_id`, `code`);
+
+alter table `payment_instruments` add constraint `payment_instruments_tenant_id_settlement_receiver_id_foreign` foreign key (`tenant_id`, `settlement_receiver_id`) references `payment_instruments` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_instruments` add constraint `payment_instruments_tenant_id_created_by_foreign` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payments` add `instrument_id` bigint unsigned null;
+
+alter table `payments` add `instrument_snapshot` json null;
+
+alter table `payments` add constraint `payments_tenant_id_instrument_id_foreign` foreign key (`tenant_id`, `instrument_id`) references `payment_instruments` (`tenant_id`, `id`) on delete restrict;
+

@@ -8,6 +8,7 @@ use App\Domains\Tenancy\TenantContext;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Category;
+use App\Models\PaymentInstrument;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\User;
@@ -183,6 +184,109 @@ class PaymentMethodTest extends TestCase
         $foreign = app(TenantContext::class)->run($other->tenant_id, fn () => Branch::firstOrFail()->id);
         $this->actingAs($owner);
         $this->putJson('/api/v1/payment-methods/'.$method['id'], ['name' => $method['name'], 'is_active' => true, 'revision' => 1, 'configuration' => $this->policy(['branch_ids' => [$foreign]])])->assertNotFound();
+    }
+
+    private function instrument(array $extra = []): array
+    {
+        return $this->postJson('/api/v1/payment-instruments', ['idempotency_key' => (string) Str::uuid(), 'kind' => 'receiver', 'code' => 'demo-bank', 'name' => 'Bancolombia demo', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => null, 'details' => ['institution' => 'Bancolombia DEMO', 'holder' => 'DATOS DE PRUEBA', 'identifier' => 'DEMO-ACCOUNT-1234', 'account_type' => 'savings'], ...$extra])->assertCreated()->json('data');
+    }
+
+    public function test_receiver_selection_is_required_encrypted_masked_and_frozen_on_payment(): void
+    {
+        $work = $this->work($this->owner());
+        $receiver = $this->instrument();
+        $stored = DB::table('payment_instruments')->where('id', $receiver['id'])->value('details');
+        $this->assertStringNotContainsString('DEMO-ACCOUNT-1234', $stored);
+        $branch = $this->getJson('/api/v1/cash/registers')->json('data.0.branch_id');
+        $this->getJson('/api/v1/payment-instruments?for_payment=1&branch_id='.$branch.'&currency=COP&kind=receiver')->assertOk()->assertJsonPath('data.0.identifier_hint', '***1234')->assertJsonMissingPath('data.0.details');
+        $method = $this->method(['configuration' => $this->policy(['instrument_requirement' => 'required', 'instrument_kind' => 'receiver'])]);
+        $path = '/api/v1/orders/'.$work['order']['id'].'/collect';
+        $body = $this->payload($work, $method);
+        $this->postJson($path, $body)->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 0);
+        $this->postJson($path, [...$body, 'instrument_id' => $receiver['id'], 'instrument_revision' => 99])->assertConflict();
+        $sale = $this->postJson($path, [...$body, 'instrument_id' => $receiver['id'], 'instrument_revision' => 1])->assertCreated()->assertJsonPath('data.payment.instrument_snapshot.name', 'Bancolombia demo')->assertJsonPath('data.payment.instrument_snapshot.identifier_hint', '***1234')->json('data');
+        $this->putJson('/api/v1/payment-instruments/'.$receiver['id'], ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'name' => 'Banco editado', 'currency' => 'COP', 'is_active' => false, 'branch_ids' => null, 'details' => [...$receiver['details'], 'identifier' => 'DEMO-ACCOUNT-9999']])->assertOk();
+        $this->getJson('/api/v1/sales/'.$sale['id'])->assertOk()->assertJsonPath('data.payment.instrument_snapshot.identifier_hint', '***1234');
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertJsonPath('data.expected_amount', '0.0000');
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_card_terminal_requires_branch_and_valid_settlement_receiver_and_supports_payment(): void
+    {
+        $work = $this->work($this->owner());
+        $branch = $this->getJson('/api/v1/cash/registers')->json('data.0.branch_id');
+        $receiver = $this->instrument();
+        $terminal = $this->instrument(['kind' => 'card_terminal', 'code' => 'demo-card', 'name' => 'Datafono DEMO', 'branch_ids' => [$branch], 'details' => ['provider' => 'Proveedor DEMO', 'device_identifier' => 'DEMO-DEVICE-01'], 'settlement_receiver_id' => $receiver['id']]);
+        $method = $this->method(['configuration' => $this->policy(['instrument_requirement' => 'required', 'instrument_kind' => 'card_terminal'])]);
+        $body = $this->payload($work, $method, ['instrument_id' => $terminal['id'], 'instrument_revision' => 1]);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $body)->assertCreated()->assertJsonPath('data.payment.instrument_snapshot.device_identifier', 'DEMO-DEVICE-01')->assertJsonPath('data.payment.instrument_snapshot.settlement_receiver.identifier_hint', '***1234');
+        $this->postJson('/api/v1/payment-instruments', ['idempotency_key' => (string) Str::uuid(), 'kind' => 'card_terminal', 'code' => 'bad-card', 'name' => 'Sin sucursal', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => null, 'details' => ['provider' => 'DEMO', 'device_identifier' => 'NOT-A-CARD']])->assertUnprocessable();
+        $this->postJson('/api/v1/payment-instruments', ['idempotency_key' => (string) Str::uuid(), 'kind' => 'receiver', 'code' => 'unsafe', 'name' => 'Datos prohibidos', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => null, 'details' => ['pan' => '4111111111111111', 'cvv' => '123']])->assertUnprocessable();
+    }
+
+    public function test_instruments_reject_foreign_tenant_currency_and_unprivileged_access(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $receiver = $this->instrument(['currency' => 'USD']);
+        $method = $this->method(['configuration' => $this->policy(['instrument_requirement' => 'required', 'instrument_kind' => 'receiver'])]);
+        $body = $this->payload($work, $method, ['instrument_id' => $receiver['id'], 'instrument_revision' => 1]);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $body)->assertConflict();
+        $other = $this->owner('instrument-other@example.test');
+        $this->actingAs($other);
+        $foreign = $this->instrument();
+        $this->actingAs($owner);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', [...$body, 'instrument_id' => $foreign['id']])->assertNotFound();
+        $this->getJson('/api/v1/payment-instruments')->assertOk()->assertJsonCount(1, 'data');
+        app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $role = Role::create(['name' => 'Sin instrumentos', 'is_owner' => false]);
+            $owner->role_id = $role->id;
+            $owner->save();
+        });
+        $this->actingAs($owner->fresh())->getJson('/api/v1/payment-instruments')->assertForbidden();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_instrument_edits_replay_once_and_audit_failure_rolls_back(): void
+    {
+        $this->actingAs($this->owner());
+        $receiver = $this->instrument();
+        $body = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'name' => 'Cuenta demo actualizada', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => null, 'details' => $receiver['details']];
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'payment.instrument.saved') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $path = '/api/v1/payment-instruments/'.$receiver['id'];
+        $this->putJson($path, $body)->assertServerError();
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $this->assertDatabaseHas('payment_instruments', ['id' => $receiver['id'], 'revision' => 1]);
+        $fail = false;
+        $this->putJson($path, $body)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->putJson($path, $body)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->assertSame(2, DB::table('audit_logs')->where('action', 'payment.instrument.saved')->count());
+    }
+
+    public function test_instrument_replay_rechecks_branch_scope_before_returning_private_details(): void
+    {
+        $owner = $this->owner();
+        [$branch,$other] = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $branch = Branch::firstOrFail()->id;
+            $other = Branch::create(['name' => 'Otra', 'code' => 'OTHER', 'is_active' => true])->id;
+            $owner->all_branches = false;
+            $owner->save();
+            $owner->branches()->syncWithPivotValues([$branch], ['tenant_id' => $owner->tenant_id]);
+
+            return [$branch, $other];
+        });
+        $this->actingAs($owner->fresh());
+        $body = ['idempotency_key' => (string) Str::uuid(), 'kind' => 'receiver', 'code' => 'scoped-bank', 'name' => 'Cuenta propia', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => [$branch], 'details' => ['institution' => 'DEMO', 'holder' => 'DEMO', 'identifier' => 'DEMO-0001', 'account_type' => 'wallet']];
+        $id = $this->postJson('/api/v1/payment-instruments', $body)->assertCreated()->json('data.id');
+        app(TenantContext::class)->run($owner->tenant_id, fn () => PaymentInstrument::findOrFail($id)->update(['branch_ids' => [$other]]));
+        $this->postJson('/api/v1/payment-instruments', $body)->assertForbidden()->assertJsonMissingPath('data.details');
+        $this->getJson('/api/v1/payment-instruments')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_manual_non_cash_payment_preserves_snapshot_and_never_changes_cash(): void

@@ -77,6 +77,9 @@ final class CollectCash
             if (isset($data['payment_method_id'])) {
                 $line += ['payment_method_id' => $data['payment_method_id'], 'method_revision' => $data['method_revision']];
             }
+            if (isset($data['instrument_id'])) {
+                $line += ['instrument_id' => $data['instrument_id'], 'instrument_revision' => $data['instrument_revision']];
+            }
             app(RecordPayments::class)->execute($actor, $sale, $data, [$line]);
             app(CaptureSaleCommission::class)->execute($actor, $sale);
             $settings->next_receipt_number++;

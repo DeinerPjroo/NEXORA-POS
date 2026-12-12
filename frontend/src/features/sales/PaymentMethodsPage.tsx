@@ -20,7 +20,7 @@ import { useOperation } from '../operations/useOperation'
 import { useOperationContext } from '../operations/OperationalBranchPicker'
 import { MethodVisual, methodColors } from './MethodVisual'
 import type { MethodConfiguration, PaymentMethod } from './types'
-import { useSession } from '../auth/SessionProvider'
+import { useCan, useSession } from '../auth/SessionProvider'
 
 const methodPresets = [
   { name: 'Transferencia', code: 'transfer', kind: 'non_cash' as const },
@@ -29,6 +29,7 @@ const methodPresets = [
 type MethodPreset = (typeof methodPresets)[number]
 
 export function PaymentMethodsPage() {
+  const can = useCan()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
   const [preset, setPreset] = useState<MethodPreset | null>(null)
@@ -64,6 +65,11 @@ export function PaymentMethodsPage() {
           </button>
         }
       />
+      {can('payments.instruments.view') && (
+        <Link className="button secondary" to="/ventas/instrumentos">
+          Cuentas receptoras y datafonos
+        </Link>
+      )}
       <section className="panel operation-toolbar" aria-label="Plantillas de cobro">
         <span>Crear desde plantilla:</span>
         {methodPresets.map((item) => (
@@ -352,6 +358,42 @@ function PaymentMethodEditor({
                   </select>
                 </Field>
               </div>
+              {kind !== 'cash' && (
+                <Field label="Cuenta o datafono al cobrar">
+                  <select
+                    value={
+                      configuration.instrument_requirement === 'off' ||
+                      !configuration.instrument_requirement
+                        ? 'off'
+                        : `${configuration.instrument_kind}_${configuration.instrument_requirement}`
+                    }
+                    onChange={(e) => {
+                      const value = e.target.value
+                      setConfiguration({
+                        ...configuration,
+                        instrument_requirement:
+                          value === 'off'
+                            ? 'off'
+                            : value.endsWith('_required')
+                              ? 'required'
+                              : 'optional',
+                        instrument_kind:
+                          value === 'off'
+                            ? null
+                            : value.startsWith('receiver')
+                              ? 'receiver'
+                              : 'card_terminal',
+                      })
+                    }}
+                  >
+                    <option value="off">Sin instrumento</option>
+                    <option value="receiver_optional">Cuenta opcional</option>
+                    <option value="receiver_required">Cuenta obligatoria</option>
+                    <option value="card_terminal_optional">Datafono opcional</option>
+                    <option value="card_terminal_required">Datafono obligatorio</option>
+                  </select>
+                </Field>
+              )}
               <p className="muted">Canales autorizados</p>
               {(['dine_in', 'takeaway', 'delivery'] as const).map((channel) => (
                 <label className="check-line" key={channel}>

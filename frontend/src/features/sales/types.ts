@@ -13,6 +13,8 @@ export type DeliveryCharge = TaxLine & {
 }
 
 export type MethodConfiguration = {
+  instrument_requirement?: 'off' | 'optional' | 'required'
+  instrument_kind?: 'receiver' | 'card_terminal' | null
   schema_version: 1
   icon: 'banknote' | 'landmark' | 'credit-card' | 'wallet'
   color: 'ocean' | 'emerald' | 'amber' | 'violet' | 'slate'
@@ -129,6 +131,13 @@ export type Sale = Omit<SaleQuote, 'order_revision' | 'accounts_preview'> & {
     method: string
     method_name: string
     method_kind: 'cash' | 'non_cash'
+    instrument_snapshot?: {
+      id: number
+      name: string
+      code: string
+      identifier_hint?: string | null
+      device_identifier?: string | null
+    } | null
     payment_method_id: number
     method_revision: number
     provenance: 'operator' | 'courier_cash'

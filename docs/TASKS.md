@@ -474,7 +474,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-01 | COMPLETED | Revision dirigida y diagnostico Louis | 5-E4C3B |
 | PAY-02 | COMPLETED | Configuracion y activacion de metodos | PAY-01 |
 | PAY-03 | IN_PROGRESS | Cuentas receptoras y datafonos | PAY-02 |
-| PAY-04 | PENDING | Capacidades comerciales Cloud | PAY-03 |
+| PAY-04 | IN_PROGRESS | Capacidades comerciales Cloud | PAY-03 |
 | PAY-05 | PENDING | Comprobantes privados | PAY-04 |
 | PAY-06 | PENDING | Capture QR temporal | PAY-05 |
 | PAY-07 | PENDING | Telefonos vinculados | PAY-06 |
@@ -499,3 +499,9 @@ Seguir PAY-02B: iconos/colores/orden, restricciones sucursal/canal, requisitos/p
 | PAY-02B | COMPLETED | Reglas de uso y presentacion aplicadas al motor real | PAY-02A |
 
 PAY-02B COMPLETED: configuracion schema1 por metodo (icono/color/orden, sucursales/canales, permiso adicional, referencia opcional/requerida, saldo parcial y mezcla) validada en servidor. Selector contextual y botones reales usan configuracion; motor RecordPayments valida bajo locks, conserva snapshot nuevo por pago y respeta no-mezcla anterior. Parcial deshabilitado exige saldar en mismo envio, no prohibe dividir entre metodos si mezcla autorizada. Legado null mantiene comportamiento y devoluciones no consultan nuevas restricciones. SQL43/561 y Chromium2 (29.7s/21.5s), build/TS/Pint/vista aprobados. Migracion98 SOLO3318 tras backup+SHA256:134tablas/345FK/101migraciones/0pendientes, seis conteos intactos/configuraciones historicas null. Sin nuevos pagos reales ni cambios XAMPP. Seguir PAY-03; comprobantes/solicitudes previas/Capture aun pendientes, no retomar Cloud ni generar30dias.
+
+
+| PAY-03A | COMPLETED | Instrumentos cifrados y seleccion real en pagos | PAY-02B |
+| PAY-03B | PENDING | QR bancario privado opcional reutilizando comprobantes | PAY-05 |
+
+PAY-03A COMPLETED: directorio real PaymentInstrument (cuentas receptoras/datafonos), detalles cifrados encrypted:array, codigo/tipo estables, sucursales/moneda/estado/revision y cuenta de liquidacion validada. Permisos payments.instruments.view/manage nuevos solo propietarios; selector operativo sales.collect recibe datos enmascarados y exige sucursal autorizada. Pago valida instrumento activo/revision/tipo/moneda/sucursal bajo Tenant lock y conserva FK/snapshot sin numero bancario completo; historia/devoluciones no se reescriben. Replay revalida alcance antes de devolver detalles privados. UI Admin y selector en primer cobro/abonos integrados, con requisitos opcionales/obligatorios reales y DTO incierto. SQL33/438+caso final de replay1/5; Chromium final1/47.8s con cobro desde UI, build/TS/Pint/vista aprobados. Primer navegador agoto presupuesto45s, caso ampliado120s sin cambiar timeouts de negocio. Migracion99 SOLO3318 con backup+SHA256:135tablas/349FK/102migraciones/0pendientes; seis conteos intactos, pagos historicos sin instrumento inventado y0huerfanos nuevos. Exportador DDL conserva modo sin conexion. Louis tiene cuenta Bancolombia DEMO y datafono DEMO cifrados, seleccion opcional en sus metodos; sin ventas/pagos/empresa extra ni XAMPP intervenido. QR bancario privado opcional pendiente de PAY-05, PAY-03 padre abierto por esa dependencia; continuarPAY-04..16.

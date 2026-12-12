@@ -57,6 +57,13 @@ export function PaymentHistory({ sale }: { sale: Sale }) {
         ) : (
           <section className="receipt-refund" key={payment.id}>
             <h3>Pago manual no efectivo</h3>
+            {payment.instrument_snapshot && (
+              <p>
+                {payment.instrument_snapshot.name}{' '}
+                {payment.instrument_snapshot.identifier_hint ??
+                  payment.instrument_snapshot.device_identifier}
+              </p>
+            )}
             {payment.account_id && (
               <p>
                 {sale.accounts.find((account) => account.id === payment.account_id)?.label} · Pago #

@@ -25,6 +25,7 @@ final class SaleCommandRequest extends FormRequest
                 'payment_amount' => ['sometimes', ...SaleTotals::cashRules()],
                 'split_count' => ['sometimes', 'integer', 'between:2,20'], 'account_number' => ['required_with:split_count', Rule::prohibitedIf(fn () => ! $this->has('split_count')), 'integer', 'between:1,20'],
                 'payment_method_id' => ['sometimes', 'integer', 'min:1'], 'method_revision' => ['required_with:payment_method_id', 'integer', 'min:1'],
+                'instrument_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'instrument_revision' => ['required_with:instrument_id', 'integer', 'min:1'],
                 'payment_reference' => ['nullable', 'string', 'max:120'],
                 'order_revision' => ['required', 'integer', 'min:1'], 'settings_revision' => ['required', 'integer', 'min:1'],
                 'discount_reason' => [Rule::requiredIf(fn () => SaleAdjustmentRules::positive($this->input($this->input('discount_type') === 'percentage' ? 'discount_value' : 'discount_amount'))), 'nullable', 'string', 'min:3', 'max:200'],

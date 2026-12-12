@@ -23,7 +23,7 @@ final class PaymentMethodRequest extends FormRequest
     {
         return ['name' => ['required', 'string', 'max:60'], 'is_active' => ['required', 'boolean'],
             'tenant_id' => ['prohibited'], 'is_system' => ['prohibited'],
-            'configuration' => ['sometimes', 'array:schema_version,icon,color,sort_order,branch_ids,channels,allow_partial,allow_mixed,require_reference,usage_permission'],
+            'configuration' => ['sometimes', 'array:schema_version,icon,color,sort_order,branch_ids,channels,allow_partial,allow_mixed,require_reference,usage_permission,instrument_requirement,instrument_kind'],
             'configuration.schema_version' => ['required_with:configuration', Rule::in([1])],
             'configuration.icon' => ['required_with:configuration', Rule::in(['banknote', 'landmark', 'credit-card', 'wallet'])],
             'configuration.color' => ['required_with:configuration', Rule::in(['ocean', 'emerald', 'amber', 'violet', 'slate'])],
@@ -35,6 +35,8 @@ final class PaymentMethodRequest extends FormRequest
             'configuration.allow_partial' => ['required_with:configuration', 'boolean'],
             'configuration.allow_mixed' => ['required_with:configuration', 'boolean'],
             'configuration.require_reference' => ['required_with:configuration', 'boolean'],
+            'configuration.instrument_requirement' => ['sometimes', Rule::in(['off', 'optional', 'required'])],
+            'configuration.instrument_kind' => ['sometimes', 'nullable', Rule::in(['receiver', 'card_terminal'])],
             'configuration.usage_permission' => ['present_with:configuration', 'nullable', Rule::in(['sales.collect', 'cash.manage', 'sales.reconcile'])],
         ] + ($this->isMethod('POST') ? [
             'idempotency_key' => ['required', 'uuid'], 'code' => ['required', 'string', 'min:2', 'max:20', 'regex:/^[a-z0-9_-]+$/D'],

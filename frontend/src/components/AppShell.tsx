@@ -66,6 +66,12 @@ const navigation = [
   { to: '/salones/reservas', label: 'Reservas', icon: Building2, permission: 'dining.reserve' },
   { to: '/ventas', label: 'Ventas', icon: ReceiptText, permission: 'sales.view' },
   { to: '/caja', label: 'Caja', icon: Wallet, permission: 'cash.view' },
+  {
+    to: '/ventas/instrumentos',
+    label: 'Cuentas y datafonos',
+    icon: Wallet,
+    permission: 'payments.instruments.view',
+  },
   { to: '/productos', label: 'Productos', icon: Package, permission: 'catalog.view' },
   { to: '/categorias', label: 'Categorías', icon: Tags, permission: 'catalog.view' },
   { to: '/admin/proveedores', label: 'Proveedores', icon: Building2, permission: 'suppliers.view' },

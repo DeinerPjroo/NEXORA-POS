@@ -1,3 +1,5 @@
+import { InstrumentSelector } from './PaymentInstrumentsPage'
+import type { PaymentInstrument } from './PaymentInstrumentsPage'
 import { MethodVisual, methodColors } from './MethodVisual'
 import { useEffect, useState } from 'react'
 import { ModifierDetails } from '../orders/ModifierDetails'
@@ -163,6 +165,7 @@ function CheckoutForm({
   const [splitCount, setSplitCount] = useState('')
   const [accountNumber, setAccountNumber] = useState('1')
   const [result, setResult] = useState<Sale | null>(null)
+  const [instrument, setInstrument] = useState<PaymentInstrument | null>(null)
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
   const methods = useDefaultPaymentMethod(order.branch_id, order.channel)
   const method = chosenMethod ?? methods.data?.data[0]
@@ -266,6 +269,9 @@ function CheckoutForm({
       discount_reason: new FormData(event.currentTarget).get('discount_reason') || null,
       payment_method_id: method.id,
       method_revision: method.revision,
+      ...(instrument
+        ? { instrument_id: instrument.id, instrument_revision: instrument.revision }
+        : {}),
       payment_reference: new FormData(event.currentTarget).get('payment_reference') || null,
       payment_amount: normalizedPayment,
       ...(splitCount
@@ -343,7 +349,10 @@ function CheckoutForm({
                     type="button"
                     aria-label={`Pagar con ${item.name}`}
                     aria-pressed={item.id === method?.id}
-                    onClick={() => setChosenMethod(item)}
+                    onClick={() => {
+                      setChosenMethod(item)
+                      setInstrument(null)
+                    }}
                   >
                     <MethodVisual method={item} />
                     <span>{item.name}</span>
@@ -355,7 +364,10 @@ function CheckoutForm({
                     branchId={order.branch_id}
                     channel={order.channel}
                     method={method}
-                    onPick={setChosenMethod}
+                    onPick={(value) => {
+                      setChosenMethod(value)
+                      setInstrument(null)
+                    }}
                   />
                 )}
               </div>
@@ -364,9 +376,22 @@ function CheckoutForm({
                 branchId={order.branch_id}
                 channel={order.channel}
                 method={method}
-                onPick={setChosenMethod}
+                onPick={(value) => {
+                  setChosenMethod(value)
+                  setInstrument(null)
+                }}
               />
             )}
+            {method?.configuration?.instrument_kind &&
+              method.configuration.instrument_requirement !== 'off' && (
+                <InstrumentSelector
+                  branchId={order.branch_id}
+                  currency={order.currency}
+                  kind={method.configuration.instrument_kind}
+                  value={instrument}
+                  onPick={setInstrument}
+                />
+              )}
             {!isCash && method && (
               <>
                 <p className="notice">
@@ -651,6 +676,7 @@ function CheckoutForm({
               !selected ||
               !adjustments.ready ||
               !method ||
+              (method.configuration?.instrument_requirement === 'required' && !instrument) ||
               !paymentValid ||
               methods.isError ||
               (isCash && change === null))

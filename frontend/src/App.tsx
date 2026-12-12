@@ -1,3 +1,4 @@
+import { PaymentInstrumentsPage } from './features/sales/PaymentInstrumentsPage'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { CouponsPage } from './features/workspace/CouponsPage'
 import { PurchaseOrdersPage } from './features/purchasing/PurchaseOrdersPage'
@@ -325,6 +326,14 @@ export default function App() {
           element={
             <PermissionBoundary permission="sales.configure">
               <TaxProfilesPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/ventas/instrumentos"
+          element={
+            <PermissionBoundary permission="payments.instruments.view">
+              <PaymentInstrumentsPage />
             </PermissionBoundary>
           }
         />

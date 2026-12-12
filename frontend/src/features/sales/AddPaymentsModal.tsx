@@ -1,3 +1,5 @@
+import { InstrumentSelector } from './PaymentInstrumentsPage'
+import type { PaymentInstrument } from './PaymentInstrumentsPage'
 import { MethodVisual, methodColors } from './MethodVisual'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -21,6 +23,7 @@ type DraftPayment = {
   amount: string
   received_amount: string
   reference: string
+  instrument?: PaymentInstrument | null
 }
 const validMoney = (value: string) => /^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/.test(value)
 
@@ -41,6 +44,7 @@ export function AddPaymentsModal({
 }) {
   const [snapshot] = useState(sale)
   const [lines, setLines] = useState<DraftPayment[]>([])
+  const [instrument, setInstrument] = useState<PaymentInstrument | null>(null)
   const [chosen, setChosen] = useState<PaymentMethod | null>(null)
   const [cashId, setCashId] = useState('')
   const [amount, setAmount] = useState<string | null>(null)
@@ -74,6 +78,7 @@ export function AddPaymentsModal({
     validMoney(normalized) && moneyUnits(normalized) > 0n && moneyUnits(normalized) <= limit
   const ready =
     !!method &&
+    (method.configuration?.instrument_requirement !== 'required' || !!instrument) &&
     (!snapshot.accounts.length || !!account) &&
     amountValid &&
     (isCash
@@ -130,6 +135,7 @@ export function AddPaymentsModal({
         key: crypto.randomUUID(),
         ...(account ? { account_id: account.id } : {}),
         method,
+        instrument,
         amount: normalized,
         received_amount: isCash ? tendered : normalized,
         reference,
@@ -138,6 +144,7 @@ export function AddPaymentsModal({
     setAmount(null)
     setReceived('')
     setReference('')
+    setInstrument(null)
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -153,6 +160,9 @@ export function AddPaymentsModal({
       cash_revision: selected.revision,
       payments: lines.map((line) => ({
         ...(line.account_id ? { account_id: line.account_id } : {}),
+        ...(line.instrument
+          ? { instrument_id: line.instrument.id, instrument_revision: line.instrument.revision }
+          : {}),
         payment_method_id: line.method.id,
         method_revision: line.method.revision,
         amount: line.amount,
@@ -222,7 +232,10 @@ export function AddPaymentsModal({
                     style={{ borderColor: methodColors[item.configuration?.color ?? 'ocean'] }}
                     key={item.id}
                     aria-pressed={method?.id === item.id}
-                    onClick={() => setChosen(item)}
+                    onClick={() => {
+                      setChosen(item)
+                      setInstrument(null)
+                    }}
                   >
                     <MethodVisual method={item} />
                     <strong>{item.name}</strong>
@@ -234,7 +247,10 @@ export function AddPaymentsModal({
                     branchId={snapshot.branch_id}
                     channel={snapshot.channel}
                     method={method}
-                    onPick={setChosen}
+                    onPick={(value) => {
+                      setChosen(value)
+                      setInstrument(null)
+                    }}
                   />
                 )}
               </div>
@@ -316,7 +332,10 @@ export function AddPaymentsModal({
                       branchId={snapshot.branch_id}
                       channel={snapshot.channel}
                       method={method}
-                      onPick={setChosen}
+                      onPick={(value) => {
+                        setChosen(value)
+                        setInstrument(null)
+                      }}
                     />
                   )}
                   {(!embedded || isCash) && (
@@ -329,6 +348,16 @@ export function AddPaymentsModal({
                     </Field>
                   )}
                 </PaymentOptions>
+                {method?.configuration?.instrument_kind &&
+                  method.configuration.instrument_requirement !== 'off' && (
+                    <InstrumentSelector
+                      branchId={snapshot.branch_id}
+                      currency={snapshot.currency}
+                      kind={method.configuration.instrument_kind}
+                      value={instrument}
+                      onPick={setInstrument}
+                    />
+                  )}
                 {isCash ? (
                   !embedded && (
                     <Field label="Efectivo recibido para este pago">
