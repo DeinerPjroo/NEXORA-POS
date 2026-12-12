@@ -25,6 +25,6 @@ final class PaymentMethodRequest extends FormRequest
             'tenant_id' => ['prohibited'], 'is_system' => ['prohibited']] + ($this->isMethod('POST') ? [
                 'idempotency_key' => ['required', 'uuid'], 'code' => ['required', 'string', 'min:2', 'max:20', 'regex:/^[a-z0-9_-]+$/D'],
                 'kind' => ['required', Rule::in(['cash', 'non_cash'])],
-            ] : ['revision' => ['required', 'integer', 'min:1'], 'code' => ['prohibited'], 'kind' => ['prohibited']]);
+            ] : ['idempotency_key' => ['sometimes', 'uuid'], 'revision' => ['required', 'integer', 'min:1'], 'code' => ['prohibited'], 'kind' => ['prohibited']]);
     }
 }

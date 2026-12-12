@@ -159,6 +159,7 @@ try {
                 'sale.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail($resource), $data),
                 'sale.payments' => app(AddPayments::class)->execute($actor, Sale::findOrFail($resource), $data),
                 'sale.refunds' => app(PartialRefund::class)->execute($actor, Sale::findOrFail($resource), $data),
+                'payment-method.update' => app(\App\Domains\Sales\SavePaymentMethod::class)->update($actor, \App\Models\PaymentMethod::findOrFail($resource), $data),
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),

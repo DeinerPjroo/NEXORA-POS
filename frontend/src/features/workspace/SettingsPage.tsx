@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Globe2, Laptop, ShieldCheck } from 'lucide-react'
+import { Building2, Globe2, Laptop, ShieldCheck, WalletCards } from 'lucide-react'
 import { api } from '../../lib/api'
 import type { Company } from '../../lib/types'
 import { businessTypes } from '../../lib/types'
@@ -49,6 +50,14 @@ export function SettingsPage() {
         eyebrow="TODO A TU MANERA"
         title="Configuración de tu espacio"
         description="Los detalles que hacen que tu sistema se adapte a tu negocio."
+        action={
+          can('sales.configure') && (
+            <Link className="button secondary" to="/ventas/metodos">
+              <WalletCards size={17} />
+              Métodos de pago
+            </Link>
+          )
+        }
       />
       <div className="settings-layout">
         <form className="panel form-stack settings-form" onSubmit={submit}>

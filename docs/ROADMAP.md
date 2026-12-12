@@ -13,7 +13,9 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 
 ## Prioridad vigente (2026-12-12)
 
-Fase5 activa: seguir5-E4,5-BE, consolidacion de empresas/suscripciones/limites,5-SAAS-BILL,5-F,5-G,5-H,5-LEADS,5-CONFIG, consolidacion visual y5-STAB. Preparar6-DESIGN solamente despues de verificar Cloud; no implementar fase6. Base privada3318 aislada:98 migraciones/134 tablas/344 relaciones verificadas al cerrar5-E3B2; XAMPP3308 y servidores compartidos intocables. Operaciones previas y datos historicos conservados ante cambios comerciales. Fases3/4 no se declaran entrega estable general.
+Nexora Payments/Capture es el bloque prioritario antes de retomar Cloud o generar simulaciones de Louis Pizza. Reutilizar pagos, revisiones posteriores, caja, permisos, Reverb y Studio; una solicitud previa pendiente NO es un pago confirmado. Sin bancos/pasarelas/hardware reales, tuneles publicos ni implementacion offline. Cloud se retoma desde5-E4C3B, preservando pendientes proveedores/custodia/BE y fases posteriores. Base3318:100migraciones/134tablas/345FK; XAMPP3308/3306 intocables.
+
+Secuencia: PAY-01 revision dirigida; PAY-02 metodos configurables; PAY-03 cuentas/datafonos; PAY-04 derechos Cloud; PAY-05 evidencia privada; PAY-06 QR temporal; PAY-07 telefono vinculado; PAY-08 solicitudes/verificacion previa; PAY-09 tiempo real; PAY-10 terminal/canales; PAY-11 abonos/mixtos/devoluciones; PAY-12 cierre/conciliacion; PAY-13 informes/ACL/auditoria; PAY-14 Studio; PAY-15 configuracion Louis; PAY-16 estabilizacion dirigida. No marcar capacidades futuras como disponibles ni producir30dias ficticios.
 
 ## Siguiente incremento (referencias historicas)
 

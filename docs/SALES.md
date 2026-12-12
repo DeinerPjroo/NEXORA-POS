@@ -1,3 +1,5 @@
+Nexora Payments0.34: Configuracion -> Metodos de pago reutiliza /ventas/metodos. Plantillas Transferencia/Datafono son registros manuales no efectivos con referencia, sin confirmacion bancaria ni incremento del efectivo fisico. Historial de configuracion bajo demanda con permiso sales.configure; codigo/kind conservados, ultimo metodo activo protegido. PUT admite UUID para reintentos exactos sin repetir revision/auditoria; clientes anteriores conservan revision obligatoria. Capture, evidencia privada y solicitud previa son tareas pendientes del bloque PAY, no deben confundirse con PaymentReview posterior al pago.
+
 # Venta y devolución con métodos manuales (0.5–0.12)
 
 Desde0.20, combos con alternativas conservan grupos/elección en snapshot estructural2. Solo las posiciones elegidas son filas financieras y conservan perfil/preparación/asignación; cabecera/grupos no se suman otra vez. Cotización, descuento, partes iguales, pagos y devoluciones usan el pedido histórico incluso si el grupo se renombra/archiva o cierra una hoja. ProductTaxTotals conserva versión3. COMBO_CHOICES.md; resultados finales de regresión en PROJECT_STATE/HANDOFF.

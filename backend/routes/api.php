@@ -280,6 +280,7 @@ Route::prefix('v1')->group(function () {
             Route::put('dining-rooms/{diningRoom}/layout', 'layout');
         });
         Route::get('payment-methods', [PaymentMethodController::class, 'index']);
+        Route::get('payment-methods/{paymentMethod}/history', [PaymentMethodController::class, 'history']);
         Route::get('tax-profiles', [TaxProfileController::class, 'index']);
         Route::post('tax-profiles', [TaxProfileController::class, 'store']);
         Route::put('tax-profiles/{taxProfile}', [TaxProfileController::class, 'update']);

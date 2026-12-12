@@ -20,7 +20,7 @@ final class SavePaymentMethod
         return app(IdempotentOperation::class)->run($actor, 'payment-method.create', $data, PaymentMethod::class, function ($data) use ($actor) {
             $this->unique($data);
             $method = PaymentMethod::create($data);
-            Audit::record('payment-method.created', 'Se creó un método de pago manual.', $actor, ['payment_method_id' => $method->id, 'kind' => $method->kind]);
+            Audit::record('payment-method.created', 'Se creó un método de pago manual.', $actor, ['payment_method_id' => $method->id, 'kind' => $method->kind, 'configuration' => $this->snapshot($method->refresh())]);
 
             return $method->refresh();
         });
@@ -30,19 +30,31 @@ final class SavePaymentMethod
     {
         Gate::authorize('sales.configure');
 
-        return DB::transaction(function () use ($actor, $method, $data) {
+        $apply = function ($data) use ($actor, $method) {
             Tenant::whereKey($actor->tenant_id)->lockForUpdate()->firstOrFail();
             $method = PaymentMethod::whereKey($method->id)->lockForUpdate()->firstOrFail();
             abort_unless($method->revision === (int) $data['revision'], 409, 'El método cambió. Recarga antes de guardarlo.');
-            abort_if($method->is_system && ! $data['is_active'], 422, 'El efectivo principal debe permanecer activo.');
+            abort_if($method->is_active && ! $data['is_active'] && ! PaymentMethod::where('id', '!=', $method->id)->where('is_active', true)->exists(), 422, 'Conserva al menos un metodo activo para nuevos cobros.');
+            $before = $this->snapshot($method);
             $this->unique($data, $method->id);
             $method->fill($data);
             $method->revision++;
             $method->save();
-            Audit::record('payment-method.updated', 'Se actualizó un método de pago.', $actor, ['payment_method_id' => $method->id, 'revision' => $method->revision]);
+            Audit::record('payment-method.updated', 'Se actualizó un método de pago.', $actor, ['payment_method_id' => $method->id, 'revision' => $method->revision, 'previous_configuration' => $before, 'configuration' => $this->snapshot($method)]);
 
             return $method;
-        });
+        };
+        if (isset($data['idempotency_key'])) {
+            return app(IdempotentOperation::class)->run($actor, 'payment-method.update.'.$method->id, $data, PaymentMethod::class, $apply);
+        }
+
+        // Compatibility for existing clients: revision checks still prevent a repeated mutation.
+        return DB::transaction(fn () => $apply($data));
+    }
+
+    private function snapshot(PaymentMethod $method): array
+    {
+        return $method->only('code', 'name', 'kind', 'is_active', 'is_system', 'revision');
     }
 
     private function unique(array $data, ?int $except = null): void

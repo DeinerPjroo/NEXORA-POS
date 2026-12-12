@@ -465,3 +465,32 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | 5-E4C3B | COMPLETED | Caja restringida para cuentas previas de pedidos | 5-E4C3A |
 
 5-E4C3B COMPLETED para cuentas de pedidos: apertura de caja restringida a pedido previo y modo cobro/devolucion, validando derecho original, sucursal/moneda, revisiones y obligacion real bajo Tenant lock. Source interno separado del request en CashLedger; otra cuenta/modo y movimientos manuales bloqueados incluso no efectivo. Cierre/replay conservados; recibo antiguo no reabre sesion cerrada. UI Caja ofrece Atender cuenta previa, consulta pedido/venta, motivo/confirmacion y DTO incierto congelado; sesion rotulada. SQL59/727 + carrera restringida1/18, Chromium1/43.9s, build/TS/Pint/Prettier/vista aprobados. Grupo SQL inicial alcanzo180s sin resultado completo; grupos dirigidos posteriores completos. Corregida validacion accepted para no exigir confirmacion a aperturas normales. Migracion97 aditiva SOLO3318 tras respaldo+SHA256:134tablas/345FK/100migraciones/0pendientes, conteos seis tablas intactos, scopes historicos null y0huerfanos nuevos, backend200. No datos comerciales reales creados ni XAMPP intervenido. Falta continuidad restringida de obligaciones de proveedores/custodia y primer registro de cuentas por pagar; E4/BE/fase5 abiertos.
+
+
+## Bloque prioritario Nexora Payments y Capture
+
+| Tarea | Estado | Alcance | Dependencia |
+| --- | --- | --- | --- |
+| PAY-01 | COMPLETED | Revision dirigida y diagnostico Louis | 5-E4C3B |
+| PAY-02 | IN_PROGRESS | Configuracion y activacion de metodos | PAY-01 |
+| PAY-03 | PENDING | Cuentas receptoras y datafonos | PAY-02 |
+| PAY-04 | PENDING | Capacidades comerciales Cloud | PAY-03 |
+| PAY-05 | PENDING | Comprobantes privados | PAY-04 |
+| PAY-06 | PENDING | Capture QR temporal | PAY-05 |
+| PAY-07 | PENDING | Telefonos vinculados | PAY-06 |
+| PAY-08 | PENDING | Solicitudes y verificacion previa | PAY-07 |
+| PAY-09 | PENDING | Tiempo real y recuperacion | PAY-08 |
+| PAY-10 | PENDING | Integracion Terminal y canales | PAY-09 |
+| PAY-11 | PENDING | Parciales/mixtos/devoluciones | PAY-10 |
+| PAY-12 | PENDING | Arqueo/cierre/conciliacion | PAY-11 |
+| PAY-13 | PENDING | Informes/permisos/auditoria | PAY-12 |
+| PAY-14 | PENDING | Studio | PAY-13 |
+| PAY-15 | PENDING | Configuracion Louis Pizza | PAY-14 |
+| PAY-16 | PENDING | Estabilizacion integral dirigida | PAY-15 |
+
+
+| PAY-02A | COMPLETED | Plantillas manuales, historial y activacion segura/idempotente | PAY-01 |
+
+PAY-01 COMPLETED y PAY-02A COMPLETED (0.34.0): revision dirigida confirma que Louis tenant1 solo tenia cash; motor non_cash/abonos/mixtos/devoluciones y revision posterior ya existen. Plantillas Transferencia/Datafono crean metodos manuales por servicio existente; UI Configuracion enlaza misma seccion, edicion con UUID/reintento DTO congelado y Modal bloqueado. Historial pagina20 reutiliza AuditLog, snapshots nuevos antes/despues, actorID/fecha; eventos antiguos sin detalle no se reconstruyen ni muestran IP. Permitir desactivar efectivo si queda otro metodo activo; Tenant lock protege ultimo activo en carrera. kind/codigo siguen inmutables. SQL22/307 (incluye carrera, ACL, aislamiento, rollback y revisiones existentes), Chromium1/27s y revision visual; build/TS/Pint/Prettier aprobados. Louis configurado con3 metodos activos tras backup logico+SHA256/identidad3318, sin ventas/pagos/pedidos/empresa extra. Sin migracion:134tablas/345FK/100migraciones/0pendientes; XAMPP intacto. PAY-02 padre y bloque integral siguen abiertos.
+
+Seguir PAY-02B: iconos/colores/orden, restricciones sucursal/canal, requisitos/permisos de uso y parciales/mixtos validados en kernel; no exponer switches sin efecto. PAY-03 cuentas receptoras/datafonos con snapshots historicos y datos demo identificados; PAY-04 capacidades Cloud subordinadas/limites explicitos sin alterar contratos previos. PAY-05 evidencia privada validada/comprimida/sin metadatos, sin imagenes en Git. PAY-06 QR impredecible de uso limitado,5min inicial configurable y URL movil accesible validada (no localhost/tunel externo); PAY-07 sesiones auxiliares independientes sin licencia POS adicional por defecto. PAY-08 solicitud pendiente NO Payment: aprobacion atomica una vez por motor existente, no ingreso/saldo/puntos antes de aprobar; separacion de aprobador configurable y revalidacion de saldo/configuracion/caja. PAY-09 eventos privados minimos/polling; PAY10..14 terminal/canales, dinero, cierre sin cambios tardios silenciosos, conciliacion real e informes/Studio sin evadir reglas. PAY-15 Louis parcial solo metodos manuales: faltan receptores/dispositivos demo, derechos Cloud y pruebas modo obligatorio/directo. PAY-16 estabilizacion/Android-iPhone fisicos pendientes. No generar30dias ni reanudar Cloud hasta cerrar bloque; despues retomar5-E4 proveedores/custodia/BE.

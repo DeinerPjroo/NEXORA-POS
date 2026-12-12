@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Tenancy\TenantContext;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -74,6 +76,61 @@ class PaymentMethodTest extends TestCase
         $this->putJson('/api/v1/payment-methods/'.$method['id'], ['name' => 'Otra', 'is_active' => true, 'revision' => 2, 'kind' => 'cash'])->assertUnprocessable();
         $this->putJson('/api/v1/payment-methods/'.$default['id'], ['name' => 'Efectivo', 'is_active' => false, 'revision' => 1])->assertUnprocessable();
         $this->getJson('/api/v1/payment-methods?status=inactive')->assertJsonCount(1, 'data');
+    }
+
+    public function test_method_edits_replay_once_and_audited_history_is_scoped_and_permission_guarded(): void
+    {
+        $owner = $this->owner();
+        $this->actingAs($owner);
+        $method = $this->method();
+        $body = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Bancolombia demo', 'is_active' => true, 'revision' => 1];
+        $path = '/api/v1/payment-methods/'.$method['id'];
+        $this->putJson($path, $body)->assertOk()->assertJsonPath('data.revision', 2)->assertJsonPath('data.kind', 'non_cash');
+        $this->putJson($path, $body)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->putJson($path, [...$body, 'name' => 'Otro contenido'])->assertConflict();
+        $this->getJson($path.'/history')->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.actor_id', $owner->id)->assertJsonPath('data.0.configuration.name', 'Bancolombia demo')->assertJsonPath('data.0.configuration.revision', 2)->assertJsonPath('data.0.previous_configuration.name', 'Transferencia manual')->assertJsonMissingPath('data.0.ip_address');
+        $other = $this->owner('method-history-other@example.test');
+        $this->actingAs($other)->getJson($path.'/history')->assertNotFound();
+        $this->actingAs($owner);
+        app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $role = Role::create(['name' => 'Sin configuracion', 'is_owner' => false]);
+            $owner->role_id = $role->id;
+            $owner->save();
+        });
+        $this->actingAs($owner->fresh())->getJson($path.'/history')->assertForbidden();
+        $this->putJson($path, $body)->assertForbidden();
+    }
+
+    public function test_cash_can_be_disabled_with_another_active_method_but_last_method_cannot_be_disabled(): void
+    {
+        $this->actingAs($this->owner());
+        $cash = $this->getJson('/api/v1/payment-methods')->assertOk()->json('data.0');
+        $method = $this->method();
+        $this->putJson('/api/v1/payment-methods/'.$cash['id'], ['idempotency_key' => (string) Str::uuid(), 'name' => $cash['name'], 'is_active' => false, 'revision' => 1])->assertOk();
+        $this->getJson('/api/v1/payment-methods?status=active')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $method['id']);
+        $body = ['idempotency_key' => (string) Str::uuid(), 'name' => $method['name'], 'is_active' => false, 'revision' => 1];
+        $this->putJson('/api/v1/payment-methods/'.$method['id'], $body)->assertUnprocessable();
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $this->getJson('/api/v1/payment-methods?status=active')->assertJsonCount(1, 'data');
+    }
+
+    public function test_method_configuration_audit_failure_rolls_back_revision_and_idempotency(): void
+    {
+        $this->actingAs($this->owner());
+        $method = $this->method();
+        $body = ['idempotency_key' => (string) Str::uuid(), 'name' => 'Nombre nuevo', 'is_active' => true, 'revision' => 1];
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'payment-method.updated') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->putJson('/api/v1/payment-methods/'.$method['id'], $body)->assertServerError();
+        $this->assertDatabaseHas('payment_methods', ['id' => $method['id'], 'revision' => 1, 'name' => $method['name']]);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $body['idempotency_key']]);
+        $fail = false;
+        $this->putJson('/api/v1/payment-methods/'.$method['id'], $body)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->getJson('/api/v1/payment-methods/'.$method['id'].'/history')->assertJsonPath('meta.total', 2);
     }
 
     public function test_manual_non_cash_payment_preserves_snapshot_and_never_changes_cash(): void
