@@ -48,3 +48,5 @@ Base de gestion empresarial5-B verificada hasta5-B3C (alta/configuracion inicial
 5-D2C continuidad de suscripciones completada: cancelacion/reactivacion sin alterar periodos/dinero/acceso empresarial; seguir gracia/licencias explicitas antes de5-E.
 
 5-D2D1 gracias explicitas no monetarias completadas en concesion/vigencia/historia/sustitucion por renovacion; revocacion anticipada pendiente. Seguir licencias/condiciones especiales y derechos5-E, sin cobros ni restricciones operativas automaticas.
+
+5-D2E1 consulta de licencia comercial central completada; incluye version efectiva/modulos/limites/gracia/legado con estados separados. Pendientes excepciones5-D2E2, enforcement5-E y consolidacion5-BE; no aplica restricciones operativas por este incremento.

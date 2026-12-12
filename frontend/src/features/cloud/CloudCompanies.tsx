@@ -1,3 +1,4 @@
+import { CloudCompanyLicense } from './CloudCompanyLicense'
 import { CloudCompanySubscription } from './CloudCompanySubscription'
 import { CloudCompanyOverview } from './CloudCompanyOverview'
 import { CloudBranchState } from './CloudBranchState'
@@ -224,6 +225,13 @@ export function CloudCompanies({
                   companyId={company.id}
                   userId={userId}
                   canManage={canManageSubscriptions}
+                />
+              )}
+              {canSubscriptions && (
+                <CloudCompanyLicense
+                  key={`license-${company.id}`}
+                  companyId={company.id}
+                  userId={userId}
                 />
               )}
               <h2>Sucursales registradas</h2>

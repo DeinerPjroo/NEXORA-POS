@@ -1,0 +1,176 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ErrorNotice, Loading } from '../../components/ui'
+import { cloudApi } from './cloud-api'
+
+type License = {
+  evaluated_at: string
+  company_status: string
+  commercial_access_state: string
+  mode: string
+  coverage_state: string
+  contract_id: string | null
+  revision: number | null
+  continuation: string | null
+  source: {
+    kind: string
+    period_id: number
+    grace_id: number | null
+    starts_at: string
+    ends_at: string
+    timezone: string
+  } | null
+  terms: {
+    plan_id: number
+    plan_version_id: number
+    plan_name: string | null
+    modules: { code: string; label: string; available_in_application: boolean }[]
+    limits: Record<string, { configured: boolean; unlimited: boolean; limit: number | null }>
+  } | null
+}
+const states: Record<string, string> = {
+  legacy_without_contract: 'Sin contrato registrado',
+  active: 'Periodo vigente',
+  trial: 'Periodo de prueba vigente',
+  grace: 'Gracia vigente',
+  expired: 'Sin cobertura vigente',
+  scheduled: 'Periodo pendiente de inicio',
+  unsupported_contract: 'Condiciones no compatibles para esta consulta',
+}
+const limitNames: Record<string, string> = {
+  branch: 'Sucursales',
+  employee: 'Empleados',
+  terminal: 'Terminales',
+}
+export function CloudCompanyLicense({ companyId, userId }: { companyId: number; userId: number }) {
+  const [open, setOpen] = useState(false)
+  const query = useQuery({
+    queryKey: ['cloud', 'company-license', userId, companyId],
+    enabled: open,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) =>
+      cloudApi<{ data: License }>(`companies/${companyId}/license`, { signal }),
+  })
+  const license = query.data?.data
+  const date = (value: string) =>
+    new Date(value).toLocaleString('es-CO', { timeZone: license?.source?.timezone ?? 'UTC' })
+  return (
+    <section className="panel">
+      <button className="cloud-action" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Licencia comercial
+      </button>
+      {open && (
+        <>
+          <button
+            className="cloud-action"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Actualizar licencia
+          </button>
+          <ErrorNotice error={query.error} />
+          {query.isFetching ? (
+            <Loading />
+          ) : (
+            license &&
+            !query.isError && (
+              <article aria-label="Licencia comercial registrada">
+                <h3>{states[license.coverage_state] ?? license.coverage_state}</h3>
+                <p>
+                  Acceso comercial de la empresa:{' '}
+                  {license.commercial_access_state === 'enabled'
+                    ? 'Habilitado'
+                    : license.commercial_access_state}
+                </p>
+                <p>
+                  Consulta: {date(license.evaluated_at)} {license.source?.timezone ?? 'UTC'}.
+                </p>
+                {license.mode === 'legacy' ? (
+                  <p>
+                    Sin contrato comercial: se conservan los accesos existentes. No se infieren
+                    modulos ni limites.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      Contrato: {license.contract_id} / revision {license.revision}.
+                    </p>
+                    <p>
+                      Continuidad:{' '}
+                      {license.continuation === 'cancelled'
+                        ? 'Cancelada; conserva periodos registrados'
+                        : 'Habilitada'}
+                      .
+                    </p>
+                    {license.source && (
+                      <p>
+                        Origen:{' '}
+                        {license.source.kind === 'grace'
+                          ? 'Gracia registrada'
+                          : 'Periodo registrado'}{' '}
+                        #
+                        {license.source.kind === 'grace'
+                          ? license.source.grace_id
+                          : license.source.period_id}
+                        . Desde {date(license.source.starts_at)} hasta{' '}
+                        {date(license.source.ends_at)} (exclusivo).
+                      </p>
+                    )}
+                    {license.terms ? (
+                      <>
+                        <h4>
+                          {license.terms.plan_name} / version contratada #
+                          {license.terms.plan_version_id}
+                        </h4>
+                        <ul aria-label="Modulos de licencia">
+                          {license.terms.modules.map((module) => (
+                            <li key={module.code}>
+                              {module.label}
+                              {!module.available_in_application &&
+                                ' (sin disponibilidad en esta version del software)'}
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="table-scroll">
+                          <table aria-label="Limites de licencia">
+                            <thead>
+                              <tr>
+                                <th>Recurso</th>
+                                <th>Condicion contratada</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {Object.entries(license.terms.limits).map(([kind, limit]) => (
+                                <tr key={kind}>
+                                  <td>{limitNames[kind] ?? kind}</td>
+                                  <td>
+                                    {!limit.configured
+                                      ? 'Sin definir'
+                                      : limit.unlimited
+                                        ? 'Sin limite (explicito)'
+                                        : limit.limit}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    ) : (
+                      <p>No hay condiciones vigentes para mostrar como licencia actual.</p>
+                    )}
+                  </>
+                )}
+                <p>
+                  Esta consulta no acredita pagos ni modifica permisos. No aplica bloqueos
+                  operativos automaticos.
+                </p>
+              </article>
+            )
+          )}
+        </>
+      )}
+    </section>
+  )
+}

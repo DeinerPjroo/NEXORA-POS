@@ -17,6 +17,11 @@ test('explicit grace preserves expiry, replays a lost response and is superseded
     page.getByRole('heading', { name: 'Bienvenido a Nexora Cloud', exact: true }),
   ).toBeVisible()
   await page.goto(`/cloud/empresas/${company.id}`)
+  await page.getByRole('button', { name: 'Licencia comercial', exact: true }).click()
+  const license = page.getByRole('article', { name: 'Licencia comercial registrada', exact: true })
+  await expect(
+    license.getByRole('heading', { name: 'Sin cobertura vigente', exact: true }),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Suscripcion de empresa', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Plan gracia fixture / Vencida', exact: true }),
@@ -50,6 +55,8 @@ test('explicit grace preserves expiry, replays a lost response and is superseded
   await expect(page.getByRole('article', { name: 'Gracia comercial', exact: true })).toContainText(
     'Vigente',
   )
+  await expect(license.getByRole('heading', { name: 'Gracia vigente', exact: true })).toBeVisible()
+  await expect(license.getByRole('list', { name: 'Modulos de licencia' })).toContainText('pos')
   await expect(
     page.getByRole('heading', { name: 'Plan gracia fixture / Vencida', exact: true }),
   ).toBeVisible()
@@ -74,6 +81,8 @@ test('explicit grace preserves expiry, replays a lost response and is superseded
   await expect(
     page.getByRole('heading', { name: 'Plan gracia fixture / Activa', exact: true }),
   ).toBeVisible()
+  await expect(license.getByRole('heading', { name: 'Periodo vigente', exact: true })).toBeVisible()
+  await page.screenshot({ path: 'test-results/cloud-company-license.png', fullPage: true })
   expect(
     (await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')).commercial_access
       .state,

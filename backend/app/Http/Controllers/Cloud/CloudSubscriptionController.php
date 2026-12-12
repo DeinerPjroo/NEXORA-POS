@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Cloud;
 
+use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudPlanTerms;
 use App\Domains\Cloud\CloudSubscriptionState;
 use App\Domains\Cloud\CompanyAccess;
@@ -31,6 +32,11 @@ final class CloudSubscriptionController extends Controller
         $status = $now->lt($event->starts_at) ? 'scheduled' : ($now->gte($event->ends_at) ? 'expired' : ($event->cycle === 'trial' ? 'trialing' : 'active'));
 
         return ['id' => $event->id, 'revision' => $event->revision, 'kind' => $event->kind, 'cycle' => $event->cycle, 'plan_id' => $event->cloud_plan_id, 'plan_version_id' => $event->cloud_plan_version_id, 'company_name' => $event->company_name, 'currency' => $event->currency, 'amount' => $event->amount, 'timezone' => $event->timezone, 'starts_at' => $event->starts_at->toISOString(), 'ends_at' => $event->ends_at->toISOString(), 'status' => $status, 'conditions' => $event->conditions, 'reason' => $event->reason, 'observations' => $event->observations, 'created_at' => $event->created_at->toISOString()];
+    }
+
+    public function license(string $company)
+    {
+        return ['data' => CloudLicense::forCompany((int) $company)];
     }
 
     public function show(string $company)

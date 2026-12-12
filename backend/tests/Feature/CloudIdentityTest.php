@@ -1194,4 +1194,96 @@ final class CloudIdentityTest extends TestCase
         $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.subscription.revision', 5)->assertJsonPath('data.subscription.continuation', 'cancelled')->assertJsonPath('data.subscription.grace.status', 'active');
         $this->assertSame('enabled', CompanyAccess::state($owner->tenant_id)['state']);
     }
+
+    public function test_cloud_license_legacy_permissions_and_tenant_scope_without_invented_rights(): void
+    {
+        $owner = $this->restaurant('license-legacy@example.test', 'Empresa');
+        $other = $this->restaurant('license-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/license';
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.mode', 'legacy')->assertJsonPath('data.coverage_state', 'legacy_without_contract')->assertJsonPath('data.terms', null)->assertJsonPath('data.contract_id', null)->assertJsonPath('data.operational_restrictions_applied', false);
+        $this->sendCloud('GET', 'companies/999999/license')->assertNotFound();
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('GET', $path)->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        $plan = $this->subscriptionPlan();
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/license')->assertOk()->assertJsonPath('data.terms', null)->assertJsonPath('data.contract_id', null);
+        $this->assertDatabaseCount('cloud_subscriptions', 1);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_license_uses_effective_frozen_version_not_future_or_catalog(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('license-version@example.test', 'Empresa');
+        $actor = $this->user();
+        $this->login();
+        $source = $this->subscriptionPlan();
+        $target = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $edit = [...$this->planData(), 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'USD', 'monthly_price' => '40.00', 'branch_limit' => 1, 'employee_limit' => null, 'employee_unlimited' => true, 'terminal_limit' => '3', 'modules' => ['kitchen']];
+        $target = $this->sendCloud('PUT', 'plans/'.$target['id'], $edit)->assertOk()->json('data');
+        $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($source))->assertCreated();
+        $this->sendCloud('POST', $path.'/subscription/change-plan', [...$this->changePlanData($source, $target), 'expected_price' => '40.00'])->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'active')->assertJsonPath('data.terms.plan_version_id', $source['version_id'])->assertJsonPath('data.terms.limits.branch.limit', 2)->assertJsonPath('data.terms.modules.0.code', 'pos')->assertJsonMissingPath('data.amount');
+        $this->sendCloud('PUT', 'plans/'.$target['id'], [...$edit, 'operation_id' => (string) Str::uuid(), 'revision' => $target['revision'], 'modules' => ['deliveries']])->assertOk();
+        $this->sendCloud('POST', $path.'/subscription/state', $this->continuationData(2))->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2028-02-01T12:00:00Z'));
+        $this->login();
+        DB::table('cloud_company_access')->insert(['tenant_id' => $owner->tenant_id, 'state' => 'suspended', 'revision' => 1, 'cloud_user_id' => $actor->id, 'updated_at' => now()]);
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'active')->assertJsonPath('data.continuation', 'cancelled')->assertJsonPath('data.commercial_access_state', 'suspended')->assertJsonPath('data.terms.plan_version_id', $target['version_id'])->assertJsonPath('data.terms.modules.0.code', 'kitchen')->assertJsonPath('data.terms.modules.0.label', 'Nexora Kitchen')->assertJsonPath('data.terms.limits.branch.limit', 1)->assertJsonPath('data.terms.limits.employee.unlimited', true)->assertJsonPath('data.terms.limits.employee.limit', null)->assertJsonPath('data.terms.limits.terminal.limit', 3)->assertJsonPath('data.operational_restrictions_applied', false);
+        $this->travelTo(CarbonImmutable::parse('2028-03-01T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'expired')->assertJsonPath('data.terms', null)->assertJsonPath('data.source', null);
+        $this->assertSame('suspended', CompanyAccess::state($owner->tenant_id)['state']);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_license_distinguishes_trial_grace_expiry_and_new_period(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('license-grace@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', [...$this->subscriptionData($plan), 'cycle' => 'trial', 'expected_price' => '0.00'])->assertCreated()->json('data.event_id');
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'trial');
+        $this->travelTo(CarbonImmutable::parse('2028-01-15T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'expired')->assertJsonPath('data.terms', null);
+        $this->sendCloud('POST', $path.'/subscription/graces', $this->graceData(1, $period, 7))->assertCreated();
+        $this->sendCloud('POST', $path.'/subscription/state', $this->continuationData(2))->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'grace')->assertJsonPath('data.source.kind', 'grace')->assertJsonPath('data.source.period_id', $period)->assertJsonPath('data.source.ends_at', '2028-01-22T12:00:00.000000Z')->assertJsonPath('data.continuation', 'cancelled');
+        $this->travelTo(CarbonImmutable::parse('2028-01-22T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'expired');
+        $this->sendCloud('POST', $path.'/subscription/state', $this->continuationData(3, 'cancelled', 'enabled'))->assertCreated();
+        $this->sendCloud('POST', $path.'/subscription/renew', $this->renewalData($plan, 4))->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'active')->assertJsonPath('data.source.kind', 'period')->assertJsonPath('data.revision', 5);
+        $this->assertDatabaseCount('cloud_subscription_events', 2);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_license_preserves_unknown_limits_and_rejects_unknown_schema(): void
+    {
+        $owner = $this->restaurant('license-schema@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $row = CloudSubscriptionEvent::firstOrFail()->getAttributes();
+        unset($row['id']);
+        $row['conditions'] = [...json_decode($row['conditions'], true), 'branch_limit' => null, 'branch_unlimited' => false, 'modules' => ['unimplemented_module']];
+        $row['revision'] = 2;
+        CloudSubscriptionEvent::create($row);
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.terms.limits.branch.configured', false)->assertJsonPath('data.terms.limits.branch.unlimited', false)->assertJsonPath('data.terms.limits.branch.limit', null)->assertJsonPath('data.terms.modules.0.available_in_application', false);
+        $row['revision'] = 3;
+        $row['schema_version'] = 2;
+        CloudSubscriptionEvent::create($row);
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'unsupported_contract')->assertJsonPath('data.terms', null);
+    }
 }

@@ -622,6 +622,9 @@ export function CloudCompanySubscription({
                     onClose={() => setLifecycle(null)}
                     onSaved={() => {
                       void queryClient.invalidateQueries({
+                        queryKey: ['cloud', 'company-license', userId, companyId],
+                      })
+                      void queryClient.invalidateQueries({
                         queryKey: ['cloud', 'subscription-transitions', userId, companyId],
                         refetchType: 'none',
                       })
@@ -659,6 +662,9 @@ export function CloudCompanySubscription({
                     snapshot={graceDialog}
                     onClose={() => setGraceDialog(null)}
                     onSaved={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: ['cloud', 'company-license', userId, companyId],
+                      })
                       void queryClient.invalidateQueries({
                         queryKey: ['cloud', 'subscription-graces', userId, companyId],
                         refetchType: 'none',
@@ -726,6 +732,9 @@ export function CloudCompanySubscription({
                       setChangingPlan(false)
                     }}
                     onSaved={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: ['cloud', 'company-license', userId, companyId],
+                      })
                       void queryClient.invalidateQueries({
                         queryKey: ['cloud', 'subscription-history', userId, companyId],
                         refetchType: 'none',
