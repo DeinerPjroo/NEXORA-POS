@@ -54,9 +54,9 @@ final class RecordPayments
             }
             // Cada línea del mismo comando avanza la revisión bajo el bloqueo común.
             $step = $custody ? [] : [...$sessionData, 'cash_revision' => (int) $sessionData['cash_revision'] + $index];
-            $movement = $cash && ! $custody ? app(CashLedger::class)->record($actor, $step, $sale->branch_id, $sale->currency, $line['amount'], 'income', 'Cobro recibo V-'.str_pad((string) $sale->receipt_number, 6, '0', STR_PAD_LEFT)) : null;
+            $movement = $cash && ! $custody ? app(CashLedger::class)->record($actor, $step, $sale->branch_id, $sale->currency, $line['amount'], 'income', 'Cobro recibo V-'.str_pad((string) $sale->receipt_number, 6, '0', STR_PAD_LEFT), ['order_id' => $sale->order_id, 'mode' => 'settle']) : null;
             if (! $cash) {
-                app(CashLedger::class)->registerNonCash($step, $sale->branch_id, $sale->currency);
+                app(CashLedger::class)->registerNonCash($step, $sale->branch_id, $sale->currency, ['order_id' => $sale->order_id, 'mode' => 'settle']);
             }
             $payment = Payment::create(['sale_id' => $sale->id, 'account_id' => $line['account_id'] ?? null, 'branch_id' => $sale->branch_id, 'cash_session_id' => $custody ? null : $sessionData['cash_session_id'],
                 'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'amount' => Money::normalize($line['amount']), 'method' => $method->code,

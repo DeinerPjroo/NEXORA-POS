@@ -26,6 +26,9 @@ final class CloudOperationAccess
                 default => [], // Existing request/domain validation rejects unknown channels.
             };
         }
+        if (str_starts_with($action, 'cash.open.') && isset($data['completion_order_id'])) {
+            return []; // CashCompletion validates the existing obligation before any session is created.
+        }
         if ($action === 'cash.register.create' || str_starts_with($action, 'cash.open.')) {
             return ['cash'];
         }

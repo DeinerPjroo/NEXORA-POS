@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { api } from '../../lib/api'
 import { ErrorNotice, Field, Modal, Submit, useToast } from '../../components/ui'
-import { useSession } from '../auth/SessionProvider'
+import { useCan, useSession } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
 import { OperationNotice } from '../operations/OperationNotice'
 import type { CashRegister, CashSession } from '../operations/types'
@@ -12,11 +13,22 @@ type Props = {
   mode: 'register' | 'open' | 'income' | 'expense' | 'close'
   register?: CashRegister
   session?: CashSession
+  completion?: boolean
   branchId?: number
   onClose: () => void
 }
-export function CashCommandModal({ mode, register, session, branchId, onClose }: Props) {
+export function CashCommandModal({
+  mode,
+  register,
+  session,
+  branchId,
+  completion = false,
+  onClose,
+}: Props) {
   const { session: identity } = useSession()
+  const can = useCan()
+  const [orderNumber, setOrderNumber] = useState('')
+  const [lookup, setLookup] = useState<number | null>(null)
   const [revision] = useState(session?.revision)
   const [currency] = useState(session?.currency ?? identity!.company.currency)
   const client = useQueryClient()
@@ -46,11 +58,45 @@ export function CashCommandModal({ mode, register, session, branchId, onClose }:
     onClose()
     if (mode === 'open') navigate(`/caja/sesiones/${result.id}`)
   })
+  const order = useQuery({
+    queryKey: ['cash-completion-order', lookup],
+    queryFn: ({ signal }) =>
+      api<{
+        data: {
+          id: number
+          branch_id: number
+          currency: string
+          revision: number
+          sale_id: number | null
+          customer_name: string | null
+        }
+      }>(`orders/${lookup}`, { signal }),
+    enabled: completion && lookup !== null && !operation.locked,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const sale = useQuery({
+    queryKey: ['cash-completion-sale', order.data?.data.sale_id],
+    queryFn: ({ signal }) =>
+      api<{ data: { revision: number } }>(`sales/${order.data!.data.sale_id}`, { signal }),
+    enabled: completion && !!order.data?.data.sale_id && !operation.locked,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const ready =
+    !completion ||
+    (!!order.data &&
+      !order.error &&
+      !order.isFetching &&
+      order.data.data.branch_id === register?.branch_id &&
+      order.data.data.currency === currency &&
+      (!order.data.data.sale_id || (!!sale.data && !sale.error && !sale.isFetching)))
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
     for (const field of ['amount', 'opening_amount', 'counted_amount'])
       if (typeof values[field] === 'string') values[field] = values[field].replace(',', '.')
+    if (!operation.locked && !ready) return
     operation.send({
       ...values,
       ...(mode === 'register'
@@ -69,11 +115,90 @@ export function CashCommandModal({ mode, register, session, branchId, onClose }:
     close: 'Cerrar caja y registrar arqueo',
   }
   return (
-    <Modal title={titles[mode]} onClose={onClose}>
+    <Modal
+      title={completion ? 'Atender una cuenta previa' : titles[mode]}
+      onClose={onClose}
+      locked={operation.locked}
+    >
       <form className="form-stack" onSubmit={submit}>
         <ErrorNotice error={operation.error} />
         <OperationNotice uncertain={operation.uncertain} />
         <fieldset disabled={operation.locked} className="form-stack">
+          {completion && (
+            <>
+              <p className="operation-note">
+                Esta sesión solo permite cobrar o devolver la cuenta elegida. No admite otras
+                cuentas ni movimientos manuales.
+              </p>
+              <Field label="Número del pedido">
+                <input
+                  inputMode="numeric"
+                  value={orderNumber}
+                  onChange={(event) => {
+                    setOrderNumber(event.target.value)
+                    setLookup(null)
+                  }}
+                  pattern="[0-9]+"
+                />
+              </Field>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={!/^[1-9][0-9]*$/.test(orderNumber)}
+                onClick={() => setLookup(Number(orderNumber))}
+              >
+                Consultar cuenta
+              </button>
+              <ErrorNotice error={order.error ?? sale.error} />
+              {order.data && (
+                <p className="muted">
+                  Pedido #{order.data.data.id} ·{' '}
+                  {order.data.data.customer_name ?? 'Cuenta del restaurante'}
+                </p>
+              )}
+              {order.data && !ready && !order.isFetching && !sale.isFetching && (
+                <p role="alert">Revisa que la cuenta pertenezca a esta sucursal y moneda.</p>
+              )}
+              {ready && order.data && (
+                <>
+                  <input type="hidden" name="completion_order_id" value={order.data.data.id} />
+                  <input
+                    type="hidden"
+                    name="completion_order_revision"
+                    value={order.data.data.revision}
+                  />
+                  {sale.data && (
+                    <input
+                      type="hidden"
+                      name="completion_sale_revision"
+                      value={sale.data.data.revision}
+                    />
+                  )}
+                </>
+              )}
+              <Field label="Operación autorizada">
+                <select name="completion_mode">
+                  {can('sales.collect') && <option value="settle">Cobrar saldo pendiente</option>}
+                  {can('sales.refund') && (
+                    <option value="refund">Devolver o cancelar cuenta</option>
+                  )}
+                </select>
+              </Field>
+              <Field label="Motivo">
+                <textarea
+                  name="completion_reason"
+                  required
+                  minLength={3}
+                  maxLength={300}
+                  rows={2}
+                />
+              </Field>
+              <label>
+                <input type="checkbox" name="completion_confirmed" value="1" required /> Confirmo el
+                uso exclusivo para esta cuenta.
+              </label>
+            </>
+          )}
           {mode === 'register' ? (
             <>
               <Field label="Nombre de la caja">
@@ -148,10 +273,15 @@ export function CashCommandModal({ mode, register, session, branchId, onClose }:
           )}
         </fieldset>
         <div className="form-actions">
-          <button type="button" className="button secondary" onClick={onClose}>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={onClose}
+            disabled={operation.locked}
+          >
             Cerrar
           </button>
-          <Submit pending={operation.isPending}>
+          <Submit pending={operation.isPending} disabled={!operation.locked && !ready}>
             {operation.uncertain
               ? 'Reintentar envío'
               : mode === 'close'

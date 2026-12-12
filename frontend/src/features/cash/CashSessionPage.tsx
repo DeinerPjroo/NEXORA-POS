@@ -53,6 +53,13 @@ export function CashSessionPage() {
           )
         }
       />
+      {session.completion_order_id && (
+        <p className="operation-note" role="status">
+          Caja exclusiva del pedido #{session.completion_order_id} ·{' '}
+          {session.completion_mode === 'settle' ? 'Cobro pendiente' : 'Devolución o cancelación'}.
+          Cierra esta sesión al finalizar.
+        </p>
+      )}
       <div className="cash-session-metrics">
         <section className="panel">
           <span>Base de apertura</span>
@@ -83,7 +90,7 @@ export function CashSessionPage() {
             <p className="eyebrow">MOVIMIENTOS DE EFECTIVO</p>
             <h2>El recorrido de tu efectivo</h2>
           </div>
-          {session.status === 'open' && can('cash.movements') && (
+          {session.status === 'open' && !session.completion_order_id && can('cash.movements') && (
             <div className="operation-actions">
               <button className="button primary" onClick={() => setCommand('income')}>
                 <ArrowDownLeft size={16} />

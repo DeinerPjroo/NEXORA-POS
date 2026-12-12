@@ -19,6 +19,7 @@ export function CashPage() {
   const [registerPage, setRegisterPage] = useState(1)
   const [historyPage, setHistoryPage] = useState(1)
   const [opening, setOpening] = useState<CashRegister | null>(null)
+  const [completion, setCompletion] = useState(false)
   const [creating, setCreating] = useState(false)
   const can = useCan()
   const canStart = useCanStart()
@@ -133,13 +134,33 @@ export function CashPage() {
                             ? 'La licencia no permite abrir nuevas cajas. Las sesiones abiertas siguen disponibles.'
                             : undefined
                         }
-                        onClick={() => setOpening(register)}
+                        onClick={() => {
+                          setCompletion(false)
+                          setOpening(register)
+                        }}
                       >
                         Abrir caja
                         <ArrowUpRight size={15} />
                       </button>
                     )
                   )}
+                  {!register.current_session &&
+                    !canStart('cash') &&
+                    can('cash.manage') &&
+                    can('orders.view') &&
+                    can('sales.view') &&
+                    (can('sales.collect') || can('sales.refund')) && (
+                      <button
+                        className="button secondary"
+                        disabled={!active || !register.is_active}
+                        onClick={() => {
+                          setCompletion(true)
+                          setOpening(register)
+                        }}
+                      >
+                        Atender cuenta previa
+                      </button>
+                    )}
                 </div>
               </section>
             ))}
@@ -229,7 +250,12 @@ export function CashPage() {
         )}
       </section>
       {opening && (
-        <CashCommandModal mode="open" register={opening} onClose={() => setOpening(null)} />
+        <CashCommandModal
+          mode="open"
+          completion={completion}
+          register={opening}
+          onClose={() => setOpening(null)}
+        />
       )}
       {creating && (
         <CashCommandModal mode="register" branchId={selected!} onClose={() => setCreating(false)} />

@@ -41,9 +41,9 @@ final class RecordRefunds
                 abort_unless(filter_var($data['confirmed_handover'] ?? false, FILTER_VALIDATE_BOOLEAN), 422, 'Confirma que el repartidor devolvió el efectivo al cliente.');
             }
             $step = $custody ? [] : [...$data, 'cash_revision' => (int) $data['cash_revision'] + $index];
-            $movement = $cash && ! $custody ? app(CashLedger::class)->record($actor, $step, $sale->branch_id, $sale->currency, $line['amount'], 'expense', 'Devolución recibo V-'.str_pad((string) $sale->receipt_number, 6, '0', STR_PAD_LEFT)) : null;
+            $movement = $cash && ! $custody ? app(CashLedger::class)->record($actor, $step, $sale->branch_id, $sale->currency, $line['amount'], 'expense', 'Devolución recibo V-'.str_pad((string) $sale->receipt_number, 6, '0', STR_PAD_LEFT), ['order_id' => $sale->order_id, 'mode' => 'refund']) : null;
             if (! $cash) {
-                app(CashLedger::class)->registerNonCash($step, $sale->branch_id, $sale->currency);
+                app(CashLedger::class)->registerNonCash($step, $sale->branch_id, $sale->currency, ['order_id' => $sale->order_id, 'mode' => 'refund']);
             }
             SaleRefund::create(['sale_id' => $sale->id, 'payment_id' => $payment->id, 'branch_id' => $sale->branch_id, 'cash_session_id' => $custody ? null : $data['cash_session_id'],
                 'courier_collection_id' => $collection?->id, 'confirmed_courier_handover' => $custody ? true : null,

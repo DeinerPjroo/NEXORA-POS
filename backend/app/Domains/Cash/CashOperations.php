@@ -38,6 +38,12 @@ final class CashOperations
     {
         Gate::authorize('cash.manage');
 
+        if (isset($data['completion_order_id'])) {
+            Gate::authorize('orders.view');
+            Gate::authorize('sales.view');
+            Gate::authorize($data['completion_mode'] === 'refund' ? 'sales.refund' : 'sales.collect');
+        }
+
         return $this->operations->run($actor, 'cash.open.'.$register->id, $data, CashSession::class, function ($data) use ($actor, $register) {
             $register = CashRegister::whereKey($register->id)->lockForUpdate()->firstOrFail();
             $branch = Branch::whereKey($register->branch_id)->lockForUpdate()->firstOrFail();
@@ -45,11 +51,12 @@ final class CashOperations
             abort_if($register->active_session_id !== null, 409, 'Esta caja ya tiene una sesión abierta.');
             $currency = $actor->tenant()->value('currency');
             abort_if($currency !== $data['currency'], 409, 'La moneda cambió. Actualiza la página antes de abrir la caja.');
+            $completion = CashCompletion::authorize($actor, $branch->id, $currency, $data);
             $amount = Money::normalize($data['opening_amount']);
-            $session = CashSession::create(['branch_id' => $branch->id, 'cash_register_id' => $register->id, 'opened_by' => $actor->id, 'currency' => $currency, 'status' => 'open', 'opening_amount' => $amount, 'expected_amount' => $amount, 'revision' => 1, 'opened_at' => now()]);
+            $session = CashSession::create(['completion_order_id' => $completion ? (int) $data['completion_order_id'] : null, 'completion_context' => $completion, 'branch_id' => $branch->id, 'cash_register_id' => $register->id, 'opened_by' => $actor->id, 'currency' => $currency, 'status' => 'open', 'opening_amount' => $amount, 'expected_amount' => $amount, 'revision' => 1, 'opened_at' => now()]);
             $register->active_session_id = $session->id;
             $register->save();
-            Audit::record('cash.opened', 'Se abrió una sesión de caja.', $actor, ['cash_session_id' => $session->id]);
+            Audit::record('cash.opened', 'Se abrió una sesión de caja.', $actor, ['cash_session_id' => $session->id, 'completion_order_id' => $session->completion_order_id, 'completion_context' => $completion]);
 
             return $session;
         });
@@ -61,6 +68,7 @@ final class CashOperations
 
         return $this->operations->run($actor, 'cash.movement.'.$session->id, $data, CashMovement::class, function ($data) use ($actor, $session) {
             $session = $this->lockedOpenSession($session, $data['revision']);
+            CashCompletion::assertSource($session, null);
             if (bccomp($data['amount'], '0', 4) <= 0) {
                 throw ValidationException::withMessages(['amount' => 'El movimiento debe ser mayor que cero.']);
             }

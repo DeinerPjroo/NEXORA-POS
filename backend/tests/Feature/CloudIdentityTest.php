@@ -11,6 +11,7 @@ use App\Domains\Identity\RegisterCompany;
 use App\Domains\Studio\PosLayoutSchema;
 use App\Domains\Tenancy\TenantContext;
 use App\Http\Controllers\Cloud\CloudBranchController;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CashRegister;
 use App\Models\CashSession;
@@ -34,6 +35,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class CloudIdentityTest extends TestCase
@@ -1749,6 +1751,99 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('employee_attendance_opens', 0);
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    private function restrictCashWork(string $email, bool $paid = false, bool $nonCash = false): array
+    {
+        $work = $this->commercialOperationWork($email);
+        $other = $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $sale = null;
+        if ($paid) {
+            $method = $nonCash ? $this->postJson('/api/v1/payment-methods', ['idempotency_key' => (string) Str::uuid(), 'name' => 'Transferencia', 'code' => 'transfer', 'kind' => 'non_cash', 'is_active' => true])->assertCreated()->json('data') : null;
+            $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10.00', 'received_amount' => '10.00', ...($method ? ['payment_method_id' => $method['id'], 'method_revision' => 1, 'payment_reference' => 'Declaracion manual'] : [])])->assertCreated()->json('data');
+        }
+        $this->postJson('/api/v1/cash/sessions/'.$work['cash']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => $paid ? 2 : 1, 'counted_amount' => $paid && ! $nonCash ? '110' : '100'])->assertOk();
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['inventory']]);
+        $this->sendCloud('POST', 'companies/'.$work['owner']->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $order = $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk()->json('data');
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'currency' => 'COP', 'opening_amount' => '20', 'completion_order_id' => $order['id'], 'completion_order_revision' => $order['revision'], 'completion_mode' => $paid ? 'refund' : 'settle', 'completion_reason' => 'Terminar obligacion previa', 'completion_confirmed' => true, ...($sale ? ['completion_sale_revision' => $sale['revision']] : [])];
+
+        return [...$work, 'other' => $other, 'sale' => $sale, 'order' => $order, 'completion' => $opening];
+    }
+
+    public function test_cloud_cash_completion_collects_only_authorized_order_and_keeps_replay_closed(): void
+    {
+        $work = $this->restrictCashWork('cash-completion@example.test');
+        $path = '/api/v1/cash/registers/'.$work['register']['id'].'/open';
+        $this->postJson($path, [...$work['opening'], 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->postJson($path, [...$work['completion'], 'completion_order_revision' => 99])->assertConflict();
+        $this->postJson($path, [...$work['completion'], 'completion_confirmed' => false])->assertUnprocessable();
+        $session = $this->postJson($path, $work['completion'])->assertCreated()->assertJsonPath('data.completion_order_id', $work['order']['id'])->json('data');
+        $this->postJson($path, $work['completion'])->assertCreated()->assertJsonPath('data.id', $session['id']);
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/movements', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'type' => 'income', 'amount' => '1', 'reason' => 'No permitido'])->assertConflict();
+        $collect = ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10.00', 'received_amount' => '10.00'];
+        $this->postJson('/api/v1/orders/'.$work['other']['id'].'/collect', $collect)->assertConflict();
+        $this->assertDatabaseCount('sales', 0);
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $collect)->assertCreated()->assertJsonPath('data.status', 'paid')->json('data');
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $collect)->assertCreated()->assertJsonPath('data.id', $sale['id']);
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $session['id'], 'cash_revision' => 2, 'sale_revision' => $sale['revision'], 'reason' => 'Modo incorrecto'])->assertConflict();
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '30'])->assertOk();
+        $this->postJson($path, $work['completion'])->assertCreated()->assertJsonPath('data.status', 'closed');
+        $this->postJson($path, [...$work['completion'], 'idempotency_key' => (string) Str::uuid(), 'completion_sale_revision' => $sale['revision'], 'completion_order_revision' => $this->getJson('/api/v1/orders/'.$work['order']['id'])->json('data.revision')])->assertConflict();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('sale_refunds', 0);
+        $this->assertDatabaseCount('cash_sessions', 2);
+    }
+
+    public static function completionRefundMethods(): array
+    {
+        return [[false], [true]];
+    }
+
+    #[DataProvider('completionRefundMethods')]
+    public function test_cloud_cash_completion_refunds_cash_and_non_cash_without_creating_new_cash_access(bool $nonCash): void
+    {
+        $work = $this->restrictCashWork('cash-completion-refund@example.test', true, $nonCash);
+        $path = '/api/v1/cash/registers/'.$work['register']['id'].'/open';
+        $this->postJson($path, [...$work['completion'], 'completion_mode' => 'settle'])->assertConflict();
+        $session = $this->postJson($path, $work['completion'])->assertCreated()->json('data');
+        $refund = ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'sale_revision' => $work['sale']['revision'], 'reason' => 'Devolucion autorizada', 'refund_reference' => 'Confirmacion manual de devolucion'];
+        $this->postJson('/api/v1/sales/'.$work['sale']['id'].'/refund', $refund)->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->postJson('/api/v1/sales/'.$work['sale']['id'].'/refund', $refund)->assertOk();
+        $this->getJson('/api/v1/cash/sessions/'.$session['id'])->assertOk()->assertJsonPath('data.expected_amount', $nonCash ? '20.0000' : '10.0000')->assertJsonPath('data.revision', 2);
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => $nonCash ? '20' : '10'])->assertOk();
+        $this->assertDatabaseCount('sale_refunds', 1);
+        $this->assertDatabaseCount('cash_movements', $nonCash ? 0 : 2);
+    }
+
+    public function test_cloud_cash_completion_rejects_uncommitted_context_other_branch_and_audit_failure(): void
+    {
+        $work = $this->restrictCashWork('cash-completion-guard@example.test');
+        $path = '/api/v1/cash/registers/'.$work['register']['id'].'/open';
+        app(TenantContext::class)->run($work['owner']->tenant_id, fn () => Order::findOrFail($work['order']['id'])->update(['commercial_context' => ['schema_version' => 1, 'allowed_modules' => []]]));
+        $this->postJson($path, $work['completion'])->assertForbidden();
+        app(TenantContext::class)->run($work['owner']->tenant_id, function () use ($work) {
+            $branch = Branch::create(['code' => 'EXTRA', 'name' => 'Extra', 'is_active' => true]);
+            Order::findOrFail($work['order']['id'])->update(['commercial_context' => null, 'branch_id' => $branch->id]);
+        });
+        $this->postJson($path, $work['completion'])->assertNotFound();
+        app(TenantContext::class)->run($work['owner']->tenant_id, fn () => Order::findOrFail($work['order']['id'])->update(['branch_id' => $work['branch']]));
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'cash.opened') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson($path, $work['completion'])->assertServerError();
+        $this->assertDatabaseCount('cash_sessions', 1);
+        $this->assertDatabaseMissing('idempotency_records', ['key' => $work['completion']['idempotency_key']]);
+        $fail = false;
+        $this->postJson($path, $work['completion'])->assertCreated();
+        $this->assertDatabaseCount('cash_sessions', 2);
     }
 
     public function test_cloud_new_plans_require_cash_with_pos_and_keep_version_history(): void

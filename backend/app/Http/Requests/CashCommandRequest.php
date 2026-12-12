@@ -32,6 +32,12 @@ final class CashCommandRequest extends FormRequest
             ],
             $this->routeIs('cash.sessions.open') => [
                 'opening_amount' => ['required', ...Money::rules()], 'currency' => ['required', Rule::in(['COP', 'USD', 'EUR'])],
+                'completion_order_id' => ['sometimes', 'integer', 'min:1'],
+                'completion_order_revision' => ['required_with:completion_order_id', 'integer', 'min:1'],
+                'completion_sale_revision' => ['sometimes', 'integer', 'min:1'],
+                'completion_mode' => ['required_with:completion_order_id', Rule::in(['settle', 'refund'])],
+                'completion_reason' => ['required_with:completion_order_id', 'string', 'min:3', 'max:300'],
+                'completion_confirmed' => $this->has('completion_order_id') ? ['required', 'accepted'] : ['prohibited'],
             ],
             $this->routeIs('cash.movements.store') => [
                 'revision' => ['required', 'integer', 'min:1'], 'type' => ['required', Rule::in(['income', 'expense'])],

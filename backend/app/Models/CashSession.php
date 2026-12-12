@@ -15,7 +15,7 @@ final class CashSession extends Model
 
     protected function casts(): array
     {
-        return ['opening_amount' => 'decimal:4', 'expected_amount' => 'decimal:4', 'counted_amount' => 'decimal:4', 'difference' => 'decimal:4', 'revision' => 'integer', 'opened_at' => 'datetime', 'closed_at' => 'datetime'];
+        return ['completion_order_id' => 'integer', 'completion_context' => 'array', 'opening_amount' => 'decimal:4', 'expected_amount' => 'decimal:4', 'counted_amount' => 'decimal:4', 'difference' => 'decimal:4', 'revision' => 'integer', 'opened_at' => 'datetime', 'closed_at' => 'datetime'];
     }
 
     public function register(): BelongsTo

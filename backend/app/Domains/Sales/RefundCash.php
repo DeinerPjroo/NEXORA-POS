@@ -44,7 +44,7 @@ final class RefundCash
             if ($lines === []) {
                 // Cierre explícito de deuda tras devolver todos los abonos: valida y avanza
                 // la sesión sin inventar un movimiento ni una devolución de importe cero.
-                app(CashLedger::class)->registerNonCash($data, $sale->branch_id, $sale->currency);
+                app(CashLedger::class)->registerNonCash($data, $sale->branch_id, $sale->currency, ['order_id' => $sale->order_id, 'mode' => 'refund']);
             }
             $sale->status = 'refunded';
             $sale->revision++;
