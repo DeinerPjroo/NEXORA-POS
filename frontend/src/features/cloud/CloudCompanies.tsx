@@ -230,6 +230,7 @@ export function CloudCompanies({
               {canSubscriptions && (
                 <CloudCompanyLicense
                   key={`license-${company.id}`}
+                  canManage={canManageSubscriptions}
                   companyId={company.id}
                   userId={userId}
                 />

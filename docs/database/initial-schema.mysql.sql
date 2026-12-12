@@ -1707,3 +1707,19 @@ alter table `cloud_subscription_graces` add index `cloud_subscription_graces_ten
 
 alter table `cloud_subscription_events` add unique `cloud_sub_period_tenant_unique`(`tenant_id`, `id`);
 
+create table `cloud_license_exceptions` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `cloud_subscription_id` bigint unsigned not null, `source_event_id` bigint unsigned not null, `previous_id` bigint unsigned null, `revision` int unsigned not null, `schema_version` int unsigned not null, `action` varchar(15) not null, `resource` varchar(80) not null, `resource_label` varchar(120) not null, `value` json null, `timezone` varchar(64) not null, `starts_at` datetime not null, `ends_at` datetime not null, `reason` varchar(500) not null, `created_by` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `cloud_license_exceptions` add constraint `cloud_exception_root_fk` foreign key (`tenant_id`, `cloud_subscription_id`) references `cloud_subscriptions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_license_exceptions` add constraint `cloud_exception_period_fk` foreign key (`tenant_id`, `source_event_id`) references `cloud_subscription_events` (`tenant_id`, `id`) on delete restrict;
+
+alter table `cloud_license_exceptions` add constraint `cloud_license_exceptions_created_by_foreign` foreign key (`created_by`) references `cloud_users` (`id`) on delete restrict;
+
+alter table `cloud_license_exceptions` add unique `cloud_exception_revision_unique`(`cloud_subscription_id`, `revision`);
+
+alter table `cloud_license_exceptions` add unique `cloud_exception_identity_unique`(`tenant_id`, `cloud_subscription_id`, `id`);
+
+alter table `cloud_license_exceptions` add constraint `cloud_exception_previous_fk` foreign key (`tenant_id`, `cloud_subscription_id`, `previous_id`) references `cloud_license_exceptions` (`tenant_id`, `cloud_subscription_id`, `id`) on delete restrict;
+
+alter table `cloud_license_exceptions` add index `cloud_exception_resource_index`(`tenant_id`, `source_event_id`, `resource`);
+

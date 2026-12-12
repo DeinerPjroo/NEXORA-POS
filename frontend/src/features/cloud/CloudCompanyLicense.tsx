@@ -1,9 +1,27 @@
+import {
+  LicenseExceptionModal,
+  LicenseExceptionHistory,
+  exceptionValue,
+  type LicenseException,
+  type ExceptionContext,
+} from './CloudLicenseExceptions'
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorNotice, Loading } from '../../components/ui'
 import { cloudApi } from './cloud-api'
 
+type LicenseTerms = {
+  plan_id: number
+  plan_version_id: number
+  plan_name: string | null
+  modules: { code: string; label: string; available_in_application: boolean }[]
+  limits: Record<string, { configured: boolean; unlimited: boolean; limit: number | null }>
+}
 type License = {
+  base_terms: LicenseTerms | null
+  company_timezone: string
+  module_catalog: Record<string, string>
+  exceptions: LicenseException[]
   evaluated_at: string
   company_status: string
   commercial_access_state: string
@@ -42,11 +60,24 @@ const limitNames: Record<string, string> = {
   employee: 'Empleados',
   terminal: 'Terminales',
 }
-export function CloudCompanyLicense({ companyId, userId }: { companyId: number; userId: number }) {
+export function CloudCompanyLicense({
+  companyId,
+  userId,
+  canManage = false,
+}: {
+  companyId: number
+  userId: number
+  canManage?: boolean
+}) {
+  const client = useQueryClient()
+  const [editor, setEditor] = useState<{
+    context: ExceptionContext
+    withdraw?: LicenseException
+  } | null>(null)
   const [open, setOpen] = useState(false)
   const query = useQuery({
     queryKey: ['cloud', 'company-license', userId, companyId],
-    enabled: open,
+    enabled: open && !editor,
     staleTime: 0,
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) =>
@@ -55,6 +86,19 @@ export function CloudCompanyLicense({ companyId, userId }: { companyId: number; 
   const license = query.data?.data
   const date = (value: string) =>
     new Date(value).toLocaleString('es-CO', { timeZone: license?.source?.timezone ?? 'UTC' })
+  const openEditor = (withdraw?: LicenseException) => {
+    if (!license?.source || !license.terms || license.revision === null) return
+    setEditor({
+      context: {
+        revision: license.revision,
+        source: license.source,
+        company_timezone: license.company_timezone,
+        module_catalog: license.module_catalog,
+        exceptions: license.exceptions,
+      },
+      withdraw,
+    })
+  }
   return (
     <section className="panel">
       <button className="cloud-action" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -137,7 +181,7 @@ export function CloudCompanyLicense({ companyId, userId }: { companyId: number; 
                             <thead>
                               <tr>
                                 <th>Recurso</th>
-                                <th>Condicion contratada</th>
+                                <th>Condicion efectiva</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -161,6 +205,59 @@ export function CloudCompanyLicense({ companyId, userId }: { companyId: number; 
                       <p>No hay condiciones vigentes para mostrar como licencia actual.</p>
                     )}
                   </>
+                )}
+                {license.terms && (
+                  <section aria-label="Excepciones vigentes">
+                    <h4>Condiciones especiales de esta vigencia</h4>
+                    <p>
+                      El plan original se conserva. Las excepciones siguientes solo afectan esta
+                      consulta comercial; no cambian precios, permisos ni operaciones actuales.
+                    </p>
+                    {license.exceptions.length === 0 && <p>Sin excepciones vigentes.</p>}
+                    {license.exceptions.map((row) => (
+                      <div key={row.id}>
+                        <p>
+                          {row.resource_label}: {exceptionValue(row.value)}. {row.reason}
+                        </p>
+                        {canManage && (
+                          <button className="cloud-action" onClick={() => openEditor(row)}>
+                            Retirar {row.resource_label}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </section>
+                )}
+                {canManage && (
+                  <button
+                    className="cloud-action"
+                    disabled={!license.terms || !license.source || query.isFetching}
+                    onClick={() => openEditor()}
+                  >
+                    Nueva condicion especial
+                  </button>
+                )}
+                {license.mode === 'subscription' && !editor && (
+                  <LicenseExceptionHistory companyId={companyId} userId={userId} />
+                )}
+                {editor && (
+                  <LicenseExceptionModal
+                    companyId={companyId}
+                    context={editor.context}
+                    withdraw={editor.withdraw}
+                    onClose={() => setEditor(null)}
+                    onSaved={() => {
+                      void client.invalidateQueries({
+                        queryKey: ['cloud', 'license-exceptions', userId, companyId],
+                        refetchType: 'none',
+                      })
+                      void client.invalidateQueries({
+                        queryKey: ['cloud', 'company-subscription', userId, companyId],
+                      })
+                      setEditor(null)
+                      void query.refetch()
+                    }}
+                  />
                 )}
                 <p>
                   Esta consulta no acredita pagos ni modifica permisos. No aplica bloqueos

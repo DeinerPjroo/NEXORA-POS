@@ -1286,4 +1286,112 @@ final class CloudIdentityTest extends TestCase
         CloudSubscriptionEvent::create($row);
         $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.coverage_state', 'unsupported_contract')->assertJsonPath('data.terms', null);
     }
+
+    private function exceptionData(int $revision, int $period): array
+    {
+        return ['operation_id' => (string) Str::uuid(), 'revision' => $revision, 'source_event_id' => $period, 'action' => 'set', 'resource' => 'limit:branch', 'expected_exception_id' => null, 'enabled' => null, 'unlimited' => false, 'limit' => 8, 'expected_timezone' => 'America/Bogota', 'reason' => 'Condicion especial confirmada', 'confirmed' => true];
+    }
+
+    public function test_cloud_exception_overrides_withdraws_and_expires_without_changing_plan(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('exception@example.test', 'Empresa');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $data = $this->exceptionData(1, $period);
+        $id = $this->sendCloud('POST', $path.'/license/exceptions', $data)->assertCreated()->json('data.exception_id');
+        $this->sendCloud('POST', $path.'/license/exceptions', $data)->assertCreated()->assertJsonPath('data.exception_id', $id);
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$data, 'limit' => 9])->assertConflict();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.revision', 2)->assertJsonPath('data.terms.limits.branch.limit', 8)->assertJsonPath('data.base_terms.limits.branch.limit', 2)->assertJsonCount(1, 'data.exceptions');
+        $module = [...$this->exceptionData(2, $period), 'resource' => 'module:kitchen', 'enabled' => true, 'limit' => null, 'unlimited' => null];
+        $this->sendCloud('POST', $path.'/license/exceptions', $module)->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.terms.modules.2.code', 'kitchen')->assertJsonPath('data.terms.modules.2.label', 'Nexora Kitchen');
+        $withdraw = [...$this->exceptionData(3, $period), 'action' => 'withdraw', 'expected_exception_id' => $id, 'limit' => null, 'unlimited' => null];
+        $this->sendCloud('POST', $path.'/license/exceptions', $withdraw)->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.revision', 4)->assertJsonPath('data.terms.limits.branch.limit', 2)->assertJsonCount(1, 'data.exceptions');
+        $this->sendCloud('GET', $path.'/license/exceptions')->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('meta.per_page', 20)->assertJsonPath('data.0.action', 'withdraw')->assertJsonPath('data.0.previous_id', $id)->assertJsonMissingPath('data.0.operation_id');
+        $this->sendCloud('POST', $path.'/subscription/renew', $this->renewalData($plan, 4))->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonCount(1, 'data.exceptions');
+        $this->travelTo(CarbonImmutable::parse('2028-02-01T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonCount(0, 'data.exceptions')->assertJsonCount(2, 'data.terms.modules')->assertJsonPath('data.terms.limits.branch.limit', 2);
+        $this->assertDatabaseCount('cloud_license_exceptions', 3);
+        $this->assertDatabaseCount('cloud_subscription_events', 2);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_cloud_exception_follows_grace_window_and_keeps_company_access_separate(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $owner = $this->restaurant('exception-grace@example.test', 'Empresa');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->travelTo(CarbonImmutable::parse('2028-03-01T12:00:00Z'));
+        $this->login();
+        $this->sendCloud('POST', $path.'/subscription/graces', $this->graceData(1, $period))->assertCreated();
+        $data = [...$this->exceptionData(2, $period), 'resource' => 'limit:employee', 'unlimited' => true, 'limit' => null];
+        $id = $this->sendCloud('POST', $path.'/license/exceptions', $data)->assertCreated()->json('data.exception_id');
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.source.kind', 'grace')->assertJsonPath('data.terms.limits.employee.unlimited', true)->assertJsonPath('data.base_terms.limits.employee.limit', 5)->assertJsonPath('data.exceptions.0.ends_at', '2028-03-04T12:00:00.000000Z');
+        DB::table('cloud_company_access')->insert(['tenant_id' => $owner->tenant_id, 'state' => 'suspended', 'revision' => 1, 'cloud_user_id' => $actor->id, 'updated_at' => now()]);
+        $this->sendCloud('POST', $path.'/license/exceptions', $this->exceptionData(3, $period))->assertForbidden();
+        $withdraw = [...$data, 'operation_id' => (string) Str::uuid(), 'revision' => 3, 'action' => 'withdraw', 'expected_exception_id' => $id, 'unlimited' => null];
+        $this->sendCloud('POST', $path.'/license/exceptions', $withdraw)->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.terms.limits.employee.limit', 5)->assertJsonPath('data.commercial_access_state', 'suspended')->assertJsonPath('data.operational_restrictions_applied', false);
+        $this->assertSame('suspended', CompanyAccess::state($owner->tenant_id)['state']);
+    }
+
+    public function test_cloud_exception_permissions_validation_scopes_and_audit_rollback(): void
+    {
+        $owner = $this->restaurant('exception-acl@example.test', 'Empresa');
+        $other = $this->restaurant('exception-acl-other@example.test', 'Otra');
+        $actor = $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$owner->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $otherPeriod = $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $data = $this->exceptionData(1, $period);
+        $actor->update(['role' => 'operator']);
+        $this->sendCloud('POST', $path.'/license/exceptions', $data)->assertForbidden();
+        $this->sendCloud('GET', $path.'/license/exceptions')->assertForbidden();
+        $actor->update(['role' => 'owner']);
+        foreach (['revision' => 2, 'source_event_id' => $otherPeriod, 'expected_exception_id' => 999999, 'expected_timezone' => 'UTC'] as $key => $value) {
+            $this->sendCloud('POST', $path.'/license/exceptions', [...$data, $key => $value])->assertConflict();
+        }
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$data, 'unlimited' => true])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$data, 'resource' => 'module:kitchen', 'enabled' => true])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$data, 'resource' => 'module:unknown'])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$data, 'ends_at' => '2099-01-01'])->assertUnprocessable();
+        $foreign = $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/license/exceptions', $this->exceptionData(1, $otherPeriod))->assertCreated()->json('data.exception_id');
+        $root = DB::table('cloud_subscriptions')->where('tenant_id', $owner->tenant_id)->first();
+        $raw = ['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $root->id, 'source_event_id' => $period, 'previous_id' => $foreign, 'revision' => 2, 'schema_version' => 1, 'action' => 'set', 'resource' => 'limit:branch', 'resource_label' => 'Sucursales', 'value' => json_encode(['limit' => 2, 'unlimited' => false]), 'timezone' => 'America/Bogota', 'starts_at' => now(), 'ends_at' => now()->addDay(), 'reason' => 'Fixture FK', 'created_by' => $actor->id, 'created_at' => now()];
+        try {
+            DB::transaction(fn () => DB::table('cloud_license_exceptions')->insert($raw));
+            $this->fail('Anterior ajeno admitido');
+        } catch (QueryException) {
+            $this->assertDatabaseCount('cloud_license_exceptions', 1);
+        }
+        $raw['previous_id'] = null;
+        $raw['source_event_id'] = $otherPeriod;
+        try {
+            DB::transaction(fn () => DB::table('cloud_license_exceptions')->insert($raw));
+            $this->fail('Periodo ajeno admitido');
+        } catch (QueryException) {
+            $this->assertDatabaseCount('cloud_license_exceptions', 1);
+        }
+        CloudAuditLog::creating(function ($row) {
+            if ($row->action === 'cloud.license.exception') {
+                throw new \RuntimeException('Unavailable');
+            }
+        });
+        $this->sendCloud('POST', $path.'/license/exceptions', $data)->assertServerError();
+        $this->assertDatabaseCount('cloud_license_exceptions', 1);
+        $this->assertDatabaseCount('cloud_subscription_events', 2);
+    }
 }

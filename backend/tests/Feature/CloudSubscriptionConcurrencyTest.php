@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudSubscriptionState;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
@@ -82,6 +83,18 @@ final class CloudSubscriptionConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('cloud_audit_logs', 4);
         $this->assertDatabaseCount('payments', 0);
         $this->assertDatabaseCount('sales', 0);
+        $license = CloudLicense::forCompany($owner->tenant_id);
+        $special = ['operation' => 'cloud.license.exception', 'actor_id' => $a->id, 'resource_id' => $owner->tenant_id, 'data' => ['operation_id' => (string) Str::uuid(), 'revision' => $license['revision'], 'source_event_id' => $license['source']['period_id'], 'action' => 'set', 'resource' => 'limit:branch', 'expected_exception_id' => null, 'enabled' => null, 'limit' => 8, 'unlimited' => false, 'expected_timezone' => 'America/Bogota', 'reason' => 'Limite especial', 'confirmed' => true]];
+        $competing = [...$special, 'actor_id' => $b->id, 'data' => [...$special['data'], 'operation_id' => (string) Str::uuid(), 'limit' => 9]];
+        $results = $this->race([$special, $competing]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $winner = $results[0]['accepted'] ? $special : $competing;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('cloud_license_exceptions', 1);
+        $this->assertDatabaseCount('cloud_audit_logs', 5);
+        $this->assertSame(5, CloudLicense::forCompany($owner->tenant_id)['revision']);
 
     }
 

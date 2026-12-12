@@ -5,6 +5,7 @@ use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudCompanyOverviewController;
 use App\Http\Controllers\Cloud\CloudCompanyProfileController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
+use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
 use App\Http\Middleware\CloudRequestForgery;
@@ -40,6 +41,8 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::get('companies/{company}/subscription/graces', [CloudSubscriptionController::class, 'graces'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
         Route::post('companies/{company}/subscription/state', [CloudSubscriptionController::class, 'state'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::get('companies/{company}/subscription/transitions', [CloudSubscriptionController::class, 'transitions'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
+        Route::get('companies/{company}/license/exceptions', [CloudLicenseExceptionController::class, 'index'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
+        Route::post('companies/{company}/license/exceptions', [CloudLicenseExceptionController::class, 'store'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::get('companies/{company}/license', [CloudSubscriptionController::class, 'license'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
         Route::get('companies/{company}/subscription/history', [CloudSubscriptionController::class, 'history'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
         Route::get('companies/{company}/subscription', [CloudSubscriptionController::class, 'show'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');

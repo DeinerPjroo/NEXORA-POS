@@ -2,6 +2,7 @@
 
 namespace App\Domains\Cloud;
 
+use App\Models\CloudLicenseException;
 use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
 use App\Models\CloudSubscriptionGrace;
@@ -16,7 +17,9 @@ final class CloudSubscriptionState
 
         $grace = CloudSubscriptionGrace::where('tenant_id', $root->tenant_id)->where('cloud_subscription_id', $root->id)->latest('revision')->first();
 
-        return ['grace' => $grace ? self::grace($grace, $latest->id) : null, 'revision' => max($latest->revision, $transition?->revision ?? 0, $grace?->revision ?? 0), 'continuation' => $transition?->to_state ?? 'enabled', 'last_transition' => $transition ? self::transition($transition) : null];
+        $exceptionRevision = (int) (CloudLicenseException::where('tenant_id', $root->tenant_id)->where('cloud_subscription_id', $root->id)->max('revision') ?? 0);
+
+        return ['grace' => $grace ? self::grace($grace, $latest->id) : null, 'revision' => max($latest->revision, $transition?->revision ?? 0, $grace?->revision ?? 0, $exceptionRevision), 'continuation' => $transition?->to_state ?? 'enabled', 'last_transition' => $transition ? self::transition($transition) : null];
     }
 
     public static function transition(CloudSubscriptionTransition $event): array

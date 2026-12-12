@@ -83,6 +83,90 @@ test('explicit grace preserves expiry, replays a lost response and is superseded
   ).toBeVisible()
   await expect(license.getByRole('heading', { name: 'Periodo vigente', exact: true })).toBeVisible()
   await page.screenshot({ path: 'test-results/cloud-company-license.png', fullPage: true })
+  await license.getByRole('button', { name: 'Nueva condicion especial', exact: true }).click()
+  const special = page.getByRole('dialog', { name: 'Condicion comercial especial', exact: true })
+  await special.getByLabel('Limite especial', { exact: true }).fill('8')
+  await special
+    .getByLabel('Motivo de la excepcion', { exact: true })
+    .fill('Sucursales adicionales en esta vigencia')
+  await special
+    .getByRole('checkbox', {
+      name: 'Confirmo el recurso, la condicion y su vigencia.',
+      exact: true,
+    })
+    .check()
+  await page.screenshot({ path: 'test-results/cloud-license-exception.png', fullPage: true })
+  const exceptionAttempts: unknown[] = []
+  await page.route(`**/api/v1/cloud/companies/${company.id}/license/exceptions`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    exceptionAttempts.push(route.request().postDataJSON())
+    const response = await route.fetch()
+    if (exceptionAttempts.length === 1) {
+      await response.dispose()
+      return route.abort('failed')
+    }
+    await route.fulfill({ response })
+  })
+  await special.getByRole('button', { name: 'Confirmar excepcion', exact: true }).click()
+  await expect(
+    special.getByRole('button', { name: 'Reintentar excepcion', exact: true }),
+  ).toBeVisible()
+  await expect(special.getByLabel('Limite especial', { exact: true })).toBeDisabled()
+  await special.getByRole('button', { name: 'Reintentar excepcion', exact: true }).click()
+  await expect(special).toHaveCount(0)
+  expect(exceptionAttempts).toHaveLength(2)
+  expect(exceptionAttempts[1]).toEqual(exceptionAttempts[0])
+  const branchLimit = license
+    .getByRole('table', { name: 'Limites de licencia', exact: true })
+    .getByRole('row')
+    .filter({ hasText: 'Sucursales' })
+    .getByRole('cell')
+    .last()
+  await expect(branchLimit).toHaveText('8')
+  await license.getByRole('button', { name: 'Nueva condicion especial', exact: true }).click()
+  const moduleDialog = page.getByRole('dialog', {
+    name: 'Condicion comercial especial',
+    exact: true,
+  })
+  await moduleDialog
+    .getByLabel('Recurso de la excepcion', { exact: true })
+    .selectOption('module:kitchen')
+  await moduleDialog.getByLabel('Estado del modulo', { exact: true }).selectOption('yes')
+  await moduleDialog
+    .getByLabel('Motivo de la excepcion', { exact: true })
+    .fill('Cocina en vigencia actual')
+  await moduleDialog
+    .getByRole('checkbox', {
+      name: 'Confirmo el recurso, la condicion y su vigencia.',
+      exact: true,
+    })
+    .check()
+  await moduleDialog.getByRole('button', { name: 'Confirmar excepcion', exact: true }).click()
+  await expect(moduleDialog).toHaveCount(0)
+  await expect(license.getByRole('list', { name: 'Modulos de licencia' })).toContainText(
+    'Nexora Kitchen',
+  )
+  await license.getByRole('button', { name: 'Retirar Sucursales', exact: true }).click()
+  const withdrawal = page.getByRole('dialog', { name: 'Retirar excepcion', exact: true })
+  await withdrawal
+    .getByLabel('Motivo de la excepcion', { exact: true })
+    .fill('Restaurar limite contratado')
+  await withdrawal
+    .getByRole('checkbox', {
+      name: 'Confirmo el recurso, la condicion y su vigencia.',
+      exact: true,
+    })
+    .check()
+  await withdrawal.getByRole('button', { name: 'Confirmar retirada', exact: true }).click()
+  await expect(withdrawal).toHaveCount(0)
+  await expect(branchLimit).toHaveText('1')
+  await expect(license.getByRole('list', { name: 'Modulos de licencia' })).toContainText(
+    'Nexora Kitchen',
+  )
+  await license.getByRole('button', { name: 'Historial de excepciones', exact: true }).click()
+  await expect(
+    license.getByRole('table', { name: 'Historial de excepciones', exact: true }).getByRole('row'),
+  ).toHaveCount(4)
   expect(
     (await readApi<{ commercial_access: { state: string } }>(page, 'auth/me')).commercial_access
       .state,

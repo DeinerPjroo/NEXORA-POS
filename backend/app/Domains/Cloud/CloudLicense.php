@@ -15,10 +15,10 @@ final class CloudLicense
         return DB::transaction(function () use ($tenantId) {
             $tenant = Tenant::findOrFail($tenantId);
             $now = CarbonImmutable::now();
-            $base = ['evaluated_at' => $now->toISOString(), 'company_status' => $tenant->status, 'commercial_access_state' => CompanyAccess::state($tenant->id)['state'], 'operational_restrictions_applied' => false];
+            $base = ['module_catalog' => CloudModules::AVAILABLE, 'company_timezone' => $tenant->timezone, 'evaluated_at' => $now->toISOString(), 'company_status' => $tenant->status, 'commercial_access_state' => CompanyAccess::state($tenant->id)['state'], 'operational_restrictions_applied' => false];
             $root = CloudSubscription::where('tenant_id', $tenant->id)->first();
             if (! $root) {
-                return [...$base, 'mode' => 'legacy', 'coverage_state' => 'legacy_without_contract', 'contract_id' => null, 'revision' => null, 'continuation' => null, 'source' => null, 'terms' => null];
+                return [...$base, 'mode' => 'legacy', 'coverage_state' => 'legacy_without_contract', 'contract_id' => null, 'revision' => null, 'continuation' => null, 'source' => null, 'base_terms' => null, 'exceptions' => [], 'terms' => null];
             }
             $events = CloudSubscriptionEvent::where('tenant_id', $tenant->id)->where('cloud_subscription_id', $root->id);
             $latest = (clone $events)->latest('revision')->firstOrFail();
@@ -58,7 +58,18 @@ final class CloudLicense
                 }
             }
 
-            return [...$base, 'mode' => 'subscription', 'coverage_state' => $coverage, 'contract_id' => $root->public_id, 'revision' => $state['revision'], 'continuation' => $state['continuation'], 'source' => $reference, 'terms' => $terms];
+            $baseTerms = $terms;
+            $exceptions = [];
+            if ($terms && $source) {
+                $applied = CloudLicenseExceptions::apply($terms, $tenant->id, $root->id, $source->id, $now);
+                $terms = $applied['terms'];
+                $exceptions = $applied['active'];
+                if ($terms === null) {
+                    $coverage = 'unsupported_contract';
+                }
+            }
+
+            return [...$base, 'mode' => 'subscription', 'coverage_state' => $coverage, 'contract_id' => $root->public_id, 'revision' => $state['revision'], 'continuation' => $state['continuation'], 'source' => $reference, 'base_terms' => $baseTerms, 'exceptions' => $exceptions, 'terms' => $terms];
         });
     }
 }

@@ -36,6 +36,7 @@ use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
 use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Http\Controllers\Cloud\CloudCompanyController;
+use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
 use App\Models\CashRegister;
@@ -111,13 +112,15 @@ try {
     if ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
-    } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create', 'cloud.subscription.renew', 'cloud.subscription.change', 'cloud.subscription.state', 'cloud.subscription.grace'], true)) {
+    } elseif (in_array($operation, ['cloud.access', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create', 'cloud.subscription.renew', 'cloud.subscription.change', 'cloud.subscription.state', 'cloud.subscription.grace', 'cloud.license.exception'], true)) {
         $cloud = CloudUser::findOrFail($input['actor_id']);
         Auth::guard('cloud')->setUser($cloud);
         $request = Request::create('/', 'POST', $input['data']);
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
-        if ($operation === 'cloud.subscription.grace') {
+        if ($operation === 'cloud.license.exception') {
+            app(CloudLicenseExceptionController::class)->store($request, (string) $input['resource_id']);
+        } elseif ($operation === 'cloud.subscription.grace') {
             app(CloudSubscriptionController::class)->grantGrace($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.subscription.state') {
             app(CloudSubscriptionController::class)->state($request, (string) $input['resource_id']);
