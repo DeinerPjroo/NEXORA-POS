@@ -57,6 +57,16 @@ export function PaymentHistory({ sale }: { sale: Sale }) {
         ) : (
           <section className="receipt-refund" key={payment.id}>
             <h3>Pago manual no efectivo</h3>
+            {payment.evidence_id && (
+              <a
+                className="button secondary"
+                target="_blank"
+                rel="noopener"
+                href={`/api/v1/payment-evidence/${payment.evidence_id}`}
+              >
+                Ver comprobante privado
+              </a>
+            )}
             {payment.instrument_snapshot && (
               <p>
                 {payment.instrument_snapshot.name}{' '}

@@ -29,6 +29,7 @@ return [
     */
 
     'disks' => [
+        'payment_evidence' => ['driver' => 'local', 'root' => env('PAYMENT_EVIDENCE_ROOT', storage_path('app/private/payment-evidence')), 'visibility' => 'private', 'serve' => false, 'throw' => true],
 
         'catalog' => [
             'driver' => 'local',

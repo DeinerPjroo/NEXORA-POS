@@ -74,6 +74,7 @@ const states: Record<string, string> = {
   unsupported_contract: 'Condiciones no compatibles para esta consulta',
 }
 const limitNames: Record<string, string> = {
+  payment_storage_mb: 'Almacenamiento privado (MiB)',
   payment_receiver: 'Cuentas receptoras activas',
   payment_terminal: 'Datafonos activos',
   branch: 'Sucursales',
@@ -138,7 +139,9 @@ export function CloudCompanyLicense({
           {license?.payment_usage && (
             <p>
               Uso real de Payments: {license.payment_usage.payment_receiver} cuentas activas,{' '}
-              {license.payment_usage.payment_terminal} datafonos activos.
+              {license.payment_usage.payment_terminal} datafonos activos. Comprobantes:{' '}
+              {license.payment_usage.payment_storage_bytes ?? 0} bytes (
+              {license.payment_usage.payment_storage_mb ?? 0} MiB de cupo ocupado).
             </p>
           )}
           {query.isFetching ? (

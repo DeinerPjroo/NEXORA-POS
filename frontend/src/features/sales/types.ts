@@ -13,6 +13,8 @@ export type DeliveryCharge = TaxLine & {
 }
 
 export type MethodConfiguration = {
+  evidence_requirement?: 'off' | 'optional' | 'required'
+  evidence_upload?: boolean
   instrument_requirement?: 'off' | 'optional' | 'required'
   instrument_kind?: 'receiver' | 'card_terminal' | null
   schema_version: 1
@@ -27,6 +29,7 @@ export type MethodConfiguration = {
   usage_permission: string | null
 }
 export type PaymentMethod = {
+  evidence_available?: boolean
   instrument_available?: boolean
   partial_mixed_available?: boolean
   configuration?: MethodConfiguration
@@ -133,6 +136,7 @@ export type Sale = Omit<SaleQuote, 'order_revision' | 'accounts_preview'> & {
     method: string
     method_name: string
     method_kind: 'cash' | 'non_cash'
+    evidence_id?: number | null
     instrument_snapshot?: {
       id: number
       name: string

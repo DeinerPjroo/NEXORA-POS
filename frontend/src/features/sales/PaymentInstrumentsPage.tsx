@@ -11,6 +11,7 @@ import { OperationNotice } from '../operations/OperationNotice'
 import { Pagination, CatalogError } from '../catalog/catalog-ui'
 import type { CatalogPage } from '../catalog/types'
 export type PaymentInstrument = {
+  has_bank_qr?: boolean
   id: number
   kind: 'receiver' | 'card_terminal'
   code: string
@@ -30,6 +31,7 @@ export function PaymentInstrumentsPage() {
   const [kind, setKind] = useState<'receiver' | 'card_terminal'>('receiver')
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<PaymentInstrument | 'new' | null>(null)
+  const [qr, setQr] = useState<PaymentInstrument | null>(null)
   const can = useCan()
   const query = useQuery({
     queryKey: ['payment-instruments', kind, page],
@@ -111,6 +113,15 @@ export function PaymentInstrumentsPage() {
                           Editar {item.name}
                         </button>
                       )}
+                      {item.kind === 'receiver' &&
+                        can('payments.evidence.upload') &&
+                        can('payments.instruments.manage') && (
+                          <button className="text-button" onClick={() => setQr(item)}>
+                            {item.has_bank_qr
+                              ? 'Ver / cambiar QR bancario'
+                              : 'Adjuntar QR bancario'}
+                          </button>
+                        )}
                     </td>
                   </tr>
                 ))}
@@ -120,6 +131,7 @@ export function PaymentInstrumentsPage() {
           <Pagination meta={query.data.meta} onPage={setPage} pending={query.isFetching} />
         </section>
       )}
+      {qr && <BankQrEditor instrument={qr} onClose={() => setQr(null)} />}
       {editing && (
         <InstrumentEditor
           kind={kind}
@@ -422,5 +434,75 @@ export function InstrumentSelector({
         </Modal>
       )}
     </>
+  )
+}
+
+function BankQrEditor({
+  instrument,
+  onClose,
+}: {
+  instrument: PaymentInstrument
+  onClose: () => void
+}) {
+  const context = useOperationContext()
+  const client = useQueryClient()
+  const [branch, setBranch] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const branches =
+    context.data?.branches.filter(
+      (b) => !instrument.branch_ids || instrument.branch_ids.includes(b.id),
+    ) ?? []
+  const branchId = branch || String(branches[0]?.id ?? '')
+  const operation = useOperation(`payment-instruments/${instrument.id}/qr`, async () => {
+    await client.invalidateQueries({ queryKey: ['payment-instruments'] })
+    onClose()
+  })
+  return (
+    <Modal title="QR bancario de la cuenta" onClose={onClose} locked={operation.locked}>
+      <p className="muted">
+        Imagen proporcionada por el restaurante para recibir transferencias. Este QR no es Nexora
+        Capture ni verifica pagos.
+      </p>
+      <fieldset disabled={operation.locked}>
+        <Field label="Sucursal autorizada">
+          <select value={branchId} onChange={(e) => setBranch(e.target.value)}>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {instrument.has_bank_qr && branchId && (
+          <img
+            alt="QR bancario registrado"
+            src={`/api/v1/payment-instruments/${instrument.id}/qr?branch_id=${branchId}`}
+            style={{ maxWidth: '100%', maxHeight: '40vh', objectFit: 'contain' }}
+          />
+        )}
+        <Field label="Imagen JPEG, PNG o WebP (maximo 2 MiB)">
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+        </Field>
+      </fieldset>
+      {operation.error && <ErrorNotice error={operation.error} />}
+      <button
+        type="button"
+        className="button primary"
+        disabled={operation.isPending || (!operation.uncertain && (!file || !branchId))}
+        onClick={() => {
+          const form = new FormData()
+          if (file) form.set('image', file)
+          form.set('branch_id', branchId)
+          form.set('revision', String(instrument.revision))
+          operation.send(form)
+        }}
+      >
+        {operation.uncertain ? 'Reintentar el mismo envio' : 'Guardar QR bancario'}
+      </button>
+    </Modal>
   )
 }

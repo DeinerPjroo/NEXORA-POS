@@ -1781,3 +1781,61 @@ alter table `payments` add `instrument_snapshot` json null;
 
 alter table `payments` add constraint `payments_tenant_id_instrument_id_foreign` foreign key (`tenant_id`, `instrument_id`) references `payment_instruments` (`tenant_id`, `id`) on delete restrict;
 
+create table `payment_captures` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `public_id` char(36) not null, `branch_id` bigint unsigned not null, `order_id` bigint unsigned not null, `cash_session_id` bigint unsigned not null, `payment_method_id` bigint unsigned not null, `created_by` bigint unsigned not null, `instrument_id` bigint unsigned null, `instrument_revision` int unsigned null, `order_revision` int unsigned not null, `method_revision` int unsigned not null, `actor_mfa_version` int unsigned not null, `session_fingerprint` varchar(64) null, `amount` decimal(19, 4) not null, `currency` char(3) not null, `status` varchar(20) not null, `revision` int unsigned not null, `commercial_context` json not null, `evidence_id` bigint unsigned null, `expires_at` timestamp not null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_captures` add unique `payment_captures_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_order_id_foreign` foreign key (`tenant_id`, `order_id`) references `orders` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_cash_session_id_foreign` foreign key (`tenant_id`, `cash_session_id`) references `cash_sessions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_payment_method_id_foreign` foreign key (`tenant_id`, `payment_method_id`) references `payment_methods` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_created_by_foreign` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_instrument_id_foreign` foreign key (`tenant_id`, `instrument_id`) references `payment_instruments` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add index `payment_captures_tenant_id_branch_id_status_index`(`tenant_id`, `branch_id`, `status`);
+
+alter table `payment_captures` add unique `payment_captures_public_id_unique`(`public_id`);
+
+create table `payment_evidence` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `capture_id` bigint unsigned null, `instrument_id` bigint unsigned null, `authorized_by` bigint unsigned null, `uploaded_by` bigint unsigned null, `purpose` varchar(20) not null, `source` varchar(20) not null, `stored_path` varchar(255) not null, `mime` varchar(32) not null, `byte_size` bigint unsigned not null, `width` int unsigned not null, `height` int unsigned not null, `sha256` char(64) not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_evidence` add constraint `payment_evidence_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_evidence` add unique `payment_evidence_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_evidence` add constraint `payment_evidence_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence` add constraint `payment_evidence_tenant_id_capture_id_foreign` foreign key (`tenant_id`, `capture_id`) references `payment_captures` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence` add constraint `payment_evidence_tenant_id_instrument_id_foreign` foreign key (`tenant_id`, `instrument_id`) references `payment_instruments` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence` add constraint `payment_evidence_tenant_id_authorized_by_foreign` foreign key (`tenant_id`, `authorized_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence` add constraint `payment_evidence_tenant_id_uploaded_by_foreign` foreign key (`tenant_id`, `uploaded_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence` add unique `payment_evidence_stored_path_unique`(`stored_path`);
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_evidence_id_foreign` foreign key (`tenant_id`, `evidence_id`) references `payment_evidence` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_instruments` add `bank_qr_evidence_id` bigint unsigned null;
+
+alter table `payment_instruments` add constraint `payment_instruments_tenant_id_bank_qr_evidence_id_foreign` foreign key (`tenant_id`, `bank_qr_evidence_id`) references `payment_evidence` (`tenant_id`, `id`) on delete restrict;
+
+create table `payment_evidence_links` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `evidence_id` bigint unsigned not null, `payment_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_evidence_links` add constraint `payment_evidence_links_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_evidence_links` add constraint `payment_evidence_links_tenant_id_evidence_id_foreign` foreign key (`tenant_id`, `evidence_id`) references `payment_evidence` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence_links` add constraint `payment_evidence_links_tenant_id_payment_id_foreign` foreign key (`tenant_id`, `payment_id`) references `payments` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence_links` add constraint `payment_evidence_links_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_evidence_links` add unique `payment_evidence_links_evidence_id_unique`(`evidence_id`);
+

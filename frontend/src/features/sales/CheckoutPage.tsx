@@ -1,3 +1,4 @@
+import { PaymentEvidenceControl } from './PaymentEvidenceControl'
 import { InstrumentSelector } from './PaymentInstrumentsPage'
 import type { PaymentInstrument } from './PaymentInstrumentsPage'
 import { MethodVisual, methodColors } from './MethodVisual'
@@ -165,6 +166,8 @@ function CheckoutForm({
   const [splitCount, setSplitCount] = useState('')
   const [accountNumber, setAccountNumber] = useState('1')
   const [result, setResult] = useState<Sale | null>(null)
+  const [captureBusy, setCaptureBusy] = useState(false)
+  const [proof, setProof] = useState<{ key: string; id: number } | null>(null)
   const [instrument, setInstrument] = useState<PaymentInstrument | null>(null)
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod | null>(null)
   const methods = useDefaultPaymentMethod(order.branch_id, order.channel, order.id)
@@ -222,8 +225,8 @@ function CheckoutForm({
     if (!onCollected && can('sales.view')) navigate(`${terminal ? '/pos' : ''}/ventas/${sale.id}`)
   })
   useEffect(() => {
-    onLockChange?.(operation.locked)
-  }, [onLockChange, operation.locked])
+    onLockChange?.(operation.locked || captureBusy)
+  }, [onLockChange, operation.locked, captureBusy])
   const normalizedReceived = received.replace(',', '.')
   const account = quote.data?.data.accounts_preview.find(
     (part) => String(part.number) === accountNumber,
@@ -233,6 +236,21 @@ function CheckoutForm({
     ',',
     '.',
   )
+  const proofContext = {
+    order_id: order.id,
+    cash_session_id: selected?.id ?? 0,
+    amount: normalizedPayment,
+    ...(instrument
+      ? { instrument_id: instrument.id, instrument_revision: instrument.revision }
+      : {}),
+  }
+  const proofKey = JSON.stringify([
+    proofContext,
+    method?.id,
+    method?.revision,
+    quote.data?.data.order_revision,
+  ])
+  const evidenceId = proof?.key === proofKey ? proof.id : null
   const paymentValid =
     /^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/.test(normalizedPayment) &&
     moneyUnits(normalizedPayment) > 0n &&
@@ -269,6 +287,7 @@ function CheckoutForm({
       discount_reason: new FormData(event.currentTarget).get('discount_reason') || null,
       payment_method_id: method.id,
       method_revision: method.revision,
+      ...(evidenceId ? { evidence_id: evidenceId } : {}),
       ...(instrument
         ? { instrument_id: instrument.id, instrument_revision: instrument.revision }
         : {}),
@@ -334,7 +353,7 @@ function CheckoutForm({
           </div>
         )}
         <fieldset
-          disabled={operation.locked}
+          disabled={operation.locked || captureBusy}
           className={`form-stack${digital ? ' payment-controls-grid' : ''}`}
         >
           <div className={digital ? 'payment-secondary-scroll' : 'form-stack'}>
@@ -382,6 +401,16 @@ function CheckoutForm({
                   setChosenMethod(value)
                   setInstrument(null)
                 }}
+              />
+            )}
+            {method && selected && (
+              <PaymentEvidenceControl
+                key={proofKey}
+                context={proofContext}
+                method={method}
+                value={evidenceId}
+                onChange={(id) => setProof({ key: proofKey, id })}
+                onBusy={setCaptureBusy}
               />
             )}
             {method?.instrument_available !== false &&
@@ -503,7 +532,7 @@ function CheckoutForm({
                 <section aria-label="Cupón de descuento">
                   <Field label="Código de cupón">
                     <input
-                      disabled={operation.locked}
+                      disabled={operation.locked || captureBusy}
                       maxLength={30}
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
@@ -532,7 +561,7 @@ function CheckoutForm({
                       </p>
                       <button
                         type="button"
-                        disabled={operation.locked}
+                        disabled={operation.locked || captureBusy}
                         onClick={() => {
                           setCouponCode(null)
                           setPaymentAmount(null)
@@ -679,6 +708,8 @@ function CheckoutForm({
               !selected ||
               !adjustments.ready ||
               !method ||
+              captureBusy ||
+              (method.configuration?.evidence_requirement === 'required' && !evidenceId) ||
               (method.configuration?.instrument_requirement === 'required' && !instrument) ||
               !paymentValid ||
               (method.partial_mixed_available === false &&
@@ -712,7 +743,7 @@ function CheckoutForm({
           )}
         </div>
         {digital && can('sales.view') && (
-          <fieldset disabled={operation.locked} className="pos-split-fieldset">
+          <fieldset disabled={operation.locked || captureBusy} className="pos-split-fieldset">
             <PosSplitAccounts
               count={splitCount}
               selected={accountNumber}

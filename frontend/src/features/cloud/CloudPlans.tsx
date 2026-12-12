@@ -10,6 +10,8 @@ import { cloudApi } from './cloud-api'
 type Conditions = {
   payment_capabilities?: string[]
   payment_capability_labels?: Record<string, string>
+  payment_storage_mb_limit?: number | null
+  payment_storage_mb_unlimited?: boolean
   payment_receiver_limit?: number | null
   payment_terminal_limit?: number | null
   payment_receiver_unlimited?: boolean
@@ -113,6 +115,7 @@ function PlanEditor({
     branch_limit: value?.branch_unlimited ?? false,
     employee_limit: value?.employee_unlimited ?? false,
     terminal_limit: value?.terminal_unlimited ?? false,
+    payment_storage_mb_limit: value?.payment_storage_mb_unlimited ?? false,
     payment_receiver_limit: value?.payment_receiver_unlimited ?? false,
     payment_terminal_limit: value?.payment_terminal_unlimited ?? false,
   })
@@ -163,6 +166,10 @@ function PlanEditor({
               payment_capabilities: selectedModules.includes('cash')
                 ? f.getAll('payment_capabilities')
                 : [],
+              payment_storage_mb_limit: unlimited.payment_storage_mb_limit
+                ? null
+                : limit('payment_storage_mb_limit'),
+              payment_storage_mb_unlimited: unlimited.payment_storage_mb_limit,
               payment_receiver_limit: unlimited.payment_receiver_limit
                 ? null
                 : limit('payment_receiver_limit'),
@@ -329,13 +336,21 @@ function PlanEditor({
                 </label>
               ),
             )}
-            {(['payment_receiver_limit', 'payment_terminal_limit'] as const).map((key) => (
+            {(
+              [
+                'payment_storage_mb_limit',
+                'payment_receiver_limit',
+                'payment_terminal_limit',
+              ] as const
+            ).map((key) => (
               <div key={key}>
                 <Field
                   label={
-                    key === 'payment_receiver_limit'
-                      ? 'Cupo cuentas receptoras activas'
-                      : 'Cupo datafonos activos'
+                    key === 'payment_storage_mb_limit'
+                      ? 'Almacenamiento privado (MiB)'
+                      : key === 'payment_receiver_limit'
+                        ? 'Cupo cuentas receptoras activas'
+                        : 'Cupo datafonos activos'
                   }
                 >
                   <input

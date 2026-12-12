@@ -13,17 +13,20 @@ final class PaymentMethodPolicy
 {
     public static function effective(PaymentMethod $method): array
     {
-        return $method->configuration ?? ['schema_version' => 1, 'icon' => $method->kind === 'cash' ? 'banknote' : 'wallet', 'color' => 'ocean', 'sort_order' => 0, 'branch_ids' => null, 'channels' => ['dine_in', 'takeaway', 'delivery'], 'allow_partial' => true, 'allow_mixed' => true, 'require_reference' => $method->kind !== 'cash', 'usage_permission' => null, 'instrument_requirement' => 'off', 'instrument_kind' => null];
+        return $method->configuration ?? ['schema_version' => 1, 'icon' => $method->kind === 'cash' ? 'banknote' : 'wallet', 'color' => 'ocean', 'sort_order' => 0, 'branch_ids' => null, 'channels' => ['dine_in', 'takeaway', 'delivery'], 'allow_partial' => true, 'allow_mixed' => true, 'require_reference' => $method->kind !== 'cash', 'usage_permission' => null, 'instrument_requirement' => 'off', 'instrument_kind' => null, 'evidence_requirement' => 'off', 'evidence_upload' => true];
     }
 
     public static function validate(User $actor, array $config, string $kind): array
     {
-        $config += ['instrument_requirement' => 'off', 'instrument_kind' => null];
+        $config += ['evidence_requirement' => 'off', 'evidence_upload' => true, 'instrument_requirement' => 'off', 'instrument_kind' => null];
         if ($config['instrument_requirement'] !== 'off' && ($kind === 'cash' || ! in_array($config['instrument_kind'], ['receiver', 'card_terminal'], true))) {
             throw ValidationException::withMessages(['configuration.instrument_kind' => 'Elige un instrumento electronico compatible.']);
         }
         if ($config['instrument_requirement'] === 'off') {
             $config['instrument_kind'] = null;
+        }
+        if ($config['evidence_requirement'] !== 'off' && ($kind === 'cash' || ! filter_var($config['evidence_upload'], FILTER_VALIDATE_BOOLEAN))) {
+            throw ValidationException::withMessages(['configuration.evidence_requirement' => 'El comprobante requiere un metodo electronico y una carga habilitada.']);
         }
         $config['schema_version'] = 1;
         $config['sort_order'] = (int) $config['sort_order'];

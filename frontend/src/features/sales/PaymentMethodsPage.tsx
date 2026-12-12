@@ -359,6 +359,24 @@ function PaymentMethodEditor({
                 </Field>
               </div>
               {kind !== 'cash' && (
+                <Field label="Comprobantes privados">
+                  <select
+                    value={configuration.evidence_requirement ?? 'off'}
+                    onChange={(e) =>
+                      setConfiguration({
+                        ...configuration,
+                        evidence_requirement: e.target.value as 'off' | 'optional' | 'required',
+                        evidence_upload: true,
+                      })
+                    }
+                  >
+                    <option value="off">Desactivados</option>
+                    <option value="optional">Opcionales</option>
+                    <option value="required">Obligatorios al cobrar</option>
+                  </select>
+                </Field>
+              )}
+              {kind !== 'cash' && (
                 <Field label="Cuenta o datafono al cobrar">
                   <select
                     value={

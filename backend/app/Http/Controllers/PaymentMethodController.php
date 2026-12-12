@@ -40,6 +40,11 @@ final class PaymentMethodController extends Controller
                     return false;
                 }
                 $config = PaymentMethodPolicy::effective($method);
+                $evidence = in_array('evidence', $caps, true);
+                $method->setAttribute('evidence_available', $evidence);
+                if (($config['evidence_requirement'] ?? 'off') === 'required' && ! $evidence) {
+                    return false;
+                }
                 $instrument = in_array(($config['instrument_kind'] ?? null) === 'receiver' ? 'receivers' : 'card_terminals', $caps, true);
                 $method->setAttribute('instrument_available', $instrument);
                 $method->setAttribute('partial_mixed_available', in_array('partial_mixed', $caps, true));

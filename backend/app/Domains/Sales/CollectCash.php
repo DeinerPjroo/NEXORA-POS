@@ -77,6 +77,9 @@ final class CollectCash
             if (isset($data['payment_method_id'])) {
                 $line += ['payment_method_id' => $data['payment_method_id'], 'method_revision' => $data['method_revision']];
             }
+            if (isset($data['evidence_id'])) {
+                $line['evidence_id'] = $data['evidence_id'];
+            }
             if (isset($data['instrument_id'])) {
                 $line += ['instrument_id' => $data['instrument_id'], 'instrument_revision' => $data['instrument_revision']];
             }

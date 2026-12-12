@@ -15,6 +15,7 @@ abstract class TestCase extends BaseTestCase
         config(['sanctum.stateful' => ['127.0.0.1:5173', 'localhost:5173', '127.0.0.1:5174', 'localhost:5174', '127.0.0.1:8001', 'localhost:8001']]);
         // Real transports are opt-in per test; never inherit the local Reverb service.
         config(['broadcasting.default' => 'null']);
+        config(['filesystems.disks.payment_evidence.root' => storage_path('framework/testing/payment-evidence-'.(getenv('NEXORA_ISOLATED_DATABASE') ?: 'sqlite'))]);
         $driver = config('database.default');
         if (in_array($driver, ['mysql', 'mariadb'], true)) {
             require_once __DIR__.'/../../scripts/lib/NexoraDatabaseIdentity.php';

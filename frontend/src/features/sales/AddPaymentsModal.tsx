@@ -1,3 +1,4 @@
+import { PaymentEvidenceControl } from './PaymentEvidenceControl'
 import { InstrumentSelector } from './PaymentInstrumentsPage'
 import type { PaymentInstrument } from './PaymentInstrumentsPage'
 import { MethodVisual, methodColors } from './MethodVisual'
@@ -23,6 +24,7 @@ type DraftPayment = {
   amount: string
   received_amount: string
   reference: string
+  evidence_id?: number
   instrument?: PaymentInstrument | null
 }
 const validMoney = (value: string) => /^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/.test(value)
@@ -44,6 +46,8 @@ export function AddPaymentsModal({
 }) {
   const [snapshot] = useState(sale)
   const [lines, setLines] = useState<DraftPayment[]>([])
+  const [captureBusy, setCaptureBusy] = useState(false)
+  const [proof, setProof] = useState<{ key: string; id: number } | null>(null)
   const [instrument, setInstrument] = useState<PaymentInstrument | null>(null)
   const [chosen, setChosen] = useState<PaymentMethod | null>(null)
   const [cashId, setCashId] = useState('')
@@ -76,8 +80,20 @@ export function AddPaymentsModal({
   const isCash = method?.kind === 'cash'
   const amountValid =
     validMoney(normalized) && moneyUnits(normalized) > 0n && moneyUnits(normalized) <= limit
+  const proofContext = {
+    order_id: snapshot.order_id,
+    cash_session_id: selected?.id ?? 0,
+    amount: normalized,
+    ...(instrument
+      ? { instrument_id: instrument.id, instrument_revision: instrument.revision }
+      : {}),
+  }
+  const proofKey = JSON.stringify([proofContext, method?.id, method?.revision, lines.length])
+  const evidenceId = proof?.key === proofKey ? proof.id : null
   const ready =
     !!method &&
+    !captureBusy &&
+    (method.configuration?.evidence_requirement !== 'required' || !!evidenceId) &&
     (method.configuration?.instrument_requirement !== 'required' || !!instrument) &&
     (!snapshot.accounts.length || !!account) &&
     amountValid &&
@@ -127,8 +143,8 @@ export function AddPaymentsModal({
     else onClose()
   })
   useEffect(() => {
-    onLockChange?.(operation.locked)
-  }, [operation.locked, onLockChange])
+    onLockChange?.(operation.locked || captureBusy)
+  }, [operation.locked, onLockChange, captureBusy])
   function add() {
     if (!ready || !method || lines.length >= 20) return
     setLines([
@@ -138,6 +154,7 @@ export function AddPaymentsModal({
         ...(account ? { account_id: account.id } : {}),
         method,
         instrument,
+        ...(evidenceId ? { evidence_id: evidenceId } : {}),
         amount: normalized,
         received_amount: isCash ? tendered : normalized,
         reference,
@@ -165,6 +182,7 @@ export function AddPaymentsModal({
         ...(line.instrument
           ? { instrument_id: line.instrument.id, instrument_revision: line.instrument.revision }
           : {}),
+        ...(line.evidence_id ? { evidence_id: line.evidence_id } : {}),
         payment_method_id: line.method.id,
         method_revision: line.method.revision,
         amount: line.amount,
@@ -218,7 +236,7 @@ export function AddPaymentsModal({
         <ErrorNotice error={operation.error || cash.error || methods.error} />
         <OperationNotice uncertain={operation.uncertain} />
         <fieldset
-          disabled={operation.locked}
+          disabled={operation.locked || captureBusy}
           className={`form-stack${embedded ? ' payment-controls-grid' : ''}`}
         >
           <div className={embedded ? 'payment-secondary-scroll' : 'form-stack'}>
@@ -352,6 +370,16 @@ export function AddPaymentsModal({
                     </Field>
                   )}
                 </PaymentOptions>
+                {method && selected && (
+                  <PaymentEvidenceControl
+                    key={proofKey}
+                    context={proofContext}
+                    method={method}
+                    value={evidenceId}
+                    onChange={(id) => setProof({ key: proofKey, id })}
+                    onBusy={setCaptureBusy}
+                  />
+                )}
                 {method?.instrument_available !== false &&
                   method?.configuration?.instrument_kind &&
                   method.configuration.instrument_requirement !== 'off' && (
@@ -415,7 +443,7 @@ export function AddPaymentsModal({
           {embedded && (
             <fieldset
               className="payment-tender-dock"
-              disabled={remaining <= 0n || operation.locked}
+              disabled={remaining <= 0n || operation.locked || captureBusy}
             >
               {isCash && (
                 <Field label="Efectivo recibido para este pago">
@@ -510,14 +538,14 @@ export function AddPaymentsModal({
           <button
             type="button"
             className="button secondary"
-            disabled={operation.locked}
+            disabled={operation.locked || captureBusy}
             onClick={onClose}
           >
             Volver
           </button>
           <Submit
             pending={operation.isPending}
-            disabled={!operation.uncertain && (!lines.length || !selected)}
+            disabled={captureBusy || (!operation.uncertain && (!lines.length || !selected))}
           >
             {operation.uncertain
               ? embedded

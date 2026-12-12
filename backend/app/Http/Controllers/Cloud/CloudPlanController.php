@@ -109,6 +109,7 @@ final class CloudPlanController extends Controller
             'trial_days' => ['required', 'integer', 'min:0', 'max:366'], 'branch_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'employee_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'terminal_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'],
             'modules' => ['present', 'array', 'list', 'max:'.count(CloudModules::AVAILABLE)], 'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CloudModules::AVAILABLE))],
             'payment_capabilities' => ['sometimes', 'array', 'list', 'max:20'], 'payment_capabilities.*' => ['string', 'distinct', Rule::in(array_keys(CloudPaymentCapabilities::AVAILABLE))],
+            'payment_storage_mb_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_storage_mb_unlimited' => ['sometimes', 'boolean'],
             'payment_receiver_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_receiver_unlimited' => ['sometimes', 'boolean'], 'payment_terminal_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_terminal_unlimited' => ['sometimes', 'boolean'],
             'features' => ['present', 'array', 'list', 'max:30'], 'features.*' => ['required', 'string', 'max:200', 'distinct'],
             'support_level' => ['present', 'nullable', 'string', 'max:100'], 'display_order' => ['required', 'integer', 'min:0', 'max:10000'],

@@ -15,6 +15,7 @@ const env = {
   DB_CONNECTION: 'sqlite', DB_DATABASE: database, DB_URL: '', SESSION_DRIVER: 'database', CACHE_STORE: 'database',
   SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5199,127.0.0.1:8011', SESSION_SECURE_COOKIE: 'false',
   SESSION_DOMAIN: 'null', MAIL_MAILER: 'log', QUEUE_CONNECTION: 'sync', BCRYPT_ROUNDS: '4',
+  PAYMENT_EVIDENCE_ROOT: resolve(root, '.runtime/e2e-payment-evidence'),
   CATALOG_MEDIA_ROOT: resolve(root, '.runtime/e2e-catalog'),
   CACHE_PREFIX: `nexora-e2e-${randomBytes(8).toString('hex')}-`,
   ...(process.env.NEXORA_E2E_REVERB === '1' ? {

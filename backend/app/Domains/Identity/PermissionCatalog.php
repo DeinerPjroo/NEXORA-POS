@@ -73,6 +73,8 @@ final class PermissionCatalog
         'orders.manage' => ['Crear y preparar pedidos', 'Pedidos'],
         'orders.cancel' => ['Cancelar pedidos', 'Pedidos'],
         'sales.view' => ['Consultar ventas y recibos', 'Ventas'],
+        'payments.evidence.upload' => ['Cargar comprobantes privados', 'Pagos'],
+        'payments.evidence.view' => ['Consultar comprobantes privados', 'Pagos'],
         'payments.instruments.view' => ['Consultar cuentas receptoras y datafonos', 'Pagos'],
         'payments.instruments.manage' => ['Configurar cuentas receptoras y datafonos', 'Pagos'],
         'sales.collect' => ['Cobrar pedidos en efectivo', 'Ventas'],

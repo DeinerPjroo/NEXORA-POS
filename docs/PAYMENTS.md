@@ -59,3 +59,9 @@ Domicilios permite entregar fondo de cambio y recibir su devolucion parcial/tota
 
 
 3.DEL-4B1 separa el metodo previsto para el domicilio de cualquier pago real. Es una instruccion con snapshot del metodo activo/revisado, motivo/revision/UUID y auditoria, editable solo antes de salir a reparto y de crear una venta. Elegir efectivo/transferencia no registra cobro, no confirma banco ni mueve caja/custodia. El medio real del pago continuara registrado exclusivamente por los servicios financieros existentes; cobro al cliente en custodia4B2 y sus rendiciones siguen pendientes.
+
+## Comprobantes privados (PAY-05A)
+
+Cada metodo electronico permite desactivar, solicitar opcionalmente o exigir comprobante. Adjuntar no registra ingresos ni valida el banco; Confirmar pago usa el motor existente. Foto JPEG/PNG/WebP hasta 2 MiB tras compresion cliente, servidor valida MIME/pixeles y reencodea hasta2400px sin metadatos. Permisos payments.evidence.upload/view y sucursales se verifican en backend; descarga autenticada/no-store, no enlaces publicos. Evidencia queda ligada a pedido/revision/metodo/importe/caja/instrumento y solo puede aplicarse una vez. No se borra al cancelar/devolver; retencion/borrado administrados pendientes PAY-05B.
+
+En Cuentas y datafonos, Adjuntar QR bancario almacena privadamente una imagen real suministrada por el restaurante. No genera un QR de cobro ni confirma transferencias. Nexora Capture temporal es PAY-06, separado. Cloud controla evidencia/cupo MiB explicitamente (bytes reales); contratos antiguos no reciben nuevas funciones de Capture por compatibilidad LEGACY. Respaldo SQL debe conservarse con la carpeta privada de fotos y APP_KEY por separado, nunca Git.

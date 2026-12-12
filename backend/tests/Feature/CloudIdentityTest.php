@@ -8,6 +8,7 @@ use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Domains\Sales\PaymentMethodPolicy;
 use App\Domains\Studio\PosLayoutSchema;
 use App\Domains\Tenancy\TenantContext;
 use App\Http\Controllers\Cloud\CloudBranchController;
@@ -24,6 +25,7 @@ use App\Models\CloudSubscriptionEvent;
 use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
@@ -32,8 +34,10 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -1945,5 +1949,28 @@ final class CloudIdentityTest extends TestCase
         $this->assertSame(['pos'], $version->fresh()->conditions['modules']);
         $this->assertDatabaseCount('cloud_subscription_events', 1);
         $this->assertDatabaseCount('cloud_license_exceptions', 0);
+    }
+
+    public function test_cloud_evidence_storage_is_explicit_and_capture_grant_survives_withdrawal(): void
+    {
+        Storage::fake('payment_evidence');
+        $work = $this->commercialOperationWork('evidence-cloud@example.test');
+        $config = PaymentMethodPolicy::effective(new PaymentMethod(['kind' => 'non_cash']));
+        $method = $this->postJson('/api/v1/payment-methods', ['idempotency_key' => (string) Str::uuid(), 'code' => 'transfer', 'name' => 'Transferencia', 'kind' => 'non_cash', 'is_active' => true, 'configuration' => [...$config, 'evidence_requirement' => 'required']])->assertCreated()->json('data');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'pickup'], 'payment_capabilities' => ['manual_electronic', 'evidence'], 'payment_storage_mb_limit' => 1, 'payment_storage_mb_unlimited' => false]);
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->actingAs($work['owner'], 'web');
+        $capture = $this->postJson('/api/v1/payment-captures', ['idempotency_key' => (string) Str::uuid(), 'order_id' => $work['order']['id'], 'order_revision' => 1, 'cash_session_id' => $work['cash']['id'], 'payment_method_id' => $method['id'], 'method_revision' => 1, 'amount' => '10'])->assertCreated()->json('data');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$this->exceptionData(1, $period), 'resource' => 'capability:evidence', 'enabled' => false, 'limit' => null, 'unlimited' => null])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $file = UploadedFile::fake()->image('proof.jpg');
+        $evidence = $this->post('/api/v1/payment-captures/'.$capture['id'].'/evidence', ['idempotency_key' => (string) Str::uuid(), 'image' => $file], ['Accept' => 'application/json'])->assertCreated()->json('data');
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10', 'received_amount' => '10', 'payment_method_id' => $method['id'], 'method_revision' => 1, 'payment_reference' => 'DEMO', 'evidence_id' => $evidence['id']])->assertCreated();
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.terms.limits.payment_storage_mb.limit', 1)->assertJsonPath('data.payment_usage.payment_storage_mb', 1)->assertJsonMissingPath('data.payment_evidence');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('payment_evidence_links',1);
     }
 }

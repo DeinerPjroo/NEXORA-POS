@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Cloud\CloudPaymentCapabilities;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\PaymentMethod;
@@ -20,6 +21,9 @@ final class SavePaymentMethod
         return app(IdempotentOperation::class)->run($actor, 'payment-method.create', $data, PaymentMethod::class, function ($data) use ($actor) {
             if (isset($data['configuration'])) {
                 $data['configuration'] = PaymentMethodPolicy::validate($actor, $data['configuration'], $data['kind']);
+                if (($data['configuration']['evidence_requirement'] ?? 'off') !== 'off') {
+                    CloudPaymentCapabilities::assertChange($actor->tenant_id, 'evidence');
+                }
             }
             $this->unique($data);
             $method = PaymentMethod::create($data);
@@ -40,6 +44,9 @@ final class SavePaymentMethod
             abort_if($method->is_active && ! $data['is_active'] && ! PaymentMethod::where('id', '!=', $method->id)->where('is_active', true)->exists(), 422, 'Conserva al menos un metodo activo para nuevos cobros.');
             if (isset($data['configuration'])) {
                 $data['configuration'] = PaymentMethodPolicy::validate($actor, $data['configuration'], $method->kind);
+                if (($data['configuration']['evidence_requirement'] ?? 'off') !== 'off' && ($method->configuration['evidence_requirement'] ?? 'off') !== $data['configuration']['evidence_requirement']) {
+                    CloudPaymentCapabilities::assertChange($actor->tenant_id, 'evidence');
+                }
             }
             $before = $this->snapshot($method);
             $this->unique($data, $method->id);

@@ -28,6 +28,11 @@ final class Payment extends Model
         return $this->hasOne(CourierCollection::class);
     }
 
+    public function evidenceLink(): HasOne
+    {
+        return $this->hasOne(PaymentEvidenceLink::class);
+    }
+
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);

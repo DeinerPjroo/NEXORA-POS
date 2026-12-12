@@ -10,6 +10,6 @@ final class PaymentMethodResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        return [...$this->resource->only('id', 'code', 'name', 'kind', 'is_active', 'is_system', 'revision'), 'partial_mixed_available' => $this->resource->getAttribute('partial_mixed_available') ?? true, 'instrument_available' => $this->resource->getAttribute('instrument_available') ?? true, 'configuration' => PaymentMethodPolicy::effective($this->resource), 'provenance' => 'operator'];
+        return [...$this->resource->only('id', 'code', 'name', 'kind', 'is_active', 'is_system', 'revision'), 'evidence_available' => $this->resource->getAttribute('evidence_available') ?? true, 'partial_mixed_available' => $this->resource->getAttribute('partial_mixed_available') ?? true, 'instrument_available' => $this->resource->getAttribute('instrument_available') ?? true, 'configuration' => PaymentMethodPolicy::effective($this->resource), 'provenance' => 'operator'];
     }
 }

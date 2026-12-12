@@ -8,6 +8,7 @@ use App\Domains\Operations\Money;
 use App\Domains\Orders\CourierCollections;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentCapture;
 use App\Models\PaymentMethod;
 use App\Models\Sale;
 use App\Models\User;
@@ -46,16 +47,29 @@ final class RecordPayments
         if (bccomp($sum, $balance, 4) > 0) {
             throw ValidationException::withMessages(['payments' => 'Los pagos superan el saldo pendiente de la venta.']);
         }
+        $prepared = [];
+        $evidenceIds = [];
+        foreach ($lines as $index => $line) {
+            $method = PaymentMethod::when(isset($line['payment_method_id']), fn ($q) => $q->whereKey($line['payment_method_id']), fn ($q) => $q->where('code', 'cash'))->lockForUpdate()->firstOrFail();
+            abort_unless($method->is_active, 409, 'El metodo de pago esta inactivo.');
+            abort_if(isset($line['payment_method_id']) && $method->revision !== (int) $line['method_revision'], 409, 'El metodo de pago cambio. Revisa sus datos.');
+            $configuration = PaymentMethodPolicy::assertPayment($actor, $method, $sale, $lines, $sum, $balance);
+            $instrument = PaymentInstrumentSelection::resolve($method, $sale, $line);
+            $evidence = app(PaymentEvidenceService::class)->compatible($actor, $sale, $method, $line, $sessionData);
+            if ($evidence) {
+                abort_if(in_array($evidence->id, $evidenceIds, true), 409, 'Un comprobante solo puede aplicarse a un pago.');
+                $evidenceIds[] = $evidence->id;
+                $grant = PaymentCapture::findOrFail($evidence->capture_id)->commercial_context['allowed_payment_capabilities'] ?? [];
+                $capabilities = array_values(array_unique([...$capabilities, ...array_intersect($grant, array_keys(CloudPaymentCapabilities::AVAILABLE))]));
+            }
+            $prepared[$index] = compact('method', 'configuration', 'instrument', 'evidence');
+        }
         if (bccomp($sum, $balance, 4) < 0 || $sale->payments->isNotEmpty() || count($lines) > 1) {
             CloudPaymentCapabilities::assertAllowed($capabilities, 'partial_mixed');
         }
         foreach ($lines as $index => $line) {
-            $method = PaymentMethod::when(isset($line['payment_method_id']), fn ($q) => $q->whereKey($line['payment_method_id']), fn ($q) => $q->where('code', 'cash'))->lockForUpdate()->firstOrFail();
-            abort_unless($method->is_active, 409, 'El método de pago está inactivo.');
-            abort_if(isset($line['payment_method_id']) && $method->revision !== (int) $line['method_revision'], 409, 'El método de pago cambió. Revisa sus datos.');
-            $configuration = PaymentMethodPolicy::assertPayment($actor, $method, $sale, $lines, $sum, $balance);
+            ['method' => $method, 'configuration' => $configuration, 'instrument' => $instrument, 'evidence' => $evidence] = $prepared[$index];
             $configuration['commercial_capabilities'] = $capabilities;
-            $instrument = PaymentInstrumentSelection::resolve($method, $sale, $line);
             $cash = $method->kind === 'cash';
             if (! $cash) {
                 CloudPaymentCapabilities::assertAllowed($capabilities, 'manual_electronic');
@@ -78,6 +92,9 @@ final class RecordPayments
                 'instrument_id' => $instrument?->id, 'instrument_snapshot' => PaymentInstrumentSelection::snapshot($instrument), 'payment_method_id' => $method->id, 'method_configuration' => $configuration, 'method_name' => $method->name, 'method_kind' => $method->kind, 'method_revision' => $method->revision,
                 'provenance' => $custody ? 'courier_cash' : 'operator', 'reference' => $line['reference'] ?? null, 'received_amount' => Money::normalize($line['received_amount']),
                 'change_amount' => bcsub($line['received_amount'], $line['amount'], 4), 'created_at' => now()]);
+            if ($evidence) {
+                app(PaymentEvidenceService::class)->link($actor, $payment, $evidence);
+            }
             if ($custody) {
                 app(CourierCollections::class)->record($actor, $sale, $payment, $sessionData);
             }
