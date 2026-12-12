@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Employees\SaveCommissionPolicy;
 use App\Domains\Sales\SaleBalance;
 use App\Models\Branch;
@@ -18,6 +19,7 @@ final class CommissionEstimateController extends Controller
         SaveCommissionPolicy::authorize();
         Gate::authorize('sales.view');
         Gate::authorize('orders.view');
+        CloudEntitlements::assertModules($r->user()->tenant_id, ['commissions']);
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d'], 'expected_timezone' => ['required', 'timezone'], 'currency' => ['required', 'string', 'size:3'], 'page' => ['sometimes', 'integer', 'min:1']]);
         Branch::findOrFail($d['branch_id']);
 

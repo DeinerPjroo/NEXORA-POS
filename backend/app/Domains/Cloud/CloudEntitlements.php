@@ -7,7 +7,15 @@ final class CloudEntitlements
     // Caller holds the Tenant lock. Protect new changes, never erase published state.
     public static function assertModuleChange(int $tenantId, string $module): void
     {
-        self::assertInLicense(CloudLicense::forCompany($tenantId), $module);
+        self::assertModules($tenantId, [$module]);
+    }
+
+    public static function assertModules(int $tenantId, array $modules): void
+    {
+        $license = CloudLicense::forCompany($tenantId);
+        foreach ($modules as $module) {
+            self::assertInLicense($license, $module);
+        }
     }
 
     public static function assertInLicense(array $license, string $module): void

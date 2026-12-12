@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Http\Requests\ActivityReportRequest;
 use App\Models\CashMovement;
@@ -15,6 +16,8 @@ final class ActivityReportController extends Controller
 {
     public function index(ActivityReportRequest $request, PaymentWorkbook $workbook)
     {
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics']);
+
         return DB::transaction(function () use ($request, $workbook) {
             $data = $request->validated();
             $company = $request->user()->tenant()->firstOrFail();

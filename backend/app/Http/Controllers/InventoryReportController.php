@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Catalog\CatalogSearch;
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Models\Branch;
 use App\Models\InventoryItem;
@@ -17,6 +18,7 @@ final class InventoryReportController extends Controller
     public function __invoke(Request $request, PaymentWorkbook $workbook)
     {
         Gate::authorize('inventory.view');
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics', 'inventory']);
         $data = $request->validate([
             'branch_id' => ['required', 'integer', 'min:1'],
             'search' => ['nullable', 'string', 'max:100'],

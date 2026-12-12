@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { PageTitle, Loading, ErrorNotice } from '../../components/ui'
-import { useCan } from '../auth/SessionProvider'
+import { useCan, useCanStart } from '../auth/SessionProvider'
 import { useOperationContext } from '../operations/OperationalBranchPicker'
 import { availableAnalyticsReports, type AnalyticsReport } from './report-catalog'
 import './analytics.css'
@@ -34,6 +34,7 @@ function FinancialReport({ report }: { report: AnalyticsReport }) {
 }
 export function AnalyticsPage() {
   const can = useCan()
+  const canStart = useCanStart()
   const [params, setParams] = useSearchParams()
   const reports = availableAnalyticsReports(can)
   const search = params.get('q') ?? ''
@@ -56,6 +57,16 @@ export function AnalyticsPage() {
       <section role="alert">
         <h1>Acceso restringido</h1>
         <p>No tienes permisos para consultar estos reportes.</p>
+      </section>
+    )
+  if (!canStart('analytics'))
+    return (
+      <section className="panel" role="status">
+        <h1>Nexora Analytics</h1>
+        <p>
+          La licencia actual no permite iniciar nuevos informes. Los registros operativos y las
+          operaciones pendientes siguen disponibles en sus secciones.
+        </p>
       </section>
     )
   return (

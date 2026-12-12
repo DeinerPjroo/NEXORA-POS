@@ -33,6 +33,11 @@ final class CloudOperationAccess
             return ['dining'];
         }
 
+        foreach (['coupon.save.' => 'coupons', 'membership.program.' => 'memberships', 'recipe.save.' => 'recipes'] as $prefix => $module) {
+            if (str_starts_with($action, $prefix) && ! str_ends_with($action, '.new') && filter_var($data['is_active'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+                return [$module];
+            }
+        }
         $starts = [
             'dining.reservation.create' => 'reservations',
             'inventory.item.create' => 'inventory',

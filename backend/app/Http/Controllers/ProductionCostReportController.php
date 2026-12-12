@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Inventory\RecipeCosting;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Models\Branch;
@@ -21,6 +22,7 @@ final class ProductionCostReportController extends Controller
     {
         Gate::authorize('recipes.view');
         Gate::authorize('catalog.costs');
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics', 'costs']);
         $data = $request->validate([
             'branch_id' => ['required', 'integer', 'min:1'],
             'as_of' => ['required', 'date_format:Y-m-d'],

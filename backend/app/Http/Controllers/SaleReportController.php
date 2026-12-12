@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Domains\Reporting\SaleReportScope;
 use App\Domains\Sales\SaleBalance;
@@ -13,6 +14,8 @@ final class SaleReportController extends Controller
 {
     public function index(SaleReportRequest $request, PaymentWorkbook $workbook)
     {
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics']);
+
         return DB::transaction(function () use ($request, $workbook) {
             $data = $request->validated();
             [$company, $q] = app(SaleReportScope::class)->build($request->user(), $data);

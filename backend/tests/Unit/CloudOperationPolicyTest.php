@@ -28,6 +28,8 @@ final class CloudOperationPolicyTest extends TestCase
             ['customer.loyalty.policy', ['is_enabled' => true], 'loyalty'],
             ['customer.loyalty.policy', ['is_enabled' => false, 'redemption_enabled' => true], 'loyalty'],
             ['inventory.cost.7', [], 'costs'],
+            ['coupon.save.7', ['is_active' => true], 'coupons'], ['membership.program.7', ['is_active' => true], 'memberships'],
+            ['recipe.save.7', ['is_active' => true], 'recipes'],
         ];
     }
 
@@ -37,6 +39,9 @@ final class CloudOperationPolicyTest extends TestCase
             self::assertSame([], CloudOperationAccess::modulesFor($action, []), $action);
         }
         self::assertSame([], CloudOperationAccess::modulesFor('customer.membership.7', ['action' => 'cancel']));
+        foreach (['coupon.save.7', 'membership.program.7', 'recipe.save.7'] as $action) {
+            self::assertSame([], CloudOperationAccess::modulesFor($action, ['is_active' => false]));
+        }
         self::assertSame([], CloudOperationAccess::modulesFor('employee.commission.policy', ['is_enabled' => false]));
         self::assertSame([], CloudOperationAccess::modulesFor('customer.loyalty.policy', ['is_enabled' => false, 'redemption_enabled' => false]));
     }

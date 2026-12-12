@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Models\Branch;
 use App\Models\InventoryConsumptionEntry;
@@ -21,6 +22,7 @@ final class InventoryMovementReportController extends Controller
     public function __invoke(Request $request, PaymentWorkbook $workbook)
     {
         Gate::authorize('inventory.view');
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics', 'inventory']);
         $data = $request->validate([
             'branch_id' => ['required', 'integer', 'min:1'],
             'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d'],

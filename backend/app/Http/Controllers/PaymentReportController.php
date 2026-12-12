@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Domains\Sales\PaymentBalance;
 use App\Domains\Sales\PaymentHistory;
@@ -13,6 +14,7 @@ final class PaymentReportController extends Controller
 {
     public function index(PaymentHistoryRequest $request, PaymentHistory $history, PaymentWorkbook $workbook)
     {
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics']);
         $data = $request->validated();
         abort_unless(! empty($data['from']) && ! empty($data['to']), 422, 'Indica desde y hasta para exportar.');
 

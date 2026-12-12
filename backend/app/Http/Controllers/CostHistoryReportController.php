@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Catalog\CatalogSearch;
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Models\Branch;
 use App\Models\InventoryItem;
@@ -18,6 +19,7 @@ final class CostHistoryReportController extends Controller
     {
         Gate::authorize('recipes.view');
         Gate::authorize('catalog.costs');
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics', 'costs']);
         $data = $request->validate([
             'branch_id' => ['required', 'integer', 'min:1'],
             'from' => ['required', 'date_format:Y-m-d'],

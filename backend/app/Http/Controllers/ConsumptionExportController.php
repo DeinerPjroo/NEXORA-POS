@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Inventory\ConsumptionReport;
 use App\Domains\Reporting\PaymentWorkbook;
 use Illuminate\Http\Request;
@@ -11,6 +12,8 @@ final class ConsumptionExportController extends Controller
 {
     public function index(Request $request, ConsumptionReport $service, PaymentWorkbook $workbook)
     {
+        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics', 'inventory']);
+
         return DB::transaction(function () use ($request, $service, $workbook) {
             $data = $request->validate(['tenant_id' => ['prohibited'], 'branch_id' => ['required', 'integer', 'min:1'], 'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d'], 'expected_timezone' => ['required', 'string', 'max:64']]);
             $report = $service->read($request->user(), $data);

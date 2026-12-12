@@ -1679,4 +1679,29 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('kitchen_tickets', 3);
         $this->assertDatabaseCount('sales', 0);
     }
+
+    public function test_cloud_reports_require_analytics_without_hiding_operational_history(): void
+    {
+        $work = $this->commercialOperationWork('commercial-reports@example.test');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $report = '/api/v1/finance/sales/report?from='.now()->toDateString().'&to='.now()->toDateString();
+        $this->actingAs($work['owner'], 'web');
+        $this->getJson($report)->assertForbidden();
+        $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk();
+        $grant = [...$this->exceptionData(1, $period), 'resource' => 'module:analytics', 'enabled' => true, 'limit' => null, 'unlimited' => null];
+        $exception = $this->sendCloud('POST', $path.'/license/exceptions', $grant)->assertCreated()->json('data.exception_id');
+        $this->actingAs($work['owner'], 'web');
+        $this->getJson($report)->assertOk();
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$grant, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'action' => 'withdraw', 'expected_exception_id' => $exception, 'enabled' => null])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $this->getJson($report)->assertForbidden();
+        $this->getJson('/api/v1/cash/sessions/'.$work['cash']['id'])->assertOk();
+        $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk();
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('orders', 1);
+    }
 }

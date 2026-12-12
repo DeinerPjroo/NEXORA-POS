@@ -22,5 +22,10 @@ test('licencia vencida restringe nuevos inicios sin quitar permisos ni suspender
   expect(after.commercial_access.state).toBe('enabled')
   expect(after.commercial_rights.coverage_state).toBe('expired')
   expect(after.commercial_rights.modules.cash.can_start).toBe(false)
-  await page.screenshot({ path: 'test-results/cloud-start-controls.png', fullPage: true })
+  await page.goto('/admin/analytics')
+  await expect(page.getByRole('heading', { name: 'Nexora Analytics', exact: true })).toBeVisible()
+  await expect(
+    page.getByText('La licencia actual no permite iniciar nuevos informes.', { exact: false }),
+  ).toBeVisible()
+  await page.screenshot({ path: 'test-results/cloud-analytics-license.png', fullPage: true })
 })

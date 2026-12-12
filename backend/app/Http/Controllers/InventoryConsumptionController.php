@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Inventory\ConsumptionReport;
 use App\Domains\Inventory\PreparationAvailability;
 use App\Domains\Inventory\RecipeCapacity;
@@ -58,6 +59,7 @@ final class InventoryConsumptionController extends Controller
     public function report(Request $r, ConsumptionReport $service)
     {
         $this->authorizeRead();
+        CloudEntitlements::assertModules($r->user()->tenant_id, ['analytics', 'inventory']);
         $d = $r->validate(['branch_id' => ['required', 'integer', 'min:1'], 'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d'], 'expected_timezone' => ['required', 'string', 'max:64'], 'page' => ['sometimes', 'integer', 'min:1']]);
         $report = $service->read($r->user(), $d);
         $page = $d['page'] ?? 1;
