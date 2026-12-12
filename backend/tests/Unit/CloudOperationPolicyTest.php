@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Domains\Cloud\CloudOperationAccess;
+use App\Domains\Cloud\CommercialServiceContext;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -38,5 +39,15 @@ final class CloudOperationPolicyTest extends TestCase
         self::assertSame([], CloudOperationAccess::modulesFor('customer.membership.7', ['action' => 'cancel']));
         self::assertSame([], CloudOperationAccess::modulesFor('employee.commission.policy', ['is_enabled' => false]));
         self::assertSame([], CloudOperationAccess::modulesFor('customer.loyalty.policy', ['is_enabled' => false, 'redemption_enabled' => false]));
+    }
+
+    public function test_service_context_preserves_historical_and_explicit_grants_but_not_unknown_schema(): void
+    {
+        self::assertTrue(CommercialServiceContext::permits(null, 'kitchen'));
+        self::assertTrue(CommercialServiceContext::permits(['schema_version' => 1, 'allowed_modules' => ['pos', 'kitchen']], 'kitchen'));
+        self::assertFalse(CommercialServiceContext::permits(['schema_version' => 1, 'allowed_modules' => ['pos']], 'kitchen'));
+        self::assertFalse(CommercialServiceContext::permits(['schema_version' => 99, 'allowed_modules' => ['kitchen']], 'kitchen'));
+        $this->expectException(\LogicException::class);
+        CommercialServiceContext::permits(null, 'unknown_module');
     }
 }

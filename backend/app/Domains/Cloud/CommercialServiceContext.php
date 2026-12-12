@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Domains\Cloud;
+
+final class CommercialServiceContext
+{
+    public static function capture(int $tenantId, array $required = []): array
+    {
+        $license = CloudLicense::forCompany($tenantId);
+        foreach ($required as $module) {
+            CloudEntitlements::assertInLicense($license, $module);
+        }
+
+        return self::fromLicense($license);
+    }
+
+    public static function fromLicense(array $license): array
+    {
+        $covered = in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'];
+        $allowed = $license['mode'] === 'legacy' ? array_keys(CloudModules::AVAILABLE) : ($covered ? array_column($license['terms']['modules'], 'code') : []);
+
+        return ['schema_version' => 1, 'captured_at' => $license['evaluated_at'], 'mode' => $license['mode'], 'revision' => $license['revision'], 'allowed_modules' => array_values(array_intersect($allowed, array_keys(CloudModules::AVAILABLE)))];
+    }
+
+    public static function permits(?array $context, string $module): bool
+    {
+        if (! array_key_exists($module, CloudModules::AVAILABLE)) {
+            throw new \LogicException('Modulo comercial desconocido.');
+        }
+
+        // Missing historical context is intentionally preserved, never backfilled with invented terms.
+        return $context === null || (($context['schema_version'] ?? null) === 1 && is_array($context['allowed_modules'] ?? null) && in_array($module, $context['allowed_modules'], true));
+    }
+
+    public static function inherit(int $tenantId, ?array $parent): ?array
+    {
+        if ($parent === null) {
+            return null;
+        }
+        $current = self::capture($tenantId);
+        if (($parent['schema_version'] ?? null) === 1 && is_array($parent['allowed_modules'] ?? null)) {
+            $current['allowed_modules'] = array_values(array_unique([...$current['allowed_modules'], ...array_intersect(array_filter($parent['allowed_modules'], 'is_string'), array_keys(CloudModules::AVAILABLE))]));
+        }
+
+        return $current;
+    }
+
+    public static function assertContinuation(int $tenantId, ?array $context, string $module): void
+    {
+        if (! self::permits($context, $module)) {
+            CloudEntitlements::assertModuleChange($tenantId, $module);
+        }
+    }
+}

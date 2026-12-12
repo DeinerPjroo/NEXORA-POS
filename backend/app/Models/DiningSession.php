@@ -16,7 +16,7 @@ final class DiningSession extends Model
 
     protected function casts(): array
     {
-        return ['branch_id' => 'integer', 'waiter_id' => 'integer', 'guest_count' => 'integer', 'revision' => 'integer', 'opened_at' => 'datetime', 'closed_at' => 'datetime'];
+        return ['commercial_context' => 'array', 'branch_id' => 'integer', 'waiter_id' => 'integer', 'guest_count' => 'integer', 'revision' => 'integer', 'opened_at' => 'datetime', 'closed_at' => 'datetime'];
     }
 
     public function memberships(): HasMany

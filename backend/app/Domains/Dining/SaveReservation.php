@@ -2,6 +2,8 @@
 
 namespace App\Domains\Dining;
 
+use App\Domains\Cloud\CloudOperationAccess;
+use App\Domains\Cloud\CommercialServiceContext;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
@@ -22,7 +24,7 @@ final class SaveReservation
 
         return app(IdempotentOperation::class)->run($actor, $reservation ? 'dining.reservation.update.'.$reservation->id : 'dining.reservation.create', $data, DiningReservation::class, function ($data) use ($actor, $reservation) {
             $existing = $reservation !== null;
-            $reservation = $existing ? $this->lock($reservation, (int) $data['revision']) : new DiningReservation(['branch_id' => $data['branch_id'], 'created_by' => $actor->id, 'status' => 'booked', 'revision' => 0]);
+            $reservation = $existing ? $this->lock($reservation, (int) $data['revision']) : new DiningReservation(['commercial_context' => CommercialServiceContext::capture($actor->tenant_id, CloudOperationAccess::modulesFor('dining.reservation.create', $data)), 'branch_id' => $data['branch_id'], 'created_by' => $actor->id, 'status' => 'booked', 'revision' => 0]);
             $branch = Branch::whereKey($reservation->branch_id)->lockForUpdate()->firstOrFail();
             abort_unless($branch->is_active, 409, 'La sucursal está inactiva.');
             $timezone = $actor->tenant()->firstOrFail()->timezone;

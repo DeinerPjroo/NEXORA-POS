@@ -2,6 +2,8 @@
 
 namespace App\Domains\Orders;
 
+use App\Domains\Cloud\CloudOperationAccess;
+use App\Domains\Cloud\CommercialServiceContext;
 use App\Domains\Dining\DiningOccupancy;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
@@ -55,7 +57,7 @@ final class CreateOrder
                 $order->save();
             } else {
                 $identity = $data['channel'] === 'delivery' ? [] : app(OrderCustomerIdentity::class)->resolve($plan['branch']->id, $data);
-                $order = Order::create(['public_id' => (string) Str::uuid(), 'branch_id' => $plan['branch']->id, 'created_by' => $actor->id, 'currency' => $data['currency'], 'channel' => $data['channel'], 'reference' => $data['reference'] ?? null, 'customer_name' => $data['customer_name'] ?? null, 'notes' => $data['notes'] ?? null, 'subtotal' => $plan['subtotal'], 'status' => 'open', 'revision' => 1, ...$identity]);
+                $order = Order::create(['commercial_context' => $dining ? CommercialServiceContext::inherit($actor->tenant_id, $dining->commercial_context) : CommercialServiceContext::capture($actor->tenant_id, CloudOperationAccess::modulesFor('order.create', $data)), 'public_id' => (string) Str::uuid(), 'branch_id' => $plan['branch']->id, 'created_by' => $actor->id, 'currency' => $data['currency'], 'channel' => $data['channel'], 'reference' => $data['reference'] ?? null, 'customer_name' => $data['customer_name'] ?? null, 'notes' => $data['notes'] ?? null, 'subtotal' => $plan['subtotal'], 'status' => 'open', 'revision' => 1, ...$identity]);
                 $previousStatus = null;
             }
             $combos = [];

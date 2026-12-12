@@ -1646,4 +1646,37 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('inventory_items', 1);
         $this->assertDatabaseCount('customers', 0);
     }
+
+    public function test_cloud_kitchen_context_blocks_new_unlicensed_dispatch_but_preserves_committed_service(): void
+    {
+        $work = $this->commercialOperationWork('commercial-kitchen@example.test');
+        $station = $this->postJson('/api/v1/kitchen-stations', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'name' => 'Cocina', 'color' => '#123456', 'target_minutes' => 10, 'is_active' => true])->assertCreated()->json('data');
+        $this->postJson('/api/v1/kitchen-routes', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'product_id' => $work['product']->id, 'product_revision' => 1, 'kitchen_station_id' => $station['id'], 'is_active' => true])->assertOk();
+        $work['body']['items'][0]['product_revision'] = 2;
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash', 'pickup']]);
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $period = $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $this->actingAs($work['owner'], 'web');
+        $order = $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $dispatch = ['idempotency_key' => (string) Str::uuid(), 'order_revision' => 1];
+        $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', $dispatch)->assertForbidden();
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/kitchen-dispatch', [...$dispatch, 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $grant = [...$this->exceptionData(1, $period), 'resource' => 'module:kitchen', 'enabled' => true, 'limit' => null, 'unlimited' => null];
+        $exception = $this->sendCloud('POST', $path.'/license/exceptions', $grant)->assertCreated()->json('data.exception_id');
+        $this->actingAs($work['owner'], 'web');
+        $ticket = $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', $dispatch)->assertCreated()->json('data.tickets.0');
+        $committed = $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $this->sendCloud('POST', $path.'/license/exceptions', [...$grant, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'action' => 'withdraw', 'expected_exception_id' => $exception, 'enabled' => null])->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $this->postJson('/api/v1/orders/'.$committed['id'].'/kitchen-dispatch', [...$dispatch, 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $this->postJson('/api/v1/orders/'.$order['id'].'/kitchen-dispatch', $dispatch)->assertCreated();
+        $this->postJson('/api/v1/kitchen-tickets/'.$ticket['id'].'/status', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'status' => 'preparing'])->assertOk();
+        $new = $this->postJson('/api/v1/orders', [...$work['body'], 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $this->postJson('/api/v1/orders/'.$new['id'].'/kitchen-dispatch', [...$dispatch, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $this->assertDatabaseCount('kitchen_dispatches', 3);
+        $this->assertDatabaseCount('kitchen_tickets', 3);
+        $this->assertDatabaseCount('sales', 0);
+    }
 }

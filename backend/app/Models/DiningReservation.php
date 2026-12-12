@@ -15,7 +15,7 @@ final class DiningReservation extends Model
 
     protected function casts(): array
     {
-        return ['branch_id' => 'integer', 'guest_count' => 'integer', 'revision' => 'integer', 'dining_session_id' => 'integer', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime'];
+        return ['commercial_context' => 'array', 'branch_id' => 'integer', 'guest_count' => 'integer', 'revision' => 'integer', 'dining_session_id' => 'integer', 'starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime'];
     }
 
     public function tables(): HasMany

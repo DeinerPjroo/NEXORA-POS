@@ -2,6 +2,7 @@
 
 namespace App\Domains\Kitchen;
 
+use App\Domains\Cloud\CommercialServiceContext;
 use App\Domains\Identity\Audit;
 use App\Domains\Inventory\DispatchStockCheck;
 use App\Domains\Inventory\PreparationConsumption;
@@ -62,6 +63,9 @@ final class KitchenWorkflow
 
         return app(IdempotentOperation::class)->run($actor, 'kitchen.dispatch.'.$order->id, $data, KitchenDispatch::class, function ($data) use ($actor, $order) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! KitchenDispatch::where('order_id', $order->id)->exists()) {
+                CommercialServiceContext::assertContinuation($actor->tenant_id, $order->commercial_context, 'kitchen');
+            }
             abort_unless($order->revision === (int) $data['order_revision'], 409, 'El pedido cambió. Revisa el envío.');
             abort_if(in_array($order->status, ['cancelled', 'delivered'], true), 409, 'El pedido está cancelado o entregado.');
             abort_unless(Branch::whereKey($order->branch_id)->where('is_active', true)->exists(), 409, 'La sucursal está inactiva.');

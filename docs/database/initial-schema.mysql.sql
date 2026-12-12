@@ -1747,3 +1747,9 @@ alter table `pos_terminal_bindings` add unique `pos_binding_revision_unique`(`po
 
 alter table `pos_terminal_bindings` add unique `pos_terminal_bindings_public_id_unique`(`public_id`);
 
+alter table `orders` add `commercial_context` json null;
+
+alter table `dining_sessions` add `commercial_context` json null;
+
+alter table `dining_reservations` add `commercial_context` json null;
+

@@ -14,7 +14,8 @@ final class CloudOperationAccess
             if (! empty($data['append_order_id'])) {
                 return []; // CreateOrder always resolves/validates this existing root; it cannot create a new one.
             }
-            if (($data['channel'] ?? null) === 'dine_in' && ! empty($data['dining_session_id']) && DiningSession::whereKey($data['dining_session_id'])->where('branch_id', $data['branch_id'])->where('status', 'open')->exists()) {
+            $session = ($data['channel'] ?? null) === 'dine_in' && ! empty($data['dining_session_id']) ? DiningSession::whereKey($data['dining_session_id'])->where('branch_id', $data['branch_id'])->where('status', 'open')->first() : null;
+            if ($session && CommercialServiceContext::permits($session->commercial_context, 'pos')) {
                 return []; // A service already opened at a table may be completed.
             }
 

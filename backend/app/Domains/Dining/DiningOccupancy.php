@@ -4,11 +4,13 @@ namespace App\Domains\Dining;
 
 use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Cloud\CloudLicense;
+use App\Domains\Cloud\CommercialServiceContext;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Sales\SaleBalance;
 use App\Models\Branch;
 use App\Models\DiningEvent;
+use App\Models\DiningReservation;
 use App\Models\DiningRoom;
 use App\Models\DiningSession;
 use App\Models\DiningSessionTable;
@@ -36,7 +38,7 @@ final class DiningOccupancy
                 }
                 $branch = Branch::whereKey($data['branch_id'])->lockForUpdate()->firstOrFail();
                 abort_unless($branch->is_active, 409, 'La sucursal está inactiva.');
-                $session = new DiningSession(['branch_id' => $branch->id, 'opened_by' => $actor->id, 'opened_at' => now(), 'status' => 'open', 'revision' => 0]);
+                $session = new DiningSession(['commercial_context' => $reservationId === null ? CommercialServiceContext::fromLicense($license) : CommercialServiceContext::inherit($actor->tenant_id, DiningReservation::findOrFail($reservationId)->commercial_context), 'branch_id' => $branch->id, 'opened_by' => $actor->id, 'opened_at' => now(), 'status' => 'open', 'revision' => 0]);
             }
             $tables = DiningTable::whereIn('id', array_column($data['tables'], 'id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             abort_unless($tables->count() === count($data['tables']), 422, 'Alguna mesa no pertenece a tu empresa.');
