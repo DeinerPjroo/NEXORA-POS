@@ -54,7 +54,7 @@ try {
         $config = $connection->getConfig();
         $process = new Process([
             'C:/xampp/mysql/bin/mysqldump.exe', '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3318',
-            '--user='.$config['username'], '--single-transaction', '--quick', '--routines', '--events', '--triggers',
+            '--user='.$config['username'], '--single-transaction', '--quick', '--no-tablespaces', '--routines', '--events', '--triggers',
             '--result-file='.$file.'.partial', 'nexora_pos',
         ], null, ['MYSQL_PWD' => (string) $config['password']]);
         $process->setTimeout(300);

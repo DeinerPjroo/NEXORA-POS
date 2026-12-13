@@ -1,9 +1,9 @@
 param([ValidateSet('status','backup','stop','migrations','migrate','start')][string]$Action = 'status')
 $ErrorActionPreference = 'Stop'
-$nexoraRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\recovery3319'
-$nexoraData = Join-Path $nexoraRoot 'clean-data'
-$nexoraConfig = Join-Path $nexoraData 'my.ini'
-$nexoraRuntime = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\mysql3318'
+$nexoraRoot = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\verify3319-20261213-233043-43d855'
+$nexoraData = Join-Path $nexoraRoot 'data'
+$nexoraConfig = Join-Path $nexoraRoot 'my.ini'
+$nexoraRuntime = Join-Path (Split-Path $PSScriptRoot -Parent) '.runtime\mysql3318-restored-runtime'
 if ($Action -eq 'start') {
     $nexoraMutex = New-Object System.Threading.Mutex($false, 'Local\NexoraDatabase3318Start')
     if (!$nexoraMutex.WaitOne(0)) { throw 'Otro inicio Nexora esta en curso.' }
@@ -23,7 +23,7 @@ if ($Action -eq 'start') {
     }
     if (!(Test-Path -LiteralPath $nexoraConfig)) { throw 'Falta configuracion privada.' }
     $content = Get-Content -LiteralPath $nexoraConfig -Raw
-    if ($content -notmatch '(?m)^datadir=C:/xampp/htdocs/NEXORA POS/\.runtime/recovery3319/clean-data\s*$' -or $content -match '(?im)^\s*!include') {
+    if ($content -notmatch ('(?m)^datadir='+[Regex]::Escape($nexoraData.Replace('\','/'))+'\s*$') -or $content -match '(?im)^\s*!include') {
         throw 'Configuracion privada no reconocida; no se inicio.'
     }
     New-Item -ItemType Directory -Path (Join-Path $nexoraRuntime 'tmp') -Force | Out-Null
@@ -33,7 +33,7 @@ if ($Action -eq 'start') {
         throw 'Recuperacion de privilegios pendiente; no se reinicia automaticamente una instancia danada.'
     }
     Start-Process -FilePath 'C:\xampp\mysql\bin\mysqld.exe' -ArgumentList $arguments -WorkingDirectory $nexoraRuntime -WindowStyle Hidden
-    Write-Output 'Inicio solicitado solo a3318; no implica conexion verificada. Ejecuta status y revisa .runtime/mysql3318/server.log.'
+    Write-Output ('Inicio solicitado solo a3318; verifica status. Registro: '+(Join-Path $nexoraRuntime 'server.log'))
     Start-Sleep -Seconds 3
     } finally { $nexoraMutex.ReleaseMutex(); $nexoraMutex.Dispose() }
     exit 0
