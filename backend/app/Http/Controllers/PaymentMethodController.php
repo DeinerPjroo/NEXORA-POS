@@ -44,9 +44,13 @@ final class PaymentMethodController extends Controller
                 $method->setAttribute('evidence_available', $evidence);
                 $qr = $evidence && in_array('capture_qr', $caps, true);
                 $method->setAttribute('capture_qr_available', $qr);
-                if (($config['evidence_requirement'] ?? 'off') === 'required' && (! $evidence || (! (($config['evidence_upload'] ?? true)) && ! $qr))) {
+                $devices = $evidence && in_array('capture_devices', $caps, true);
+                $method->setAttribute('capture_devices_available', $devices);
+                $sourceAvailable = ($config['evidence_upload'] ?? true) || (($config['evidence_qr'] ?? false) && $qr) || (($config['evidence_device'] ?? false) && $devices);
+                if (($config['evidence_requirement'] ?? 'off') === 'required' && (! $evidence || ! $sourceAvailable)) {
                     return false;
                 }
+
                 $instrument = in_array(($config['instrument_kind'] ?? null) === 'receiver' ? 'receivers' : 'card_terminals', $caps, true);
                 $method->setAttribute('instrument_available', $instrument);
                 $method->setAttribute('partial_mixed_available', in_array('partial_mixed', $caps, true));

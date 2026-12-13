@@ -72,4 +72,12 @@ En el metodo electronico, activa comprobantes y Nexora Capture por QR; carga en 
 
 Configura NEXORA_CAPTURE_URL (HTTPS en produccion; IPv4 privada HTTP solo desarrollo). En frontend, npm run capture inicia el listener privado configurado, por defecto5198 en este entorno, y reutiliza backend8001; no cambia MariaDB ni firewall. Mantener telefono y equipo en la misma red; si cambia DHCP, actualizar solo esta URL. No usar localhost/127.0.0.1 ni tuneles publicos para el telefono. El QR conserva el secreto solo en fragmento y el movil lo mantiene en memoria; recargar requiere escanear otra vez. No hay cookie/login empresarial ni acceso a pedidos/bancos por el QR.
 
-Prueba navegador movil independiente aprobada con envio real/recepcion/cobro; Android/iPhone fisicos y lectura mediante sus camaras pendientes PAY16. PAY07 agrega vinculos durante jornada; aun no disponible.
+Prueba navegador movil independiente aprobada con envio real/recepcion/cobro; Android/iPhone fisicos y lectura mediante sus camaras pendientes PAY16. PAY07 agrega vinculos durante jornada, descritos a continuacion.
+
+## Telefonos vinculados (PAY-07)
+
+Habilita Telefonos vinculados en el metodo electronico (independiente de carga local y QR por foto). En Cobrar, Foto con telefono vinculado permite vincular mediante QR, elegir telefono vigente y solicitar la foto. El telefono se identifica con una etiqueta, recibe su cola y el operador elige cada solicitud antes de fotografiar; no reemplaza otras pendientes. Una foto recibida se adjunta automaticamente al contexto de caja, sin registrar dinero.
+
+El enlace de alta es temporal y de un uso. La cookie auxiliar es HttpOnly/SameSiteStrict, no es usuario ni terminal POS y solo sirve para fotos. El vinculo vence por plazo explicito, caja cerrada, revocacion o autorizacion original finalizada; la etiqueta no prueba identidad fisica ni presencia en linea. Mantener el navegador abierto; al volver se actualiza. Cloud configura capture_devices y cupo independiente de plazas POS, con uso real de vinculos vigentes.
+
+Cerrar cancela una solicitud pendiente sin borrar imagenes recibidas; revocar telefono conserva historial. Si cambia revision/contexto del pedido, se debe renovar la captura; no se reasigna evidencia silenciosamente a un abono posterior. Fotografiar no permite aprobar transferencias (PAY08) ni confirma bancos. Android/iPhone fisicos siguen pendientes de estabilizacion.

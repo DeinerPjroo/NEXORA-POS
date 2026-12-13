@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CaptureDeviceController;
 use App\Http\Controllers\CaptureQrController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CategoryController;
@@ -284,6 +285,11 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('payment-captures/{paymentCapture}/qr', [CaptureQrController::class, 'issue'])->middleware('throttle:30,1');
         Route::post('payment-captures/{paymentCapture}/qr/revoke', [CaptureQrController::class, 'revoke']);
+        Route::get('capture-devices', [CaptureDeviceController::class, 'index']);
+        Route::get('capture-devices/pairings/{capturePairing}', [CaptureDeviceController::class, 'pairingStatus']);
+        Route::post('capture-devices/pairings/{capturePairing}/revoke', [CaptureDeviceController::class, 'cancelPairing']);
+        Route::post('capture-devices/pairing', [CaptureDeviceController::class, 'pairing'])->middleware('throttle:20,1');
+        Route::post('capture-devices/{captureDevice}/revoke', [CaptureDeviceController::class, 'revoke']);
         Route::post('payment-captures', [PaymentEvidenceController::class, 'start'])->middleware('throttle:60,1');
         Route::get('payment-captures/{paymentCapture}', [PaymentEvidenceController::class, 'show']);
         Route::post('payment-captures/{paymentCapture}/evidence', [PaymentEvidenceController::class, 'upload'])->middleware('throttle:30,1');

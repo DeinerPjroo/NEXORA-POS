@@ -31,6 +31,16 @@ test('Cloud plan drafts keep old versions and retry a lost response without dupl
   })
   await expect(capture).not.toBeChecked()
   await expect(evidence).not.toBeChecked()
+  const phones = editor.getByRole('checkbox', {
+    name: 'Telefonos vinculados a Nexora Capture',
+    exact: true,
+  })
+  await expect(phones).not.toBeChecked()
+  await phones.check()
+  await expect(evidence).toBeChecked()
+  await editor.getByLabel('Cupo telefonos Capture vigentes', { exact: true }).fill('1')
+  await evidence.uncheck()
+  await expect(phones).not.toBeChecked()
   await capture.check()
   await expect(evidence).toBeChecked()
   await evidence.uncheck()

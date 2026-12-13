@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { fileURLToPath } from 'node:url'
 
 export default defineConfig({
   cacheDir:
@@ -31,6 +32,24 @@ export default defineConfig({
     },
   ],
   server: {
+    fs:
+      process.env.NEXORA_CAPTURE_SERVER === '1'
+        ? {
+            strict: true,
+            allow: [fileURLToPath(new URL('.', import.meta.url))],
+            deny: [
+              '.env',
+              '.env.*',
+              '*.{crt,pem}',
+              '**/.git/**',
+              '**/.runtime/**',
+              '**/backend/**',
+              '**/e2e/**',
+              '**/test-results/**',
+              '**/playwright-report/**',
+            ],
+          }
+        : undefined,
     port: 5174,
     strictPort: true,
     proxy: {

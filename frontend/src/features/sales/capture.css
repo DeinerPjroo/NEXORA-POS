@@ -95,3 +95,83 @@
 .capture-mobile-card .small {
   font-size: 13px;
 }
+
+.capture-request-list,
+.capture-device-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+.capture-request {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid #b7d7ea;
+  border-left: 4px solid #087eb4;
+  border-radius: 14px;
+  background: #f2faff;
+  color: #133f59;
+  text-align: left;
+  cursor: pointer;
+}
+.capture-request strong {
+  font-size: 23px;
+}
+.capture-request small {
+  font-size: 12px;
+  color: #557384;
+}
+.capture-device-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid #c9dce8;
+  border-radius: 12px;
+  background: #f7fbff;
+  overflow: hidden;
+}
+.capture-device-row.selected {
+  border: 2px solid #117fc1;
+  background: #e9f6ff;
+}
+.capture-device-row > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  padding: 14px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.capture-device-row small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+  color: #637b8c;
+}
+.capture-device-row > button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.capture-mobile-card .button {
+  margin-top: 10px;
+}
+.capture-mobile-card .notice.success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.capture-mobile-card input {
+  max-width: 100%;
+}
+
+.capture-mobile-page {
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}

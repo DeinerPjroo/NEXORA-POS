@@ -28,6 +28,9 @@ final class SavePaymentMethod
             if ($data['configuration']['evidence_qr'] ?? false) {
                 CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_qr');
             }
+            if ($data['configuration']['evidence_device'] ?? false) {
+                CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_devices');
+            }
             $this->unique($data);
             $method = PaymentMethod::create($data);
             Audit::record('payment-method.created', 'Se creó un método de pago manual.', $actor, ['payment_method_id' => $method->id, 'kind' => $method->kind, 'configuration' => $this->snapshot($method->refresh())]);
@@ -53,6 +56,9 @@ final class SavePaymentMethod
             }
             if (($data['configuration']['evidence_qr'] ?? false) && ! ($method->configuration['evidence_qr'] ?? false)) {
                 CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_qr');
+            }
+            if (($data['configuration']['evidence_device'] ?? false) && ! ($method->configuration['evidence_device'] ?? false)) {
+                CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_devices');
             }
             $before = $this->snapshot($method);
             $this->unique($data, $method->id);

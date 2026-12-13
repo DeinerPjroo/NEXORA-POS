@@ -12,6 +12,8 @@ const legacyPayments = ['manual_electronic', 'partial_mixed', 'receivers', 'card
 type Conditions = {
   payment_capabilities?: string[]
   payment_capability_labels?: Record<string, string>
+  payment_capture_device_limit?: number | null
+  payment_capture_device_unlimited?: boolean
   payment_storage_mb_limit?: number | null
   payment_storage_mb_unlimited?: boolean
   payment_receiver_limit?: number | null
@@ -117,6 +119,7 @@ function PlanEditor({
     branch_limit: value?.branch_unlimited ?? false,
     employee_limit: value?.employee_unlimited ?? false,
     terminal_limit: value?.terminal_unlimited ?? false,
+    payment_capture_device_limit: value?.payment_capture_device_unlimited ?? false,
     payment_storage_mb_limit: value?.payment_storage_mb_unlimited ?? false,
     payment_receiver_limit: value?.payment_receiver_unlimited ?? false,
     payment_terminal_limit: value?.payment_terminal_unlimited ?? false,
@@ -168,6 +171,10 @@ function PlanEditor({
               payment_capabilities: selectedModules.includes('cash')
                 ? f.getAll('payment_capabilities')
                 : [],
+              payment_capture_device_limit: unlimited.payment_capture_device_limit
+                ? null
+                : limit('payment_capture_device_limit'),
+              payment_capture_device_unlimited: unlimited.payment_capture_device_limit,
               payment_storage_mb_limit: unlimited.payment_storage_mb_limit
                 ? null
                 : limit('payment_storage_mb_limit'),
@@ -325,9 +332,19 @@ function PlanEditor({
                     onChange={(e) => {
                       const current = selectedPayments ?? legacyPayments
                       const next = e.target.checked
-                        ? [...current, code, ...(code === 'capture_qr' ? ['evidence'] : [])]
+                        ? [
+                            ...current,
+                            code,
+                            ...(['capture_qr', 'capture_devices'].includes(code)
+                              ? ['evidence']
+                              : []),
+                          ]
                         : current.filter(
-                            (v) => v !== code && !(code === 'evidence' && v === 'capture_qr'),
+                            (v) =>
+                              v !== code &&
+                              !(
+                                code === 'evidence' && ['capture_qr', 'capture_devices'].includes(v)
+                              ),
                           )
                       setSelectedPayments([...new Set(next)])
                     }}
@@ -338,6 +355,7 @@ function PlanEditor({
             )}
             {(
               [
+                'payment_capture_device_limit',
                 'payment_storage_mb_limit',
                 'payment_receiver_limit',
                 'payment_terminal_limit',
@@ -346,11 +364,13 @@ function PlanEditor({
               <div key={key}>
                 <Field
                   label={
-                    key === 'payment_storage_mb_limit'
-                      ? 'Almacenamiento privado (MiB)'
-                      : key === 'payment_receiver_limit'
-                        ? 'Cupo cuentas receptoras activas'
-                        : 'Cupo datafonos activos'
+                    key === 'payment_capture_device_limit'
+                      ? 'Cupo telefonos Capture vigentes'
+                      : key === 'payment_storage_mb_limit'
+                        ? 'Almacenamiento privado (MiB)'
+                        : key === 'payment_receiver_limit'
+                          ? 'Cupo cuentas receptoras activas'
+                          : 'Cupo datafonos activos'
                   }
                 >
                   <input

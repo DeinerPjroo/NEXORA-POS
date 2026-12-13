@@ -1987,4 +1987,38 @@ final class CloudIdentityTest extends TestCase
         $this->assertNotContains('capture_qr', CloudPaymentCapabilities::LEGACY);
         $this->assertNotContains('evidence', CloudPaymentCapabilities::LEGACY);
     }
+
+    public function test_cloud_capture_device_capacity_counts_only_valid_auxiliary_links_and_preserves_history(): void
+    {
+        config(['payments.capture_public_url' => 'http://192.168.1.4:5198']);
+        $work = $this->commercialOperationWork('capture-device-cloud@example.test');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['pos', 'cash'], 'payment_capabilities' => ['evidence', 'capture_devices'], 'payment_capture_device_limit' => 1, 'payment_capture_device_unlimited' => false]);
+        $path = 'companies/'.$work['owner']->tenant_id;
+        $this->sendCloud('POST', $path.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $body = ['cash_session_id' => $work['cash']['id'], 'lease_minutes' => 60];
+        $a = $this->postJson('/api/v1/capture-devices/pairing', [...$body, 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $b = $this->postJson('/api/v1/capture-devices/pairing', [...$body, 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+        $first = parse_url($a['url']);
+        $second = parse_url($b['url']);
+        $firstBody = ['idempotency_key' => (string) Str::uuid(), 'secret' => $first['fragment'], 'name' => 'Telefono privado A'];
+        $secondBody = ['idempotency_key' => (string) Str::uuid(), 'secret' => $second['fragment'], 'name' => 'Telefono privado B'];
+        $this->postJson('/api/v1/capture-public/pair/'.basename($first['path']), $firstBody)->assertCreated();
+        $this->postJson('/api/v1/capture-public/pair/'.basename($second['path']), $secondBody)->assertConflict();
+        $this->assertDatabaseCount('payment_capture_devices', 1);
+        $license = $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.payment_usage.payment_capture_device', 1)->assertJsonPath('data.terms.limits.payment_capture_device.limit', 1);
+        $this->assertStringNotContainsString('Telefono privado', $license->getContent());
+        $this->actingAs($work['owner'], 'web');
+        $device = DB::table('payment_capture_devices')->first();
+        $this->postJson('/api/v1/capture-devices/'.$device->id.'/revoke', ['idempotency_key' => (string) Str::uuid()])->assertOk();
+        $this->postJson('/api/v1/capture-public/pair/'.basename($second['path']), $secondBody)->assertCreated();
+        $this->assertDatabaseCount('payment_capture_devices', 2);
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.payment_usage.payment_capture_device', 1);
+        DB::table('cash_sessions')->where('id', $work['cash']['id'])->update(['status' => 'closed']);
+        $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.payment_usage.payment_capture_device', 0);
+        $this->assertDatabaseCount('payment_capture_devices',2);
+        $this->assertDatabaseCount('payments',0);
+    }
 }

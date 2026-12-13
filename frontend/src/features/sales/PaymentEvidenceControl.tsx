@@ -1,3 +1,4 @@
+import { CaptureDevicePanel } from './CaptureDevicePanel'
 import { preparePaymentPhoto } from './payment-photo'
 import { CaptureQrPanel } from './CaptureQrPanel'
 import { useEffect, useRef, useState } from 'react'
@@ -31,6 +32,7 @@ export function PaymentEvidenceControl({
 }) {
   const can = useCan()
   const [open, setOpen] = useState(false)
+  const [deviceMode, setDeviceMode] = useState(false)
   const [qrMode, setQrMode] = useState(false)
   const [viewing, setViewing] = useState(false)
   const [file, setFile] = useState<File | null>(null)
@@ -128,6 +130,7 @@ export function PaymentEvidenceControl({
           className={`button ${value ? 'success' : 'secondary'}`}
           onClick={() => {
             setQrMode(false)
+            setDeviceMode(false)
             setOpen(true)
           }}
         >
@@ -141,12 +144,40 @@ export function PaymentEvidenceControl({
           className="button secondary"
           onClick={() => {
             setQrMode(true)
+            setDeviceMode(false)
             setOpen(true)
           }}
         >
           Foto desde el telefono (QR)
         </button>
       )}
+      {method.configuration?.evidence_device && method.capture_devices_available !== false && (
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            setDeviceMode(true)
+            setQrMode(false)
+            setOpen(true)
+          }}
+        >
+          Foto con telefono vinculado
+        </button>
+      )}
+      {open &&
+        deviceMode &&
+        createPortal(
+          <CaptureDevicePanel
+            context={context}
+            method={method}
+            onReceived={(id) => {
+              onChange(id)
+              setOpen(false)
+            }}
+            onClose={() => setOpen(false)}
+          />,
+          document.body,
+        )}
       {value && (
         <button type="button" className="text-button" onClick={() => setViewing(true)}>
           <img
@@ -192,6 +223,7 @@ export function PaymentEvidenceControl({
           document.body,
         )}
       {open &&
+        !deviceMode &&
         !qrMode &&
         createPortal(
           <Modal

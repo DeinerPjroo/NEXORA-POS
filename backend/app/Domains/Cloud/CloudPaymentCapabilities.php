@@ -2,17 +2,18 @@
 
 namespace App\Domains\Cloud;
 
+use App\Domains\Sales\CaptureDeviceService;
 use App\Models\Order;
 use App\Models\Sale;
 use Illuminate\Support\Facades\DB;
 
 final class CloudPaymentCapabilities
 {
-    public const AVAILABLE = ['capture_qr' => 'Nexora Capture mediante QR temporal', 'evidence' => 'Comprobantes digitales privados', 'manual_electronic' => 'Pagos electronicos manuales', 'partial_mixed' => 'Pagos parciales y mixtos', 'receivers' => 'Cuentas receptoras', 'card_terminals' => 'Datafonos registrados'];
+    public const AVAILABLE = ['capture_devices' => 'Telefonos vinculados a Nexora Capture', 'capture_qr' => 'Nexora Capture mediante QR temporal', 'evidence' => 'Comprobantes digitales privados', 'manual_electronic' => 'Pagos electronicos manuales', 'partial_mixed' => 'Pagos parciales y mixtos', 'receivers' => 'Cuentas receptoras', 'card_terminals' => 'Datafonos registrados'];
 
     public const LEGACY = ['manual_electronic', 'partial_mixed', 'receivers', 'card_terminals'];
 
-    public const LIMITS = ['payment_storage_mb' => 'Almacenamiento de comprobantes (MiB)', 'payment_receiver' => 'Cuentas receptoras activas', 'payment_terminal' => 'Datafonos activos'];
+    public const LIMITS = ['payment_capture_device' => 'Telefonos Capture vigentes', 'payment_storage_mb' => 'Almacenamiento de comprobantes (MiB)', 'payment_receiver' => 'Cuentas receptoras activas', 'payment_terminal' => 'Datafonos activos'];
 
     public static function fromConditions(array $conditions): array
     {
@@ -95,6 +96,6 @@ final class CloudPaymentCapabilities
     {
         $bytes = (int) DB::table('payment_evidence')->where('tenant_id', $tenant)->sum('byte_size');
 
-        return ['payment_storage_mb' => intdiv($bytes + 1048575, 1048576), 'payment_storage_bytes' => $bytes, 'payment_receiver' => DB::table('payment_instruments')->where('tenant_id', $tenant)->where('kind', 'receiver')->where('is_active', true)->count(), 'payment_terminal' => DB::table('payment_instruments')->where('tenant_id', $tenant)->where('kind', 'card_terminal')->where('is_active', true)->count()];
+        return ['payment_capture_device' => CaptureDeviceService::activeCount($tenant), 'payment_storage_mb' => intdiv($bytes + 1048575, 1048576), 'payment_storage_bytes' => $bytes, 'payment_receiver' => DB::table('payment_instruments')->where('tenant_id', $tenant)->where('kind', 'receiver')->where('is_active', true)->count(), 'payment_terminal' => DB::table('payment_instruments')->where('tenant_id', $tenant)->where('kind', 'card_terminal')->where('is_active', true)->count()];
     }
 }

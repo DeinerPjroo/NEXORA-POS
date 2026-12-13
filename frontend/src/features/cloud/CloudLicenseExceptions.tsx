@@ -147,6 +147,7 @@ export function LicenseExceptionModal({
                   <option value="limit:employee">Empleados</option>
                   <option value="limit:terminal">Terminales</option>
                   <option value="limit:payment_receiver">Cuentas receptoras activas</option>
+                  <option value="limit:payment_capture_device">Telefonos Capture vigentes</option>
                   <option value="limit:payment_storage_mb">Almacenamiento privado (MiB)</option>
                   <option value="limit:payment_terminal">Datafonos activos</option>
                   {Object.entries(fixed.payment_capability_catalog ?? {}).map(([code, label]) => (

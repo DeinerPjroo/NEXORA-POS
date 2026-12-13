@@ -18,7 +18,7 @@ final class PaymentEvidenceController extends Controller
 {
     public function start(Request $request, PaymentEvidenceService $service)
     {
-        $data = $request->validate(['idempotency_key' => ['required', 'uuid'], 'order_id' => ['required', 'integer', 'min:1'], 'order_revision' => ['required', 'integer', 'min:1'], 'cash_session_id' => ['required', 'integer', 'min:1'], 'payment_method_id' => ['required', 'integer', 'min:1'], 'method_revision' => ['required', 'integer', 'min:1'], 'amount' => ['required', ...Money::rules()], 'capture_channel' => ['sometimes', Rule::in(['operator', 'qr'])], 'instrument_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'instrument_revision' => ['required_with:instrument_id', 'integer', 'min:1'], 'tenant_id' => ['prohibited']]);
+        $data = $request->validate(['idempotency_key' => ['required', 'uuid'], 'order_id' => ['required', 'integer', 'min:1'], 'order_revision' => ['required', 'integer', 'min:1'], 'cash_session_id' => ['required', 'integer', 'min:1'], 'payment_method_id' => ['required', 'integer', 'min:1'], 'method_revision' => ['required', 'integer', 'min:1'], 'amount' => ['required', ...Money::rules()], 'capture_device_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'capture_channel' => ['sometimes', Rule::in(['operator', 'qr', 'device'])], 'instrument_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'instrument_revision' => ['required_with:instrument_id', 'integer', 'min:1'], 'tenant_id' => ['prohibited']]);
 
         return response()->json(['data' => $this->capture($service->start($request->user(), $data))], 201);
     }

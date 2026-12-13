@@ -109,6 +109,7 @@ final class CloudPlanController extends Controller
             'trial_days' => ['required', 'integer', 'min:0', 'max:366'], 'branch_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'employee_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'], 'terminal_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:1000000'],
             'modules' => ['present', 'array', 'list', 'max:'.count(CloudModules::AVAILABLE)], 'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(CloudModules::AVAILABLE))],
             'payment_capabilities' => ['sometimes', 'array', 'list', 'max:20'], 'payment_capabilities.*' => ['string', 'distinct', Rule::in(array_keys(CloudPaymentCapabilities::AVAILABLE))],
+            'payment_capture_device_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_capture_device_unlimited' => ['sometimes', 'boolean'],
             'payment_storage_mb_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_storage_mb_unlimited' => ['sometimes', 'boolean'],
             'payment_receiver_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_receiver_unlimited' => ['sometimes', 'boolean'], 'payment_terminal_limit' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1000000'], 'payment_terminal_unlimited' => ['sometimes', 'boolean'],
             'features' => ['present', 'array', 'list', 'max:30'], 'features.*' => ['required', 'string', 'max:200', 'distinct'],
@@ -145,7 +146,7 @@ final class CloudPlanController extends Controller
             $cash = in_array('cash', $conditions['modules'], true);
             $conditions['payment_capabilities'] = $data['payment_capabilities'] ?? ($cash ? ($current['payment_capabilities'] ?? CloudPaymentCapabilities::LEGACY) : []);
             abort_if(! $cash && count($conditions['payment_capabilities']) > 0, 422, 'Payments requiere Caja en el plan.');
-            abort_if(in_array('capture_qr', $conditions['payment_capabilities'], true) && ! in_array('evidence', $conditions['payment_capabilities'], true), 422, 'Nexora Capture requiere comprobantes privados.');
+            abort_if(count(array_intersect(['capture_qr', 'capture_devices'], $conditions['payment_capabilities'])) > 0 && ! in_array('evidence', $conditions['payment_capabilities'], true), 422, 'Nexora Capture requiere comprobantes privados.');
             $conditions['payment_capability_labels'] = array_intersect_key(CloudPaymentCapabilities::AVAILABLE, array_flip($conditions['payment_capabilities']));
             foreach (array_keys(CloudPaymentCapabilities::LIMITS) as $key) {
                 $conditions[$key.'_limit'] = array_key_exists($key.'_limit', $data) ? $data[$key.'_limit'] : ($current[$key.'_limit'] ?? null);

@@ -13,6 +13,7 @@ use App\Models\CashSession;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentCapture;
+use App\Models\PaymentCaptureDevice;
 use App\Models\PaymentCaptureToken;
 use App\Models\PaymentEvidence;
 use App\Models\PaymentEvidenceLink;
@@ -44,9 +45,18 @@ final class PaymentEvidenceService
             abort_unless((PaymentMethodPolicy::effective($method)['evidence_requirement'] ?? 'off') !== 'off', 422, 'El metodo no utiliza comprobantes.');
             $channel = $data['capture_channel'] ?? 'operator';
             $policy = PaymentMethodPolicy::effective($method);
-            abort_unless($channel === 'qr' ? ($policy['evidence_qr'] ?? false) : ($policy['evidence_upload'] ?? true), 422, 'Esta forma de adjuntar esta desactivada.');
+            abort_unless(match ($channel) {
+                'qr' => $policy['evidence_qr'] ?? false, 'device' => $policy['evidence_device'] ?? false, default => $policy['evidence_upload'] ?? true
+            }, 422, 'Esta forma de adjuntar esta desactivada.');
             if ($channel === 'qr') {
                 CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_qr');
+            }
+            $device = null;
+            if ($channel === 'device') {
+                CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_devices');
+                $device = PaymentCaptureDevice::lockForUpdate()->findOrFail($data['capture_device_id'] ?? 0);
+                app(CaptureDeviceService::class)->authorize($device);
+                abort_unless(($device->created_by === $actor->id || $actor->hasPermission('payments.evidence.view')) && $device->cash_session_id === (int) $data['cash_session_id'] && $device->branch_id === $order->branch_id && $device->currency === $order->currency, 403);
             }
             $contextSale = new Sale(['order_id' => $order->id, 'branch_id' => $order->branch_id, 'currency' => $order->currency]);
             $instrument = PaymentInstrumentSelection::resolve($method, $contextSale, $data);
@@ -60,19 +70,24 @@ final class PaymentEvidenceService
             }
             $basis = CloudPaymentCapabilities::codes(CloudLicense::forCompany($actor->tenant_id));
             $license = CloudLicense::forCompany($actor->tenant_id);
-            $capture = PaymentCapture::create(['channel' => $channel, 'public_id' => (string) Str::uuid(), 'branch_id' => $order->branch_id, 'order_id' => $order->id, 'order_revision' => $order->revision, 'cash_session_id' => $cash->id, 'payment_method_id' => $method->id, 'method_revision' => $method->revision, 'instrument_id' => $data['instrument_id'] ?? null, 'instrument_revision' => $data['instrument_revision'] ?? null, 'created_by' => $actor->id, 'actor_mfa_version' => $actor->mfa_version, 'session_fingerprint' => request()->hasSession() && config('session.driver') === 'database' ? hash_hmac('sha256', request()->session()->getId(), config('app.key')) : null, 'amount' => $amount, 'currency' => $order->currency, 'status' => 'awaiting', 'revision' => 1, 'commercial_context' => ['allowed_payment_capabilities' => $basis, 'storage_authorization' => ['mode' => $license['mode'], 'limit' => $license['terms']['limits']['payment_storage_mb'] ?? null]], 'expires_at' => now()->addSeconds(max(60, min(3600, (int) config('payments.capture_lifetime_seconds'))))]);
+            $capture = PaymentCapture::create([...($device ? ['capture_device_id' => $device->id] : []), 'channel' => $channel, 'public_id' => (string) Str::uuid(), 'branch_id' => $order->branch_id, 'order_id' => $order->id, 'order_revision' => $order->revision, 'cash_session_id' => $cash->id, 'payment_method_id' => $method->id, 'method_revision' => $method->revision, 'instrument_id' => $data['instrument_id'] ?? null, 'instrument_revision' => $data['instrument_revision'] ?? null, 'created_by' => $actor->id, 'actor_mfa_version' => $actor->mfa_version, 'session_fingerprint' => request()->hasSession() && config('session.driver') === 'database' ? hash_hmac('sha256', request()->session()->getId(), config('app.key')) : null, 'amount' => $amount, 'currency' => $order->currency, 'status' => 'awaiting', 'revision' => 1, 'commercial_context' => ['allowed_payment_capabilities' => $basis, 'storage_authorization' => ['mode' => $license['mode'], 'limit' => $license['terms']['limits']['payment_storage_mb'] ?? null]], 'expires_at' => now()->addSeconds(max(60, min(3600, (int) config('payments.capture_lifetime_seconds'))))]);
             Audit::record('payment.capture.started', 'Se preparo una solicitud de evidencia sin registrar ingresos.', $actor, ['capture_id' => $capture->id, 'order_id' => $order->id]);
 
             return $capture;
         });
     }
 
-    public function upload(User $actor, PaymentCapture $capture, UploadedFile $file, array $data, ?PaymentCaptureToken $qr = null): PaymentEvidence
+    public function upload(User $actor, PaymentCapture $capture, UploadedFile $file, array $data, ?PaymentCaptureToken $qr = null, ?PaymentCaptureDevice $device = null): PaymentEvidence
     {
         Gate::forUser($actor)->authorize('payments.evidence.upload');
         $capture = PaymentCapture::findOrFail($capture->id);
         abort_unless($capture->created_by === $actor->id || $actor->hasPermission('payments.evidence.view'), 403);
+        abort_if($qr && $device, 422);
+        $source = $qr ? 'qr' : ($device ? 'device' : 'operator');
         $uploadKey = $data['idempotency_key'];
+        if ($device) {
+            $data['capture_device_id'] = $device->id;
+        }
         if ($qr) {
             $data['capture_qr_id'] = $qr->id;
         }
@@ -80,14 +95,19 @@ final class PaymentEvidenceService
         $encoded = $this->image($file);
         $created = null;
         try {
-            return app(IdempotentOperation::class)->run($actor, 'payment.capture.upload.'.$capture->id, $data, PaymentEvidence::class, function () use ($actor, $capture, $encoded, &$created, $qr, $uploadKey, $data) {
+            return app(IdempotentOperation::class)->run($actor, 'payment.capture.upload.'.$capture->id, $data, PaymentEvidence::class, function () use ($actor, $capture, $encoded, &$created, $qr, $device, $source, $uploadKey, $data) {
                 $capture = PaymentCapture::lockForUpdate()->findOrFail($capture->id);
                 abort_unless($capture->status === 'awaiting' && now()->lt($capture->expires_at), 409, 'La captura termino o vencio. Crea otra solicitud.');
-                abort_unless($qr ? $capture->channel === 'qr' : $capture->channel === 'operator', 409, 'Utiliza el canal autorizado de la captura.');
+                abort_unless($capture->channel === $source, 409, 'Utiliza el canal autorizado de la captura.');
                 if ($qr) {
                     $qr = PaymentCaptureToken::lockForUpdate()->findOrFail($qr->id);
                     abort_unless($qr->capture_id === $capture->id && ! $qr->revoked_at && ! $qr->consumed_at && now()->lt($qr->expires_at), 409, 'El QR ya no esta disponible.');
                     app(CaptureQrService::class)->assertAuthorizer($capture);
+                }
+                if ($device) {
+                    $device = PaymentCaptureDevice::lockForUpdate()->findOrFail($device->id);
+                    app(CaptureDeviceService::class)->authorize($device);
+                    abort_unless($capture->capture_device_id === $device->id && $capture->cash_session_id === $device->cash_session_id && $capture->branch_id === $device->branch_id, 403);
                 }
                 $owner = User::findOrFail($capture->created_by);
                 abort_unless($owner->is_active && $owner->mfa_version === $capture->actor_mfa_version, 403, 'La autorizacion de captura fue revocada.');
@@ -96,10 +116,10 @@ final class PaymentEvidenceService
                 abort_unless($owner->canAccessBranch($capture->branch_id), 403);
                 $order = Order::findOrFail($capture->order_id);
                 $method = PaymentMethod::findOrFail($capture->payment_method_id);
-                abort_unless($order->revision === $capture->order_revision && $order->status !== 'cancelled' && $method->is_active && $method->revision === $capture->method_revision, 409, 'La operacion cambio. Genera otra captura.');
+                abort_unless($order->revision === $capture->order_revision && $order->status !== 'cancelled' && $method->is_active && $method->revision === $capture->method_revision && PaymentMethodPolicy::available($method, $owner, $order->branch_id, $order->channel), 409, 'La operacion cambio. Genera otra captura.');
                 $cash = CashSession::findOrFail($capture->cash_session_id);
                 abort_unless($cash->status === 'open', 409, 'La caja ya cerro.');
-                $evidence = $this->store($actor, $capture->branch_id, $encoded, ['capture_id' => $capture->id, 'purpose' => 'payment', 'source' => $qr ? 'qr' : 'operator', 'authorized_by' => $capture->created_by, 'uploaded_by' => $qr ? null : $actor->id], $created, $capture->commercial_context['storage_authorization'] ?? null);
+                $evidence = $this->store($actor, $capture->branch_id, $encoded, ['capture_id' => $capture->id, 'purpose' => 'payment', 'source' => $source, 'authorized_by' => $capture->created_by, 'uploaded_by' => $qr || $device ? null : $actor->id], $created, $capture->commercial_context['storage_authorization'] ?? null);
                 if ($qr) {
                     $qr->consumed_at = now();
                     $qr->upload_key = $uploadKey;

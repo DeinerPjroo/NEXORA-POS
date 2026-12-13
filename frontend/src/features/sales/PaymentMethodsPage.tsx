@@ -380,6 +380,16 @@ function PaymentMethodEditor({
                     />{' '}
                     Nexora Capture por QR
                   </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={configuration.evidence_device ?? false}
+                      onChange={(e) =>
+                        setConfiguration({ ...configuration, evidence_device: e.target.checked })
+                      }
+                    />{' '}
+                    Telefonos vinculados durante la jornada
+                  </label>
                 </div>
               )}
               {kind !== 'cash' && (

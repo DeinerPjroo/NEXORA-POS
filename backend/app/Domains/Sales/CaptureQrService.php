@@ -6,7 +6,6 @@ use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Tenancy\BranchAccess;
 use App\Domains\Tenancy\TenantContext;
-use App\Models\CashSession;
 use App\Models\PaymentCapture;
 use App\Models\PaymentCaptureToken;
 use App\Models\User;
@@ -15,7 +14,6 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -92,20 +90,6 @@ final class CaptureQrService
 
     public function assertAuthorizer(PaymentCapture $capture): User
     {
-        $actor = User::where('tenant_id', $capture->tenant_id)->findOrFail($capture->created_by);
-        abort_unless($actor->is_active && $actor->mfa_version === $capture->actor_mfa_version && $actor->canAccessBranch($capture->branch_id), 403, 'La autorizacion de caja termino.');
-        Gate::forUser($actor)->authorize('payments.evidence.upload');
-        Gate::forUser($actor)->authorize('sales.collect');
-        if ($capture->session_fingerprint !== null) {
-            $live = DB::table('sessions')->where('user_id', $actor->id)->where('last_activity', '>=', now()->subMinutes((int) config('session.lifetime'))->getTimestamp())->pluck('id')->contains(fn ($id) => hash_equals($capture->session_fingerprint, hash_hmac('sha256', $id, config('app.key'))));
-            abort_unless($live, 403, 'La sesion de caja ya termino.');
-            abort_if(DB::table('screen_locks')->where('tenant_id', $capture->tenant_id)->where('user_id', $actor->id)->where('session_hash', $capture->session_fingerprint)->exists(), 423, 'La caja esta bloqueada.');
-        } else {
-            abort_unless(app()->environment('testing'), 403, 'Se requiere una sesion de caja vigente.');
-        }
-        $cash = CashSession::withoutGlobalScopes()->where('tenant_id', $capture->tenant_id)->findOrFail($capture->cash_session_id);
-        abort_unless($cash->status === 'open' && $cash->branch_id === $capture->branch_id && $cash->currency === $capture->currency, 409, 'La caja ya cerro.');
-
-        return $actor;
+        return app(CaptureAuthorization::class)->user($capture->only('tenant_id', 'created_by', 'actor_mfa_version', 'branch_id', 'cash_session_id', 'currency', 'session_fingerprint'));
     }
 }

@@ -1,0 +1,11 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Project-owned protection when the repository is below a broad Apache DocumentRoot.
+    # The application entry point remains backend/public; no XAMPP configuration is changed.
+    RewriteRule (^|/)\. - [F,L,NC]
+    RewriteRule ^backend/(?!public(?:/|$)) - [F,L,NC]
+</IfModule>
+
+<FilesMatch "(?i)(^\.env(?:\..*)?$|\.sql(?:\..*)?$|\.private(?:\.[^.]+)?$)">
+    Require all denied
+</FilesMatch>

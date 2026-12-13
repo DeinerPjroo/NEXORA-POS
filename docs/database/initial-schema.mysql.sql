@@ -1857,3 +1857,41 @@ alter table `payment_capture_tokens` add index `payment_capture_tokens_tenant_id
 
 alter table `payment_capture_tokens` add unique `payment_capture_tokens_public_id_unique`(`public_id`);
 
+create table `payment_capture_devices` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `public_id` char(36) not null, `branch_id` bigint unsigned not null, `cash_session_id` bigint unsigned not null, `created_by` bigint unsigned not null, `currency` char(3) not null, `actor_mfa_version` int unsigned not null, `session_fingerprint` varchar(64) null, `secret_hash` char(64) not null, `expires_at` timestamp not null, `revoked_at` timestamp null, `name` varchar(60) not null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_capture_devices` add constraint `payment_capture_devices_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_capture_devices` add unique `payment_capture_devices_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_capture_devices` add constraint `payment_capture_devices_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_devices` add constraint `payment_capture_devices_tenant_id_cash_session_id_foreign` foreign key (`tenant_id`, `cash_session_id`) references `cash_sessions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_devices` add constraint `payment_capture_devices_tenant_id_created_by_foreign` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_devices` add index `payment_capture_devices_tenant_id_cash_session_id_index`(`tenant_id`, `cash_session_id`);
+
+alter table `payment_capture_devices` add unique `payment_capture_devices_public_id_unique`(`public_id`);
+
+create table `payment_capture_pairings` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `public_id` char(36) not null, `branch_id` bigint unsigned not null, `cash_session_id` bigint unsigned not null, `created_by` bigint unsigned not null, `currency` char(3) not null, `actor_mfa_version` int unsigned not null, `session_fingerprint` varchar(64) null, `secret_hash` char(64) not null, `expires_at` timestamp not null, `revoked_at` timestamp null, `secret` text not null, `lease_minutes` int unsigned not null, `commercial_context` json not null, `pair_key` char(36) null, `device_name` varchar(60) null, `device_id` bigint unsigned null, `device_secret` text null, `consumed_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_capture_pairings` add constraint `payment_capture_pairings_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_capture_pairings` add unique `payment_capture_pairings_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_capture_pairings` add constraint `payment_capture_pairings_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_pairings` add constraint `payment_capture_pairings_tenant_id_cash_session_id_foreign` foreign key (`tenant_id`, `cash_session_id`) references `cash_sessions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_pairings` add constraint `payment_capture_pairings_tenant_id_created_by_foreign` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_pairings` add index `payment_capture_pairings_tenant_id_cash_session_id_index`(`tenant_id`, `cash_session_id`);
+
+alter table `payment_capture_pairings` add unique `payment_capture_pairings_public_id_unique`(`public_id`);
+
+alter table `payment_capture_pairings` add constraint `payment_capture_pairings_tenant_id_device_id_foreign` foreign key (`tenant_id`, `device_id`) references `payment_capture_devices` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_captures` add `capture_device_id` bigint unsigned null;
+
+alter table `payment_captures` add constraint `payment_captures_tenant_id_capture_device_id_foreign` foreign key (`tenant_id`, `capture_device_id`) references `payment_capture_devices` (`tenant_id`, `id`) on delete restrict;
+

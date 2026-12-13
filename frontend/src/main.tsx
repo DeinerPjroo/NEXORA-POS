@@ -1,3 +1,7 @@
+import {
+  CaptureDeviceMobilePage,
+  CaptureDevicePairPage,
+} from './features/sales/CaptureDeviceMobilePage'
 import { CaptureMobilePage } from './features/sales/CaptureMobilePage'
 import './features/sales/capture.css'
 import { CloudApplication } from './features/cloud/CloudApplication'
@@ -22,6 +26,8 @@ const client = new QueryClient({
 })
 function ApplicationRoot() {
   const { pathname } = useLocation()
+  if (pathname.startsWith('/vincular-captura/')) return <CaptureDevicePairPage />
+  if (pathname === '/captura-vinculada') return <CaptureDeviceMobilePage />
   if (pathname.startsWith('/capturar/')) return <CaptureMobilePage />
   if (pathname === '/cloud' || pathname.startsWith('/cloud/')) return <CloudApplication />
   return (

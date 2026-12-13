@@ -16,6 +16,7 @@ export type MethodConfiguration = {
   evidence_requirement?: 'off' | 'optional' | 'required'
   evidence_upload?: boolean
   evidence_qr?: boolean
+  evidence_device?: boolean
   instrument_requirement?: 'off' | 'optional' | 'required'
   instrument_kind?: 'receiver' | 'card_terminal' | null
   schema_version: 1
@@ -32,6 +33,7 @@ export type MethodConfiguration = {
 export type PaymentMethod = {
   evidence_available?: boolean
   capture_qr_available?: boolean
+  capture_devices_available?: boolean
   instrument_available?: boolean
   partial_mixed_available?: boolean
   configuration?: MethodConfiguration
