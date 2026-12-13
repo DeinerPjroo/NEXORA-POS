@@ -107,6 +107,22 @@ class PaymentEvidenceTest extends TestCase
         $this->assertDatabaseHas('payment_captures', ['id' => $capture['id'], 'status' => 'applied']);
     }
 
+    public function test_evidence_cannot_follow_a_changed_receiver_revision(): void
+    {
+        Storage::fake('payment_evidence');
+        $owner = $this->owner();
+        $method = $this->method(['configuration' => [...PaymentMethodPolicy::effective(new PaymentMethod(['kind' => 'non_cash'])), 'evidence_requirement' => 'optional', 'instrument_requirement' => 'optional', 'instrument_kind' => 'receiver']]);
+        $work = $this->work($owner);
+        $receiver = $this->postJson('/api/v1/payment-instruments', ['idempotency_key' => (string) Str::uuid(), 'kind' => 'receiver', 'code' => 'bank', 'name' => 'Banco DEMO', 'currency' => 'COP', 'is_active' => true, 'branch_ids' => null, 'details' => ['institution' => 'DEMO', 'holder' => 'DEMO', 'identifier' => 'DEMO-1234', 'account_type' => 'savings']])->assertCreated()->json('data');
+        $capture = $this->postJson('/api/v1/payment-captures', ['idempotency_key' => (string) Str::uuid(), 'order_id' => $work['order']['id'], 'order_revision' => 1, 'cash_session_id' => $work['session']['id'], 'payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'instrument_id' => $receiver['id'], 'instrument_revision' => 1, 'amount' => '100.01'])->assertCreated()->json('data');
+        $evidence = $this->photo($capture);
+        DB::table('payment_instruments')->where('id', $receiver['id'])->update(['revision' => 2]);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $method, ['instrument_id' => $receiver['id'], 'instrument_revision' => 2, 'evidence_id' => $evidence['id']]))->assertConflict();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('payment_evidence_links', 0);
+    }
+
     public function test_wrong_amount_tenant_and_corrupted_file_cannot_be_applied(): void
     {
         Storage::fake('payment_evidence');
@@ -206,8 +222,8 @@ class PaymentEvidenceTest extends TestCase
         $this->get($url.'?branch_id='.$work['order']['branch_id'])->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->getJson('/api/v1/payment-instruments')->assertJsonPath('data.0.has_bank_qr', true)->assertJsonPath('data.0.revision', 2);
         $method = $this->method();
-        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work,$method,['evidence_id' => $evidence['id']]))->assertUnprocessable();
-        $this->assertDatabaseCount('payments',0);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $method, ['evidence_id' => $evidence['id']]))->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 0);
         $other = $this->owner('bank-qr-other@example.test');
         $this->getJson($url.'?branch_id='.$work['order']['branch_id'])->assertNotFound();
     }

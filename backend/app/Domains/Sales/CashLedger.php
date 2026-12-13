@@ -34,7 +34,7 @@ final class CashLedger
         return $session;
     }
 
-    private function verifySession(array $data, int $branch, string $currency, ?array $source = null): CashSession
+    public function verifySession(array $data, int $branch, string $currency, ?array $source = null): CashSession
     {
         $session = CashSession::findOrFail($data['cash_session_id']);
         $register = CashRegister::whereKey($session->cash_register_id)->lockForUpdate()->firstOrFail();

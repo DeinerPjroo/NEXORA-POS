@@ -49,12 +49,8 @@ final class CollectCash
             abort_unless($branch->is_active, 409, 'La sucursal está inactiva.');
             $at = now()->startOfSecond();
             $loyalty = app(LoyaltyRedemption::class);
-            $redemption = $loyalty->quote($order, $data, $at);
-            $adjusted = $loyalty->adjustments($data, $redemption);
             $couponService = app(RedeemCoupon::class);
-            $coupon = $couponService->quote($order, $data, $at, true);
-            $adjusted = $couponService->adjustments($adjusted, $coupon);
-            $totals = app(SaleTotals::class)->calculate($order, $settings, $adjusted['discount_amount'] ?? '0', $adjusted);
+            ['redemption' => $redemption, 'coupon' => $coupon, 'adjusted' => $adjusted, 'totals' => $totals] = app(PrepareSaleQuote::class)->calculate($order, $settings, $data, $at, true);
             abort_unless(bccomp($totals['total'], $data['expected_total'], 4) === 0, 409, 'El total cambió. Revisa el cobro.');
             $sale = Sale::create([...$totals, 'branch_id' => $branch->id, 'order_id' => $order->id, 'created_by' => $actor->id,
                 'receipt_number' => $settings->next_receipt_number, 'status' => 'paid', 'business_name' => $actor->tenant()->value('name'),
