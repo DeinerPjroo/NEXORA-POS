@@ -5,9 +5,12 @@ namespace App\Providers;
 use App\Domains\Dining\DiningRealtime;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Kitchen\KitchenRealtime;
+use App\Domains\Sales\CaptureDeviceRealtime;
+use App\Domains\Sales\PaymentsRealtime;
 use App\Domains\Tenancy\BranchAccess;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\Branch;
+use App\Models\CashSession;
 use App\Models\Category;
 use App\Models\DiningReservation;
 use App\Models\DiningRoom;
@@ -17,6 +20,9 @@ use App\Models\DiningTable;
 use App\Models\KitchenTicket;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentCapture;
+use App\Models\PaymentCaptureDevice;
+use App\Models\PaymentVerificationRequest;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
@@ -80,6 +86,12 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('cloud-login', fn (Request $request) => [Limit::perMinute(5)->by('identity:'.hash('sha256', mb_strtolower((string) $request->input('email')).'|'.$request->ip())), Limit::perMinute(20)->by('ip:'.$request->ip())]);
 
+        foreach ([PaymentVerificationRequest::class, PaymentCapture::class, PaymentCaptureDevice::class, Payment::class, CashSession::class] as $model) {
+            $model::saved([PaymentsRealtime::class, 'changed']);
+        }
+        foreach ([PaymentCapture::class, PaymentCaptureDevice::class] as $model) {
+            $model::saved([CaptureDeviceRealtime::class, 'changed']);
+        }
         KitchenTicket::saved([KitchenRealtime::class, 'changed']);
         foreach ([DiningSession::class, DiningSessionTable::class, DiningTable::class, DiningRoom::class, DiningReservation::class, Order::class, Sale::class, Payment::class, SaleRefund::class, KitchenTicket::class] as $model) {
             $model::saved([DiningRealtime::class, 'changed']);

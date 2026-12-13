@@ -266,6 +266,7 @@ function CheckoutForm({
     '.',
   )
   const proofContext = {
+    branch_id: order.branch_id,
     order_id: order.id,
     cash_session_id: selected?.id ?? 0,
     amount: normalizedPayment,

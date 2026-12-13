@@ -1,3 +1,4 @@
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Smartphone, Plus, XCircle } from 'lucide-react'
@@ -18,6 +19,7 @@ type Device = {
   revoked_at: string | null
 }
 type Context = {
+  branch_id?: number
   order_id: number
   cash_session_id: number
   amount: string
@@ -46,6 +48,7 @@ export function CaptureDevicePanel({
   onReceived: (id: number) => void
   onClose: () => void
 }) {
+  useOperationalRealtime(context.branch_id ? String(context.branch_id) : '', false, 'payments')
   const client = useQueryClient()
   const [page, setPage] = useState(1)
   const [revoking, setRevoking] = useState<Device | null>(null)
@@ -74,9 +77,12 @@ export function CaptureDevicePanel({
   useEffect(() => {
     if (!capture || closing) return
     let stopped = false
+    let running = false
     let timer: ReturnType<typeof setTimeout>
     let controller: AbortController | null = null
     async function poll() {
+      if (stopped || running || document.hidden) return
+      running = true
       controller = new AbortController()
       try {
         const result = await api<{ data: Capture }>(`payment-captures/${capture!.id}`, {
@@ -91,11 +97,23 @@ export function CaptureDevicePanel({
         }
       } catch (e) {
         if (!stopped) setError(errorText(e))
+      } finally {
+        running = false
       }
       if (!stopped) timer = setTimeout(() => void poll(), 2000)
     }
+    const wake = () => {
+      if (!document.hidden) {
+        clearTimeout(timer)
+        void poll()
+      }
+    }
+    window.addEventListener('nexora:payments-refresh', wake)
+    document.addEventListener('visibilitychange', wake)
     void poll()
     return () => {
+      window.removeEventListener('nexora:payments-refresh', wake)
+      document.removeEventListener('visibilitychange', wake)
       stopped = true
       clearTimeout(timer)
       controller?.abort()

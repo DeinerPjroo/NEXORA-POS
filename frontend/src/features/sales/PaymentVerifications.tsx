@@ -1,3 +1,4 @@
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clock3, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
@@ -66,6 +67,7 @@ export function PaymentVerificationPending({
   onReleased: () => void
 }) {
   const { screenBlocked } = useSession()
+  useOperationalRealtime(String(request.branch_id), false, 'payments')
   const finished = useRef(false)
   const query = useQuery({
     queryKey: ['payment-verification', request.id],
@@ -91,7 +93,7 @@ export function PaymentVerificationPending({
         {formatMoney(current.amount, current.currency)}
       </strong>
       <p>
-        Pedido #{current.order_id} ? Solicitud #{current.id}
+        Pedido #{current.order_id} | Solicitud #{current.id}
       </p>
       <p>
         {current.status === 'pending'
@@ -280,6 +282,7 @@ export function PaymentVerificationsPage() {
   const client = useQueryClient()
   const params = new URLSearchParams({ status, page: String(page) })
   if (branch) params.set('branch_id', branch)
+  const connected = useOperationalRealtime(branch, !!viewing, 'payments')
   const query = useQuery({
     queryKey: ['payment-verifications', params.toString()],
     queryFn: ({ signal }) =>
@@ -313,6 +316,9 @@ export function PaymentVerificationsPage() {
           </button>
         }
       />
+      <p className="small muted" role="status" aria-label="Conexion de pagos">
+        {connected ? 'Conectado en tiempo real' : 'Actualizacion automatica cada 5 segundos'}
+      </p>
       <div className="verification-filters">
         <select
           aria-label="Sucursal de verificaciones"
@@ -368,12 +374,12 @@ export function PaymentVerificationsPage() {
             >
               <span>
                 <Clock3 size={16} />
-                {states[r.status]} ? #{r.id}
+                {states[r.status]} | #{r.id}
               </span>
               <h2>Pedido #{r.order_id}</h2>
               <strong>{formatMoney(r.amount, r.currency)}</strong>
               <small>
-                Caja #{r.cash_session_id} ? Usuario #{r.created_by}
+                Caja #{r.cash_session_id} | Usuario #{r.created_by}
               </small>
               <small>{r.summary.lines.map((l) => l.method_name).join(' + ')}</small>
             </button>
@@ -404,12 +410,12 @@ export function PaymentVerificationsPage() {
                 {formatMoney(current.amount, current.currency)}
               </strong>
               <p>
-                Pedido #{current.order_id} ? Registrado por usuario #{current.created_by}
+                Pedido #{current.order_id} | Registrado por usuario #{current.created_by}
               </p>
               {current.summary.lines.map((line, i) => (
                 <div key={i} className="verification-line">
                   <strong>
-                    {line.method_name} ? {formatMoney(line.amount, current.currency)}
+                    {line.method_name} | {formatMoney(line.amount, current.currency)}
                   </strong>
                   {line.account_id && <span>Cuenta #{line.account_id}</span>}
                   {line.reference && <span>Referencia: {line.reference}</span>}
@@ -434,8 +440,8 @@ export function PaymentVerificationsPage() {
               />
               {current.events?.map((e) => (
                 <small key={e.revision}>
-                  #{e.revision} ? {e.action} ? Usuario #{e.actor_id}
-                  {e.reason ? ` ? ${e.reason}` : ''}
+                  #{e.revision} | {e.action} | Usuario #{e.actor_id}
+                  {e.reason ? ` | ${e.reason}` : ''}
                 </small>
               ))}
             </div>

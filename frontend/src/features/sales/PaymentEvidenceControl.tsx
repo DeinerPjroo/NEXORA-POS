@@ -10,6 +10,7 @@ import { useCan } from '../auth/SessionProvider'
 import type { PaymentMethod } from './types'
 
 type Context = {
+  branch_id?: number
   order_id: number
   cash_session_id: number
   amount: string

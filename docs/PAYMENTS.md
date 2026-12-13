@@ -1,5 +1,7 @@
 # Pagos
 
+PAY-09 en curso: caja/verificadores escuchan canal privado por empresa/sucursal; telefonos Capture solo su canal auxiliar. Los mensajes contienen unicamente `refresh:true`; cada lectura revalida permisos y contexto. Avisos tras commit, nunca rollback, reconexion y respaldo por consultas periodicas. No avisos garantizados con navegador cerrado. Ver HANDOFF por incidente actual de3318: pruebas SQL posteriores y estabilidad pendientes.
+
 ## Verificacion previa (PAY-08)
 
 Configurar cada metodo electronico con verificacion desactivada, opcional u obligatoria y aprobador distinto opcional. Una solicitud pendiente reserva autorizacion de importe, nunca registra ingreso, venta, puntos ni comision. Puede rechazarse o cancelarse con motivo; aprobar ejecuta el kernel existente exactamente una vez. La caja no cierra mientras existan pendientes. El efectivo dentro de un lote mixto tambien espera su aprobacion.

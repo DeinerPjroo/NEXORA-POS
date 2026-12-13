@@ -135,6 +135,10 @@ test('linked phone receives a queued request and sends its real photo to cashier
   })
   const phone = await mobileContext.newPage()
   const authCalls: string[] = []
+  const captureFrames: string[] = []
+  phone.on('websocket', (socket) =>
+    socket.on('framereceived', (event) => captureFrames.push(String(event.payload))),
+  )
   phone.on('request', (r) => {
     if (r.url().includes('/auth/me')) authCalls.push(r.url())
   })
@@ -145,6 +149,11 @@ test('linked phone receives a queued request and sends its real photo to cashier
   await phone.getByLabel('Nombre del telefono', { exact: true }).fill('Telefono E2E')
   await phone.getByRole('button', { name: 'Vincular a la caja', exact: true }).click()
   await expect(phone.getByRole('heading', { name: 'Telefono E2E', exact: true })).toBeVisible()
+  if (process.env.NEXORA_E2E_REVERB === '1')
+    await expect(phone.getByRole('status', { name: 'Conexion Capture' })).toContainText(
+      'Conectado en tiempo real',
+      { timeout: 30_000 },
+    )
   const cookies = await mobileContext.cookies()
   expect(cookies).toHaveLength(1)
   expect(cookies[0].name).toBe('nexora_capture_device')
@@ -158,6 +167,18 @@ test('linked phone receives a queued request and sends its real photo to cashier
   await deviceDialog
     .getByRole('button', { name: 'Solicitar fotografia a este telefono', exact: true })
     .click()
+  if (process.env.NEXORA_E2E_REVERB === '1') {
+    await expect
+      .poll(() => captureFrames.filter((frame) => frame.includes('capture.changed')).length, {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0)
+    for (const frame of captureFrames) {
+      const event = JSON.parse(frame) as { event: string; data: string }
+      if (event.event === 'capture.changed')
+        expect(JSON.parse(event.data)).toEqual({ refresh: true })
+    }
+  }
   await phone.getByRole('button', { name: /Solicitud 1.*Fotografiar comprobante/ }).click()
   await expect(phone.getByLabel('Foto para la solicitud', { exact: true })).toHaveAttribute(
     'capture',
@@ -183,7 +204,9 @@ test('linked phone receives a queued request and sends its real photo to cashier
   await expect(phone.locator('main')).toHaveCSS('overflow-y', 'auto')
   await phone.screenshot({ path: 'test-results/payments-capture-linked-phone.png', fullPage: true })
   await phone.getByRole('button', { name: 'Enviar esta fotografia', exact: true }).click()
-  await expect(phone.getByRole('status')).toContainText('Fotografia recibida en caja.')
+  await expect(
+    phone.getByRole('status').filter({ hasText: 'Fotografia recibida en caja.' }),
+  ).toBeVisible()
   await expect(deviceDialog).toHaveCount(0)
   await expect(page.getByAltText('Comprobante recibido', { exact: true })).toBeVisible()
   await expect

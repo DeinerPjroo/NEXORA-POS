@@ -1,9 +1,11 @@
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, errorText } from '../../lib/api'
 import { Modal } from '../../components/ui'
 import type { PaymentMethod } from './types'
 
 type Context = {
+  branch_id?: number
   order_id: number
   cash_session_id: number
   amount: string
@@ -24,6 +26,7 @@ export function CaptureQrPanel({
   onReceived: (id: number) => void
   onClose: () => void
 }) {
+  useOperationalRealtime(context.branch_id ? String(context.branch_id) : '', false, 'payments')
   const [qr, setQr] = useState<Qr | null>(null)
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
@@ -39,9 +42,12 @@ export function CaptureQrPanel({
   useEffect(() => {
     if (!qr) return
     let stopped = false
+    let running = false
     let timer: ReturnType<typeof setTimeout>
     let pending: AbortController | null = null
     const poll = async () => {
+      if (stopped || running || document.hidden) return
+      running = true
       pending = new AbortController()
       try {
         const result = await api<{ data: { status: string; evidence_id: number | null } }>(
@@ -54,12 +60,24 @@ export function CaptureQrPanel({
         }
       } catch (e) {
         if (!stopped) setError(errorText(e))
+      } finally {
+        running = false
       }
       if (!stopped) timer = setTimeout(() => void poll(), 2000)
     }
+    const wake = () => {
+      if (!document.hidden) {
+        clearTimeout(timer)
+        void poll()
+      }
+    }
+    window.addEventListener('nexora:payments-refresh', wake)
+    document.addEventListener('visibilitychange', wake)
     void poll()
     const clock = setInterval(() => setTick(Date.now()), 1000)
     return () => {
+      window.removeEventListener('nexora:payments-refresh', wake)
+      document.removeEventListener('visibilitychange', wake)
       stopped = true
       clearTimeout(timer)
       clearInterval(clock)

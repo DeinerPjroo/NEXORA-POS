@@ -17,16 +17,21 @@ type Connection =
 export function useOperationalRealtime(
   branchId: string,
   preview: boolean,
-  surface: 'kitchen' | 'dining',
+  surface: 'kitchen' | 'dining' | 'payments',
 ) {
   const { session, screenBlocked } = useSession()
   const client = useQueryClient()
   const [connected, setConnected] = useState(false)
   const userId = session?.user.id
   const tenantId = session?.company.id
-  const allowed = !!session?.permissions.includes(
-    `${surface === 'dining' ? 'dining' : 'kitchen'}.view`,
-  )
+  const permissions = session?.permissions ?? []
+  const allowed =
+    surface === 'payments'
+      ? permissions.includes('payments.verification.view') ||
+        (permissions.includes('sales.collect') &&
+          (permissions.includes('payments.verification.request') ||
+            permissions.includes('payments.evidence.upload')))
+      : permissions.includes(`${surface === 'dining' ? 'dining' : 'kitchen'}.view`)
   useEffect(() => {
     setConnected(false)
     if (!branchId || !userId || !allowed || screenBlocked || preview) return
@@ -34,12 +39,21 @@ export function useOperationalRealtime(
     let disconnect: (() => void) | undefined
     const controller = new AbortController()
     const refresh = () => {
+      if (!disposed && surface === 'payments')
+        window.dispatchEvent(
+          new CustomEvent('nexora:payments-refresh', { detail: { branchId: Number(branchId) } }),
+        )
       if (!disposed)
         void client.invalidateQueries({
           predicate: (query) =>
             surface === 'kitchen'
               ? query.queryKey[0] === 'kitchen-tickets' && query.queryKey[1] === branchId
-              : query.queryKey[0] === 'dining-occupancy' && query.queryKey[2] === Number(branchId),
+              : surface === 'payments'
+                ? ['payment-verifications', 'payment-verification', 'capture-devices'].includes(
+                    String(query.queryKey[0]),
+                  )
+                : query.queryKey[0] === 'dining-occupancy' &&
+                  query.queryKey[2] === Number(branchId),
         })
     }
     void (async () => {

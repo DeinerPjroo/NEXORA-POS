@@ -83,6 +83,7 @@ export function AddPaymentsModal({
   const amountValid =
     validMoney(normalized) && moneyUnits(normalized) > 0n && moneyUnits(normalized) <= limit
   const proofContext = {
+    branch_id: snapshot.branch_id,
     order_id: snapshot.order_id,
     cash_session_id: selected?.id ?? 0,
     amount: normalized,

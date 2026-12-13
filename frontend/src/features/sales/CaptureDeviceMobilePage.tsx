@@ -1,3 +1,4 @@
+import { useCaptureDeviceRealtime } from './useCaptureDeviceRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, Smartphone } from 'lucide-react'
 import { ApiError, errorText } from '../../lib/api'
@@ -102,6 +103,9 @@ export function CaptureDeviceMobilePage() {
   const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState('')
   const [closed, setClosed] = useState(false)
+  const realtimeConnected = useCaptureDeviceRealtime(!closed, () =>
+    setRefresh((value) => value + 1),
+  )
   const [selected, setSelected] = useState<Job | null>(null)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
@@ -224,6 +228,13 @@ export function CaptureDeviceMobilePage() {
           <div className="notice error" role="alert">
             {error || connectionError}
           </div>
+        )}
+        {!closed && (
+          <p className="small muted" role="status" aria-label="Conexion Capture">
+            {realtimeConnected
+              ? 'Conectado en tiempo real'
+              : 'Actualizacion automatica cada 5 segundos'}
+          </p>
         )}
         {closed ? (
           <p>La vinculacion termino. Solicita un nuevo QR en la caja.</p>
