@@ -19,6 +19,8 @@ abstract class SqlConcurrencyTestCase extends TestCase
                 if (! preg_match('/^nexora_test_[a-f0-9]{16}$/D', $name) || getenv('NEXORA_ISOLATED_DATABASE') !== $name) {
                     throw new \LogicException('La limpieza exige el esquema SQL aislado.');
                 }
+                require_once base_path('../scripts/lib/NexoraDatabaseIdentity.php');
+                \NexoraDatabaseIdentity::inspect(DB::connection(), true);
                 $this->truncateTablesForAllConnections();
             });
 

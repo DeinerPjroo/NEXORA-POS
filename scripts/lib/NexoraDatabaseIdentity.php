@@ -15,6 +15,12 @@ final class NexoraDatabaseIdentity
 
     public static function verify(array $config, array $identity, bool $testing = false): void
     {
+        if ($testing) {
+            require_once __DIR__.'/NexoraTestDatabaseIdentity.php';
+            NexoraTestDatabaseIdentity::verify($config, $identity);
+
+            return;
+        }
         self::configuration($config);
         $path = static fn ($value) => strtolower(rtrim(str_replace('\\', '/', (string) $value), '/'));
         $database = (string) ($identity['database_name'] ?? '');
@@ -27,6 +33,11 @@ final class NexoraDatabaseIdentity
 
     public static function inspect($connection, bool $testing = false): array
     {
+        if ($testing) {
+            require_once __DIR__.'/NexoraTestDatabaseIdentity.php';
+
+            return NexoraTestDatabaseIdentity::inspect($connection);
+        }
         self::configuration($connection->getConfig());
         $row = (array) $connection->selectOne('SELECT @@port AS port, @@datadir AS datadir, @@innodb_force_recovery AS recovery, DATABASE() AS database_name, @@pid_file AS pid_file');
         self::verify($connection->getConfig(), $row, $testing);

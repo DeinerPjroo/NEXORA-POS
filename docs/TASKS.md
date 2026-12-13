@@ -479,8 +479,8 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-06 | COMPLETED | Capture QR temporal | PAY-05 |
 | PAY-07 | COMPLETED | Telefonos vinculados | PAY-06 |
 | PAY-08 | COMPLETED | Solicitudes y verificacion previa | PAY-07 |
-| PAY-09 | IN_PROGRESS | Tiempo real y recuperacion | PAY-08 |
-| PAY-10 | PENDING | Integracion Terminal y canales | PAY-09 |
+| PAY-09 | COMPLETED | Tiempo real y recuperacion | PAY-08 |
+| PAY-10 | IN_PROGRESS | Integracion Terminal y canales | PAY-09 |
 | PAY-11 | PENDING | Parciales/mixtos/devoluciones | PAY-10 |
 | PAY-12 | PENDING | Arqueo/cierre/conciliacion | PAY-11 |
 | PAY-13 | PENDING | Informes/permisos/auditoria | PAY-12 |
@@ -526,3 +526,5 @@ PAY-08 completado funcionalmente: verificacion previa real/centro Admin/movil au
 PAY-09 IN_PROGRESS: realtime privado empresarial/auxiliar y recuperacion implementados; SQL inicial8/60,SQLite auxiliar4/58,ChromiumReverb2 aprobados. Bloqueo real:3318 termina con Windows1000/0x80000003; falta validacion auxiliar SQL e integridad posterior. No cerrarPAY09 ni repetir reinicios/reparar principal; conservar copias y diagnosticar aislado.
 
 DB3318 incidente: RECUPERADA para operacion mediante exportacion de datos actuales desde copia y restauracion limpia,143/394/106,0huerfanos,conteos completos iguales,reinicio/HTTP verificados. Actualizar ruta principal segun HANDOFF; PAY09 sigue abierto por validacion SQL auxiliar en motor separado.
+
+PAY09 completo funcionalmente: auxiliares SQL4/58+carreras3/34 en motor3320,24checks identidad; usuarios efimeros revocados y principal3318 intacta. SeguirPAY10.

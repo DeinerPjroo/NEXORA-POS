@@ -27,6 +27,18 @@ $reject($config, array_replace($row, ['database_name' => 'otro_proyecto']));
 $reject($config, $row, true);
 $reject(array_replace($config, ['url' => 'mysql://localhost']), $row);
 $reject(array_replace($config, ['write' => ['host' => 'localhost']]), $row);
-NexoraDatabaseIdentity::verify($config, array_replace($row, ['database_name' => 'nexora_test_0123456789abcdef']), true);
+$reject($config, array_replace($row, ['database_name' => 'nexora_test_0123456789abcdef']), true);
+require_once __DIR__.'/lib/NexoraTestDatabaseIdentity.php';
+$testConfig = ['host' => '127.0.0.1', 'port' => 3320];
+$testRow = ['port' => 3320, 'datadir' => NexoraTestDatabaseIdentity::DATA, 'recovery' => 0, 'database_name' => 'nexora_test_0123456789abcdef'];
+NexoraDatabaseIdentity::verify($testConfig, $testRow, true);
 $count++;
+foreach ([3306, 3308, 3318, 3319] as $port) {
+    $reject(array_replace($testConfig, ['port' => $port]), $testRow, true);
+}
+$reject($testConfig, array_replace($testRow, ['datadir' => NexoraDatabaseIdentity::DATA]), true);
+$reject($testConfig, array_replace($testRow, ['database_name' => 'nexora_pos']), true);
+$reject($testConfig, array_replace($testRow, ['recovery' => 1]), true);
+$reject($testConfig, $testRow);
+$reject(array_replace($testConfig, ['url' => 'mysql://localhost']), $testRow, true);
 echo $count." verificaciones de identidad aprobadas, sin conexion ni escrituras SQL.\n";
