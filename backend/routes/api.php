@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActivityReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
+use App\Http\Controllers\CaptureQrController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CommercialDashboardController;
@@ -281,6 +282,8 @@ Route::prefix('v1')->group(function () {
             Route::put('dining-rooms/{diningRoom}/tables/{diningTable}', 'updateTable');
             Route::put('dining-rooms/{diningRoom}/layout', 'layout');
         });
+        Route::post('payment-captures/{paymentCapture}/qr', [CaptureQrController::class, 'issue'])->middleware('throttle:30,1');
+        Route::post('payment-captures/{paymentCapture}/qr/revoke', [CaptureQrController::class, 'revoke']);
         Route::post('payment-captures', [PaymentEvidenceController::class, 'start'])->middleware('throttle:60,1');
         Route::get('payment-captures/{paymentCapture}', [PaymentEvidenceController::class, 'show']);
         Route::post('payment-captures/{paymentCapture}/evidence', [PaymentEvidenceController::class, 'upload'])->middleware('throttle:30,1');
@@ -482,3 +485,5 @@ Route::prefix('v1')->group(function () {
 });
 
 require __DIR__.'/cloud.php';
+
+require __DIR__.'/capture.php';

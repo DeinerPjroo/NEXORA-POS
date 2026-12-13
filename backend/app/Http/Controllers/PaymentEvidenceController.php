@@ -12,12 +12,13 @@ use App\Models\PaymentEvidence;
 use App\Models\PaymentInstrument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 final class PaymentEvidenceController extends Controller
 {
     public function start(Request $request, PaymentEvidenceService $service)
     {
-        $data = $request->validate(['idempotency_key' => ['required', 'uuid'], 'order_id' => ['required', 'integer', 'min:1'], 'order_revision' => ['required', 'integer', 'min:1'], 'cash_session_id' => ['required', 'integer', 'min:1'], 'payment_method_id' => ['required', 'integer', 'min:1'], 'method_revision' => ['required', 'integer', 'min:1'], 'amount' => ['required', ...Money::rules()], 'instrument_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'instrument_revision' => ['required_with:instrument_id', 'integer', 'min:1'], 'tenant_id' => ['prohibited']]);
+        $data = $request->validate(['idempotency_key' => ['required', 'uuid'], 'order_id' => ['required', 'integer', 'min:1'], 'order_revision' => ['required', 'integer', 'min:1'], 'cash_session_id' => ['required', 'integer', 'min:1'], 'payment_method_id' => ['required', 'integer', 'min:1'], 'method_revision' => ['required', 'integer', 'min:1'], 'amount' => ['required', ...Money::rules()], 'capture_channel' => ['sometimes', Rule::in(['operator', 'qr'])], 'instrument_id' => ['sometimes', 'nullable', 'integer', 'min:1'], 'instrument_revision' => ['required_with:instrument_id', 'integer', 'min:1'], 'tenant_id' => ['prohibited']]);
 
         return response()->json(['data' => $this->capture($service->start($request->user(), $data))], 201);
     }
@@ -48,7 +49,7 @@ final class PaymentEvidenceController extends Controller
 
     public function image(Request $request, PaymentEvidence $paymentEvidence)
     {
-        $ownPending = $paymentEvidence->uploaded_by === $request->user()->id && $paymentEvidence->capture_id && PaymentCapture::whereKey($paymentEvidence->capture_id)->where('status', 'received')->exists() && $request->user()->hasPermission('payments.evidence.upload');
+        $ownPending = $paymentEvidence->capture_id && PaymentCapture::whereKey($paymentEvidence->capture_id)->where('created_by', $request->user()->id)->where('status', 'received')->exists() && $request->user()->hasPermission('payments.evidence.upload');
         abort_unless($ownPending || $request->user()->hasPermission('payments.evidence.view'), 403);
 
         return $this->file($request, $paymentEvidence);

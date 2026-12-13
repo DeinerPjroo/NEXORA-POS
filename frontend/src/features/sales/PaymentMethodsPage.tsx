@@ -359,6 +359,30 @@ function PaymentMethodEditor({
                 </Field>
               </div>
               {kind !== 'cash' && (
+                <div className="operation-toolbar">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={configuration.evidence_upload ?? true}
+                      onChange={(e) =>
+                        setConfiguration({ ...configuration, evidence_upload: e.target.checked })
+                      }
+                    />{' '}
+                    Cargar imagen en caja
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={configuration.evidence_qr ?? false}
+                      onChange={(e) =>
+                        setConfiguration({ ...configuration, evidence_qr: e.target.checked })
+                      }
+                    />{' '}
+                    Nexora Capture por QR
+                  </label>
+                </div>
+              )}
+              {kind !== 'cash' && (
                 <Field label="Comprobantes privados">
                   <select
                     value={configuration.evidence_requirement ?? 'off'}
@@ -366,7 +390,7 @@ function PaymentMethodEditor({
                       setConfiguration({
                         ...configuration,
                         evidence_requirement: e.target.value as 'off' | 'optional' | 'required',
-                        evidence_upload: true,
+                        evidence_upload: configuration.evidence_upload ?? true,
                       })
                     }
                   >

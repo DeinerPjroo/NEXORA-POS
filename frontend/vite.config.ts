@@ -4,9 +4,11 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   cacheDir:
-    process.env.NEXORA_API_URL === 'http://127.0.0.1:8011'
-      ? 'node_modules/.vite-e2e'
-      : 'node_modules/.vite-dev',
+    process.env.NEXORA_CAPTURE_SERVER === '1'
+      ? 'node_modules/.vite-capture'
+      : process.env.NEXORA_API_URL === 'http://127.0.0.1:8011'
+        ? 'node_modules/.vite-e2e'
+        : 'node_modules/.vite-dev',
   plugins: [
     react(),
     tailwindcss(),
@@ -17,7 +19,13 @@ export default defineConfig({
           if (request.url?.split('?')[0] !== '/__nexora_dev') return next()
           response.setHeader('Content-Type', 'application/json')
           response.setHeader('Cache-Control', 'no-store')
-          response.end(JSON.stringify({ application: 'nexora-pos', kind: 'vite-development' }))
+          response.end(
+            JSON.stringify({
+              application: 'nexora-pos',
+              kind: 'vite-development',
+              capture: process.env.NEXORA_CAPTURE_SERVER === '1',
+            }),
+          )
         })
       },
     },

@@ -7,6 +7,8 @@ import type { CatalogPage } from '../catalog/types'
 import { ApiError } from '../../lib/api'
 import { cloudApi } from './cloud-api'
 
+const legacyPayments = ['manual_electronic', 'partial_mixed', 'receivers', 'card_terminals']
+
 type Conditions = {
   payment_capabilities?: string[]
   payment_capability_labels?: Record<string, string>
@@ -108,7 +110,7 @@ function PlanEditor({
     ...new Set([...(value?.modules ?? []), ...(value?.modules.includes('pos') ? ['cash'] : [])]),
   ])
   const [selectedPayments, setSelectedPayments] = useState<string[] | null>(
-    value?.payment_capabilities ?? null,
+    value?.payment_capabilities ?? legacyPayments,
   )
   const isDraft = !context || context.conditions.state === 'draft'
   const [unlimited, setUnlimited] = useState<Record<string, boolean>>({
@@ -318,18 +320,16 @@ function PlanEditor({
                     value={code}
                     checked={
                       selectedModules.includes('cash') &&
-                      (
-                        selectedPayments ??
-                        Object.keys(paymentCatalog.data?.payment_capabilities ?? {})
-                      ).includes(code)
+                      (selectedPayments ?? legacyPayments).includes(code)
                     }
                     onChange={(e) => {
-                      const current =
-                        selectedPayments ??
-                        Object.keys(paymentCatalog.data?.payment_capabilities ?? {})
-                      setSelectedPayments(
-                        e.target.checked ? [...current, code] : current.filter((v) => v !== code),
-                      )
+                      const current = selectedPayments ?? legacyPayments
+                      const next = e.target.checked
+                        ? [...current, code, ...(code === 'capture_qr' ? ['evidence'] : [])]
+                        : current.filter(
+                            (v) => v !== code && !(code === 'evidence' && v === 'capture_qr'),
+                          )
+                      setSelectedPayments([...new Set(next)])
                     }}
                   />
                   {label}

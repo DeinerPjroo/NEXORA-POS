@@ -1839,3 +1839,21 @@ alter table `payment_evidence_links` add constraint `payment_evidence_links_tena
 
 alter table `payment_evidence_links` add unique `payment_evidence_links_evidence_id_unique`(`evidence_id`);
 
+alter table `payment_captures` add `channel` varchar(20) not null default 'operator';
+
+create table `payment_capture_tokens` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `public_id` char(36) not null, `capture_id` bigint unsigned not null, `branch_id` bigint unsigned not null, `secret_hash` char(64) not null, `secret` text not null, `expires_at` timestamp not null, `revoked_at` timestamp null, `consumed_at` timestamp null, `upload_key` char(36) null, `file_sha256` char(64) null, `evidence_id` bigint unsigned null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_capture_tokens` add constraint `payment_capture_tokens_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_capture_tokens` add unique `payment_capture_tokens_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_capture_tokens` add constraint `payment_capture_tokens_tenant_id_capture_id_foreign` foreign key (`tenant_id`, `capture_id`) references `payment_captures` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_tokens` add constraint `payment_capture_tokens_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_tokens` add constraint `payment_capture_tokens_tenant_id_evidence_id_foreign` foreign key (`tenant_id`, `evidence_id`) references `payment_evidence` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_capture_tokens` add index `payment_capture_tokens_tenant_id_capture_id_index`(`tenant_id`, `capture_id`);
+
+alter table `payment_capture_tokens` add unique `payment_capture_tokens_public_id_unique`(`public_id`);
+

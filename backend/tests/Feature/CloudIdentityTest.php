@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domains\Cash\DefaultRegister;
 use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Cloud\CloudLicense;
+use App\Domains\Cloud\CloudPaymentCapabilities;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
@@ -1971,6 +1972,19 @@ final class CloudIdentityTest extends TestCase
         $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '10', 'received_amount' => '10', 'payment_method_id' => $method['id'], 'method_revision' => 1, 'payment_reference' => 'DEMO', 'evidence_id' => $evidence['id']])->assertCreated();
         $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.terms.limits.payment_storage_mb.limit', 1)->assertJsonPath('data.payment_usage.payment_storage_mb', 1)->assertJsonMissingPath('data.payment_evidence');
         $this->assertDatabaseCount('payments', 1);
-        $this->assertDatabaseCount('payment_evidence_links',1);
+        $this->assertDatabaseCount('payment_evidence_links', 1);
+    }
+
+    public function test_cloud_capture_plan_requires_evidence_without_granting_future_legacy_features(): void
+    {
+        $this->user();
+        $this->login();
+        $body = [...$this->planData(), 'payment_capabilities' => ['capture_qr']];
+        $this->sendCloud('POST', 'plans', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('cloud_plans', 0);
+        $this->sendCloud('POST', 'plans', [...$body, 'payment_capabilities' => ['capture_qr', 'evidence']])->assertCreated();
+        $this->assertSame(['capture_qr', 'evidence'], CloudPlanVersion::firstOrFail()->conditions['payment_capabilities']);
+        $this->assertNotContains('capture_qr', CloudPaymentCapabilities::LEGACY);
+        $this->assertNotContains('evidence', CloudPaymentCapabilities::LEGACY);
     }
 }

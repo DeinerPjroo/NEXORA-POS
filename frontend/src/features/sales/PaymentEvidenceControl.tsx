@@ -1,3 +1,5 @@
+import { preparePaymentPhoto } from './payment-photo'
+import { CaptureQrPanel } from './CaptureQrPanel'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ImagePlus, CheckCircle2 } from 'lucide-react'
@@ -29,6 +31,8 @@ export function PaymentEvidenceControl({
 }) {
   const can = useCan()
   const [open, setOpen] = useState(false)
+  const [qrMode, setQrMode] = useState(false)
+  const [viewing, setViewing] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,9 +49,9 @@ export function PaymentEvidenceControl({
     return () => URL.revokeObjectURL(url)
   }, [file])
   useEffect(() => {
-    onBusy(open)
+    onBusy(open || viewing)
     return () => onBusy(false)
-  }, [open, onBusy])
+  }, [open, viewing, onBusy])
   if (
     !can('payments.evidence.upload') ||
     method.kind === 'cash' ||
@@ -118,15 +122,77 @@ export function PaymentEvidenceControl({
   }
   return (
     <>
-      <button
-        type="button"
-        className={`button ${value ? 'success' : 'secondary'}`}
-        onClick={() => setOpen(true)}
-      >
-        {value ? <CheckCircle2 size={18} /> : <ImagePlus size={18} />}{' '}
-        {value ? 'Comprobante adjunto' : 'Adjuntar comprobante'}
-      </button>
+      {method.configuration?.evidence_upload !== false && (
+        <button
+          type="button"
+          className={`button ${value ? 'success' : 'secondary'}`}
+          onClick={() => {
+            setQrMode(false)
+            setOpen(true)
+          }}
+        >
+          {value ? <CheckCircle2 size={18} /> : <ImagePlus size={18} />}{' '}
+          {value ? 'Comprobante adjunto' : 'Adjuntar comprobante'}
+        </button>
+      )}
+      {method.configuration?.evidence_qr && method.capture_qr_available !== false && (
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            setQrMode(true)
+            setOpen(true)
+          }}
+        >
+          Foto desde el telefono (QR)
+        </button>
+      )}
+      {value && (
+        <button type="button" className="text-button" onClick={() => setViewing(true)}>
+          <img
+            src={`/api/v1/payment-evidence/${value}`}
+            alt="Comprobante recibido"
+            style={{ width: 54, height: 64, objectFit: 'cover', borderRadius: 8 }}
+          />{' '}
+          Ver fotografia recibida
+        </button>
+      )}
+      {viewing &&
+        createPortal(
+          <Modal title="Comprobante recibido" onClose={() => setViewing(false)}>
+            <img
+              src={`/api/v1/payment-evidence/${value}`}
+              alt="Fotografia recibida del comprobante"
+              style={{
+                maxWidth: '100%',
+                maxHeight: '68vh',
+                display: 'block',
+                margin: 'auto',
+                objectFit: 'contain',
+              }}
+            />
+            <p className="small muted">
+              Evidencia del operador. No equivale a confirmacion bancaria.
+            </p>
+          </Modal>,
+          document.body,
+        )}
       {open &&
+        qrMode &&
+        createPortal(
+          <CaptureQrPanel
+            context={context}
+            method={method}
+            onReceived={(id) => {
+              onChange(id)
+              setOpen(false)
+            }}
+            onClose={() => setOpen(false)}
+          />,
+          document.body,
+        )}
+      {open &&
+        !qrMode &&
         createPortal(
           <Modal
             title="Comprobante del pago"
@@ -193,41 +259,4 @@ export function PaymentEvidenceControl({
         )}
     </>
   )
-}
-
-export async function preparePaymentPhoto(file: File): Promise<File> {
-  if (
-    !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-    file.size > 20 * 1024 * 1024
-  )
-    throw new Error('Selecciona una imagen JPEG, PNG o WebP de hasta 20 MiB.')
-  const url = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    image.src = url
-    await image.decode()
-    if (image.naturalWidth * image.naturalHeight > 64000000)
-      throw new Error('La fotografia es demasiado grande.')
-    const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('No se pudo preparar la foto.')
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    for (const quality of [0.88, 0.72, 0.55]) {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, 'image/jpeg', quality),
-      )
-      if (blob && blob.size <= 2 * 1024 * 1024)
-        return new File([blob], 'comprobante.jpg', { type: 'image/jpeg' })
-    }
-    throw new Error(
-      'La imagen sigue siendo muy pesada. Toma una fotografia mas cercana del comprobante.',
-    )
-  } finally {
-    URL.revokeObjectURL(url)
-  }
 }

@@ -7,6 +7,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "capture": "node ../scripts/dev-capture.mjs",
     "dev": "node ../scripts/dev-frontend.mjs",
     "build": "tsc -b && vite build",
     "check": "tsc -b",

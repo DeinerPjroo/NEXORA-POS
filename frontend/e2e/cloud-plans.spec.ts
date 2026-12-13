@@ -21,6 +21,20 @@ test('Cloud plan drafts keep old versions and retry a lost response without dupl
   await expect(
     editor.getByRole('checkbox', { name: 'Pagos electronicos manuales', exact: true }),
   ).toBeChecked()
+  const capture = editor.getByRole('checkbox', {
+    name: 'Nexora Capture mediante QR temporal',
+    exact: true,
+  })
+  const evidence = editor.getByRole('checkbox', {
+    name: 'Comprobantes digitales privados',
+    exact: true,
+  })
+  await expect(capture).not.toBeChecked()
+  await expect(evidence).not.toBeChecked()
+  await capture.check()
+  await expect(evidence).toBeChecked()
+  await evidence.uncheck()
+  await expect(capture).not.toBeChecked()
   await editor.getByRole('checkbox', { name: 'Cuentas receptoras', exact: true }).uncheck()
   await editor.getByLabel('Cupo datafonos activos', { exact: true }).fill('2')
   await editor.getByRole('checkbox', { name: 'Caja', exact: true }).click()

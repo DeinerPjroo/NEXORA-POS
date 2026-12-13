@@ -42,7 +42,9 @@ final class PaymentMethodController extends Controller
                 $config = PaymentMethodPolicy::effective($method);
                 $evidence = in_array('evidence', $caps, true);
                 $method->setAttribute('evidence_available', $evidence);
-                if (($config['evidence_requirement'] ?? 'off') === 'required' && ! $evidence) {
+                $qr = $evidence && in_array('capture_qr', $caps, true);
+                $method->setAttribute('capture_qr_available', $qr);
+                if (($config['evidence_requirement'] ?? 'off') === 'required' && (! $evidence || (! (($config['evidence_upload'] ?? true)) && ! $qr))) {
                     return false;
                 }
                 $instrument = in_array(($config['instrument_kind'] ?? null) === 'receiver' ? 'receivers' : 'card_terminals', $caps, true);

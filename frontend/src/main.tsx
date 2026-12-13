@@ -1,3 +1,5 @@
+import { CaptureMobilePage } from './features/sales/CaptureMobilePage'
+import './features/sales/capture.css'
 import { CloudApplication } from './features/cloud/CloudApplication'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
@@ -20,6 +22,7 @@ const client = new QueryClient({
 })
 function ApplicationRoot() {
   const { pathname } = useLocation()
+  if (pathname.startsWith('/capturar/')) return <CaptureMobilePage />
   if (pathname === '/cloud' || pathname.startsWith('/cloud/')) return <CloudApplication />
   return (
     <SessionProvider>
