@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\CashMovement;
 use App\Models\CashRegister;
 use App\Models\CashSession;
+use App\Models\PaymentVerificationRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -92,6 +93,7 @@ final class CashOperations
 
         return $this->operations->run($actor, 'cash.close.'.$session->id, $data, CashSession::class, function ($data) use ($actor, $session) {
             $session = $this->lockedOpenSession($session, $data['revision']);
+            abort_if(PaymentVerificationRequest::where('cash_session_id', $session->id)->where('status', 'pending')->exists(), 409, 'Resuelve las solicitudes de pago pendientes antes de cerrar esta caja.');
             $session->counted_amount = Money::normalize($data['counted_amount']);
             $session->difference = bcsub($session->counted_amount, $session->expected_amount, 4);
             $session->closing_note = $data['closing_note'] ?? null;

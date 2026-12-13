@@ -1,3 +1,4 @@
+import { PaymentVerificationsPage } from './features/sales/PaymentVerifications'
 import { PaymentInstrumentsPage } from './features/sales/PaymentInstrumentsPage'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { CouponsPage } from './features/workspace/CouponsPage'
@@ -309,6 +310,14 @@ export default function App() {
                 <SaleDetailPage terminal />
               </PermissionBoundary>
             </PosAccess>
+          }
+        />
+        <Route
+          path="/ventas/verificaciones"
+          element={
+            <PermissionBoundary permission="payments.verification.view">
+              <PaymentVerificationsPage />
+            </PermissionBoundary>
           }
         />
         <Route

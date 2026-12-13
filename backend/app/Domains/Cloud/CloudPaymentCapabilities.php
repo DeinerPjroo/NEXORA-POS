@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class CloudPaymentCapabilities
 {
-    public const AVAILABLE = ['capture_devices' => 'Telefonos vinculados a Nexora Capture', 'capture_qr' => 'Nexora Capture mediante QR temporal', 'evidence' => 'Comprobantes digitales privados', 'manual_electronic' => 'Pagos electronicos manuales', 'partial_mixed' => 'Pagos parciales y mixtos', 'receivers' => 'Cuentas receptoras', 'card_terminals' => 'Datafonos registrados'];
+    public const AVAILABLE = ['verification' => 'Verificacion previa de pagos', 'capture_devices' => 'Telefonos vinculados a Nexora Capture', 'capture_qr' => 'Nexora Capture mediante QR temporal', 'evidence' => 'Comprobantes digitales privados', 'manual_electronic' => 'Pagos electronicos manuales', 'partial_mixed' => 'Pagos parciales y mixtos', 'receivers' => 'Cuentas receptoras', 'card_terminals' => 'Datafonos registrados'];
 
     public const LEGACY = ['manual_electronic', 'partial_mixed', 'receivers', 'card_terminals'];
 

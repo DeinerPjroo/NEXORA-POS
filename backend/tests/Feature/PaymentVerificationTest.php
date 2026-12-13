@@ -1,0 +1,229 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domains\Identity\PermissionCatalog;
+use App\Domains\Identity\RegisterCompany;
+use App\Domains\Sales\PaymentMethodPolicy;
+use App\Domains\Tenancy\TenantContext;
+use App\Models\AuditLog;
+use App\Models\Branch;
+use App\Models\Category;
+use App\Models\PaymentMethod;
+use App\Models\Product;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class PaymentVerificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PermissionCatalog::seed();
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+    }
+
+    private function owner(string $email = 'methods@example.test'): User
+    {
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Oliva', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Ana', 'email' => $email, 'password' => 'SeguraNexora123']);
+        $this->actingAs($owner);
+
+        return $owner;
+    }
+
+    private function method(array $extra = []): array
+    {
+        return $this->postJson('/api/v1/payment-methods', ['idempotency_key' => (string) Str::uuid(), 'name' => 'Transferencia manual', 'code' => 'transfer', 'kind' => 'non_cash', 'is_active' => true, ...$extra])->assertCreated()->json('data');
+    }
+
+    private function work(User $owner): array
+    {
+        [$branch, $product] = app(TenantContext::class)->run($owner->tenant_id, function () {
+            $category = Category::create(['name' => 'Menú', 'color' => '#8271FF']);
+            $product = Product::create(['name' => 'Menú de prueba', 'sku' => 'MENU', 'category_id' => $category->id, 'sale_price' => '100.005', 'is_active' => true, 'is_available' => true]);
+
+            return [Branch::firstOrFail()->id, $product->id];
+        });
+        $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $product, 'quantity' => 1, 'product_revision' => 1, 'expected_unit_price' => '100.005']]])->assertCreated()->json('data');
+        $this->putJson('/api/v1/sales/settings', ['revision' => 1, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Impuesto adicional', 'tax_rate' => '0'])->assertOk();
+        $register = $this->getJson('/api/v1/cash/registers')->assertOk()->json('data.0.id');
+        $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP'])->assertCreated()->json('data');
+
+        return ['order' => $order, 'session' => $session];
+    }
+
+    private function payload(array $work, array $method, array $extra = []): array
+    {
+        return ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['session']['id'], 'cash_revision' => 1, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '100.01', 'received_amount' => '100.01', 'payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'payment_reference' => 'Registro manual REF-001', ...$extra];
+    }
+
+    private function capture(array $work, array $method): array
+    {
+        $body = ['idempotency_key' => (string) Str::uuid(), 'order_id' => $work['order']['id'], 'order_revision' => 1, 'cash_session_id' => $work['session']['id'], 'payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '100.01'];
+
+        return $this->postJson('/api/v1/payment-captures', $body)->assertCreated()->json('data');
+    }
+
+    private function photo(array $capture): array
+    {
+        $key = (string) Str::uuid();
+        $file = UploadedFile::fake()->image('recibo.jpg', 100, 120);
+        $body = ['idempotency_key' => $key, 'image' => $file];
+        $first = $this->post('/api/v1/payment-captures/'.$capture['id'].'/evidence', $body, ['Accept' => 'application/json'])->assertCreated()->json('data');
+        $this->post('/api/v1/payment-captures/'.$capture['id'].'/evidence', $body, ['Accept' => 'application/json'])->assertCreated()->assertJsonPath('data.id', $first['id']);
+
+        return $first;
+    }
+
+    private function verificationMethod(array $extra = []): array
+    {
+        return $this->method(['configuration' => [...PaymentMethodPolicy::effective(new PaymentMethod(['kind' => 'non_cash'])), 'verification_requirement' => 'required', ...$extra]]);
+    }
+
+    private function decision(array $request, string $action = 'approve'): array
+    {
+        return ['idempotency_key' => (string) Str::uuid(), 'revision' => $request['revision'], 'action' => $action, 'reason' => $action === 'approve' ? null : 'Confirmado por el operador'];
+    }
+
+    public function test_verification_pending_is_not_money_and_approval_replays_exactly_once(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $method))->assertUnprocessable();
+        $body = $this->payload($work, $method);
+        $url = '/api/v1/orders/'.$work['order']['id'].'/payment-verifications';
+        $request = $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.status', 'pending')->assertJsonMissingPath('data.command')->json('data');
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.id', $request['id']);
+        foreach (['sales', 'payments', 'cash_movements', 'sale_loyalty_snapshots', 'sale_commission_snapshots'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->postJson($url, $this->payload($work, $method))->assertConflict();
+        $this->postJson('/api/v1/cash/sessions/'.$work['session']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'counted_amount' => '0'])->assertConflict();
+        $resolve = '/api/v1/payment-verifications/'.$request['id'].'/resolve';
+        $decision = $this->decision($request);
+        $this->postJson($resolve, $decision)->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->postJson($resolve, $decision)->assertOk();
+        $this->postJson($resolve, $this->decision($request))->assertConflict();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseHas('payments', ['verification_request_id' => $request['id']]);
+        $this->assertDatabaseCount('payment_verification_events', 2);
+    }
+
+    public function test_verification_rejection_and_cancellation_release_holds_without_money(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $url = '/api/v1/orders/'.$work['order']['id'].'/payment-verifications';
+        $request = $this->postJson($url, $this->payload($work, $method))->assertCreated()->json('data');
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request, 'reject'))->assertOk()->assertJsonPath('data.status', 'rejected');
+        $request = $this->postJson($url, $this->payload($work, $method))->assertCreated()->json('data');
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request, 'cancel'))->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->postJson('/api/v1/cash/sessions/'.$work['session']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'counted_amount' => '0'])->assertOk();
+    }
+
+    public function test_verification_second_actor_permissions_branch_and_tenant_are_enforced(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod(['verification_separate_approver' => true]);
+        $work = $this->work($owner);
+        $request = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated()->json('data');
+        $url = '/api/v1/payment-verifications/'.$request['id'].'/resolve';
+        $this->postJson($url, $this->decision($request))->assertForbidden();
+        $other = $this->owner('other-verification@example.test');
+        $this->getJson('/api/v1/payment-verifications/'.$request['id'])->assertNotFound();
+        $this->postJson($url, $this->decision($request))->assertNotFound();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_verification_approval_audit_failure_rolls_back_financial_and_decision_rows(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $request = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated()->json('data');
+        $decision = $this->decision($request);
+        $auditEvent = 'eloquent.creating: '.AuditLog::class;
+        $dispatcher = AuditLog::getEventDispatcher();
+        $originalListeners = $dispatcher->getRawListeners()[$auditEvent] ?? [];
+        AuditLog::creating(function ($entry) {
+            if ($entry->action === 'payment.verification.approved') {
+                throw new \RuntimeException('Simulated verification audit failure');
+            }
+        });
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $decision)->assertStatus(500);
+        $dispatcher->forget($auditEvent);
+        foreach ($originalListeners as $listener) {
+            $dispatcher->listen($auditEvent, $listener);
+        }
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseHas('payment_verification_requests', ['id' => $request['id'], 'status' => 'pending', 'revision' => 1]);
+        $this->assertDatabaseCount('payment_verification_events', 1);
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $decision)->assertOk();
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_verification_existing_sale_holds_bound_mixed_batches_and_use_fresh_revisions(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $cash = collect($this->getJson('/api/v1/payment-methods')->assertOk()->json('data'))->firstWhere('code', 'cash');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash, ['payment_amount' => '20.01', 'received_amount' => '20.01']))->assertCreated()->json('data');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '80', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $cash['id'], 'method_revision' => $cash['revision'], 'amount' => '20', 'received_amount' => '20'], ['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '20', 'received_amount' => '20', 'reference' => 'REF-A']]];
+        $url = '/api/v1/sales/'.$sale['id'].'/payment-verifications';
+        $a = $this->postJson($url, $body)->assertCreated()->json('data');
+        $body['idempotency_key'] = (string) Str::uuid();
+        $body['payments'] = [['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '40', 'received_amount' => '40', 'reference' => 'REF-B']];
+        $b = $this->postJson($url, $body)->assertCreated()->json('data');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('cash_movements', 1);
+        $overflow = [...$body, 'idempotency_key' => (string) Str::uuid(), 'payments' => [['payment_method_id' => $cash['id'], 'method_revision' => $cash['revision'], 'amount' => '1', 'received_amount' => '1']]];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', $overflow)->assertConflict();
+        $body['idempotency_key'] = (string) Str::uuid();
+        $body['payments'][0]['amount'] = '1';
+        $body['payments'][0]['received_amount'] = '1';
+        $this->postJson($url, $body)->assertConflict();
+        $this->postJson('/api/v1/payment-verifications/'.$a['id'].'/resolve', $this->decision($a))->assertOk();
+        $this->postJson('/api/v1/payment-verifications/'.$b['id'].'/resolve', $this->decision($b))->assertOk();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('payments', 4);
+        $this->assertDatabaseCount('cash_movements', 2);
+        $this->assertDatabaseHas('sales', ['id' => $sale['id'], 'status' => 'paid']);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'expected_amount' => '40.0100']);
+    }
+
+    public function test_verification_other_authorized_employee_can_approve_without_impersonating_creator(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod(['verification_separate_approver' => true]);
+        $work = $this->work($owner);
+        $request = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated()->json('data');
+        $reviewer = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $role = Role::create(['name' => 'Supervisor de pagos', 'is_owner' => false]);
+            foreach (['payments.verification.view', 'payments.verification.approve', 'sales.collect'] as $permission) {
+                DB::table('role_permission')->insert(['tenant_id' => $owner->tenant_id, 'role_id' => $role->id, 'permission_id' => DB::table('permissions')->where('key', $permission)->value('id')]);
+            }
+
+            return User::factory()->create(['tenant_id' => $owner->tenant_id, 'role_id' => $role->id, 'all_branches' => true, 'password' => $owner->password]);
+        });
+        Auth::forgetGuards();
+        $this->actingAs($reviewer, 'web')->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request))->assertOk();
+        $this->assertDatabaseHas('payments', ['verification_request_id' => $request['id'], 'actor_id' => $reviewer->id]);
+        $this->assertDatabaseHas('payment_verification_requests', ['id' => $request['id'], 'created_by' => $owner->id, 'resolved_by' => $reviewer->id]);
+    }
+}

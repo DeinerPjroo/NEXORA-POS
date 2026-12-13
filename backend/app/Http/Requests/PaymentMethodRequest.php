@@ -23,7 +23,9 @@ final class PaymentMethodRequest extends FormRequest
     {
         return ['name' => ['required', 'string', 'max:60'], 'is_active' => ['required', 'boolean'],
             'tenant_id' => ['prohibited'], 'is_system' => ['prohibited'],
-            'configuration' => ['sometimes', 'array:schema_version,icon,color,sort_order,branch_ids,channels,allow_partial,allow_mixed,require_reference,usage_permission,instrument_requirement,instrument_kind,evidence_requirement,evidence_upload,evidence_qr,evidence_device'],
+            'configuration' => ['sometimes', 'array:schema_version,icon,color,sort_order,branch_ids,channels,allow_partial,allow_mixed,require_reference,usage_permission,instrument_requirement,instrument_kind,evidence_requirement,evidence_upload,evidence_qr,evidence_device,verification_requirement,verification_separate_approver'],
+            'configuration.verification_requirement' => ['sometimes', Rule::in(['off', 'optional', 'required'])],
+            'configuration.verification_separate_approver' => ['sometimes', 'boolean'],
             'configuration.schema_version' => ['required_with:configuration', Rule::in([1])],
             'configuration.icon' => ['required_with:configuration', Rule::in(['banknote', 'landmark', 'credit-card', 'wallet'])],
             'configuration.color' => ['required_with:configuration', Rule::in(['ocean', 'emerald', 'amber', 'violet', 'slate'])],

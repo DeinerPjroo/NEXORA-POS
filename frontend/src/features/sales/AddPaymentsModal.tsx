@@ -1,12 +1,14 @@
+import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
+import { useCan } from '../auth/SessionProvider'
 import { PaymentEvidenceControl } from './PaymentEvidenceControl'
 import { InstrumentSelector } from './PaymentInstrumentsPage'
 import type { PaymentInstrument } from './PaymentInstrumentsPage'
 import { MethodVisual, methodColors } from './MethodVisual'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { ApiError } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { formatMoney, moneyUnits, unitsToMoney } from '../../lib/money'
 import { ErrorNotice, Field, Modal, Submit, useToast } from '../../components/ui'
 import { OperationNotice } from '../operations/OperationNotice'
@@ -120,7 +122,29 @@ export function AddPaymentsModal({
       : unitsToMoney(preparedChange + currentChange)
   const client = useQueryClient()
   const toast = useToast()
-  const operation = useOperation<Sale>(`sales/${snapshot.id}/payments`, async (updated) => {
+  const can = useCan()
+  const [pendingVerification, setPendingVerification] = useState<PaymentVerification | null>(null)
+  const [requestReview, setRequestReview] = useState(false)
+  const verify =
+    lines.some((l) => l.method.configuration?.verification_requirement === 'required') ||
+    (requestReview &&
+      lines.some(
+        (l) =>
+          l.method.configuration?.verification_requirement === 'optional' &&
+          l.method.verification_available !== false,
+      ))
+  const existingRequests = useQuery({
+    queryKey: ['payment-verifications', 'order', snapshot.order_id],
+    queryFn: ({ signal }) =>
+      api<{ data: PaymentVerification[] }>(
+        `payment-verifications?order_id=${snapshot.order_id}&status=pending`,
+        { signal },
+      ),
+    enabled: can('payments.verification.request'),
+    refetchOnWindowFocus: false,
+  })
+  const activeVerification = pendingVerification ?? existingRequests.data?.data[0]
+  const finishSale = async (updated: Sale) => {
     await Promise.all(
       [
         'sale',
@@ -141,7 +165,17 @@ export function AddPaymentsModal({
     toast('Pagos registrados. El saldo se actualizó.')
     if (onPaid) onPaid(updated)
     else onClose()
-  })
+  }
+  const operation = useOperation<Sale | PaymentVerification>(
+    `sales/${snapshot.id}/${verify ? 'payment-verifications' : 'payments'}`,
+    async (result) => {
+      if ('public_id' in result) {
+        setPendingVerification(result)
+        return
+      }
+      await finishSale(result)
+    },
+  )
   useEffect(() => {
     onLockChange?.(operation.locked || captureBusy)
   }, [operation.locked, onLockChange, captureBusy])
@@ -191,6 +225,20 @@ export function AddPaymentsModal({
       })),
     })
   }
+  if (activeVerification)
+    return (
+      <PaymentContainer embedded={embedded} title="Verificacion de pago" onClose={onClose}>
+        <PaymentVerificationPending
+          request={activeVerification}
+          onPaid={finishSale}
+          onReleased={() => {
+            setPendingVerification(null)
+            void existingRequests.refetch()
+            onClose()
+          }}
+        />
+      </PaymentContainer>
+    )
   return (
     <PaymentContainer
       embedded={embedded}
@@ -235,6 +283,28 @@ export function AddPaymentsModal({
         </div>
         <ErrorNotice error={operation.error || cash.error || methods.error} />
         <OperationNotice uncertain={operation.uncertain} />
+        {lines.some(
+          (l) =>
+            l.method.configuration?.verification_requirement === 'optional' &&
+            l.method.verification_available !== false,
+        ) &&
+          can('payments.verification.request') && (
+            <label>
+              <input
+                type="checkbox"
+                checked={requestReview}
+                disabled={operation.locked}
+                onChange={(e) => setRequestReview(e.target.checked)}
+              />{' '}
+              Enviar el lote a verificacion
+            </label>
+          )}
+        {verify && (
+          <p className="small muted">
+            Todo el lote, incluido el efectivo si lo hay, quedara pendiente sin registrar ingresos
+            hasta la aprobacion.
+          </p>
+        )}
         <fieldset
           disabled={operation.locked || captureBusy}
           className={`form-stack${embedded ? ' payment-controls-grid' : ''}`}
@@ -551,9 +621,11 @@ export function AddPaymentsModal({
               ? embedded
                 ? 'Reintentar pagos'
                 : 'Reintentar lote de pagos'
-              : embedded
-                ? 'Confirmar pagos preparados'
-                : 'Confirmar lote de pagos'}
+              : verify
+                ? 'Enviar a verificacion'
+                : embedded
+                  ? 'Confirmar pagos preparados'
+                  : 'Confirmar lote de pagos'}
           </Submit>
         </div>
       </form>

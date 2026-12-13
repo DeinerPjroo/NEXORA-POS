@@ -1,5 +1,13 @@
 # Pagos
 
+## Verificacion previa (PAY-08)
+
+Configurar cada metodo electronico con verificacion desactivada, opcional u obligatoria y aprobador distinto opcional. Una solicitud pendiente reserva autorizacion de importe, nunca registra ingreso, venta, puntos ni comision. Puede rechazarse o cancelarse con motivo; aprobar ejecuta el kernel existente exactamente una vez. La caja no cierra mientras existan pendientes. El efectivo dentro de un lote mixto tambien espera su aprobacion.
+
+La terminal muestra el pendiente y lo recupera al regresar. Centro Admin: `/ventas/verificaciones`; permite revisar referencias, destino enmascarado y comprobantes con permiso propio. Abrir en telefono muestra QR de acceso que exige login/MFA/CSRF empresarial, sin conceder permisos ni ocupar plaza POS. No equivale al QR temporal de fotografia. En desarrollo LAN, el origen Capture exacto esta autorizado en Sanctum del proyecto; despliegue HTTPS y cookies seguras. No usar comodines ni modificar otros proyectos.
+
+Cloud: capacidad `verification` opcional junto a `manual_electronic` y Caja; comprobantes y Capture independientes. Al cambiar pedido/metodo/importe se cancela y crea otra solicitud; no se trasladan fotos silenciosamente. Aprobar revalida permisos actuales del aprobador y solicitante, sucursal, moneda, saldo y caja abierta; las revisiones actuales caja/venta se registran bajo lock sin cambiar importes. La verificacion humana no es confirmacion bancaria ni conciliacion posterior.
+
 - Estabilizacion3.DEL-4 verificada: SQL21/279 + Chromium2; cobro inicial completo efectivo/custodia/rendicion/devolucion existentes. Sustituye pendientes historicos4B2/4C de secciones inferiores. No admite abonos/division/ajustes en ruta courier; no implica cobro bancario verificado ni permiso automatico al repartidor.
 # Abonos y pagos mixtos manuales (0.7)
 

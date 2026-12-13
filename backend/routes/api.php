@@ -283,6 +283,12 @@ Route::prefix('v1')->group(function () {
             Route::put('dining-rooms/{diningRoom}/tables/{diningTable}', 'updateTable');
             Route::put('dining-rooms/{diningRoom}/layout', 'layout');
         });
+        Route::get('payment-verifications', [\App\Http\Controllers\PaymentVerificationController::class, 'index']);
+        Route::get('payment-verifications/mobile-entry', [\App\Http\Controllers\PaymentVerificationController::class, 'mobileEntry'])->middleware('throttle:30,1');
+        Route::get('payment-verifications/{paymentVerification}', [\App\Http\Controllers\PaymentVerificationController::class, 'show']);
+        Route::post('orders/{order}/payment-verifications', [\App\Http\Controllers\PaymentVerificationController::class, 'collect'])->middleware('throttle:30,1');
+        Route::post('sales/{sale}/payment-verifications', [\App\Http\Controllers\PaymentVerificationController::class, 'add'])->middleware('throttle:30,1');
+        Route::post('payment-verifications/{paymentVerification}/resolve', [\App\Http\Controllers\PaymentVerificationController::class, 'resolve'])->middleware('throttle:30,1');
         Route::post('payment-captures/{paymentCapture}/qr', [CaptureQrController::class, 'issue'])->middleware('throttle:30,1');
         Route::post('payment-captures/{paymentCapture}/qr/revoke', [CaptureQrController::class, 'revoke']);
         Route::get('capture-devices', [CaptureDeviceController::class, 'index']);

@@ -147,6 +147,7 @@ final class CloudPlanController extends Controller
             $conditions['payment_capabilities'] = $data['payment_capabilities'] ?? ($cash ? ($current['payment_capabilities'] ?? CloudPaymentCapabilities::LEGACY) : []);
             abort_if(! $cash && count($conditions['payment_capabilities']) > 0, 422, 'Payments requiere Caja en el plan.');
             abort_if(count(array_intersect(['capture_qr', 'capture_devices'], $conditions['payment_capabilities'])) > 0 && ! in_array('evidence', $conditions['payment_capabilities'], true), 422, 'Nexora Capture requiere comprobantes privados.');
+            abort_if(in_array('verification', $conditions['payment_capabilities'], true) && ! in_array('manual_electronic', $conditions['payment_capabilities'], true), 422, 'La verificacion requiere pagos electronicos manuales.');
             $conditions['payment_capability_labels'] = array_intersect_key(CloudPaymentCapabilities::AVAILABLE, array_flip($conditions['payment_capabilities']));
             foreach (array_keys(CloudPaymentCapabilities::LIMITS) as $key) {
                 $conditions[$key.'_limit'] = array_key_exists($key.'_limit', $data) ? $data[$key.'_limit'] : ($current[$key.'_limit'] ?? null);

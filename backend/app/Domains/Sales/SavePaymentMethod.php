@@ -25,6 +25,9 @@ final class SavePaymentMethod
                     CloudPaymentCapabilities::assertChange($actor->tenant_id, 'evidence');
                 }
             }
+            if (($data['configuration']['verification_requirement'] ?? 'off') !== 'off') {
+                CloudPaymentCapabilities::assertChange($actor->tenant_id, 'verification');
+            }
             if ($data['configuration']['evidence_qr'] ?? false) {
                 CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_qr');
             }
@@ -53,6 +56,9 @@ final class SavePaymentMethod
                 if (($data['configuration']['evidence_requirement'] ?? 'off') !== 'off' && ($method->configuration['evidence_requirement'] ?? 'off') !== $data['configuration']['evidence_requirement']) {
                     CloudPaymentCapabilities::assertChange($actor->tenant_id, 'evidence');
                 }
+            }
+            if (($data['configuration']['verification_requirement'] ?? 'off') !== 'off' && ($method->configuration['verification_requirement'] ?? 'off') !== $data['configuration']['verification_requirement']) {
+                CloudPaymentCapabilities::assertChange($actor->tenant_id, 'verification');
             }
             if (($data['configuration']['evidence_qr'] ?? false) && ! ($method->configuration['evidence_qr'] ?? false)) {
                 CloudPaymentCapabilities::assertChange($actor->tenant_id, 'capture_qr');

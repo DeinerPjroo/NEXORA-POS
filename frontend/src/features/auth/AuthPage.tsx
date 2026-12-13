@@ -61,7 +61,14 @@ export function AuthPage({ mode = 'login' }: { mode?: Mode }) {
     client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' })
     client.getMutationCache().clear()
     client.setQueryData(['session'], profile)
-    navigate(verificationReturn(params.get('verificar')) ?? homePath(profile), { replace: true })
+    navigate(
+      verificationReturn(params.get('verificar')) ??
+        (params.get('pagos') === 'verificar' &&
+        profile.permissions.includes('payments.verification.view')
+          ? '/ventas/verificaciones'
+          : homePath(profile)),
+      { replace: true },
+    )
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -75,7 +82,16 @@ export function AuthPage({ mode = 'login' }: { mode?: Mode }) {
   if (pending) return <Loading />
   if (session)
     return (
-      <Navigate to={verificationReturn(params.get('verificar')) ?? homePath(session)} replace />
+      <Navigate
+        to={
+          verificationReturn(params.get('verificar')) ??
+          (params.get('pagos') === 'verificar' &&
+          session.permissions.includes('payments.verification.view')
+            ? '/ventas/verificaciones'
+            : homePath(session))
+        }
+        replace
+      />
     )
   return (
     <div className="auth-layout">

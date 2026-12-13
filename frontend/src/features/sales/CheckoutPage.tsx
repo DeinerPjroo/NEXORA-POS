@@ -1,3 +1,4 @@
+import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
 import { PaymentEvidenceControl } from './PaymentEvidenceControl'
 import { InstrumentSelector } from './PaymentInstrumentsPage'
 import type { PaymentInstrument } from './PaymentInstrumentsPage'
@@ -199,7 +200,25 @@ function CheckoutForm({
   const selected =
     cash.data?.data.find((item) => String(item.id) === cashId) ??
     (cashId === '' ? cash.data?.data[0] : undefined)
-  const operation = useOperation<Sale>(`orders/${order.id}/collect`, async (sale) => {
+  const [pendingVerification, setPendingVerification] = useState<PaymentVerification | null>(null)
+  const [requestReview, setRequestReview] = useState(false)
+  const verify =
+    method?.configuration?.verification_requirement === 'required' ||
+    (method?.configuration?.verification_requirement === 'optional' &&
+      requestReview &&
+      method.verification_available !== false)
+  const existingRequests = useQuery({
+    queryKey: ['payment-verifications', 'order', order.id],
+    queryFn: ({ signal }) =>
+      api<{ data: PaymentVerification[] }>(
+        `payment-verifications?order_id=${order.id}&status=pending`,
+        { signal },
+      ),
+    enabled: can('payments.verification.request'),
+    refetchOnWindowFocus: false,
+  })
+  const activeVerification = pendingVerification ?? existingRequests.data?.data[0]
+  const finishSale = async (sale: Sale) => {
     if (onCollected) onCollected(sale)
     else if (!can('sales.view')) setResult(sale)
     await Promise.all(
@@ -223,7 +242,17 @@ function CheckoutForm({
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     )
     if (!onCollected && can('sales.view')) navigate(`${terminal ? '/pos' : ''}/ventas/${sale.id}`)
-  })
+  }
+  const operation = useOperation<Sale | PaymentVerification>(
+    `orders/${order.id}/${verify ? 'payment-verifications' : 'collect'}`,
+    async (result) => {
+      if ('public_id' in result) {
+        setPendingVerification(result)
+        return
+      }
+      await finishSale(result)
+    },
+  )
   useEffect(() => {
     onLockChange?.(operation.locked || captureBusy)
   }, [onLockChange, operation.locked, captureBusy])
@@ -300,6 +329,18 @@ function CheckoutForm({
       expected_total: quote.data.data.total.replace(/00$/, ''),
     })
   }
+  if (activeVerification)
+    return (
+      <PaymentVerificationPending
+        request={activeVerification}
+        onPaid={finishSale}
+        onReleased={() => {
+          setPendingVerification(null)
+          void existingRequests.refetch()
+          void quote.refetch()
+        }}
+      />
+    )
   if (result)
     return (
       <>
@@ -359,6 +400,24 @@ function CheckoutForm({
           <div className={digital ? 'payment-secondary-scroll' : 'form-stack'}>
             <ErrorNotice error={operation.error || cash.error || quote.error || methods.error} />
             <OperationNotice uncertain={operation.uncertain} />
+            {method?.configuration?.verification_requirement === 'optional' &&
+              method.verification_available !== false &&
+              can('payments.verification.request') && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={requestReview}
+                    onChange={(e) => setRequestReview(e.target.checked)}
+                  />{' '}
+                  Enviar a verificacion antes de cobrar
+                </label>
+              )}
+            {verify && (
+              <p className="small muted">
+                Se enviara una solicitud. El pago se registrara cuando una persona autorizada lo
+                apruebe.
+              </p>
+            )}
             {digital ? (
               <div className="digital-payment-methods" role="group" aria-label="Métodos de pago">
                 {methods.data?.data.map((item) => (
@@ -723,9 +782,11 @@ function CheckoutForm({
         >
           {operation.uncertain
             ? 'Reintentar cobro'
-            : isCash
-              ? 'Confirmar cobro en efectivo'
-              : 'Confirmar pago manual'}
+            : verify
+              ? 'Enviar a verificacion'
+              : isCash
+                ? 'Confirmar cobro en efectivo'
+                : 'Confirmar pago manual'}
         </Submit>
       </form>
       <section className="panel checkout-summary pos-payment-account">

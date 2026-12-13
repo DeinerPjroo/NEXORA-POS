@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentCapture;
 use App\Models\PaymentMethod;
+use App\Models\PaymentVerificationRequest;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -17,9 +18,16 @@ use Illuminate\Validation\ValidationException;
 final class RecordPayments
 {
     // Solo se invoca dentro de una transacción con empresa y venta bloqueadas.
-    public function execute(User $actor, Sale $sale, array $sessionData, array $lines): void
+    public function execute(User $actor, Sale $sale, array $sessionData, array $lines, ?PaymentVerificationRequest $verification = null): void
     {
-        ['prepared' => $prepared, 'sum' => $sum, 'balance' => $balance, 'custody' => $custody] = $this->prepare($actor, $sale, $sessionData, $lines);
+        ['prepared' => $prepared, 'sum' => $sum, 'balance' => $balance, 'custody' => $custody] = $this->prepare($actor, $sale, $sessionData, $lines, $verification?->commercial_context['allowed_payment_capabilities'] ?? []);
+        if ($verification) {
+            PaymentVerificationGuard::assertCommand($verification, $sale, $sessionData, $lines);
+        }
+        PaymentVerificationGuard::assertAvailable($sale, $lines, $verification);
+        foreach ($prepared as $entry) {
+            abort_if(! $verification && ($entry['configuration']['verification_requirement'] ?? 'off') === 'required', 422, 'Este metodo exige aprobacion previa. Envia una solicitud de verificacion.');
+        }
         foreach ($lines as $index => $line) {
             ['method' => $method, 'configuration' => $configuration, 'instrument' => $instrument, 'evidence' => $evidence, 'cash' => $cash] = $prepared[$index];
             // Cada línea del mismo comando avanza la revisión bajo el bloqueo común.
@@ -31,7 +39,7 @@ final class RecordPayments
             $payment = Payment::create(['sale_id' => $sale->id, 'account_id' => $line['account_id'] ?? null, 'branch_id' => $sale->branch_id, 'cash_session_id' => $custody ? null : $sessionData['cash_session_id'],
                 'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'amount' => Money::normalize($line['amount']), 'method' => $method->code,
                 'instrument_id' => $instrument?->id, 'instrument_snapshot' => PaymentInstrumentSelection::snapshot($instrument), 'payment_method_id' => $method->id, 'method_configuration' => $configuration, 'method_name' => $method->name, 'method_kind' => $method->kind, 'method_revision' => $method->revision,
-                'provenance' => $custody ? 'courier_cash' : 'operator', 'reference' => $line['reference'] ?? null, 'received_amount' => Money::normalize($line['received_amount']),
+                ...($verification ? ['verification_request_id' => $verification->id] : []), 'provenance' => $custody ? 'courier_cash' : 'operator', 'reference' => $line['reference'] ?? null, 'received_amount' => Money::normalize($line['received_amount']),
                 'change_amount' => bcsub($line['received_amount'], $line['amount'], 4), 'created_at' => now()]);
             if ($evidence) {
                 app(PaymentEvidenceService::class)->link($actor, $payment, $evidence);

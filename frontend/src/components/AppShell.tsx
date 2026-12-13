@@ -64,6 +64,12 @@ const navigation = [
     permission: 'kitchen.view',
   },
   { to: '/salones/reservas', label: 'Reservas', icon: Building2, permission: 'dining.reserve' },
+  {
+    to: '/ventas/verificaciones',
+    label: 'Verificar pagos',
+    icon: Wallet,
+    permission: 'payments.verification.view',
+  },
   { to: '/ventas', label: 'Ventas', icon: ReceiptText, permission: 'sales.view' },
   { to: '/caja', label: 'Caja', icon: Wallet, permission: 'cash.view' },
   {
@@ -171,7 +177,9 @@ export function AppShell() {
         to={
           verificationReturn(verification)
             ? `/ingresar?verificar=${encodeURIComponent(verification!)}`
-            : '/ingresar'
+            : location.pathname === '/ventas/verificaciones'
+              ? '/ingresar?pagos=verificar'
+              : '/ingresar'
         }
         replace
       />

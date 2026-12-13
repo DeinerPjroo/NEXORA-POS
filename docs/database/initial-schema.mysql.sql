@@ -1895,3 +1895,45 @@ alter table `payment_captures` add `capture_device_id` bigint unsigned null;
 
 alter table `payment_captures` add constraint `payment_captures_tenant_id_capture_device_id_foreign` foreign key (`tenant_id`, `capture_device_id`) references `payment_capture_devices` (`tenant_id`, `id`) on delete restrict;
 
+create table `payment_verification_requests` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `public_id` char(36) not null, `branch_id` bigint unsigned not null, `order_id` bigint unsigned not null, `cash_session_id` bigint unsigned not null, `created_by` bigint unsigned not null, `sale_id` bigint unsigned null, `resolved_sale_id` bigint unsigned null, `resolved_by` bigint unsigned null, `source_mode` varchar(16) not null, `status` varchar(16) not null, `revision` int unsigned not null, `order_revision` int unsigned not null, `actor_mfa_version` int unsigned not null, `amount` decimal(19, 4) not null, `currency` char(3) not null, `command` text not null, `summary` json not null, `commercial_context` json not null, `financial_key` char(36) not null, `resolved_at` timestamp null, `created_at` timestamp null, `updated_at` timestamp null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_verification_requests` add unique `payment_verification_requests_tenant_id_id_unique`(`tenant_id`, `id`);
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_branch_id_foreign` foreign key (`tenant_id`, `branch_id`) references `branches` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_order_id_foreign` foreign key (`tenant_id`, `order_id`) references `orders` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_cash_session_id_foreign` foreign key (`tenant_id`, `cash_session_id`) references `cash_sessions` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_created_by_foreign` foreign key (`tenant_id`, `created_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_sale_id_foreign` foreign key (`tenant_id`, `sale_id`) references `sales` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_resolved_sale_id_foreign` foreign key (`tenant_id`, `resolved_sale_id`) references `sales` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add constraint `payment_verification_requests_tenant_id_resolved_by_foreign` foreign key (`tenant_id`, `resolved_by`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_requests` add index `payment_verification_requests_tenant_id_order_id_status_index`(`tenant_id`, `order_id`, `status`);
+
+alter table `payment_verification_requests` add index `payverify_cash_status_idx`(`tenant_id`, `cash_session_id`, `status`);
+
+alter table `payment_verification_requests` add unique `payment_verification_requests_public_id_unique`(`public_id`);
+
+alter table `payment_verification_requests` add unique `payment_verification_requests_financial_key_unique`(`financial_key`);
+
+create table `payment_verification_events` (`id` bigint unsigned not null auto_increment primary key, `tenant_id` bigint unsigned not null, `request_id` bigint unsigned not null, `actor_id` bigint unsigned not null, `action` varchar(24) not null, `revision` int unsigned not null, `reason` varchar(300) null, `details` json not null, `created_at` timestamp not null) default character set utf8mb4 collate 'utf8mb4_unicode_ci';
+
+alter table `payment_verification_events` add constraint `payment_verification_events_tenant_id_foreign` foreign key (`tenant_id`) references `tenants` (`id`) on delete restrict;
+
+alter table `payment_verification_events` add constraint `payment_verification_events_tenant_id_request_id_foreign` foreign key (`tenant_id`, `request_id`) references `payment_verification_requests` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_events` add constraint `payment_verification_events_tenant_id_actor_id_foreign` foreign key (`tenant_id`, `actor_id`) references `users` (`tenant_id`, `id`) on delete restrict;
+
+alter table `payment_verification_events` add unique `payment_verification_events_request_id_revision_unique`(`request_id`, `revision`);
+
+alter table `payments` add `verification_request_id` bigint unsigned null;
+
+alter table `payments` add constraint `payments_tenant_id_verification_request_id_foreign` foreign key (`tenant_id`, `verification_request_id`) references `payment_verification_requests` (`tenant_id`, `id`) on delete restrict;
+

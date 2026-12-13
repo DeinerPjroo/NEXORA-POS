@@ -34,6 +34,8 @@ use App\Domains\Purchasing\SaveSupplier;
 use App\Domains\Sales\AddPayments;
 use App\Domains\Sales\CollectCash;
 use App\Domains\Sales\PartialRefund;
+use App\Domains\Sales\PaymentVerificationService;
+use App\Domains\Sales\SavePaymentMethod;
 use App\Domains\Studio\ChangeStudioVersion;
 use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
@@ -57,6 +59,8 @@ use App\Models\KitchenTicket;
 use App\Models\MembershipProgram;
 use App\Models\Order;
 use App\Models\OrderDelivery;
+use App\Models\PaymentMethod;
+use App\Models\PaymentVerificationRequest;
 use App\Models\PosTerminal;
 use App\Models\PurchaseOrder;
 use App\Models\Recipe;
@@ -156,10 +160,12 @@ try {
                 'terminal.binding' => app(PosTerminalBindings::class)->execute($actor, PosTerminal::findOrFail($resource), $data),
                 'terminal.save' => app(ManagePosTerminal::class)->execute($actor, $data, $resource ? PosTerminal::findOrFail($resource) : null),
                 'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),
+                'payment.verification.create' => app(PaymentVerificationService::class)->create($actor, Order::findOrFail($resource), $data),
+                'payment.verification.resolve' => app(PaymentVerificationService::class)->resolve($actor, PaymentVerificationRequest::findOrFail($resource), $data),
                 'sale.collect' => app(CollectCash::class)->execute($actor, Order::findOrFail($resource), $data),
                 'sale.payments' => app(AddPayments::class)->execute($actor, Sale::findOrFail($resource), $data),
                 'sale.refunds' => app(PartialRefund::class)->execute($actor, Sale::findOrFail($resource), $data),
-                'payment-method.update' => app(\App\Domains\Sales\SavePaymentMethod::class)->update($actor, \App\Models\PaymentMethod::findOrFail($resource), $data),
+                'payment-method.update' => app(SavePaymentMethod::class)->update($actor, PaymentMethod::findOrFail($resource), $data),
                 'cash.open' => app(CashOperations::class)->open($actor, CashRegister::findOrFail($resource), $data),
                 'courier.cash' => app(TransferCourierCash::class)->execute($actor, (int) $resource, $data),
                 'delivery.deadline' => app(SaveDeliveryDeadline::class)->execute($actor, $data),

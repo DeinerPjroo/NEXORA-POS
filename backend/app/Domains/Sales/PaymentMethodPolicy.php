@@ -13,12 +13,12 @@ final class PaymentMethodPolicy
 {
     public static function effective(PaymentMethod $method): array
     {
-        return $method->configuration ?? ['schema_version' => 1, 'icon' => $method->kind === 'cash' ? 'banknote' : 'wallet', 'color' => 'ocean', 'sort_order' => 0, 'branch_ids' => null, 'channels' => ['dine_in', 'takeaway', 'delivery'], 'allow_partial' => true, 'allow_mixed' => true, 'require_reference' => $method->kind !== 'cash', 'usage_permission' => null, 'instrument_requirement' => 'off', 'instrument_kind' => null, 'evidence_requirement' => 'off', 'evidence_upload' => true, 'evidence_qr' => false, 'evidence_device' => false];
+        return ($method->configuration ?? ['schema_version' => 1, 'icon' => $method->kind === 'cash' ? 'banknote' : 'wallet', 'color' => 'ocean', 'sort_order' => 0, 'branch_ids' => null, 'channels' => ['dine_in', 'takeaway', 'delivery'], 'allow_partial' => true, 'allow_mixed' => true, 'require_reference' => $method->kind !== 'cash', 'usage_permission' => null, 'instrument_requirement' => 'off', 'instrument_kind' => null, 'evidence_requirement' => 'off', 'evidence_upload' => true, 'evidence_qr' => false, 'evidence_device' => false]) + ['verification_requirement' => 'off', 'verification_separate_approver' => false];
     }
 
     public static function validate(User $actor, array $config, string $kind): array
     {
-        $config += ['evidence_requirement' => 'off', 'evidence_upload' => true, 'evidence_qr' => false, 'evidence_device' => false, 'instrument_requirement' => 'off', 'instrument_kind' => null];
+        $config += ['verification_requirement' => 'off', 'verification_separate_approver' => false, 'evidence_requirement' => 'off', 'evidence_upload' => true, 'evidence_qr' => false, 'evidence_device' => false, 'instrument_requirement' => 'off', 'instrument_kind' => null];
         if ($config['instrument_requirement'] !== 'off' && ($kind === 'cash' || ! in_array($config['instrument_kind'], ['receiver', 'card_terminal'], true))) {
             throw ValidationException::withMessages(['configuration.instrument_kind' => 'Elige un instrumento electronico compatible.']);
         }
@@ -28,9 +28,12 @@ final class PaymentMethodPolicy
         if ($config['evidence_requirement'] !== 'off' && ($kind === 'cash' || ! filter_var($config['evidence_upload'], FILTER_VALIDATE_BOOLEAN) && ! filter_var($config['evidence_qr'], FILTER_VALIDATE_BOOLEAN) && ! filter_var($config['evidence_device'], FILTER_VALIDATE_BOOLEAN))) {
             throw ValidationException::withMessages(['configuration.evidence_requirement' => 'El comprobante requiere un metodo electronico y una carga habilitada.']);
         }
+        if ($kind === 'cash' && ($config['verification_requirement'] !== 'off' || $config['verification_separate_approver'])) {
+            throw ValidationException::withMessages(['configuration.verification_requirement' => 'La verificacion previa corresponde a metodos electronicos.']);
+        }
         $config['schema_version'] = 1;
         $config['sort_order'] = (int) $config['sort_order'];
-        foreach (['allow_partial', 'allow_mixed', 'require_reference', 'evidence_upload', 'evidence_qr', 'evidence_device'] as $key) {
+        foreach (['allow_partial', 'allow_mixed', 'require_reference', 'evidence_upload', 'evidence_qr', 'evidence_device', 'verification_separate_approver'] as $key) {
             $config[$key] = filter_var($config[$key], FILTER_VALIDATE_BOOLEAN);
         }
         if ($config['branch_ids'] !== null) {

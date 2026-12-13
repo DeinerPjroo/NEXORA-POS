@@ -1975,6 +1975,19 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('payment_evidence_links', 1);
     }
 
+    public function test_cloud_verification_requires_electronic_payments_but_not_photos_and_is_not_legacy(): void
+    {
+        $this->user();
+        $this->login();
+        $body = [...$this->planData(), 'payment_capabilities' => ['verification']];
+        $this->sendCloud('POST', 'plans', $body)->assertUnprocessable();
+        $this->assertDatabaseCount('cloud_plans', 0);
+        $this->sendCloud('POST', 'plans', [...$body, 'payment_capabilities' => ['verification', 'manual_electronic']])->assertCreated();
+        $this->assertSame(['verification', 'manual_electronic'], CloudPlanVersion::firstOrFail()->conditions['payment_capabilities']);
+        $this->assertNotContains('verification', CloudPaymentCapabilities::LEGACY);
+        $this->assertNotContains('evidence', CloudPlanVersion::firstOrFail()->conditions['payment_capabilities']);
+    }
+
     public function test_cloud_capture_plan_requires_evidence_without_granting_future_legacy_features(): void
     {
         $this->user();

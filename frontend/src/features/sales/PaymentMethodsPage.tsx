@@ -359,6 +359,42 @@ function PaymentMethodEditor({
                 </Field>
               </div>
               {kind !== 'cash' && (
+                <div className="form-stack">
+                  <Field label="Verificacion antes de cobrar">
+                    <select
+                      value={configuration.verification_requirement ?? 'off'}
+                      onChange={(e) =>
+                        setConfiguration({
+                          ...configuration,
+                          verification_requirement: e.target
+                            .value as MethodConfiguration['verification_requirement'],
+                        })
+                      }
+                    >
+                      <option value="off">Desactivada: registrar directamente</option>
+                      <option value="optional">Opcional: directo o enviar a revision</option>
+                      <option value="required">Obligatoria: aprobar antes de registrar</option>
+                    </select>
+                  </Field>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={configuration.verification_separate_approver ?? false}
+                      onChange={(e) =>
+                        setConfiguration({
+                          ...configuration,
+                          verification_separate_approver: e.target.checked,
+                        })
+                      }
+                    />{' '}
+                    Exigir otra persona para aprobar
+                  </label>
+                  <small className="muted">
+                    Requiere derechos comerciales de verificacion. No confirma pagos con el banco.
+                  </small>
+                </div>
+              )}
+              {kind !== 'cash' && (
                 <div className="operation-toolbar">
                   <label>
                     <input

@@ -13,6 +13,8 @@ export type DeliveryCharge = TaxLine & {
 }
 
 export type MethodConfiguration = {
+  verification_requirement?: 'off' | 'optional' | 'required'
+  verification_separate_approver?: boolean
   evidence_requirement?: 'off' | 'optional' | 'required'
   evidence_upload?: boolean
   evidence_qr?: boolean
@@ -31,6 +33,7 @@ export type MethodConfiguration = {
   usage_permission: string | null
 }
 export type PaymentMethod = {
+  verification_available?: boolean
   evidence_available?: boolean
   capture_qr_available?: boolean
   capture_devices_available?: boolean

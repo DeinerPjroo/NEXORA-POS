@@ -40,6 +40,11 @@ final class PaymentMethodController extends Controller
                     return false;
                 }
                 $config = PaymentMethodPolicy::effective($method);
+                $verification = in_array('verification', $caps, true) && $request->user()->hasPermission('payments.verification.request');
+                $method->setAttribute('verification_available', $verification);
+                if (($config['verification_requirement'] ?? 'off') === 'required' && ! $verification) {
+                    return false;
+                }
                 $evidence = in_array('evidence', $caps, true);
                 $method->setAttribute('evidence_available', $evidence);
                 $qr = $evidence && in_array('capture_qr', $caps, true);

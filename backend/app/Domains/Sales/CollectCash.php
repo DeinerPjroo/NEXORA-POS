@@ -9,6 +9,7 @@ use App\Domains\Employees\CaptureSaleCommission;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Order;
+use App\Models\PaymentVerificationRequest;
 use App\Models\Sale;
 use App\Models\SalesSetting;
 use App\Models\User;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 final class CollectCash
 {
-    public function execute(User $actor, Order $order, array $data, ?int $custodyDeliveryId = null): Sale
+    public function execute(User $actor, Order $order, array $data, ?int $custodyDeliveryId = null, ?PaymentVerificationRequest $verification = null): Sale
     {
         Gate::authorize('sales.collect');
         if (RedeemCoupon::requested($data)) {
@@ -41,7 +42,7 @@ final class CollectCash
             }
         }
 
-        return app(IdempotentOperation::class)->run($actor, 'sale.collect.'.$order->id, $data, Sale::class, function ($data) use ($actor, $order) {
+        return app(IdempotentOperation::class)->run($actor, 'sale.collect.'.$order->id, $data, Sale::class, function ($data) use ($actor, $order, $verification) {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
             $settings = SalesSetting::lockForUpdate()->firstOrFail();
             abort_unless($order->revision === (int) $data['order_revision'] && $settings->revision === (int) $data['settings_revision'], 409, 'Cambió el pedido o la configuración. Revisa el total antes de cobrar.');
@@ -79,7 +80,7 @@ final class CollectCash
             if (isset($data['instrument_id'])) {
                 $line += ['instrument_id' => $data['instrument_id'], 'instrument_revision' => $data['instrument_revision']];
             }
-            app(RecordPayments::class)->execute($actor, $sale, $data, [$line]);
+            app(RecordPayments::class)->execute($actor, $sale, $data, [$line], $verification);
             app(CaptureSaleCommission::class)->execute($actor, $sale);
             $settings->next_receipt_number++;
             $settings->save();
