@@ -131,6 +131,12 @@ test('cash settlement keeps pending and electronic amounts outside physical cash
     report.getByRole('row').filter({ hasText: 'Transferencia a verificar' }),
   ).toContainText('$ 3,00')
   await expect(report.getByText('Sin conciliar: 1', { exact: true })).toBeVisible()
+  await expect(
+    report.getByText('Propina no disponible: sin desglose.', { exact: true }),
+  ).toHaveCount(2)
+  await report.getByText('Custodia actual de la sucursal', { exact: true }).click()
+  await expect(report.getByText('Fondos aun con repartidores (0)', { exact: true })).toBeVisible()
+  await expect(report.getByText('Cobros pendientes de entrega (0)', { exact: true })).toBeVisible()
   const current = await readApi<{ data: { expected_amount: string } }>(
     page,
     `cash/sessions/${cash.data.id}`,

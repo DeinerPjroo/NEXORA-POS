@@ -28,6 +28,8 @@ type Settlement = {
     applied: string
     refunded: string
     net: string
+    payment_count: number
+    refund_count: number
     review_counts_current: Record<string, number>
     tips: {
       applied_known: string
@@ -201,13 +203,20 @@ export function CashSettlementPanel({
                             .join(' | ') || 'Sin pagos de esta sesion'}
                     </td>
                     <td>
-                      <span>
-                        Cobrada: {formatMoney(method.tips.applied_known, session.currency)}
-                      </span>
-                      <small className="table-secondary">
-                        Devuelta: {formatMoney(method.tips.refunded_known, session.currency)} · Neto
-                        conocido: {formatMoney(method.tips.net_known, session.currency)}
-                      </small>
+                      {method.payment_count === method.tips.payments_without_allocation &&
+                      method.refund_count === method.tips.refunds_without_allocation ? (
+                        <span>Propina no disponible: sin desglose.</span>
+                      ) : (
+                        <>
+                          <span>
+                            Cobrada: {formatMoney(method.tips.applied_known, session.currency)}
+                          </span>
+                          <small className="table-secondary">
+                            Devuelta: {formatMoney(method.tips.refunded_known, session.currency)} ·
+                            Neto conocido: {formatMoney(method.tips.net_known, session.currency)}
+                          </small>
+                        </>
+                      )}
                       {(method.tips.payments_without_allocation > 0 ||
                         method.tips.refunds_without_allocation > 0) && (
                         <small className="table-secondary muted">

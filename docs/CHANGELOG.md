@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.34.7 - 2026-12-14
+
+- PAY12B4: custodia actual de repartidores separada del efectivo de caja y del cierre historico, con autorizacion existente. SQL5/100 y Chromium final1 aprobados.
+- Propinas sin asignaciones muestran No disponible. PAY12C conciliacion detallada sigue pendiente.
+
 ## 0.34.6 - 2026-12-14
 
 - PAY12B3: asignacion explicita de propinas al cobrar, abonar y devolver; reservas concurrentes protegidas y cierre con importes conocidos separados de historia sin desglose.

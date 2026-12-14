@@ -482,7 +482,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-09 | COMPLETED | Tiempo real y recuperacion | PAY-08 |
 | PAY-10 | COMPLETED | Terminal/canales, avisos e historial recuperable A-E | PAY-09 |
 | PAY-11 | COMPLETED | Parciales/mixtos/devoluciones | PAY-10 |
-| PAY-12 | IN_PROGRESS | A/B1/B2/B3 completos; B4 custodia actual separada pendiente | PAY-11 |
+| PAY-12 | IN_PROGRESS | A/B1/B2/B3/B4 completos; C conciliacion por instrumento/comprobante y totales pendientes | PAY-11 |
 | PAY-13 | PENDING | Informes/permisos/auditoria | PAY-12 |
 | PAY-14 | PENDING | Studio | PAY-13 |
 | PAY-15 | PENDING | Configuracion Louis Pizza | PAY-14 |

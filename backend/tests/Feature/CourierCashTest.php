@@ -91,6 +91,11 @@ class CourierCashTest extends TestCase
         $this->assertSame('40.0100', $rows['courier_returns']['amount']);
         $this->assertCount(2, $rows);
         $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertOk()->assertJsonPath('data.custody_current.basis', 'branch_current')->assertJsonPath('data.custody_current.float_held', '60.0000')->assertJsonPath('data.custody_current.accounts_with_float', 1)->assertJsonPath('data.custody_current.customer_cash_pending', '0.0000');
+        $this->postJson('/api/v1/cash/sessions/'.$this->cash['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'counted_amount' => '940'])->assertOk();
+        $register = $this->getJson('/api/v1/cash/registers')->json('data.0.id');
+        $next = $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP'])->assertCreated()->json('data');
+        $this->postJson($this->url(), $this->body(['kind' => 'return', 'account_revision' => 2, 'expected_balance' => '60', 'cash_session_id' => $next['id'], 'cash_revision' => 1, 'amount' => '20']))->assertOk();
+        $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertOk()->assertJsonPath('data.physical.recorded_expected', '940.0000')->assertJsonPath('data.physical.counted', '940.0000')->assertJsonPath('data.physical.difference', '0.0000')->assertJsonPath('data.custody_current.float_held', '40.0000');
     }
 
     public function test_stale_cash_or_custody_and_over_return_are_rejected_atomically(): void
@@ -134,6 +139,7 @@ class CourierCashTest extends TestCase
     {
         $foreign = $this->company('foreign-custody@example.test');
         $this->actingAs($foreign)->postJson($this->url(), $this->body())->assertNotFound();
+        $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertNotFound();
         $this->getJson('/api/v1/deliveries/courier-cash?branch_id='.$this->branch)->assertNotFound();
         $this->actingAs($this->courier)->postJson($this->url(), $this->body())->assertForbidden();
         $this->getJson('/api/v1/deliveries/courier-cash?branch_id='.$this->branch)->assertForbidden();
@@ -154,7 +160,7 @@ class CourierCashTest extends TestCase
     {
         $manager = $this->scope(function () {
             $role = Role::create(['name' => 'Gestor de fondos', 'is_owner' => false]);
-            $role->permissions()->attach(Permission::whereIn('key', ['orders.view', 'orders.manage', 'cash.view', 'cash.movements'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
+            $role->permissions()->attach(Permission::whereIn('key', ['orders.view', 'orders.manage', 'cash.view', 'cash.movements', 'sales.view'])->pluck('id'), ['tenant_id' => $this->owner->tenant_id]);
             $user = User::factory()->create(['role_id' => $role->id, 'all_branches' => false]);
             $user->branches()->attach($this->branch, ['tenant_id' => $user->tenant_id]);
 
@@ -162,10 +168,12 @@ class CourierCashTest extends TestCase
         });
         $body = $this->body();
         $this->actingAs($manager)->postJson($this->url(), $body)->assertOk();
+        $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertOk()->assertJsonPath('data.custody_current.float_held', '100.0100');
         $this->scope(fn () => $manager->branches()->detach($this->branch));
         $this->postJson($this->url(), $body)->assertNotFound();
         $this->getJson($this->url().'?branch_id='.$this->branch)->assertNotFound();
         $this->getJson('/api/v1/deliveries/courier-cash?branch_id='.$this->branch)->assertNotFound();
+        $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertNotFound();
         $this->assertDatabaseCount('courier_cash_transfers', 1);
     }
 
