@@ -122,6 +122,7 @@ class PaymentHistoryTest extends TestCase
         $this->actingAs($user->fresh());
         $this->getJson('/api/v1/finance/payments')->assertOk()->assertJsonCount(2, 'data')->assertJsonMissingPath('data.0.expected_amount')->assertJsonMissingPath('data.0.cash_session');
         $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertForbidden();
+        $this->getJson('/api/v1/finance/payments')->assertOk()->assertJsonPath('data.0.recorded_by_id', null)->assertJsonPath('data.0.evidence_id', null);
         $this->getJson('/api/v1/finance/payments?cash_session_id='.$work['session']['id'])->assertForbidden();
     }
 
@@ -145,5 +146,16 @@ class PaymentHistoryTest extends TestCase
         $this->assertSame('1999999999999999.9600', $summary[0]['net_paid_amount']);
         $this->assertSame('999999999999999.9800', $summary[1]['net_paid_amount']);
         $this->assertSame(2, $summary[0]['count']);
+    }
+
+    public function test_reconciliation_uses_closed_historical_instrument_snapshot_and_actor_permission(): void
+    {
+        $w = $this->work();
+        $snapshot = ['id' => 101, 'kind' => 'card_terminal', 'name' => 'Terminal historico', 'device_identifier' => 'POS-01', 'identifier' => 'NO-EXPOSE', 'details' => ['secret' => 'NO-EXPOSE'], 'settlement_receiver' => ['id' => 102, 'name' => 'Cuenta historica', 'identifier_hint' => '***1234', 'identifier' => 'NO-EXPOSE']];
+        DB::table('payments')->where('id', $w['sale']['payments'][1]['id'])->update(['instrument_snapshot' => json_encode($snapshot)]);
+        $this->getJson('/api/v1/finance/payments?method_kind=non_cash')->assertOk()
+            ->assertJsonPath('data.0.instrument_snapshot.name', 'Terminal historico')->assertJsonPath('data.0.instrument_snapshot.settlement_receiver.identifier_hint', '***1234')
+            ->assertJsonPath('data.0.recorded_by_id', $w['owner']->id)->assertJsonPath('data.0.administratively_verified', false)
+            ->assertJsonMissingPath('data.0.instrument_snapshot.details')->assertJsonMissingPath('data.0.instrument_snapshot.identifier')->assertJsonMissingPath('data.0.instrument_snapshot.settlement_receiver.identifier');
     }
 }

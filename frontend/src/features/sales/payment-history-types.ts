@@ -20,6 +20,16 @@ export type PaymentReview = {
   created_at: string
 }
 export type PaymentEntry = {
+  instrument_snapshot: {
+    kind?: string
+    name?: string
+    identifier_hint?: string | null
+    device_identifier?: string | null
+    settlement_receiver?: { name?: string; identifier_hint?: string | null }
+  } | null
+  recorded_by_id: number | null
+  evidence_id: number | null
+  administratively_verified: boolean
   id: number
   sale_id: number
   branch_id: number

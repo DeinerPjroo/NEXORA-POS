@@ -81,6 +81,7 @@ test('revisión manual: reintento exacto, conflicto tras devolución e historial
   await page.goto('/ventas/historial')
   const results = page.getByRole('region', { name: 'Pagos registrados', exact: true })
   await expect(results.getByText('Pendiente de revisión', { exact: true })).toBeVisible()
+  await expect(results.getByText(/Registro directo del operador/)).toBeVisible()
   await page.getByRole('button', { name: 'Registrar revisión', exact: true }).click()
   await expect(page.getByLabel('Importe observado en el soporte', { exact: true })).toHaveValue('')
   await page.getByLabel('Importe observado en el soporte', { exact: true }).fill('100.01')
@@ -114,6 +115,7 @@ test('revisión manual: reintento exacto, conflicto tras devolución e historial
   await page.unroute(`**/api/v1/${reviewPath}`)
   expect((await readApi<{ data: PaymentReview[] }>(page, reviewPath)).data).toHaveLength(1)
   await expect(results.getByText('Revisado manualmente', { exact: true })).toBeVisible()
+  await expect(results.getByText(/Observado:.*100,01/)).toBeVisible()
   await page.getByRole('button', { name: 'Registrar revisión', exact: true }).click()
   await page.getByLabel('Importe observado en el soporte', { exact: true }).fill('100.01')
   await page.getByLabel('Referencia del soporte revisado', { exact: true }).fill('SOPORTE-ANTERIOR')
@@ -136,6 +138,9 @@ test('revisión manual: reintento exacto, conflicto tras devolución e historial
     })
     .click()
   await expect(results.getByText('Requiere nueva revisión', { exact: true })).toBeVisible()
+  await expect(
+    results.getByText('Importes de la revision anterior; requieren actualizarse.', { exact: true }),
+  ).toBeVisible()
   await page.getByLabel('Estado de revisión manual', { exact: true }).selectOption('stale')
   await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Registrar revisión', exact: true })).toHaveCount(1)

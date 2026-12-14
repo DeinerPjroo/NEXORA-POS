@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.34.8 - 2026-12-14
+
+- PAY12C1: detalle de instrumentos, comprobantes autorizados y revisiones manuales en historial, Excel y PDF. Preserva importes revisados y advierte revisiones desactualizadas.
+- SQL14/305 y Chromium revision/instrumentos-PDF aprobados; sin migracion ni pruebas en principal. PAY12 continua abierto.
+
 ## 0.34.7 - 2026-12-14
 
 - PAY12B4: custodia actual de repartidores separada del efectivo de caja y del cierre historico, con autorizacion existente. SQL5/100 y Chromium final1 aprobados.

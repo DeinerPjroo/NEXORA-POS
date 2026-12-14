@@ -57,6 +57,21 @@ class PaymentReportTest extends TestCase
         return '/api/v1/finance/payments/report?from='.$date.'&to='.$date;
     }
 
+    public function test_reconciliation_sections_keep_observed_amounts_separate_from_current_money(): void
+    {
+        $w = $this->work();
+        $payment = $w['sale']['payments'][1];
+        $this->postJson('/api/v1/finance/payments/'.$payment['id'].'/reviews', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $w['sale']['revision'], 'review_revision' => 0, 'expected_net_amount' => '40', 'status' => 'difference', 'observed_amount' => '39', 'reference' => 'REPORT-MANUAL', 'notes' => 'Diferencia declarada en soporte', 'review_confirmed' => true])->assertCreated();
+        $audit = DB::table('audit_logs')->count();
+        $this->getJson($this->url().'&method_kind=non_cash')->assertOk()->assertJsonPath('count', 1)
+            ->assertJsonPath('sections.0.rows.0.3', 'Registro directo del operador')->assertJsonPath('sections.0.rows.0.4', 'Sin comprobante')
+            ->assertJsonPath('sections.1.rows.0.1', 'difference')->assertJsonPath('sections.1.rows.0.3', '40.0000')->assertJsonPath('sections.1.rows.0.4', '39.0000')->assertJsonPath('sections.1.rows.0.5', '-1.0000')
+            ->assertJsonPath('summary.0.net_paid_amount', '40.0000');
+        $this->assertDatabaseCount('audit_logs', $audit);
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseCount('sale_refunds', 2);
+    }
+
     public function test_cash_session_filter_is_preserved_in_report_and_rejects_revoked_branch(): void
     {
         $w = $this->work();

@@ -243,6 +243,11 @@ export function PaymentHistoryPage() {
                       </td>
                       <td>
                         {date(entry.created_at)}
+                        {entry.recorded_by_id !== null && (
+                          <small className="sale-order-id">
+                            Registro: empleado #{entry.recorded_by_id}
+                          </small>
+                        )}
                         <small className="sale-order-id">
                           {entry.cash_session_id === null ? (
                             'Efectivo en custodia de repartidor'
@@ -260,6 +265,41 @@ export function PaymentHistoryPage() {
                       </td>
                       <td>
                         <strong>{entry.method_name}</strong>
+                        {entry.instrument_snapshot && (
+                          <small className="sale-order-id">
+                            {entry.instrument_snapshot.kind === 'card_terminal'
+                              ? 'Datafono'
+                              : 'Cuenta receptora'}
+                            : {entry.instrument_snapshot.name}{' '}
+                            {entry.instrument_snapshot.identifier_hint}{' '}
+                            {entry.instrument_snapshot.device_identifier}
+                          </small>
+                        )}
+                        {entry.instrument_snapshot?.settlement_receiver && (
+                          <small className="sale-order-id">
+                            Cuenta de liquidacion registrada:{' '}
+                            {entry.instrument_snapshot.settlement_receiver.name}{' '}
+                            {entry.instrument_snapshot.settlement_receiver.identifier_hint}
+                          </small>
+                        )}
+                        {entry.method_kind === 'non_cash' && (
+                          <small className="sale-order-id">
+                            {entry.administratively_verified
+                              ? 'Verificado administrativamente'
+                              : 'Registro directo del operador'}{' '}
+                            · No confirma liquidacion bancaria
+                          </small>
+                        )}
+                        {entry.evidence_id !== null && (
+                          <a
+                            className="text-button"
+                            href={`/api/v1/payment-evidence/${entry.evidence_id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Ver comprobante
+                          </a>
+                        )}
                         <small className="sale-order-id">
                           {entry.method_kind === 'cash'
                             ? 'Efectivo · Registro del operador'
@@ -287,10 +327,37 @@ export function PaymentHistoryPage() {
                           {reviewStates[entry.review_status]}
                         </span>
                         {entry.latest_review && (
-                          <small className="sale-order-id">
-                            {entry.latest_review.actor_name} ·{' '}
-                            {date(entry.latest_review.created_at)}
-                          </small>
+                          <>
+                            <small className="sale-order-id">
+                              Neto al revisar:{' '}
+                              {formatMoney(entry.latest_review.expected_net_amount, entry.currency)}
+                            </small>
+                            <small className="sale-order-id">
+                              Observado:{' '}
+                              {entry.latest_review.observed_amount === null
+                                ? 'No registrado'
+                                : formatMoney(
+                                    entry.latest_review.observed_amount,
+                                    entry.currency,
+                                  )}{' '}
+                              · Diferencia:{' '}
+                              {entry.latest_review.difference_amount === null
+                                ? 'No registrada'
+                                : formatMoney(
+                                    entry.latest_review.difference_amount,
+                                    entry.currency,
+                                  )}
+                            </small>
+                            <small className="sale-order-id">
+                              {entry.latest_review.actor_name} ·{' '}
+                              {date(entry.latest_review.created_at)}
+                            </small>
+                            {entry.review_status === 'stale' && (
+                              <small className="sale-order-id">
+                                Importes de la revision anterior; requieren actualizarse.
+                              </small>
+                            )}
+                          </>
                         )}
                         {entry.method_kind === 'non_cash' && (
                           <div className="payment-review-actions">

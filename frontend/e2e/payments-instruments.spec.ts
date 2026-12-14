@@ -119,4 +119,35 @@ test('receiver and card terminal management connect to a real manual payment', a
     `cash/sessions/${cash.data.id}`,
   )
   expect(balance.data.expected_amount).toBe('0.0000')
+  await page.goto('/ventas/historial')
+  const history = page.getByRole('region', { name: 'Pagos registrados', exact: true })
+  await expect(history.getByText(/Cuenta receptora: Bancolombia DEMO/)).toBeVisible()
+  await expect(history.getByText(/Registro directo del operador/)).toBeVisible()
+  await expect(history).not.toContainText('DEMO-ACCOUNT-1234')
+  await history.screenshot({ path: 'test-results/payment-reconciliation-instrument.png' })
+  const reportContext = await readApi<{ timezone: string; data: { created_at: string }[] }>(
+    page,
+    'finance/payments',
+  )
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: reportContext.timezone }).format(
+    new Date(reportContext.data[0].created_at),
+  )
+  await page.getByLabel('Desde la fecha', { exact: true }).fill(day)
+  await page.getByLabel('Hasta la fecha', { exact: true }).fill(day)
+  await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click()
+  await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const preview = page.getByRole('dialog', {
+    name: 'Vista para imprimir o guardar PDF',
+    exact: true,
+  })
+  await expect(
+    preview.getByRole('heading', { name: 'Instrumentos y comprobantes registrados', exact: true }),
+  ).toBeVisible()
+  await expect(preview.getByText(/Bancolombia DEMO/).first()).toBeVisible()
+  await expect(
+    preview.getByRole('heading', { name: 'Ultima revision manual (estado actual)', exact: true }),
+  ).toBeVisible()
+  await expect(preview).not.toContainText('DEMO-ACCOUNT-1234')
+  await preview.screenshot({ path: 'test-results/payment-reconciliation-print.png' })
 })

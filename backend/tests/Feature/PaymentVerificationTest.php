@@ -343,6 +343,16 @@ class PaymentVerificationTest extends TestCase
         $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', $full)->assertOk();
         $this->assertDatabaseCount('payments', 3);
         $this->assertDatabaseCount('sale_refunds', 5);
+        $this->getJson('/api/v1/finance/payments?method_kind=non_cash')->assertOk()->assertJsonPath('data.0.evidence_id', $lines[1]['evidence_id'])->assertJsonPath('data.0.administratively_verified', true);
+        $reader = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $role = Role::create(['name' => 'Solo historial', 'is_system' => false]);
+            $role->permissions()->attach(DB::table('permissions')->where('key', 'sales.view')->pluck('id'), ['tenant_id' => $owner->tenant_id]);
+
+            return User::factory()->create(['role_id' => $role->id, 'all_branches' => true]);
+        });
+        $this->actingAs($reader)->getJson('/api/v1/finance/payments?method_kind=non_cash')->assertOk()->assertJsonPath('data.0.evidence_id', null)->assertJsonPath('data.0.recorded_by_id', null);
+        $this->getJson('/api/v1/payment-evidence/'.$lines[1]['evidence_id'])->assertForbidden();
+        $this->actingAs($owner);
         $this->assertDatabaseCount('payment_evidence_links', 2);
         $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'expected_amount' => '0.0000']);
         $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->assertJsonPath('data.pending_verification.count', 0)->assertJsonCount(3, 'data.methods')->assertJsonPath('data.methods.0.net', '0.0000');
