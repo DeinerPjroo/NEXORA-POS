@@ -40,6 +40,29 @@ class BackupArchiveTest extends TestCase
         $this->assertSame(['key' => 'synthetic-test-key'], json_decode(file_get_contents($target.'/keys.json'), true));
     }
 
+    public function test_encrypted_archive_includes_private_payment_evidence_without_overwriting_source(): void
+    {
+        $archive = app(BackupArchive::class);
+        $root = $this->root();
+        mkdir($root.'/media', 0700);
+        mkdir($root.'/evidence/1/2', 0700, true);
+        file_put_contents($root.'/source.sql', 'SELECT 1;');
+        $bytes = random_bytes(128);
+        file_put_contents($root.'/evidence/1/2/proof.jpg', $bytes);
+        $password = bin2hex(random_bytes(32));
+        $archive->pack($root.'/backup.zip', $root.'/source.sql', $root.'/media', [], $password, $root.'/evidence');
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($root.'/backup.zip') === true);
+        $this->assertFalse($zip->getFromName('payment-evidence/1/2/proof.jpg'));
+        $this->assertSame(ZipArchive::EM_AES_256, $zip->statName('payment-evidence/1/2/proof.jpg')['encryption_method']);
+        $zip->close();
+        $target = $archive->workspace($root);
+        $manifest = $archive->unpack($root.'/backup.zip', $target, $password);
+        $this->assertSame(hash('sha256', $bytes), $manifest['files']['payment-evidence/1/2/proof.jpg']);
+        $this->assertSame($bytes, file_get_contents($target.'/payment-evidence/1/2/proof.jpg'));
+        $this->assertSame($bytes, file_get_contents($root.'/evidence/1/2/proof.jpg'));
+    }
+
     public function test_wrong_password_cannot_create_plaintext_and_short_password_is_rejected(): void
     {
         $archive = app(BackupArchive::class);

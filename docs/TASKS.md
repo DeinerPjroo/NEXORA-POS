@@ -1,5 +1,7 @@
 # Tareas y criterios de aceptación
 
+PAY04B completo por consolidacion dirigida: capacidades/cupos Capture ya implementados reutilizados sin duplicar; SQL3320 4/67 dependencias, almacenamiento, retiro comercial y dispositivos vigentes sin exponer nombres privados. PAY05B1 (0.35.6) amplia respaldo global existente con comprobantes privados locales AES256/SHA256, verifica archivos registrados y extrae solo en destino nuevo. Archive5/25 y creacion SQL+extraccion1/6 aprobados en3320. Restauracion SQL completa intento1 fallo por privilegio CREATE DATABASE fuera del esquema permitido del runner; no ampliar permisos ni afirmar restauracion SQL aprobada. Sin migracion ni cambios3318/XAMPP/respaldos originales. PAY05B sigue abierto por retencion/exportacion empresarial y verificacion de restauracion; PAY15/16 y fisicos completos pendientes.
+
 PAY14 completo funcionalmente (0.35.5): superficie payments independiente reutiliza borradores/publicacion/versiones/importacion Studio; columnas/tamanos/colores acotados para metodos, efectivo, cambio y teclado. Runtime sales.collect, editor studio.view/edit/publish; no oculta obligatorios ni modifica permisos/reglas/capacidades. Iconos/orden individuales conservan configuracion real de metodos. Configuracion congelada durante captura/importes/operaciones. SQL3320 2/20 permisos/tenant/esquema cerrado; Chromium final1/1.1min publica y aplica en cobro inline sin venta desde preview, teclado visible y cambio52px; primera ejecucion fallo selector Unicode de prueba, corregido. Build/TS/Pint/vista aprobados. Abonos integrados al mismo hook, sin nueva prueba browser especifica de abonos. Sin migracion ni pruebas3318/XAMPP. SeguirPAY04B,05B,15,16; fisico Capture sigue solo vinculacion/camara SamsungChrome.
 
 Estado inicial contrastado con código local y origin/main: a487f235649d2a7cf769b317a66229e8beabdd6a, versión 0.5.0. Árbol limpio. No hay avances posteriores a esa referencia al iniciar esta continuación.
@@ -476,7 +478,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-01 | COMPLETED | Revision dirigida y diagnostico Louis | 5-E4C3B |
 | PAY-02 | COMPLETED | Configuracion y activacion de metodos | PAY-01 |
 | PAY-03 | COMPLETED | Cuentas receptoras y datafonos | PAY-02 |
-| PAY-04 | IN_PROGRESS | Capacidades comerciales Cloud | PAY-03 |
+| PAY-04 | COMPLETED | Capacidades comerciales Cloud | PAY-03 |
 | PAY-05 | IN_PROGRESS | Comprobantes privados | PAY-04 |
 | PAY-06 | COMPLETED | Capture QR temporal | PAY-05 |
 | PAY-07 | COMPLETED | Telefonos vinculados | PAY-06 |
@@ -510,12 +512,12 @@ PAY-03A COMPLETED: directorio real PaymentInstrument (cuentas receptoras/datafon
 
 
 | PAY-04A | COMPLETED | Capacidades/cupos Payments y continuidad comercial | PAY-03A |
-| PAY-04B | IN_PROGRESS | Capacidades/cupos Capture/evidencias segun implementacion | PAY-05/06/07 |
+| PAY-04B | COMPLETED | Capacidades/cupos Capture/evidencias segun implementacion | PAY-05/06/07 |
 
 PAY-04A COMPLETED: capacidades Payments subordinadas a Caja (manual_electronic,partial_mixed,receivers,card_terminals), versiones de planes/excepciones y cupos de cuentas/datafonos activos con consumo real. Sin limite explicito distinto de sin definir; este ultimo impide expansion suscrita. Contratos anteriores mantienen compatibilidad de funciones ya existentes sin cambiar condiciones/precios; futuro Capture no pertenece a LEGACY. Nuevos pedidos congelan capacidades y pagos conservan concesiones aplicadas: retirar derechos no bloquea saldo de abono legitimo. Backend valida nuevas operaciones, selector por pedido oculta metodos no autorizados; opcionales de instrumentos se ocultan sin permiso comercial. Cloud recibe solo catalogo/cupos/conteos, no datos bancarios. SQL10 casosCloud aprobados entre ejecuciones (final4/112 tras ampliar whitelist de limites), regresion financiera34/453+carrera, Chromium1/43.7s y build/TS/Pint aprobados. Sin migracion ni contratos reales de Louis alterados:135tablas/349FK/102migraciones. Seguir PAY-05 evidencia privada y PAY04B capacidades/limites de Capture/almacenamiento junto a implementaciones reales; sin volver a Cloud general ni generar30dias.
 
 | PAY-05A | COMPLETED | Evidencia privada, cobro real, QR bancario y almacenamiento Cloud | PAY-04A |
-| PAY-05B | PENDING | Retencion y respaldo/exportacion administrados de archivos privados | PAY-05A |
+| PAY-05B | IN_PROGRESS | Retencion y respaldo/exportacion administrados de archivos privados | PAY-05A |
 
 PAY-05A/PAY-03B COMPLETED: comprobantes privados JPEG/PNG/WebP saneados, redimensionados y sin metadatos; captura previa no registra dinero. Cobro y abonos exigen evidencia segun metodo y validan pedido/revision/metodo/importe/caja/instrumento, integridad SHA256 y aplicacion unica bajo Tenant lock. UUID/replay y rollback de archivo propio, permisos y scopes reales; QR bancario privado separado de Capture. Cloud evidencia/cupo MiB explicitos con bytes reales y concesion servidor para concluir captura legitima tras retiro comercial; LEGACY sigue solo cuatro funciones anteriores. UI adjunta/comprime fotos, bloquea contexto incierto y permite consulta autorizada. SQL7/116+regresion4/60 y ultima guarda2/44; Chromium final1/1.0min (primero fallo cabecera de autenticacion del cliente de prueba, corregido), build/TS y vista aprobados. Migracion100 SOLO3318 con backup+SHA256:138tablas/368FK/103migraciones/0pendientes, seis conteos intactos y0huerfanos nuevos. Sin imagenes en Git ni datos financieros reales nuevos. PAY05 padre abierto por retencion/exportacion-respaldo administrados; seguirPAY06 QR real, PAY07..16 y pendientes transversales, no volver a Cloud general ni generar30dias.
 

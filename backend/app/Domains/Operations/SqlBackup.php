@@ -39,6 +39,22 @@ final class SqlBackup
         if (config('filesystems.disks.catalog.driver') !== 'local' || ! config('app.key') || ! is_dir(config('filesystems.disks.catalog.root'))) {
             throw new RuntimeException('Se requiere catálogo local y APP_KEY existente.');
         }
+        if (config('filesystems.disks.payment_evidence.driver') !== 'local') {
+            throw new RuntimeException('El respaldo requiere comprobantes en almacenamiento local privado.');
+        }
+        $evidenceRoot = config('filesystems.disks.payment_evidence.root');
+        if (! is_dir($evidenceRoot) && DB::table('payment_evidence')->exists()) {
+            throw new RuntimeException('Falta el directorio de comprobantes registrados; respaldo incompleto rechazado.');
+        }
+        foreach (DB::table('payment_evidence')->select('stored_path', 'byte_size', 'sha256')->orderBy('id')->cursor() as $evidence) {
+            $rootPath = realpath($evidenceRoot);
+            $path = $rootPath ? realpath($rootPath.DIRECTORY_SEPARATOR.$evidence->stored_path) : false;
+            $prefix = $rootPath ? rtrim(str_replace('\\', '/', $rootPath), '/').'/' : '';
+            if (! $path || ! str_starts_with(str_replace('\\', '/', $path), $prefix) || ! is_file($path)
+                || filesize($path) !== (int) $evidence->byte_size || ! hash_equals($evidence->sha256, hash_file('sha256', $path))) {
+                throw new RuntimeException('Un comprobante registrado falta o no supera la verificacion de integridad.');
+            }
+        }
         // No respaldar silenciosamente tablas no transaccionales ni objetos fuera del contrato.
         $unsupported = DB::select("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND (TABLE_TYPE <> 'BASE TABLE' OR ENGINE <> 'InnoDB')", [$config['database']]);
         if ($unsupported || DB::select('SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ?', [$config['database']])
@@ -56,7 +72,7 @@ final class SqlBackup
             $this->client($dumpBinary, $config, ['--single-transaction', '--quick', '--skip-lock-tables', '--no-tablespaces', '--skip-triggers',
                 '--hex-blob', '--result-file='.$dump, $config['database']]);
             $this->archive->pack($file, $dump, config('filesystems.disks.catalog.root'),
-                ['key' => config('app.key'), 'previous_keys' => config('app.previous_keys', []), 'cipher' => config('app.cipher')], $password);
+                ['key' => config('app.key'), 'previous_keys' => config('app.previous_keys', []), 'cipher' => config('app.cipher')], $password, is_dir($evidenceRoot) ? $evidenceRoot : null);
 
             return $file;
         } finally {

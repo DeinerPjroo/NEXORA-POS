@@ -60,7 +60,7 @@ final class BackupArchive
         return $zip;
     }
 
-    public function pack(string $file, string $dump, string $mediaRoot, #[\SensitiveParameter] array $keys, #[\SensitiveParameter] string $password): void
+    public function pack(string $file, string $dump, string $mediaRoot, #[\SensitiveParameter] array $keys, #[\SensitiveParameter] string $password, ?string $evidenceRoot = null): void
     {
         $zip = $this->open($file, $password, ZipArchive::CREATE | ZipArchive::EXCL);
         $manifest = ['format' => 1, 'created_at' => gmdate(DATE_ATOM), 'files' => []];
@@ -70,13 +70,19 @@ final class BackupArchive
             $json = json_encode($keys, JSON_THROW_ON_ERROR);
             $zip->addFromString('keys.json', $json);
             $manifest['files']['keys.json'] = hash('sha256', $json);
-            if (is_dir($mediaRoot)) {
-                $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($mediaRoot, \FilesystemIterator::SKIP_DOTS));
+            foreach (['catalog' => $mediaRoot, 'payment-evidence' => $evidenceRoot] as $prefix => $sourceRoot) {
+                if ($sourceRoot === null) {
+                    continue;
+                }
+                if (! is_dir($sourceRoot) || is_link($sourceRoot)) {
+                    throw new RuntimeException('El origen privado debe ser un directorio local sin enlaces.');
+                }
+                $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sourceRoot, \FilesystemIterator::SKIP_DOTS));
                 foreach ($iterator as $entry) {
                     if ($entry->isLink() || ! $entry->isFile()) {
                         throw new RuntimeException('El catálogo no debe contener enlaces ni archivos especiales.');
                     }
-                    $name = 'catalog/'.str_replace('\\', '/', substr($entry->getPathname(), strlen(rtrim($mediaRoot, '/\\')) + 1));
+                    $name = $prefix.'/'.str_replace('\\', '/', substr($entry->getPathname(), strlen(rtrim($sourceRoot, '/\\')) + 1));
                     $this->safeName($name);
                     $zip->addFile($entry->getPathname(), $name);
                     $manifest['files'][$name] = hash_file('sha256', $entry->getPathname());
@@ -102,7 +108,7 @@ final class BackupArchive
 
     private function safeName(string $name): void
     {
-        if (! preg_match('/\A(?:database\.sql|keys\.json|manifest\.json|catalog\/[A-Za-z0-9_.\/-]+)\z/', $name)
+        if (! preg_match('/\A(?:database\.sql|keys\.json|manifest\.json|(?:catalog|payment-evidence)\/[A-Za-z0-9_.\/-]+)\z/', $name)
             || preg_match('~(?:^|/)[.]{1,2}(?:/|$)|//~', $name) || str_ends_with($name, '/')) {
             throw new RuntimeException('Nombre de archivo no permitido en el respaldo.');
         }

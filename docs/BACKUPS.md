@@ -27,3 +27,13 @@ Se conserva restore.json, catálogo, SQL y keys.json en el destino privado; tamb
 Verificación: CI MySQL8.4 run44623608940 aprobó6 pruebas39 aserciones, incluyendo recorrido SQL/DECIMAL/FK/pertenencia/medios/MFA descifrado y cuenta restringida ante importación que apunta al origen. Archivo cifrado/contraseña/rutas/manifiesto/comandos4/19 también aprobados localmente. Restauración SQL local detectó error Aria176 al conceder permisos en tablas internas de MariaDB; no se reparó el servidor compartido. Los ajustes finales se verifican dirigidos en rama antes de integrar.
 
 Referencias: [mysqldump y consistencia](https://dev.mysql.com/doc/refman/8.0/en/mysqldump.html), [cifrado ZIP](https://www.php.net/manual/en/ziparchive.setencryptionname.php), [binary-mode del cliente](https://dev.mysql.com/doc/refman/8.0/en/mysql-command-options.html).
+
+## Comprobantes de Payments
+
+Los nuevos respaldos incluyen `payment-evidence/` cifrado con AES-256 y hashes SHA-256 en el mismo manifiesto. Se valida existencia, tamano y hash de los comprobantes registrados antes de generar la copia; un origen faltante o alterado se rechaza. La extraccion conserva esta carpeta en el destino nuevo, sin cambiar PAYMENT_EVIDENCE_ROOT ni sobrescribir el origen. Respaldos antiguos siguen siendo legibles, pero no contienen comprobantes si fueron creados antes de esta ampliacion.
+
+Retencion actual: conservacion sin eliminacion automatica. No se ha implementado aun una politica empresarial de vencimiento, exportacion selectiva o borrado autorizado (PAY05B pendiente). No usar el respaldo global como exportacion de un restaurante: contiene todas las empresas y claves de la instalacion.
+
+Verificacion PAY05B1: cifrado/extraccion 5 casos/25 aserciones aprobados. La restauracion SQL completa en 3320 quedo bloqueada por la cuenta limitada del runner (CREATE DATABASE fuera de su esquema autorizado); no se ampliaron privilegios ni se intento restaurar sobre 3318.
+
+Creacion SQL y extraccion privada adicional verificadas en3320:1 caso/6 aserciones, origen intacto. Esto no sustituye la restauracion SQL completa pendiente.

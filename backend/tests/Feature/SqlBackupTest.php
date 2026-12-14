@@ -12,6 +12,28 @@ use Tests\SqlConcurrencyTestCase;
 
 class SqlBackupTest extends SqlConcurrencyTestCase
 {
+    public function test_sql_backup_copies_private_evidence_into_verified_archive_without_restore_privileges(): void
+    {
+        $this->requireSql();
+        $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'nexora-evidence-backup-'.bin2hex(random_bytes(8));
+        mkdir($root.'/media', 0700, true);
+        mkdir($root.'/evidence', 0700);
+        file_put_contents($root.'/evidence/proof.jpg', 'synthetic-private-proof');
+        config(['filesystems.disks.catalog.root' => $root.'/media', 'filesystems.disks.payment_evidence.root' => $root.'/evidence']);
+        $password = bin2hex(random_bytes(32));
+        $binary = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysqldump.exe' : 'mysqldump';
+        $source = DB::getDatabaseName();
+        $file = app(SqlBackup::class)->create($root, $password, $binary);
+        $target = app(BackupArchive::class)->workspace($root);
+        $manifest = app(BackupArchive::class)->unpack($file, $target, $password);
+        $this->assertSame('synthetic-private-proof', file_get_contents($target.'/payment-evidence/proof.jpg'));
+        $this->assertSame(hash('sha256', 'synthetic-private-proof'), $manifest['files']['payment-evidence/proof.jpg']);
+        $this->assertFileExists($target.'/database.sql');
+        $this->assertFileDoesNotExist(dirname($file).'/database.sql');
+        $this->assertSame($source, DB::getDatabaseName());
+        $this->assertSame(0, DB::table('payments')->count());
+    }
+
     public function test_import_account_cannot_write_into_source_database_and_is_removed_after_failure(): void
     {
         $this->requireSql();
@@ -52,6 +74,9 @@ class SqlBackupTest extends SqlConcurrencyTestCase
         $envHash = is_file(base_path('.env')) ? hash_file('sha256', base_path('.env')) : null;
         $password = bin2hex(random_bytes(32));
         $binaryRoot = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/' : '';
+        mkdir($root.'/evidence', 0700);
+        file_put_contents($root.'/evidence/proof.jpg', 'private-payment-proof');
+        config(['filesystems.disks.payment_evidence.root' => $root.'/evidence']);
         $backup = app(SqlBackup::class);
         $file = $backup->create($root, $password, $binaryRoot.'mysqldump'.(PHP_OS_FAMILY === 'Windows' ? '.exe' : ''));
         $this->assertFileExists($file);
@@ -69,6 +94,7 @@ class SqlBackupTest extends SqlConcurrencyTestCase
         $encrypter = new Encrypter(base64_decode(substr($keys['key'], 7)), $keys['cipher']);
         $this->assertSame('SYNTHETIC-MFA-SECRET', $encrypter->decryptString($copy->query('SELECT mfa_secret FROM users')->fetchColumn()));
         $this->assertSame("private\x00image", file_get_contents($result['directory'].'/catalog/probe.jpg'));
+        $this->assertSame('private-payment-proof', file_get_contents($result['directory'].'/payment-evidence/proof.jpg'));
         $this->assertSame($source, DB::getDatabaseName());
         $this->assertSame('999999999999999.9901', DB::table('backup_probe')->value('amount'));
         $this->assertSame($key, config('app.key'));

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.6 - 2026-12-14
+
+- Cloud Capture consolidado; respaldo cifrado global incluye comprobantes privados con hashes e integridad previa.
+- Pruebas Cloud4/67, archivo5/25 y creacion SQL/extraccion1/6 aprobadas en3320. Restauracion SQL completa bloqueada por permisos limitados del runner; PAY05B permanece abierto.
+
 ## 0.35.5 - 2026-12-14
 
 - Studio incorpora presentacion segura de cobros: metodos, efectivo recibido, cambio y teclado, con publicacion por roles/dispositivos.
