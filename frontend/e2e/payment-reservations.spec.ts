@@ -1,6 +1,73 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('delivery cards show payment verification independently from dispatch status', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { scope, order, cash, method } = await workspace(page, ['takeaway', 'delivery'])
+  const source = await readApi<{ data: { items: { product_id: number }[] } }>(
+    page,
+    `orders/${order.data.id}`,
+  )
+  const delivery = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: scope.branches[0].id,
+    channel: 'delivery',
+    currency: 'COP',
+    delivery: {
+      recipient_name: 'Cliente verificacion',
+      phone: '3000000000',
+      address: 'Direccion de prueba',
+    },
+    items: [
+      {
+        product_id: source.data.items[0].product_id,
+        product_revision: 1,
+        quantity: 1,
+        expected_unit_price: '10',
+      },
+    ],
+  })
+  const pending = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${delivery.data.id}/payment-verifications`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: 1,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      received_amount: '10',
+      payment_method_id: method.data.id,
+      method_revision: method.data.revision,
+    },
+  )
+  await page.goto('/terminal/domicilios')
+  const card = page.getByRole('button', {
+    name: `Ver domicilio de Cliente verificacion, pedido #${delivery.data.id}`,
+    exact: true,
+  })
+  await expect(card.getByText('Pago por verificar: 1', { exact: true })).toBeVisible({
+    timeout: 45_000,
+  })
+  await expect(card.locator('.delivery-state')).toHaveText('Sin asignar')
+  await card.screenshot({ path: 'test-results/payment-delivery-indicators.png' })
+  await writeApi(page, 'POST', `payment-verifications/${pending.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'approve',
+  })
+  await expect(card.getByText('Verificacion aprobada', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(card.locator('.delivery-state')).toHaveText('Sin asignar')
+  await expect(page).toHaveURL(/\/terminal\/domicilios$/)
+})
+
 async function workspace(page: Page, channels = ['takeaway']) {
   await fixtureWorkspace(page, 'Payment reservations')
   const scope = await readApi<{ branches: { id: number }[] }>(page, 'operations/context')

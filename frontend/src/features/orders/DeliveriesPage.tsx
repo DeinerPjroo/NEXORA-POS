@@ -1,3 +1,5 @@
+import { PaymentIndicators } from '../sales/PaymentIndicators'
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -125,6 +127,11 @@ export function DeliveriesPage({
     return () => window.removeEventListener('beforeunload', prevent)
   }, [busy])
   const selected = branch ?? context.data?.branches.find((b) => b.is_active)?.id ?? null
+  useOperationalRealtime(
+    selected ? String(selected) : '',
+    !!studioPreview || busy || !!adding || editorBusy,
+    'payments',
+  )
   const query = useQuery({
     queryKey: ['deliveries', selected, status, page, appliedSearch, preparationStatus, period],
     enabled: !!selected && !busy && !adding,
@@ -464,6 +471,9 @@ export function DeliveriesPage({
                       <span className="delivery-state">{labels[row.status]}</span>
                     </div>
                     <strong className="delivery-tile-name">{row.recipient_name}</strong>
+                    <PaymentIndicators
+                      checks={row.payment_indicators ? [row.payment_indicators] : undefined}
+                    />
                     <span className="delivery-tile-address">
                       <MapPin size={14} />
                       {row.address}

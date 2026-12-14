@@ -6,6 +6,7 @@ use App\Domains\Orders\DeliveryWorkflow;
 use App\Domains\Orders\PlanDeliveryPayment;
 use App\Domains\Orders\SaveCourierAvailability;
 use App\Domains\Orders\SaveDeliveryDeadline;
+use App\Domains\Sales\PaymentIndicators;
 use App\Http\Requests\CourierAvailabilityRequest;
 use App\Http\Requests\DeliveryDeadlineRequest;
 use App\Http\Requests\DeliveryPaymentPlanRequest;
@@ -67,7 +68,15 @@ final class DeliveryController extends Controller
         }
         $counts = (clone $query)->selectRaw('status, COUNT(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status')->map(fn ($count) => (int) $count);
 
-        return JsonResource::collection($query->with('order', 'courier', 'events.actor', 'events.courier')->latest('id')->paginate(20)->through(fn ($row) => $this->present($row)))->additional(['summary' => ['scope' => 'filtered_results', 'by_status' => $counts, 'total' => $counts->sum()], 'period' => ['from' => $d['from'] ?? null, 'to' => $d['to'] ?? null, 'timezone' => $timezone, 'basis' => 'delivery_created_at_current_status'], 'generated_at' => now()->toIso8601String()]);
+        $page = $query->with('order', 'courier', 'events.actor', 'events.courier')->latest('id')->paginate(20);
+        $indicators = app(PaymentIndicators::class)->read($request->user(), $page->getCollection()->pluck('order')->filter()->unique('id'));
+        foreach ($page as $delivery) {
+            if (isset($indicators[$delivery->order_id])) {
+                $delivery->order->setAttribute('payment_indicators', $indicators[$delivery->order_id]);
+            }
+        }
+
+        return JsonResource::collection($page->through(fn ($row) => $this->present($row)))->additional(['summary' => ['scope' => 'filtered_results', 'by_status' => $counts, 'total' => $counts->sum()], 'period' => ['from' => $d['from'] ?? null, 'to' => $d['to'] ?? null, 'timezone' => $timezone, 'basis' => 'delivery_created_at_current_status'], 'generated_at' => now()->toIso8601String()]);
     }
 
     public function couriers(Request $request)
@@ -104,7 +113,7 @@ final class DeliveryController extends Controller
         $timing['late'] = $d->deadline_at && ! in_array($d->status, ['cancelled', 'failed', 'returned'], true) && $end->greaterThan($d->deadline_at);
         $timing['late_minutes'] = $timing['late'] ? max(0, (int) $d->deadline_at->diffInMinutes($end)) : 0;
 
-        return [...$d->only('payment_expectation', 'id', 'order_id', 'branch_id', 'recipient_name', 'phone', 'address', 'instructions', 'neighborhood', 'location_reference', 'customer_id', 'customer_address_id', 'courier_id', 'status', 'revision', 'out_at', 'delivered_at', 'created_at'), 'timing' => $timing, 'courier_name' => $d->courier?->name, 'preparation_status' => $d->order->status, 'events' => $d->events->map(fn ($e) => [...$e->only('id', 'status', 'reason', 'created_at'), 'actor' => $e->actor?->only('id', 'name'), 'courier' => $e->courier?->only('id', 'name')])];
+        return [...$d->only('payment_expectation', 'id', 'order_id', 'branch_id', 'recipient_name', 'phone', 'address', 'instructions', 'neighborhood', 'location_reference', 'customer_id', 'customer_address_id', 'courier_id', 'status', 'revision', 'out_at', 'delivered_at', 'created_at'), ...($d->order->getAttribute('payment_indicators') !== null ? ['payment_indicators' => $d->order->getAttribute('payment_indicators')] : []), 'timing' => $timing, 'courier_name' => $d->courier?->name, 'preparation_status' => $d->order->status, 'events' => $d->events->map(fn ($e) => [...$e->only('id', 'status', 'reason', 'created_at'), 'actor' => $e->actor?->only('id', 'name'), 'courier' => $e->courier?->only('id', 'name')])];
     }
 
     public function paymentOptions(Request $request)

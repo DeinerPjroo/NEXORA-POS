@@ -113,6 +113,9 @@ class PaymentReservationsTest extends TestCase
             if ($order['channel'] === 'dine_in') {
                 $this->getJson('/api/v1/dining-rooms/'.$room['id'].'/occupancy')->assertOk()->assertJsonPath('data.0.state', 'occupied')->assertJsonPath('data.0.session.payment_checks.0.pending_count', 1);
             }
+            if ($order['channel'] === 'delivery') {
+                $this->getJson('/api/v1/deliveries?branch_id='.$branch)->assertOk()->assertJsonPath('data.0.status', 'pending')->assertJsonPath('data.0.payment_indicators', ['pending_count' => 1, 'latest_request_status' => 'pending']);
+            }
             $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => $order['status'], 'revision' => $order['revision']]);
             $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request, 'cancel'))->assertOk();
             $this->getJson('/api/v1/orders/'.$order['id'].'/payment-reservations')->assertOk()->assertJsonPath('data.pending_count', 0)->assertJsonPath('data.reserved_amount', '0.0000');

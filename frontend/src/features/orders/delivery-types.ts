@@ -1,4 +1,5 @@
 export type Delivery = {
+  payment_indicators?: import('../sales/PaymentIndicators').PaymentIndicator
   payment_expectation?: {
     id: number
     name: string
