@@ -140,6 +140,10 @@ test('receiver and card terminal management connect to a real manual payment', a
   await page.getByLabel('Canal del pedido', { exact: true }).selectOption('takeaway')
   await page.getByLabel('Agrupar informe Excel y PDF', { exact: true }).selectOption('instrument')
   await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click()
+  await page.getByRole('button', { name: 'Consultar resumen del periodo', exact: true }).click()
+  const period = page.getByRole('region', { name: 'Resumen de pagos del periodo', exact: true })
+  await expect(period.getByText('Neto · COP', { exact: true })).toBeVisible()
+  await expect(period.getByText('$ 10,00', { exact: true })).toHaveCount(2)
   await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
   await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
   const preview = page.getByRole('dialog', {

@@ -322,6 +322,7 @@ Route::prefix('v1')->group(function () {
         Route::get('finance/products/report', [ProductSoldReportController::class, 'index'])->name('reports.products');
         Route::get('finance/sales/report', [SaleReportController::class, 'index']);
         Route::get('finance/payments/report', [PaymentReportController::class, 'index']);
+        Route::get('finance/payments/insights', \App\Http\Controllers\PaymentInsightsController::class);
         Route::get('finance/payments', [PaymentHistoryController::class, 'index']);
         Route::get('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'index']);
         Route::post('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'store']);

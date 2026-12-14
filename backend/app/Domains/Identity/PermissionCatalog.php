@@ -80,6 +80,8 @@ final class PermissionCatalog
         'payments.verification.reject' => ['Rechazar solicitudes de pago', 'Pagos'],
         'payments.verification.cancel' => ['Cancelar solicitudes de pago', 'Pagos'],
         'payments.evidence.view' => ['Consultar comprobantes privados', 'Pagos'],
+        'payments.reports.view' => ['Consultar informes avanzados de pagos', 'Pagos'],
+        'payments.reports.export' => ['Exportar informes de pagos', 'Pagos'],
         'payments.instruments.view' => ['Consultar cuentas receptoras y datafonos', 'Pagos'],
         'payments.instruments.manage' => ['Configurar cuentas receptoras y datafonos', 'Pagos'],
         'sales.collect' => ['Cobrar pedidos en efectivo', 'Ventas'],

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.2 - 2026-12-14
+
+- PAY13B1: consulta de informes y exportacion con permisos independientes, resumen del periodo sin descargar y motor compartido.
+- Migracion105 respaldada en3318, grants nuevos solo propietarios; SQL7/143 y Chromium aprobados. Verificacion/Capture analiticos pendientes.
+
 ## 0.35.1 - 2026-12-14
 
 - PAY13A: filtros historicos y agrupaciones de cobros en Excel/PDF por metodo, instrumento, sede, usuario o canal, sin duplicar ventas ni mezclar monedas.

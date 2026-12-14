@@ -90,6 +90,30 @@ class PaymentReportTest extends TestCase
         $this->getJson('/api/v1/finance/payments?employee_name=Ana')->assertForbidden();
     }
 
+    public function test_report_read_and_export_permissions_are_independent_and_preserve_operational_history(): void
+    {
+        $w = $this->work();
+        $role = DB::table('roles')->where('tenant_id', $w['owner']->tenant_id)->where('name', 'Encargado de inventario')->first();
+        $grant = function ($key) use ($w, $role) {
+            DB::table('role_permission')->insertOrIgnore(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'permission_id' => DB::table('permissions')->where('key', $key)->value('id')]);
+        };
+        $grant('sales.view');
+        $user = User::factory()->create(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'all_branches' => true]);
+        $this->actingAs($user);
+        $insights = str_replace('/report?', '/insights?', $this->url());
+        $this->getJson('/api/v1/finance/payments')->assertOk();
+        $this->getJson($insights)->assertForbidden();
+        $this->getJson($this->url())->assertForbidden();
+        $grant('payments.reports.view');
+        $this->actingAs($user->fresh());
+        $this->getJson($insights)->assertOk()->assertJsonPath('data.count', 2)->assertJsonPath('data.summary.0.net_paid_amount', '70.0000')->assertJsonMissingPath('data.spreadsheet_base64');
+        $this->getJson($this->url())->assertForbidden();
+        $grant('payments.reports.export');
+        $this->actingAs($user->fresh());
+        $this->getJson($this->url())->assertOk();
+        $this->getJson('/api/v1/finance/payments/insights')->assertUnprocessable();
+    }
+
     public function test_cash_session_filter_is_preserved_in_report_and_rejects_revoked_branch(): void
     {
         $w = $this->work();
@@ -97,7 +121,7 @@ class PaymentReportTest extends TestCase
             ->assertOk()->assertJsonPath('count', 1)->assertJsonPath('filters.cash_session_id', (string) $w['session']['id'])
             ->assertJsonPath('summary.0.net_paid_amount', '40.0000');
         $role = DB::table('roles')->where('tenant_id', $w['owner']->tenant_id)->where('name', 'Encargado de inventario')->first();
-        foreach (['sales.view', 'cash.view'] as $permission) {
+        foreach (['sales.view', 'cash.view', 'payments.reports.view', 'payments.reports.export'] as $permission) {
             DB::table('role_permission')->insertOrIgnore(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'permission_id' => DB::table('permissions')->where('key', $permission)->value('id')]);
         }
         $user = User::factory()->create(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'all_branches' => false]);

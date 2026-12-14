@@ -2,36 +2,25 @@
 
 namespace App\Http\Controllers;
 
-use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Reporting\PaymentWorkbook;
 use App\Domains\Sales\PaymentBalance;
-use App\Domains\Sales\PaymentHistory;
 use App\Domains\Sales\PaymentReconciliationContext;
+use App\Domains\Sales\PaymentReportData;
 use App\Domains\Sales\PaymentReportGroups;
 use App\Domains\Sales\PaymentReviewState;
 use App\Http\Requests\PaymentHistoryRequest;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final class PaymentReportController extends Controller
 {
-    public function index(PaymentHistoryRequest $request, PaymentHistory $history, PaymentWorkbook $workbook)
+    public function index(PaymentHistoryRequest $request, PaymentWorkbook $workbook)
     {
-        CloudEntitlements::assertModules($request->user()->tenant_id, ['analytics']);
+        Gate::authorize('payments.reports.export');
         $data = $request->validated();
-        abort_unless(! empty($data['from']) && ! empty($data['to']), 422, 'Indica desde y hasta para exportar.');
 
-        return DB::transaction(function () use ($request, $history, $workbook, $data) {
-            $company = $request->user()->tenant()->firstOrFail();
-            $timezone = $company->timezone;
-            $from = CarbonImmutable::createFromFormat('!Y-m-d', $data['from'], $timezone);
-            $to = CarbonImmutable::createFromFormat('!Y-m-d', $data['to'], $timezone);
-            abort_unless($from->diffInDays($to) <= 365, 422, 'El reporte admite hasta 366 dias.');
-            $q = $history->query($request->user(), $data);
-            $preflight = (clone $q)->setEagerLoads([])->withCount('refunds')->limit(2001)->get(['id']);
-            abort_if($preflight->count() > 2000 || $preflight->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 pagos o 50000 devoluciones. Reduce el período o los filtros.');
-            $payments = $q->limit(2000)->get();
-            $summary = $history->summarize($payments);
+        return DB::transaction(function () use ($request, $workbook, $data) {
+            ['company' => $company, 'timezone' => $timezone, 'payments' => $payments, 'summary' => $summary] = app(PaymentReportData::class)->read($request->user(), $data);
             $at = now()->toIso8601String();
             $rows = [['Nexora POS · Reporte de pagos'], ['Desde', $data['from'], 'Hasta (inclusive)', $data['to'], 'Zona', $timezone], ['Consultado', $at], ['Fecha del pago; devoluciones acumuladas actuales. Neto no es ganancia ni confirmación bancaria.'], ['Importes como texto decimal exacto; no son fórmulas ni totales de ventas.']];
             $rows[] = ['Empresa', $company->name];

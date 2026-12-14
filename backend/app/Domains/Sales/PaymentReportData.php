@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Domains\Sales;
+
+use App\Domains\Cloud\CloudEntitlements;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Gate;
+
+final class PaymentReportData
+{
+    // El controlador conserva un snapshot transaccional de lectura.
+    public function read(User $actor, array $data): array
+    {
+        Gate::authorize('payments.reports.view');
+        CloudEntitlements::assertModules($actor->tenant_id, ['analytics']);
+        abort_unless(! empty($data['from']) && ! empty($data['to']), 422, 'Indica desde y hasta para consultar el periodo.');
+        $company = $actor->tenant()->firstOrFail();
+        $timezone = $company->timezone;
+        $from = CarbonImmutable::createFromFormat('!Y-m-d', $data['from'], $timezone);
+        $to = CarbonImmutable::createFromFormat('!Y-m-d', $data['to'], $timezone);
+        abort_unless($from->diffInDays($to) <= 365, 422, 'El reporte admite hasta 366 dias.');
+        $query = app(PaymentHistory::class)->query($actor, $data);
+        $preflight = (clone $query)->setEagerLoads([])->withCount('refunds')->limit(2001)->get(['id']);
+        abort_if($preflight->count() > 2000 || $preflight->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 pagos o 50000 devoluciones. Reduce el periodo o los filtros.');
+        $payments = $query->limit(2000)->get();
+        $summary = app(PaymentHistory::class)->summarize($payments);
+
+        return compact('company', 'timezone', 'payments', 'summary');
+    }
+}

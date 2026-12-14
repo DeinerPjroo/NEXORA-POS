@@ -1,5 +1,6 @@
 import { PaymentReportExport } from './PaymentReportExport'
 import { PaymentReviewBatchModal } from './PaymentReviewBatchModal'
+import { PaymentInsightsPanel } from './PaymentInsightsPanel'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -244,11 +245,19 @@ export function PaymentHistoryPage() {
           <p className="muted small">Aplica los filtros para actualizar la lista.</p>
         )}
       </form>
-      <PaymentReportExport
-        key={params.toString()}
-        params={params.toString()}
-        ready={!!filters.from && !!filters.to && !query.isFetching && !query.error}
-      />
+      {can('payments.reports.view') && (
+        <PaymentInsightsPanel
+          params={params.toString()}
+          ready={!!filters.from && !!filters.to && !query.isFetching && !query.error}
+        />
+      )}
+      {can('payments.reports.view') && can('payments.reports.export') && (
+        <PaymentReportExport
+          key={params.toString()}
+          params={params.toString()}
+          ready={!!filters.from && !!filters.to && !query.isFetching && !query.error}
+        />
+      )}
       {query.error ? (
         <CatalogError error={query.error} onRetry={() => void query.refetch()} />
       ) : query.isPending ? (
