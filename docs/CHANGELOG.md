@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.5 - 2026-12-14
+
+- Studio incorpora presentacion segura de cobros: metodos, efectivo recibido, cambio y teclado, con publicacion por roles/dispositivos.
+- SQL3320 2/20 y Chromium aprobados; sin cambios financieros ni migraciones.
+
 ## 0.35.4 - 2026-12-14
 
 - PAY13 completo funcionalmente: patrones del periodo, Analytics y permisos efectivos de exportacion integrados; consulta y Excel/PDF comparten calculos.

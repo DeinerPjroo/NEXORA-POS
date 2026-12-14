@@ -21,7 +21,8 @@ export type OperationalConfig = {
   options?: Record<string, boolean>
 }
 export type SurfaceDefinition<T extends OperationalConfig> = {
-  surface: 'tables' | 'kitchen' | 'deliveries' | 'dashboard' | 'receipt' | 'kitchen_print'
+  surface:
+    'tables' | 'kitchen' | 'deliveries' | 'dashboard' | 'receipt' | 'kitchen_print' | 'payments'
   title: string
   eyebrow: string
   description: string

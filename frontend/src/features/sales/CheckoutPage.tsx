@@ -1,3 +1,4 @@
+import { usePaymentPresentation } from '../studio/usePaymentPresentation'
 import { PaymentReservationNotice, usePaymentReservations } from './PaymentReservations'
 import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
 import { PaymentEvidenceControl } from './PaymentEvidenceControl'
@@ -339,6 +340,10 @@ function CheckoutForm({
       expected_total: quote.data.data.total.replace(/00$/, ''),
     })
   }
+  const presentation = usePaymentPresentation(
+    digital,
+    operation.locked || captureBusy || !!activeVerification || !!received || paymentAmount !== null,
+  )
   if (activeVerification && !operation.locked && !captureBusy)
     return (
       <PaymentVerificationPending
@@ -364,7 +369,10 @@ function CheckoutForm({
       </>
     )
   return (
-    <div className={`checkout-layout${digital ? ' digital-checkout' : ''}`}>
+    <div
+      className={`checkout-layout${digital ? ' digital-checkout' : ''} ${presentation.className}`}
+      style={presentation.style}
+    >
       <form className="panel form-stack checkout-form" onSubmit={submit}>
         <div className="panel-heading">
           <h2>

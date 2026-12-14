@@ -1,3 +1,4 @@
+import { usePaymentPresentation } from '../studio/usePaymentPresentation'
 import { randomUuid } from '../../lib/uuid'
 import { PaymentReservationNotice, usePaymentReservations } from './PaymentReservations'
 import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
@@ -263,6 +264,15 @@ export function AddPaymentsModal({
       })),
     })
   }
+  const presentation = usePaymentPresentation(
+    embedded,
+    operation.locked ||
+      captureBusy ||
+      !!activeVerification ||
+      !!received ||
+      amount !== null ||
+      lines.length > 0,
+  )
   if (activeVerification && !operation.locked && !captureBusy)
     return (
       <PaymentContainer embedded={embedded} title="Verificacion de pago" onClose={onClose}>
@@ -285,7 +295,11 @@ export function AddPaymentsModal({
         if (!operation.locked) onClose()
       }}
     >
-      <form className="form-stack" onSubmit={submit}>
+      <form
+        className={`form-stack ${presentation.className}`}
+        style={presentation.style}
+        onSubmit={submit}
+      >
         <div className={embedded ? 'digital-pay-total' : 'notice'}>
           {embedded ? (
             <>

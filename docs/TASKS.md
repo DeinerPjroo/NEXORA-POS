@@ -1,5 +1,7 @@
 # Tareas y criterios de aceptación
 
+PAY14 completo funcionalmente (0.35.5): superficie payments independiente reutiliza borradores/publicacion/versiones/importacion Studio; columnas/tamanos/colores acotados para metodos, efectivo, cambio y teclado. Runtime sales.collect, editor studio.view/edit/publish; no oculta obligatorios ni modifica permisos/reglas/capacidades. Iconos/orden individuales conservan configuracion real de metodos. Configuracion congelada durante captura/importes/operaciones. SQL3320 2/20 permisos/tenant/esquema cerrado; Chromium final1/1.1min publica y aplica en cobro inline sin venta desde preview, teclado visible y cambio52px; primera ejecucion fallo selector Unicode de prueba, corregido. Build/TS/Pint/vista aprobados. Abonos integrados al mismo hook, sin nueva prueba browser especifica de abonos. Sin migracion ni pruebas3318/XAMPP. SeguirPAY04B,05B,15,16; fisico Capture sigue solo vinculacion/camara SamsungChrome.
+
 Estado inicial contrastado con código local y origin/main: a487f235649d2a7cf769b317a66229e8beabdd6a, versión 0.5.0. Árbol limpio. No hay avances posteriores a esa referencia al iniciar esta continuación.
 
 Protocolo vigente: modo rápido según AGENTS.md. Código funcional y cambios agrupados por módulo; solo pruebas indispensables por impacto, especial cuidado financiero/seguridad/tenant. Sin suites completas, Playwright o capturas rutinarias; auditorías y perfeccionamiento se posponen a estabilización. Continuidad breve, sin nuevos documentos por funcionalidad. Sustituye protocolos históricos contradictorios.
@@ -484,7 +486,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-11 | COMPLETED | Parciales/mixtos/devoluciones | PAY-10 |
 | PAY-12 | COMPLETED | Resumen/custodia/propinas/conciliacion individual y agrupada verificados | PAY-11 |
 | PAY-13 | COMPLETED | Informes/filtros/permisos y auditoria dirigidos verificados | PAY-12 |
-| PAY-14 | IN_PROGRESS | Studio | PAY-13 |
+| PAY-14 | COMPLETED | Presentacion de cobros Studio validada | PAY-13 |
 | PAY-15 | PENDING | Configuracion Louis Pizza | PAY-14 |
 | PAY-16 | PENDING | Estabilizacion dirigida; Samsung/Chrome: vinculacion y camara verificadas; envio y finanzas fisicos pendientes | PAY-15 |
 
@@ -508,7 +510,7 @@ PAY-03A COMPLETED: directorio real PaymentInstrument (cuentas receptoras/datafon
 
 
 | PAY-04A | COMPLETED | Capacidades/cupos Payments y continuidad comercial | PAY-03A |
-| PAY-04B | PENDING | Capacidades/cupos Capture/evidencias segun implementacion | PAY-05/06/07 |
+| PAY-04B | IN_PROGRESS | Capacidades/cupos Capture/evidencias segun implementacion | PAY-05/06/07 |
 
 PAY-04A COMPLETED: capacidades Payments subordinadas a Caja (manual_electronic,partial_mixed,receivers,card_terminals), versiones de planes/excepciones y cupos de cuentas/datafonos activos con consumo real. Sin limite explicito distinto de sin definir; este ultimo impide expansion suscrita. Contratos anteriores mantienen compatibilidad de funciones ya existentes sin cambiar condiciones/precios; futuro Capture no pertenece a LEGACY. Nuevos pedidos congelan capacidades y pagos conservan concesiones aplicadas: retirar derechos no bloquea saldo de abono legitimo. Backend valida nuevas operaciones, selector por pedido oculta metodos no autorizados; opcionales de instrumentos se ocultan sin permiso comercial. Cloud recibe solo catalogo/cupos/conteos, no datos bancarios. SQL10 casosCloud aprobados entre ejecuciones (final4/112 tras ampliar whitelist de limites), regresion financiera34/453+carrera, Chromium1/43.7s y build/TS/Pint aprobados. Sin migracion ni contratos reales de Louis alterados:135tablas/349FK/102migraciones. Seguir PAY-05 evidencia privada y PAY04B capacidades/limites de Capture/almacenamiento junto a implementaciones reales; sin volver a Cloud general ni generar30dias.
 

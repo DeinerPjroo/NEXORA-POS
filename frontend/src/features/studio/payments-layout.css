@@ -1,0 +1,65 @@
+.studio-payment-controls .payment-secondary-scroll .digital-payment-methods,
+.studio-payment-controls .digital-payment-methods {
+  grid-template-columns: repeat(var(--pay-method-columns), minmax(0, 1fr));
+  gap: var(--pay-gap);
+}
+.studio-payment-controls .digital-payment-methods > button {
+  min-height: var(--pay-method-height);
+  border-radius: var(--pay-radius);
+}
+.studio-payment-controls .digital-payment-methods > button span,
+.studio-payment-controls .digital-payment-methods > button strong {
+  font-size: var(--pay-font-size);
+}
+.terminal-checkout .studio-payment-controls .payment-tender-dock .field input[data-cash-received],
+.studio-payment-controls .payment-tender-dock input {
+  border-color: var(--pay-received);
+  background: color-mix(in srgb, var(--pay-received) 14%, var(--surface));
+  color: var(--text);
+  border-radius: var(--pay-radius);
+}
+.studio-payment-controls .digital-change-due {
+  background: var(--pay-change);
+  border-color: var(--pay-change);
+}
+.studio-payment-controls .digital-change-due > span,
+.studio-payment-controls .digital-change-due > small,
+.studio-payment-controls .digital-change-due > strong {
+  color: var(--pay-change-ink);
+}
+.studio-payment-controls .digital-change-due > strong {
+  font-size: var(--pay-change-size);
+}
+.studio-payment-controls .cash-tender-keypad button {
+  font-size: var(--pay-keypad-font);
+  border-radius: var(--pay-radius);
+}
+.studio-payment-controls .checkout-form > .button.primary,
+.studio-payment-controls .form-actions > .button.primary,
+.studio-payment-controls .studio-payment-confirm {
+  background: var(--pay-confirm);
+  border-color: var(--pay-confirm);
+  color: var(--pay-confirm-ink);
+}
+.studio-payment-preview {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.studio-payment-preview .digital-payment-methods {
+  display: grid;
+}
+.studio-payment-preview .payment-tender-dock {
+  display: grid;
+  gap: 10px;
+}
+.studio-payment-preview input {
+  width: 100%;
+  padding: 12px;
+}
+@media (max-width: 700px) {
+  .studio-payment-controls .payment-secondary-scroll .digital-payment-methods,
+  .studio-payment-controls .digital-payment-methods {
+    grid-template-columns: repeat(min(2, var(--pay-method-columns)), minmax(0, 1fr));
+  }
+}

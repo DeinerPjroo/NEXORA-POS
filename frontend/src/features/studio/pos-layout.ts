@@ -9,8 +9,8 @@ export const posComponents = {
   order: { name: 'Pedido y resumen', description: 'Líneas, subtotal y acciones de cocina/cobro.' },
   categories: { name: 'Categorías', description: 'Selector real de categorías del catálogo.' },
   products: {
-    name: 'Productos y teclado',
-    description: 'Buscador, catálogo y teclado táctil fijo.',
+    name: 'Productos',
+    description: 'Buscador y catálogo táctil. El teclado fijo permanece solo durante el cobro.',
   },
 } as const
 export type PosPanel = keyof typeof posComponents

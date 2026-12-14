@@ -48,6 +48,7 @@ export function StudioVersions({
     | 'dashboard'
     | 'receipt'
     | 'kitchen_print'
+    | 'payments'
   revision: number
   locked: boolean
   editable: boolean
@@ -191,6 +192,7 @@ export function StudioVersionAction({
     | 'dashboard'
     | 'receipt'
     | 'kitchen_print'
+    | 'payments'
   value: VersionAction
   onClose: () => void
   onSaved: (layout: SavedPosLayout) => void

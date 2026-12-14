@@ -7,6 +7,7 @@ use App\Domains\Identity\RegisterCompany;
 use App\Domains\Studio\DashboardLayoutSchema;
 use App\Domains\Studio\DeliveriesLayoutSchema;
 use App\Domains\Studio\KitchenLayoutSchema;
+use App\Domains\Studio\PaymentsLayoutSchema;
 use App\Domains\Studio\PosLayoutSchema;
 use App\Domains\Studio\PrintLayoutSchema;
 use App\Domains\Studio\TablesLayoutSchema;
@@ -62,6 +63,36 @@ class StudioLayoutTest extends TestCase
 
             return User::factory()->create(['role_id' => $role->id]);
         });
+    }
+
+    public function test_payments_surface_publishes_only_visual_controls_for_collectors_and_isolates_tenants(): void
+    {
+        $config = PaymentsLayoutSchema::defaults();
+        $config['tokens']['method_columns'] = 4;
+        $body = [...$this->key(), 'revision' => 0, 'configuration' => $config];
+        $this->postJson('/api/v1/studio/payments/draft', $body)->assertOk()->assertJsonPath('data.draft.tokens.method_columns', 4);
+        $this->getJson('/api/v1/studio/payments/active')->assertOk()->assertJsonPath('data.revision', 0);
+        $this->postJson('/api/v1/studio/payments/publish', [...$this->key(), 'revision' => 1])->assertOk();
+        $cashier = $this->employee(['sales.collect']);
+        $this->actingAs($cashier)->getJson('/api/v1/studio/payments/active')->assertOk()->assertJsonPath('data.configuration.tokens.method_columns', 4);
+        $this->getJson('/api/v1/studio/payments/active?role_id='.$this->owner->role_id)->assertUnprocessable();
+        $this->getJson('/api/v1/studio/payments')->assertForbidden();
+        $designer = $this->employee(['studio.view', 'studio.edit', 'studio.publish']);
+        $this->actingAs($designer)->getJson('/api/v1/studio/payments')->assertOk();
+        $this->getJson('/api/v1/studio/payments/active')->assertForbidden();
+        $foreign = $this->company('other-payments-studio@example.test');
+        $this->actingAs($foreign)->getJson('/api/v1/studio/payments/active')->assertOk()->assertJsonPath('data.revision', 0)->assertJsonPath('data.configuration.tokens.method_columns', 3);
+    }
+
+    public function test_payments_surface_rejects_financial_bypasses_and_unsafe_visual_tokens(): void
+    {
+        $config = PaymentsLayoutSchema::defaults();
+        foreach ([[...$config, 'allow_without_evidence' => true], [...$config, 'tokens' => [...$config['tokens'], 'received_color' => 'url(https://invalid.example)']], [...$config, 'tokens' => [...$config['tokens'], 'method_height' => 0]]] as $invalid) {
+            $this->postJson('/api/v1/studio/payments/draft', [...$this->key(), 'revision' => 0, 'configuration' => $invalid])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('studio_layouts', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
     }
 
     public function test_design_transfer_preserves_role_device_scope_and_rechecks_access_before_replay(): void

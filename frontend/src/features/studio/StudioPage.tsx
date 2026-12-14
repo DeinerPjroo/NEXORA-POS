@@ -51,6 +51,10 @@ export function StudioPage() {
           <strong>Mesas y salones</strong>
           <small>Tarjetas operativas y Mesas Compactas</small>
         </Link>
+        <Link to="/admin/studio/cobros">
+          <strong>Controles de cobro</strong>
+          <small>Metodos, efectivo, cambio y teclado; sin alterar reglas financieras</small>
+        </Link>
         <Link to="/admin/studio/cocina">
           <strong>Nexora Kitchen</strong>
           <small>Tablero real, tarjetas y colores por estado</small>

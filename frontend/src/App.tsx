@@ -64,6 +64,11 @@ const TablesStudioPage = lazy(() =>
     default: module.TablesStudioPage,
   })),
 )
+const PaymentsStudioPage = lazy(() =>
+  import('./features/studio/PaymentsStudioPage').then((module) => ({
+    default: module.PaymentsStudioPage,
+  })),
+)
 const KitchenStudioPage = lazy(() =>
   import('./features/studio/KitchenStudioPage').then((module) => ({
     default: module.KitchenStudioPage,
@@ -690,6 +695,16 @@ export default function App() {
             <PermissionBoundary permission="studio.view">
               <Suspense fallback={<Loading />}>
                 <StudioPage />
+              </Suspense>
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/studio/cobros"
+          element={
+            <PermissionBoundary permission="studio.view">
+              <Suspense fallback={<Loading />}>
+                <PaymentsStudioPage />
               </Suspense>
             </PermissionBoundary>
           }

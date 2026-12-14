@@ -375,6 +375,15 @@ Route::prefix('v1')->group(function () {
         Route::post('studio/receipt/import', [StudioTransferController::class, 'import'])->defaults('studio_surface', 'receipt');
         Route::get('studio/kitchen_print/export', [StudioTransferController::class, 'export'])->defaults('studio_surface', 'kitchen_print');
         Route::post('studio/kitchen_print/import', [StudioTransferController::class, 'import'])->defaults('studio_surface', 'kitchen_print');
+        Route::get('studio/payments', [StudioLayoutController::class, 'show'])->defaults('studio_surface', 'payments');
+        Route::get('studio/payments/active', [StudioLayoutController::class, 'active'])->defaults('studio_surface', 'payments');
+        Route::get('studio/payments/versions', [StudioLayoutController::class, 'versions'])->defaults('studio_surface', 'payments');
+        Route::post('studio/payments/draft', [StudioLayoutController::class, 'save'])->defaults('studio_surface', 'payments');
+        Route::post('studio/payments/publish', [StudioLayoutController::class, 'publish'])->defaults('studio_surface', 'payments');
+        Route::post('studio/payments/restore', [StudioLayoutController::class, 'restore'])->defaults('studio_surface', 'payments');
+        Route::post('studio/payments/archive', [StudioLayoutController::class, 'archive'])->defaults('studio_surface', 'payments');
+        Route::get('studio/payments/export', [StudioTransferController::class, 'export'])->defaults('studio_surface', 'payments');
+        Route::post('studio/payments/import', [StudioTransferController::class, 'import'])->defaults('studio_surface', 'payments');
         Route::get('studio/receipt', [StudioLayoutController::class, 'show'])->defaults('studio_surface', 'receipt');
         Route::get('studio/receipt/active', [StudioLayoutController::class, 'active'])->defaults('studio_surface', 'receipt');
         Route::get('studio/receipt/versions', [StudioLayoutController::class, 'versions'])->defaults('studio_surface', 'receipt');

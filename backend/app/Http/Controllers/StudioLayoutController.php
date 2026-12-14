@@ -47,14 +47,16 @@ final class StudioLayoutController extends Controller
         Gate::authorize('studio.view');
 
         return ['data' => LayoutScope::query($request->scopeData())->first(), 'defaults' => StudioSurface::defaults($request->route('studio_surface', 'pos'), $request->validated('device', 'adaptive')), 'components' => match ($request->route('studio_surface', 'pos')) {
-            'receipt', 'kitchen_print' => ['header', 'lines', 'required_details', 'footer'], 'dashboard' => ['totals', 'live', 'chart', 'methods', 'products'], 'deliveries' => ['detail', 'board', 'actions'], 'tables' => ['rooms', 'tables', 'actions'], 'kitchen' => ['new', 'preparing', 'ready'], default => PosLayoutSchema::PANELS
+            'payments' => ['methods', 'received', 'keypad', 'change', 'confirm'], 'receipt', 'kitchen_print' => ['header', 'lines', 'required_details', 'footer'], 'dashboard' => ['totals', 'live', 'chart', 'methods', 'products'], 'deliveries' => ['detail', 'board', 'actions'], 'tables' => ['rooms', 'tables', 'actions'], 'kitchen' => ['new', 'preparing', 'ready'], default => PosLayoutSchema::PANELS
         }, 'roles' => $request->user()->hasPermission('roles.view') ? Role::orderBy('name')->get(['id', 'name']) : []];
     }
 
     public function active(Request $request)
     {
         $surface = $request->route('studio_surface', 'pos');
-        if ($surface === 'receipt') {
+        if ($surface === 'payments') {
+            Gate::authorize('sales.collect');
+        } elseif ($surface === 'receipt') {
             abort_unless($request->user()->can('sales.view') || $request->user()->can('sales.collect'), 403);
         } elseif ($surface === 'kitchen_print') {
             abort_unless($request->user()->can('orders.view') || $request->user()->can('kitchen.view'), 403);
