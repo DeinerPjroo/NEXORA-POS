@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Sales\ReviewPayment;
+use App\Domains\Sales\ReviewPaymentBatch;
+use App\Http\Requests\PaymentReviewBatchRequest;
 use App\Http\Requests\PaymentReviewRequest;
 use App\Http\Resources\PaymentReviewResource;
 use App\Models\Payment;
@@ -11,6 +13,11 @@ use Illuminate\Support\Facades\Gate;
 
 final class PaymentReviewController extends Controller
 {
+    public function batch(PaymentReviewBatchRequest $request, ReviewPaymentBatch $review)
+    {
+        return PaymentReviewResource::collection($review->execute($request->user(), $request->validated()))->response()->setStatusCode(201);
+    }
+
     public function index(Request $request, Payment $payment)
     {
         Gate::authorize('sales.view');

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.0 - 2026-12-14
+
+- PAY12 completo funcionalmente: conciliacion agrupada atomica con importes observados explicitos y replay exacto, sin modificar dinero.
+- SQL13/229 y carrera1/17; Chromium final aprobado. SeguirPAY13; estabilizacion y fisicos completos aun pendientes.
+
 ## 0.34.9 - 2026-12-14
 
 - PAY12C2A: totales de cobros, devoluciones y neto por sesion, con subconjuntos de abonos y metodos combinados segun pagos anteriores, sin reclasificar cierres por pagos futuros.

@@ -1,4 +1,5 @@
 import { PaymentReportExport } from './PaymentReportExport'
+import { PaymentReviewBatchModal } from './PaymentReviewBatchModal'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -28,6 +29,8 @@ export function PaymentHistoryPage() {
   const [page, setPage] = useState(1)
   const [reviewing, setReviewing] = useState<PaymentEntry | null>(null)
   const [history, setHistory] = useState<PaymentEntry | null>(null)
+  const [selected, setSelected] = useState<PaymentEntry[]>([])
+  const [batch, setBatch] = useState<PaymentEntry[] | null>(null)
   const context = useOperationContext()
   const { session } = useSession()
   const can = useCan()
@@ -57,6 +60,7 @@ export function PaymentHistoryPage() {
     }).format(new Date(value))
   function apply(event: FormEvent) {
     event.preventDefault()
+    setSelected([])
     setFilters({ ...draft })
     setPage(1)
   }
@@ -154,6 +158,7 @@ export function PaymentHistoryPage() {
             className="button secondary"
             onClick={() => {
               setDraft(emptyFilters)
+              setSelected([])
               setFilters(emptyFilters)
               setPage(1)
             }}
@@ -214,6 +219,21 @@ export function PaymentHistoryPage() {
             className="panel sales-list-panel payment-history-results"
             aria-label="Pagos registrados"
           >
+            {can('sales.reconcile') && (
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={selected.length < 2 || query.isFetching}
+                  onClick={() => setBatch([...selected])}
+                >
+                  Conciliar seleccion ({selected.length})
+                </button>
+                <span className="small muted">
+                  Selecciona pagos no efectivos de esta pagina, en la misma sucursal y moneda.
+                </span>
+              </div>
+            )}
             <div className="table-scroll">
               <table>
                 <thead>
@@ -232,6 +252,25 @@ export function PaymentHistoryPage() {
                   {query.data.data.map((entry) => (
                     <tr key={entry.id}>
                       <td>
+                        {can('sales.reconcile') && entry.method_kind === 'non_cash' && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Seleccionar pago ${entry.id}`}
+                            checked={selected.some((p) => p.id === entry.id)}
+                            disabled={
+                              selected.length > 0 &&
+                              (selected[0].branch_id !== entry.branch_id ||
+                                selected[0].currency !== entry.currency)
+                            }
+                            onChange={(event) =>
+                              setSelected(
+                                event.target.checked
+                                  ? [...selected, entry]
+                                  : selected.filter((p) => p.id !== entry.id),
+                              )
+                            }
+                          />
+                        )}
                         <strong>Pago #{entry.id}</strong>
                         <small className="sale-order-id">
                           {entry.receipt_code} · {saleStates[entry.sale_status]}
@@ -395,11 +434,27 @@ export function PaymentHistoryPage() {
             {!query.data.data.length && (
               <p className="empty-inline muted">No hay pagos con estos filtros.</p>
             )}
-            <Pagination meta={query.data.meta} onPage={setPage} pending={query.isFetching} />
+            <Pagination
+              meta={query.data.meta}
+              onPage={(next) => {
+                setSelected([])
+                setPage(next)
+              }}
+              pending={query.isFetching}
+            />
           </section>
         </>
       )}
       {reviewing && <ManualReviewModal entry={reviewing} onClose={() => setReviewing(null)} />}
+      {batch && (
+        <PaymentReviewBatchModal
+          entries={batch}
+          onClose={() => {
+            setBatch(null)
+            setSelected([])
+          }}
+        />
+      )}
       {history && (
         <PaymentReviewsModal entry={history} timezone={timezone} onClose={() => setHistory(null)} />
       )}

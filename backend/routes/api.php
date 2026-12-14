@@ -325,6 +325,7 @@ Route::prefix('v1')->group(function () {
         Route::get('finance/payments', [PaymentHistoryController::class, 'index']);
         Route::get('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'index']);
         Route::post('finance/payments/{payment}/reviews', [PaymentReviewController::class, 'store']);
+        Route::post('finance/payment-review-batches', [PaymentReviewController::class, 'batch']);
         Route::put('sales/settings', [SalesSettingController::class, 'update']);
         Route::get('sales/cash-context', [SaleController::class, 'cashContext']);
         Route::get('sales', [SaleController::class, 'index']);

@@ -162,6 +162,7 @@ try {
                 'terminal.save' => app(ManagePosTerminal::class)->execute($actor, $data, $resource ? PosTerminal::findOrFail($resource) : null),
                 'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),
                 'payment.verification.create' => app(PaymentVerificationService::class)->create($actor, Order::findOrFail($resource), $data),
+                'payment.review.batch' => app(\App\Domains\Sales\ReviewPaymentBatch::class)->execute($actor, $data)->first(),
                 'payment.verification.add' => (function () use ($actor, $resource, $data) {
                     $sale = Sale::findOrFail($resource);
 

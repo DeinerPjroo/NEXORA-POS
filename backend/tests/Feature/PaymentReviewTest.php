@@ -10,6 +10,7 @@ use App\Models\Branch;
 use App\Models\Category;
 use App\Models\PaymentReview;
 use App\Models\Product;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,6 +64,87 @@ class PaymentReviewTest extends TestCase
     private function refund(array $work, string $amount = '1'): void
     {
         $this->postJson('/api/v1/sales/'.$work['sale']['id'].'/refunds', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'sale_revision' => 2, 'expected_refundable' => '100.01', 'reason' => 'Compensación tras revisión manual', 'refunds' => [['payment_id' => $work['payment']['id'], 'amount' => $amount, 'reference' => 'DEV-1']]])->assertOk();
+    }
+
+    private function batchWork(): array
+    {
+        $work = $this->work();
+        $product = DB::table('products')->where('tenant_id', $work['owner']->tenant_id)->first();
+        $order = $this->postJson('/api/v1/orders', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'channel' => 'takeaway', 'currency' => 'COP', 'items' => [['product_id' => $product->id, 'quantity' => 1, 'product_revision' => 1, 'expected_unit_price' => '100.01']]])->assertCreated()->json('data');
+        $other = $this->postJson('/api/v1/orders/'.$order['id'].'/collect', ['idempotency_key' => (string) Str::uuid(), 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'order_revision' => 1, 'settings_revision' => 2, 'discount_amount' => '0', 'expected_total' => '100.01', 'received_amount' => '100.01', 'payment_method_id' => $work['method']['id'], 'method_revision' => 1, 'payment_reference' => 'BANK-2'])->assertCreated()->json('data');
+        $lines = [];
+        foreach ([$work['sale'], $other] as $sale) {
+            $lines[] = ['payment_id' => $sale['payments'][0]['id'], 'sale_revision' => $sale['revision'], 'review_revision' => 0, 'expected_net_amount' => '100.01', 'observed_amount' => '100.01'];
+        }
+
+        return [$work, ['idempotency_key' => (string) Str::uuid(), 'reference' => 'EXTRACTO-LOTE', 'review_confirmed' => true, 'lines' => $lines]];
+    }
+
+    public function test_batch_reviews_are_atomic_exactly_replayable_and_do_not_change_money(): void
+    {
+        [$work, $body] = $this->batchWork();
+        $before = [];
+        foreach (['sales', 'payments', 'sale_refunds', 'cash_sessions', 'cash_movements'] as $table) {
+            $before[$table] = DB::table($table)->orderBy('id')->get()->toJson();
+        }
+        $url = '/api/v1/finance/payment-review-batches';
+        $reviews = $this->postJson($url, $body)->assertCreated()->assertJsonCount(2, 'data')->assertJsonPath('data.0.status', 'matched')->json('data');
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.0.id', $reviews[0]['id'])->assertJsonPath('data.1.id', $reviews[1]['id']);
+        $this->postJson($url, [...$body, 'reference' => 'OTRO'])->assertConflict();
+        $this->postJson($url, [...$body, 'lines' => array_reverse($body['lines'])])->assertConflict();
+        $this->assertDatabaseCount('payment_reviews', 2);
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'payment.review.batch_recorded')->count());
+        foreach ($before as $table => $json) {
+            $this->assertSame($json, DB::table($table)->orderBy('id')->get()->toJson());
+        }
+    }
+
+    public function test_batch_validation_or_audit_failure_rolls_back_every_child_and_allows_exact_retry(): void
+    {
+        [$work, $body] = $this->batchWork();
+        $url = '/api/v1/finance/payment-review-batches';
+        $bad = $body;
+        $bad['lines'][1]['observed_amount'] = '99';
+        $this->postJson($url, $bad)->assertUnprocessable();
+        $bad['lines'][1]['observed_amount'] = '100.01';
+        $bad['lines'][1]['review_revision'] = 1;
+        $this->postJson($url, $bad)->assertConflict();
+        $this->assertDatabaseCount('payment_reviews', 0);
+        $fail = true;
+        AuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'payment.review.batch_recorded') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $receipts = DB::table('idempotency_records')->count();
+        $this->postJson($url, $body)->assertServerError();
+        $this->assertDatabaseCount('payment_reviews', 0);
+        $this->assertDatabaseCount('idempotency_records', $receipts);
+        $this->assertSame(0, DB::table('audit_logs')->where('action', 'payment.manually_reviewed')->count());
+        $fail = false;
+        $this->postJson($url, $body)->assertCreated()->assertJsonCount(2, 'data');
+    }
+
+    public function test_batch_replay_revalidates_permissions_tenant_and_branch_access(): void
+    {
+        [$work, $body] = $this->batchWork();
+        $url = '/api/v1/finance/payment-review-batches';
+        $this->postJson($url, $body)->assertCreated();
+        $role = app(TenantContext::class)->run($work['owner']->tenant_id, function () use ($work) {
+            $role = Role::create(['name' => 'Revisor lote', 'is_system' => false]);
+            $role->permissions()->attach(DB::table('permissions')->whereIn('key', ['sales.view', 'sales.reconcile'])->pluck('id'), ['tenant_id' => $work['owner']->tenant_id]);
+
+            return $role;
+        });
+        $staff = User::factory()->create(['tenant_id' => $work['owner']->tenant_id, 'role_id' => $role->id, 'all_branches' => false]);
+        $this->actingAs($staff)->postJson($url, $body)->assertNotFound();
+        $staff->branches()->attach($work['branch'], ['tenant_id' => $work['owner']->tenant_id]);
+        $this->postJson($url, $body)->assertConflict();
+        $role->permissions()->detach();
+        $this->actingAs($staff->fresh())->postJson($url, $body)->assertForbidden();
+        $foreign = $this->work('foreign-batch@example.test');
+        $this->postJson($url, $body)->assertNotFound();
+        $this->assertDatabaseCount('payment_reviews', 2);
     }
 
     public function test_manual_review_is_idempotent_audited_and_never_changes_financial_records(): void

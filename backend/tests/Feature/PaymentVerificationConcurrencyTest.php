@@ -100,6 +100,32 @@ class PaymentVerificationConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertSame([false, true], $accepted);
     }
 
+    public function test_competing_review_batches_commit_one_complete_group_and_replay_once(): void
+    {
+        $owner = $this->owner();
+        $method = $this->method();
+        $work = $this->work($owner);
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $method, ['payment_amount' => '40', 'received_amount' => '40']))->assertCreated()->json('data');
+        $paid = $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '60.01', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => 1, 'amount' => '60.01', 'received_amount' => '60.01', 'reference' => 'SECOND']]])->assertOk()->json('data');
+        $lines = [];
+        foreach ($paid['payments'] as $payment) {
+            $amount = bcadd($payment['amount'], '0', 2);
+            $lines[] = ['payment_id' => $payment['id'], 'sale_revision' => $paid['revision'], 'review_revision' => 0, 'expected_net_amount' => $amount, 'observed_amount' => $amount];
+        }
+        $jobs = [];
+        foreach (range(1, 2) as $i) {
+            $jobs[] = $this->job($owner, 'payment.review.batch', 0, ['idempotency_key' => (string) Str::uuid(), 'reference' => 'RACE-BATCH', 'review_confirmed' => true, 'lines' => $lines]);
+        }
+        $results = $this->race($jobs);
+        $this->oneWinner($results);
+        $winner = $jobs[array_search(true, array_column($results, 'accepted'), true)];
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('payment_reviews', 2);
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'payment.review.batch_recorded')->count());
+        $this->assertSame(1, DB::table('idempotency_records')->where('action', 'payment.review.batch')->count());
+        $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'expected_amount' => '0.0000', 'revision' => 3]);
+    }
+
     public function test_competing_pending_payments_cannot_reserve_the_same_tip_twice(): void
     {
         $owner = $this->owner();
