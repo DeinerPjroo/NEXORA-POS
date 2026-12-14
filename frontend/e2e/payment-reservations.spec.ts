@@ -1,6 +1,81 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('cash settlement keeps pending and electronic amounts outside physical cash', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { order, cash, method } = await workspace(page)
+  const methods = await readApi<{ data: { id: number; revision: number; code: string }[] }>(
+    page,
+    'payment-methods',
+  )
+  const cashMethod = methods.data.find((m) => m.code === 'cash')!
+  const sale = await writeApi<{ data: { id: number; revision: number } }>(
+    page,
+    'POST',
+    `orders/${order.data.id}/collect`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: 1,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      payment_amount: '2',
+      received_amount: '2',
+      payment_method_id: cashMethod.id,
+      method_revision: cashMethod.revision,
+    },
+  )
+  const pending = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `sales/${sale.data.id}/payment-verifications`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      sale_revision: sale.data.revision,
+      expected_balance: '8',
+      cash_session_id: cash.data.id,
+      cash_revision: 2,
+      payments: [
+        {
+          payment_method_id: method.data.id,
+          method_revision: method.data.revision,
+          amount: '3',
+          received_amount: '3',
+          reference: 'DEMO',
+        },
+      ],
+    },
+  )
+  await page.goto(`/caja/sesiones/${cash.data.id}`)
+  const report = page.getByRole('region', { name: 'Resumen de cobros de caja', exact: true })
+  await expect(report.getByText('Pendiente de verificar (1)', { exact: true })).toBeVisible({
+    timeout: 45_000,
+  })
+  await expect(report.getByRole('row').filter({ hasText: 'Efectivo' })).toContainText('$ 2,00')
+  await writeApi(page, 'POST', `payment-verifications/${pending.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'approve',
+  })
+  await expect(report.getByText('Pendiente de verificar (0)', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(
+    report.getByRole('row').filter({ hasText: 'Transferencia a verificar' }),
+  ).toContainText('$ 3,00')
+  await expect(report.getByText('Sin conciliar: 1', { exact: true })).toBeVisible()
+  const current = await readApi<{ data: { expected_amount: string } }>(
+    page,
+    `cash/sessions/${cash.data.id}`,
+  )
+  expect(current.data.expected_amount).toBe('2.0000')
+  await report.screenshot({ path: 'test-results/cash-settlement-summary.png' })
+})
+
 test('terminal payment notices recover requests and do not interrupt another order', async ({
   page,
 }) => {

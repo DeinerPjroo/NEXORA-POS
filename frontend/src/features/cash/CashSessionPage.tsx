@@ -1,3 +1,4 @@
+import { CashSettlementPanel } from './CashSettlementPanel'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -84,6 +85,7 @@ export function CashSessionPage() {
           </strong>
         </section>
       </div>
+      {can('sales.view') && <CashSettlementPanel session={session} paused={command !== null} />}
       <section className="panel cash-ledger">
         <div className="panel-heading">
           <div>

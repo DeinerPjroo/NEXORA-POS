@@ -1,0 +1,161 @@
+import { useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { RefreshCw } from 'lucide-react'
+import { api } from '../../lib/api'
+import { formatMoney } from '../../lib/money'
+import { ErrorNotice, Loading } from '../../components/ui'
+import { useSession } from '../auth/SessionProvider'
+import type { CashSession } from '../operations/types'
+
+type Settlement = {
+  session_revision: number
+  currency: string
+  as_of: string
+  basis: string
+  physical: {
+    opening: string
+    income: string
+    expense: string
+    calculated_expected: string
+    recorded_expected: string
+    matches_ledger: boolean
+  }
+  methods: {
+    code: string
+    name: string | null
+    kind: string
+    applied: string
+    refunded: string
+    net: string
+    review_counts_current: Record<string, number>
+  }[]
+  pending_verification: { count: number; amount: string }
+}
+const reviewNames: Record<string, string> = {
+  pending: 'Sin conciliar',
+  matched: 'Conciliados',
+  difference: 'Con diferencia',
+  stale: 'Revision desactualizada',
+}
+export function CashSettlementPanel({
+  session,
+  paused,
+}: {
+  session: CashSession
+  paused: boolean
+}) {
+  const { session: identity, screenBlocked } = useSession()
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: ['cash-settlement', identity?.company.id, identity?.user.id, session.id],
+    queryFn: ({ signal }) =>
+      api<{ data: Settlement }>(`cash/sessions/${session.id}/settlement`, { signal }),
+    enabled: !paused && !screenBlocked,
+    refetchInterval: paused || screenBlocked || session.status === 'closed' ? false : 5000,
+  })
+  useEffect(() => {
+    if (
+      !paused &&
+      !screenBlocked &&
+      query.data &&
+      query.data.data.session_revision !== session.revision
+    )
+      void client.invalidateQueries({ queryKey: ['cash-session', String(session.id)] })
+  }, [paused, screenBlocked, query.data, session.id, session.revision, client])
+  if (screenBlocked) return null
+  return (
+    <section className="panel cash-ledger" aria-label="Resumen de cobros de caja">
+      <div className="panel-heading">
+        <h2>Cobros y efectivo</h2>
+        <button
+          type="button"
+          className="button secondary"
+          disabled={paused || query.isFetching}
+          onClick={() => void query.refetch()}
+        >
+          <RefreshCw size={16} />
+          Actualizar resumen
+        </button>
+      </div>
+      {query.isPending && <Loading />}
+      <ErrorNotice error={query.error} />
+      {query.data && !query.error && (
+        <>
+          <p className="small muted">
+            Pagos y devoluciones registrados en esta sesion. Las devoluciones de otras sesiones no
+            reescriben este desglose.
+          </p>
+          <div className="cash-session-metrics">
+            <section>
+              <span>Entradas fisicas</span>
+              <strong>{formatMoney(query.data.data.physical.income, session.currency)}</strong>
+            </section>
+            <section>
+              <span>Salidas fisicas, incluidas devoluciones</span>
+              <strong>{formatMoney(query.data.data.physical.expense, session.currency)}</strong>
+            </section>
+            <section>
+              <span>Efectivo esperado registrado</span>
+              <strong>
+                {formatMoney(query.data.data.physical.recorded_expected, session.currency)}
+              </strong>
+            </section>
+            <section>
+              <span>Pendiente de verificar ({query.data.data.pending_verification.count})</span>
+              <strong>
+                {formatMoney(query.data.data.pending_verification.amount, session.currency)}
+              </strong>
+            </section>
+          </div>
+          {!query.data.data.physical.matches_ledger && (
+            <p className="notice error" role="alert">
+              El libro de movimientos no coincide con el efectivo esperado registrado. Revisa los
+              movimientos antes de continuar.
+            </p>
+          )}
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Metodo registrado</th>
+                  <th>Aplicado</th>
+                  <th>Devuelto aqui</th>
+                  <th>Neto de esta sesion</th>
+                  <th>Conciliacion actual</th>
+                </tr>
+              </thead>
+              <tbody>
+                {query.data.data.methods.map((method, index) => (
+                  <tr key={index}>
+                    <td>
+                      {method.name ?? method.code}
+                      <small className="table-secondary muted">
+                        {' '}
+                        {method.kind === 'cash' ? 'Caja fisica' : 'No efectivo'}
+                      </small>
+                    </td>
+                    <td>{formatMoney(method.applied, session.currency)}</td>
+                    <td>{formatMoney(method.refunded, session.currency)}</td>
+                    <td>{formatMoney(method.net, session.currency)}</td>
+                    <td>
+                      {method.kind === 'cash'
+                        ? 'Arqueo de caja'
+                        : Object.entries(method.review_counts_current)
+                            .map(([state, count]) => `${reviewNames[state] ?? state}: ${count}`)
+                            .join(' | ') || 'Sin pagos de esta sesion'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted">
+            Los pagos no efectivos y las solicitudes pendientes no aumentan el efectivo del cajon.
+            La conciliacion es una declaracion humana actual, independiente del cierre y de la
+            aprobacion previa; no confirma movimientos con el banco.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}

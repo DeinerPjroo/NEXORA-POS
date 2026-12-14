@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Cash\CashOperations;
+use App\Domains\Cash\CashSettlement;
 use App\Http\Requests\CashCommandRequest;
 use App\Http\Requests\OperationFiltersRequest;
 use App\Http\Resources\CashRegisterResource;
@@ -14,6 +15,11 @@ use Illuminate\Support\Facades\Gate;
 
 final class CashController extends Controller
 {
+    public function settlement(CashSession $cashSession, CashSettlement $service)
+    {
+        return response()->json(['data' => $service->read($cashSession)])->header('Cache-Control', 'private, no-store');
+    }
+
     public function registers(OperationFiltersRequest $request)
     {
         return CashRegisterResource::collection(CashRegister::with('currentSession')->when($request->validated('branch_id'), fn ($q, $id) => $q->where('branch_id', $id))->orderBy('id')->paginate($request->validated('per_page', 20)));

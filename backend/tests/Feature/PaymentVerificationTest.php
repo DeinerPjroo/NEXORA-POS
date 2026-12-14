@@ -266,6 +266,7 @@ class PaymentVerificationTest extends TestCase
         $pending = $this->postJson('/api/v1/sales/'.$sale['id'].'/payment-verifications', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '80', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => $lines])->assertCreated()->json('data');
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseCount('payment_evidence_links', 0);
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->assertJsonPath('data.pending_verification.amount', '80.0000')->assertJsonPath('data.physical.recorded_expected', '20.0100')->assertJsonCount(1, 'data.methods');
         $approval = $this->decision($pending);
         $this->postJson('/api/v1/payment-verifications/'.$pending['id'].'/resolve', $approval)->assertOk();
         $this->postJson('/api/v1/payment-verifications/'.$pending['id'].'/resolve', $approval)->assertOk();
@@ -281,5 +282,46 @@ class PaymentVerificationTest extends TestCase
         $this->assertDatabaseCount('sale_refunds', 5);
         $this->assertDatabaseCount('payment_evidence_links', 2);
         $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'expected_amount' => '0.0000']);
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->assertJsonPath('data.pending_verification.count', 0)->assertJsonCount(3, 'data.methods')->assertJsonPath('data.methods.0.net', '0.0000');
+    }
+
+    public function test_cash_settlement_preserves_closed_posting_session_when_refunded_in_a_later_session(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $cash = collect($this->getJson('/api/v1/payment-methods')->assertOk()->json('data'))->firstWhere('code', 'cash');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash))->assertCreated()->json('data');
+        $this->postJson('/api/v1/cash/sessions/'.$work['session']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '100.01'])->assertOk();
+        $later = $this->postJson('/api/v1/cash/registers/'.$work['session']['cash_register_id'].'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '100.01', 'currency' => 'COP'])->assertCreated()->json('data');
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_refundable' => '100.01', 'cash_session_id' => $later['id'], 'cash_revision' => 1, 'reason' => 'Devolucion en una sesion posterior', 'refunds' => [['payment_id' => $sale['payments'][0]['id'], 'amount' => '10']]])->assertOk();
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->assertJsonPath('data.methods.0.applied', '100.0100')->assertJsonPath('data.methods.0.refunded', '0.0000')->assertJsonPath('data.methods.0.net', '100.0100')->assertJsonPath('data.physical.recorded_expected', '100.0100')->assertJsonPath('data.physical.difference', '0.0000');
+        $this->getJson('/api/v1/cash/sessions/'.$later['id'].'/settlement')->assertOk()->assertJsonPath('data.methods.0.applied', '0.0000')->assertJsonPath('data.methods.0.refunded', '10.0000')->assertJsonPath('data.methods.0.net', '-10.0000')->assertJsonPath('data.physical.recorded_expected', '90.0100')->assertJsonPath('data.physical.matches_ledger', true);
+        $this->owner('other-settlement@example.test');
+        $this->getJson('/api/v1/cash/sessions/'.$later['id'].'/settlement')->assertNotFound();
+    }
+
+    public function test_cash_settlement_requires_cash_and_sales_permissions_without_recording_money(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        foreach ([['cash.view'], ['sales.view'], ['cash.view', 'sales.view']] as $permissions) {
+            $staff = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner, $permissions) {
+                $role = Role::create(['name' => 'Resumen '.Str::uuid(), 'is_system' => false]);
+                $role->permissions()->attach(DB::table('permissions')->whereIn('key', $permissions)->pluck('id'), ['tenant_id' => $owner->tenant_id]);
+
+                return User::factory()->create(['role_id' => $role->id, 'all_branches' => true, 'is_active' => true, 'password' => $owner->password]);
+            });
+            Auth::forgetGuards();
+            $this->actingAs($staff, 'web');
+            $response = $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement');
+            if (count($permissions) === 2) {
+                $response->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->assertJsonCount(0, 'data.methods');
+            } else {
+                $response->assertForbidden();
+            }
+        }
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'revision' => 1]);
     }
 }

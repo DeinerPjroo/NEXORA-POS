@@ -339,6 +339,7 @@ Route::prefix('v1')->group(function () {
         Route::post('cash/registers/{cashRegister}/open', [CashController::class, 'open'])->name('cash.sessions.open');
         Route::get('cash/sessions', [CashController::class, 'sessions']);
         Route::get('cash/sessions/{cashSession}', [CashController::class, 'show']);
+        Route::get('cash/sessions/{cashSession}/settlement', [CashController::class, 'settlement']);
         Route::get('cash/sessions/{cashSession}/movements', [CashController::class, 'movements']);
         Route::post('cash/sessions/{cashSession}/movements', [CashController::class, 'move'])->name('cash.movements.store');
         Route::post('cash/sessions/{cashSession}/close', [CashController::class, 'close'])->name('cash.sessions.close');

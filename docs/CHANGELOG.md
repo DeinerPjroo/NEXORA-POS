@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.34.3 - 2026-12-14
+
+- Resumen de caja por sesion: efectivo, metodos, devoluciones, pendientes y conciliacion actual separados. Las devoluciones de otra sesion no cambian el cierre original.
+- PAY12A verificado con SQL dirigido3/82, Chromium1, compilacion y vista. PAY12 sigue abierto.
+
 ## 0.34.2 - 2026-12-14
 
 - PAY11: devolucion total protege verificaciones pendientes; parciales y mixtos conservan saldo, comprobantes e idempotencia. Carrera SQL y flujo efectivo/transferencia/datafono aprobados.
