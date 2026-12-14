@@ -116,3 +116,25 @@
 .payment-balance-summary > div:first-child {
   grid-column: 1 / -1;
 }
+
+.payment-indicators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+.payment-indicators .pill {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  padding: 3px 6px;
+  white-space: normal;
+}
+
+.payment-indicators .pill.amber {
+  background: #fff3db;
+  color: #805000;
+}
+.payment-indicators .pill.red {
+  background: #ffebed;
+  color: #a6243c;
+}

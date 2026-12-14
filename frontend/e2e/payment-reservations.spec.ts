@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
-async function workspace(page: Page) {
+async function workspace(page: Page, channels = ['takeaway']) {
   await fixtureWorkspace(page, 'Payment reservations')
   const scope = await readApi<{ branches: { id: number }[] }>(page, 'operations/context')
   const method = await writeApi<{ data: { id: number; revision: number } }>(
@@ -20,7 +20,7 @@ async function workspace(page: Page) {
         color: 'emerald',
         sort_order: 0,
         branch_ids: null,
-        channels: ['takeaway'],
+        channels,
         allow_partial: true,
         allow_mixed: true,
         require_reference: false,
@@ -274,4 +274,160 @@ test('prepared installments never appear as collected money in the payment summa
   )
   expect(current.data.payments).toHaveLength(1)
   expect(Number(current.data.balance_due)).toBe(8)
+})
+
+test('order cards receive real payment decisions without navigating away', async ({ page }) => {
+  test.setTimeout(180_000)
+  const { order, cash, method } = await workspace(page)
+  let subscribed = false
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      if (String(payload).includes('pusher_internal:subscription_succeeded')) subscribed = true
+    }),
+  )
+  await page.goto('/pedidos')
+  await expect.poll(() => subscribed, { timeout: 30_000 }).toBe(true)
+  const card = page.locator('.terminal-order-row').filter({ hasText: `#${order.data.id}` })
+  const body = {
+    idempotency_key: crypto.randomUUID(),
+    cash_session_id: cash.data.id,
+    cash_revision: 1,
+    order_revision: 1,
+    settings_revision: 2,
+    discount_amount: '0',
+    expected_total: '10',
+    received_amount: '10',
+    payment_method_id: method.data.id,
+    method_revision: method.data.revision,
+  }
+  const pending = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${order.data.id}/payment-verifications`,
+    body,
+  )
+  await expect(card.getByText('Pago por verificar: 1', { exact: true })).toBeVisible()
+  await writeApi(page, 'POST', `payment-verifications/${pending.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'reject',
+    reason: 'Verificacion rechazada por operador',
+  })
+  await expect(card.getByText('Verificacion rechazada', { exact: true })).toBeVisible()
+  await expect(card.getByText('Verificacion rechazada', { exact: true })).toHaveCSS(
+    'background-color',
+    'rgb(255, 235, 237)',
+  )
+  await expect(card.getByText('Pago por verificar: 1', { exact: true })).toHaveCount(0)
+  await card.screenshot({ path: 'test-results/payment-order-indicators.png' })
+  const second = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${order.data.id}/payment-verifications`,
+    { ...body, idempotency_key: crypto.randomUUID() },
+  )
+  await writeApi(page, 'POST', `payment-verifications/${second.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'approve',
+  })
+  await expect(card.getByText('Verificacion aprobada', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/pedidos$/)
+})
+
+test('table payment indicators preserve occupation until the existing release flow', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { scope, order, cash, method } = await workspace(page, ['takeaway', 'dine_in'])
+  const source = await readApi<{ data: { items: { product_id: number }[] } }>(
+    page,
+    `orders/${order.data.id}`,
+  )
+  const room = await writeApi<{ data: { id: number } }>(page, 'POST', 'dining-rooms', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: scope.branches[0].id,
+    name: 'Salon pagos',
+    color: '#123456',
+    is_active: true,
+  })
+  const table = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `dining-rooms/${room.data.id}/tables`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      room_revision: 1,
+      name: 'Mesa pagos',
+      shape: 'square',
+      capacity: 4,
+      color: '#123456',
+      is_active: true,
+    },
+  )
+  const attention = await writeApi<{ data: { id: number } }>(page, 'POST', 'dining-sessions', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: scope.branches[0].id,
+    tables: [{ id: table.data.id, revision: 1 }],
+    guest_count: null,
+    waiter_id: null,
+    notes: '',
+  })
+  const dining = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: scope.branches[0].id,
+    channel: 'dine_in',
+    currency: 'COP',
+    dining_session_id: attention.data.id,
+    dining_session_revision: 1,
+    items: [
+      {
+        product_id: source.data.items[0].product_id,
+        product_revision: 1,
+        quantity: 1,
+        expected_unit_price: '10',
+      },
+    ],
+  })
+  const pending = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${dining.data.id}/payment-verifications`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: 1,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      received_amount: '10',
+      payment_method_id: method.data.id,
+      method_revision: method.data.revision,
+    },
+  )
+  await page.goto('/pos')
+  const card = page.locator('.digital-table').filter({ hasText: 'Mesa pagos' })
+  await expect(card.getByText('Pago por verificar: 1', { exact: true })).toBeVisible({
+    timeout: 45_000,
+  })
+  await expect(card).toHaveAttribute('data-state', 'occupied')
+  const bounds = await card.boundingBox()
+  const badge = await card.getByRole('group', { name: 'Verificacion de pagos' }).boundingBox()
+  expect(badge!.y + badge!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height)
+  await card.screenshot({ path: 'test-results/payment-table-indicators.png' })
+  await writeApi(page, 'POST', `payment-verifications/${pending.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'approve',
+  })
+  await expect(card.getByText('Verificacion aprobada', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  })
+  await expect(card).toHaveAttribute('data-state', 'paid')
+  const overview = await readApi<{ data: { session: { id: number } | null }[] }>(
+    page,
+    `dining-rooms/${room.data.id}/occupancy`,
+  )
+  expect(overview.data[0].session?.id).toBe(attention.data.id)
 })

@@ -53,6 +53,8 @@ export function useOperationalRealtime(
                     'payment-verifications',
                     'payment-verification',
                     'payment-reservations',
+                    'dining-occupancy',
+                    'orders',
                     'capture-devices',
                   ].includes(String(query.queryKey[0]))
                 : query.queryKey[0] === 'dining-occupancy' &&

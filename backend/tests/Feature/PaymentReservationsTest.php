@@ -109,9 +109,14 @@ class PaymentReservationsTest extends TestCase
             $local = [...$work, 'order' => $order];
             $request = $this->postJson('/api/v1/orders/'.$order['id'].'/payment-verifications', $this->payload($local, $method))->assertCreated()->json('data');
             $this->getJson('/api/v1/orders/'.$order['id'].'/payment-reservations')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['data' => ['pending_count' => 1, 'reserved_amount' => '100.0100', 'currency' => 'COP', 'initial_pending' => true, 'accounts' => []]]);
+            $this->getJson('/api/v1/orders/'.$order['id'])->assertOk()->assertJsonPath('data.payment_indicators', ['pending_count' => 1, 'latest_request_status' => 'pending']);
+            if ($order['channel'] === 'dine_in') {
+                $this->getJson('/api/v1/dining-rooms/'.$room['id'].'/occupancy')->assertOk()->assertJsonPath('data.0.state', 'occupied')->assertJsonPath('data.0.session.payment_checks.0.pending_count', 1);
+            }
             $this->assertDatabaseHas('orders', ['id' => $order['id'], 'status' => $order['status'], 'revision' => $order['revision']]);
             $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request, 'cancel'))->assertOk();
             $this->getJson('/api/v1/orders/'.$order['id'].'/payment-reservations')->assertOk()->assertJsonPath('data.pending_count', 0)->assertJsonPath('data.reserved_amount', '0.0000');
+            $this->getJson('/api/v1/orders?branch_id='.$branch)->assertOk()->assertJsonFragment(['payment_indicators' => ['pending_count' => 0, 'latest_request_status' => 'cancelled']]);
         }
         $this->assertDatabaseHas('dining_sessions', ['id' => $session['id'], 'status' => 'open']);
         $this->assertDatabaseCount('sales', 0);
@@ -159,5 +164,28 @@ class PaymentReservationsTest extends TestCase
         $this->owner('other-reservations@example.test');
         $this->getJson('/api/v1/orders/'.$work['order']['id'].'/payment-reservations')->assertNotFound();
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_operational_payment_indicators_do_not_expose_financial_details_to_order_only_staff(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $request = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated()->json('data');
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request, 'reject'))->assertOk();
+        $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk()->assertJsonPath('data.payment_indicators', ['pending_count' => 0, 'latest_request_status' => 'rejected']);
+        $staff = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $role = Role::create(['name' => 'Solo pedidos', 'is_system' => false]);
+            $role->permissions()->attach(DB::table('permissions')->where('key', 'orders.view')->value('id'), ['tenant_id' => $owner->tenant_id]);
+
+            return User::factory()->create(['role_id' => $role->id, 'all_branches' => true, 'password' => $owner->password]);
+        });
+        Auth::forgetGuards();
+        $this->actingAs($staff, 'web');
+        $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk()->assertJsonMissingPath('data.payment_indicators');
+        $this->getJson('/api/v1/orders')->assertOk()->assertJsonMissingPath('data.0.payment_indicators');
+        $this->owner('isolated-indicators@example.test');
+        $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertNotFound();
+        $this->getJson('/api/v1/orders')->assertOk()->assertJsonCount(0, 'data');
     }
 }

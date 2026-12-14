@@ -1,3 +1,5 @@
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
+import { PaymentIndicators } from '../sales/PaymentIndicators'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -23,6 +25,7 @@ export function PosPickupsPanel({
   initialChannel?: Order['channel']
   active?: boolean
 }) {
+  useOperationalRealtime(String(branchId), !active, 'payments')
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
@@ -153,6 +156,9 @@ export function PosPickupsPanel({
                       </span>
                     </span>
                     <OrderIdentity order={order} />
+                    <PaymentIndicators
+                      checks={order.payment_indicators ? [order.payment_indicators] : undefined}
+                    />
                     {order.reference && <small>Referencia: {order.reference}</small>}
                     <small>
                       {order.items_count} líneas · Subtotal{' '}

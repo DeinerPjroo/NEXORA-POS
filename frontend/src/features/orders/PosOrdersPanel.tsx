@@ -1,3 +1,4 @@
+import { PaymentIndicators } from '../sales/PaymentIndicators'
 import { OrderAvailabilityAction } from './OrderAvailabilityAction'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -81,6 +82,9 @@ export function PosOrdersPanel({
                 >
                   <OrderIdentity order={order} />
                   <div>{orderStates[order.status]}</div>
+                  <PaymentIndicators
+                    checks={order.payment_indicators ? [order.payment_indicators] : undefined}
+                  />
                   {order.reference && <div>Referencia: {order.reference}</div>}
                 </div>
                 <div className="pos-order-preview-lines">

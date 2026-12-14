@@ -23,6 +23,7 @@ final class OrderResource extends JsonResource
             'status' => $this->status, 'revision' => $this->revision, 'created_at' => $this->created_at,
             'items_count' => $this->items_count ?? null,
             'sale_id' => $this->whenLoaded('sale', fn () => $this->sale?->id),
+            'payment_indicators' => $this->whenHas('payment_indicators'),
             'sale_status' => $this->whenLoaded('sale', fn () => $this->sale?->status),
             'delivery_fee_total' => $this->whenLoaded('delivery', fn () => $this->delivery?->fee_total ?? '0.0000'),
             'delivery_revision' => $this->whenLoaded('delivery', fn () => $this->delivery?->revision),

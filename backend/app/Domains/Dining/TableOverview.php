@@ -2,6 +2,7 @@
 
 namespace App\Domains\Dining;
 
+use App\Domains\Sales\PaymentIndicators;
 use App\Domains\Sales\SaleBalance;
 use App\Domains\Sales\SaleTotals;
 use App\Models\DiningRoom;
@@ -39,6 +40,7 @@ final class TableOverview
             $names = User::where('tenant_id', $actor->tenant_id)->whereIn('id', $orders->pluck('created_by')->concat($sessions->pluck('opened_by'))->unique())->pluck('name', 'id');
             $settings = SalesSetting::first();
             $tickets = $actor->can('orders.view') ? KitchenTicket::whereIn('order_id', $orders->modelKeys())->selectRaw('order_id, status, COUNT(*) as count')->groupBy('order_id', 'status')->get()->groupBy('order_id') : collect();
+            $paymentIndicators = app(PaymentIndicators::class)->read($actor, $orders);
             $summaries = [];
             foreach ($sessions as $session) {
                 $active = $orders->where('dining_session_id', $session->id)->where('status', '!=', 'cancelled');
@@ -76,7 +78,7 @@ final class TableOverview
                         $kitchen[$ticket->status] = ($kitchen[$ticket->status] ?? 0) + (int) $ticket->count;
                     }
                 }
-                $summaries[$session->id] = ['id' => $session->id, 'revision' => $session->revision, 'guest_count' => $session->guest_count, 'waiter_name' => $session->waiter?->name, 'opened_at' => $session->opened_at, 'can_release' => $clear, 'paid_occupied' => $clear && $active->isNotEmpty(), 'release_block_reason' => $clear ? null : 'Hay pedidos sin cobrar o saldo pendiente.', 'billing' => (bool) $billing, 'totals' => array_values($totals), 'authors' => array_values($authors), 'opener_name' => $names->get($session->opened_by, 'Usuario no disponible'), 'kitchen' => $kitchen];
+                $summaries[$session->id] = ['id' => $session->id, 'revision' => $session->revision, 'guest_count' => $session->guest_count, 'waiter_name' => $session->waiter?->name, 'opened_at' => $session->opened_at, 'can_release' => $clear, 'paid_occupied' => $clear && $active->isNotEmpty(), 'release_block_reason' => $clear ? null : 'Hay pedidos sin cobrar o saldo pendiente.', 'billing' => (bool) $billing, 'totals' => array_values($totals), 'authors' => array_values($authors), 'opener_name' => $names->get($session->opened_by, 'Usuario no disponible'), 'kitchen' => $kitchen, 'payment_checks' => $active->map(fn ($order) => $paymentIndicators[$order->id] ?? null)->filter()->values()->all()];
             }
             $reserved = ReservationWindows::pending($tables->modelKeys())->where('starts_at', '<=', now())->where('ends_at', '>', now())->with('tables')->get()->flatMap(fn ($r) => $r->tables->pluck('dining_table_id'))->unique();
 

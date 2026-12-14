@@ -1,3 +1,5 @@
+import { useOperationalRealtime } from '../operations/useOperationalRealtime'
+import { PaymentIndicators } from '../sales/PaymentIndicators'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -43,6 +45,7 @@ export function OrdersPage({ channel }: { channel?: 'takeaway' }) {
     context.data?.branches.find((item) => item.is_active)?.id ??
     context.data?.branches[0]?.id ??
     null
+  useOperationalRealtime(selected ? String(selected) : '', false, 'payments')
   const params = new URLSearchParams({
     branch_id: String(selected),
     page: String(page),
@@ -172,6 +175,9 @@ export function OrdersPage({ channel }: { channel?: 'takeaway' }) {
                   <span className="terminal-order-id">#{order.id}</span>
                   <div className="terminal-order-info">
                     <OrderIdentity order={order} />
+                    <PaymentIndicators
+                      checks={order.payment_indicators ? [order.payment_indicators] : undefined}
+                    />
                     {order.reference && <small>Referencia: {order.reference}</small>}
                     <small>
                       {order.channel === 'takeaway'

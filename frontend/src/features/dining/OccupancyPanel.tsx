@@ -1,3 +1,4 @@
+import { PaymentIndicators, type PaymentIndicator } from '../sales/PaymentIndicators'
 import { formatMoney } from '../../lib/money'
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -33,6 +34,7 @@ type Occupancy = {
     kitchen: Record<string, number>
     can_release: boolean
     release_block_reason?: string | null
+    payment_checks?: PaymentIndicator[]
     paid_occupied: boolean
   } | null
 }
@@ -63,6 +65,7 @@ export function OccupancyPanel({
   const layout = useTablesLayout(digital, !!opening || !!releasing, studioPreview)
   const frozen = !!opening || !!releasing || screenBlocked
   const live = useOperationalRealtime(String(room.branch_id), !!studioPreview || frozen, 'dining')
+  useOperationalRealtime(String(room.branch_id), !!studioPreview || frozen, 'payments')
   const [clock, setClock] = useState(Date.now())
   useEffect(() => {
     if (screenBlocked || studioPreview) return
@@ -299,6 +302,7 @@ export function OccupancyPanel({
                         .join(' · ') || 'Sin pedido visible'}
                     </strong>
                     <p>
+                      <PaymentIndicators checks={session.payment_checks} />
                       Registro:{' '}
                       {session.authors.map((a) => a.name).join(', ') || session.opener_name}
                     </p>
@@ -542,6 +546,7 @@ function DigitalTable({
                   : `Abrio mesa: ${session.opener_name}`
                 : 'Lista para una nueva atencion'}
             </span>
+            <PaymentIndicators checks={session?.payment_checks} />
             <span className="digital-table-facts">
               {(layout?.field_order ?? ['capacity'])
                 .filter((key) => options?.[key as keyof typeof options] ?? key === 'capacity')

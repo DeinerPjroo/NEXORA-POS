@@ -9,6 +9,7 @@ use App\Domains\Orders\ChangeOrderState;
 use App\Domains\Orders\CreateOrder;
 use App\Domains\Orders\PreviewOrder;
 use App\Domains\Orders\UpdateOrderCustomer;
+use App\Domains\Sales\PaymentIndicators;
 use App\Http\Requests\OperationFiltersRequest;
 use App\Http\Requests\OrderCustomerRequest;
 use App\Http\Requests\OrderItemChangeRequest;
@@ -56,12 +57,25 @@ final class OrderController extends Controller
             ->when($request->validated('active_only'), fn ($q) => $q->whereIn('status', ['open', 'preparing', 'ready']))
             ->when($request->validated('customer_name'), fn ($q, $name) => $q->whereRaw("customer_name LIKE ? ESCAPE '!'", [CatalogSearch::pattern(trim($name))]));
 
-        return OrderResource::collection($query->latest('id')->paginate($request->validated('per_page', 20)));
+        $page = $query->latest('id')->paginate($request->validated('per_page', 20));
+        $indicators = app(PaymentIndicators::class)->read($request->user(), $page->getCollection());
+        foreach ($page as $order) {
+            if (isset($indicators[$order->id])) {
+                $order->setAttribute('payment_indicators', $indicators[$order->id]);
+            }
+        }
+
+        return OrderResource::collection($page);
     }
 
     public function show(Order $order)
     {
         Gate::authorize('orders.view');
+
+        $indicators = app(PaymentIndicators::class)->read(auth()->user(), collect([$order]));
+        if (isset($indicators[$order->id])) {
+            $order->setAttribute('payment_indicators', $indicators[$order->id]);
+        }
 
         return new OrderResource($order->load('branch', 'items', 'events', 'sale', 'delivery'));
     }
