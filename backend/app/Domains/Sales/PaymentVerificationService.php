@@ -44,14 +44,14 @@ final class PaymentVerificationService
                 $this->authorizeAdjustments($data);
                 $quote = app(PrepareSaleQuote::class)->calculate($order, $settings, $data, now()->startOfSecond(), true);
                 abort_unless(bccomp($quote['totals']['total'], $data['expected_total'], 4) === 0, 409, 'El total cambio.');
-                $sale = new Sale([...$quote['totals'], 'order_id' => $order->id, 'branch_id' => $order->branch_id, 'currency' => $order->currency, 'status' => 'paid']);
+                $sale = new Sale([...$quote['totals'], 'tip_allocation_enabled' => (bool) ($data['tip_allocation_enabled'] ?? false), 'order_id' => $order->id, 'branch_id' => $order->branch_id, 'currency' => $order->currency, 'status' => 'paid']);
                 $part = null;
                 if (isset($data['split_count'])) {
                     $part = collect(app(SplitAccounts::class)->plan($sale->total, (int) $data['split_count']))->firstWhere('number', (int) $data['account_number']);
                     abort_unless($part, 422, 'Selecciona una cuenta valida.');
                 }
                 $line = ['amount' => $data['payment_amount'] ?? $part['amount'] ?? $sale->total, 'received_amount' => $data['received_amount'], 'reference' => $data['payment_reference'] ?? null];
-                foreach (['payment_method_id', 'method_revision', 'instrument_id', 'instrument_revision', 'evidence_id'] as $key) {
+                foreach (['payment_method_id', 'method_revision', 'instrument_id', 'instrument_revision', 'evidence_id', 'tip_allocation_amount'] as $key) {
                     if (isset($data[$key])) {
                         $line[$key] = $data[$key];
                     }

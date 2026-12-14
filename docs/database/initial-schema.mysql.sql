@@ -1937,3 +1937,9 @@ alter table `payments` add `verification_request_id` bigint unsigned null;
 
 alter table `payments` add constraint `payments_tenant_id_verification_request_id_foreign` foreign key (`tenant_id`, `verification_request_id`) references `payment_verification_requests` (`tenant_id`, `id`) on delete restrict;
 
+alter table `sales` add `tip_allocation_enabled` tinyint(1) not null default '0';
+
+alter table `payments` add `tip_allocation_amount` decimal(19, 4) null;
+
+alter table `sale_refunds` add `tip_allocation_amount` decimal(19, 4) null;
+

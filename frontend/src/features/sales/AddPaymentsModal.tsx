@@ -27,6 +27,7 @@ type DraftPayment = {
   method: PaymentMethod
   amount: string
   received_amount: string
+  tip_allocation_amount?: string
   reference: string
   evidence_id?: number
   instrument?: PaymentInstrument | null
@@ -62,6 +63,7 @@ export function AddPaymentsModal({
   const [cashId, setCashId] = useState('')
   const [amount, setAmount] = useState<string | null>(null)
   const [received, setReceived] = useState('')
+  const [paymentTip, setPaymentTip] = useState('0')
   const [reference, setReference] = useState('')
   const [accountId, setAccountId] = useState<number | null>(initialAccountId ?? null)
   const methods = useDefaultPaymentMethod(snapshot.branch_id, snapshot.channel, snapshot.order_id)
@@ -71,6 +73,14 @@ export function AddPaymentsModal({
     cash.data?.data.find((item) => String(item.id) === cashId) ??
     (cashId === '' ? cash.data?.data[0] : undefined)
   const total = lines.reduce((sum, line) => sum + moneyUnits(line.amount), 0n)
+  const tipAvailable =
+    moneyUnits(snapshot.tip_amount) -
+    snapshot.payments.reduce(
+      (sum, payment) => sum + moneyUnits(payment.tip_allocation_amount ?? '0'),
+      0n,
+    ) -
+    lines.reduce((sum, line) => sum + moneyUnits(line.tip_allocation_amount ?? '0'), 0n) -
+    moneyUnits(held?.reserved_tip_amount ?? '0')
   const availableTotal = moneyUnits(snapshot.balance_due) - moneyUnits(held?.reserved_amount ?? '0')
   const remaining = availableTotal > total ? availableTotal - total : 0n
   const accountLimits = snapshot.accounts.map((account) => ({
@@ -83,7 +93,10 @@ export function AddPaymentsModal({
         .reduce((sum, line) => sum + moneyUnits(line.amount), 0n),
   }))
   const accounts = accountLimits.filter((account) => account.remaining > 0n)
-  const batchFits = total <= availableTotal && accountLimits.every((a) => a.remaining >= 0n)
+  const batchFits =
+    total <= availableTotal &&
+    accountLimits.every((a) => a.remaining >= 0n) &&
+    (!snapshot.tip_allocation_enabled || (tipAvailable >= 0n && tipAvailable <= remaining))
   const account = accountId !== null ? accounts.find((item) => item.id === accountId) : accounts[0]
   const limit = account?.remaining ?? remaining
   const normalized = (amount ?? unitsToMoney(limit).slice(0, -2)).replace(',', '.')
@@ -111,6 +124,12 @@ export function AddPaymentsModal({
     (method.configuration?.instrument_requirement !== 'required' || !!instrument) &&
     (!snapshot.accounts.length || !!account) &&
     amountValid &&
+    (!snapshot.tip_allocation_enabled ||
+      (validMoney(paymentTip.replace(',', '.')) &&
+        moneyUnits(paymentTip.replace(',', '.')) <= moneyUnits(normalized) &&
+        moneyUnits(paymentTip.replace(',', '.')) <= tipAvailable &&
+        moneyUnits(normalized) - moneyUnits(paymentTip.replace(',', '.')) <=
+          remaining - tipAvailable)) &&
     (method.partial_mixed_available !== false ||
       (moneyUnits(normalized) === moneyUnits(snapshot.balance_due) && lines.length === 0)) &&
     (isCash
@@ -202,12 +221,16 @@ export function AddPaymentsModal({
         instrument,
         ...(evidenceId ? { evidence_id: evidenceId } : {}),
         amount: normalized,
+        ...(snapshot.tip_allocation_enabled
+          ? { tip_allocation_amount: paymentTip.replace(',', '.') }
+          : {}),
         received_amount: isCash ? tendered : normalized,
         reference,
       },
     ])
     setAmount(null)
     setReceived('')
+    setPaymentTip('0')
     setReference('')
     setInstrument(null)
   }
@@ -232,6 +255,9 @@ export function AddPaymentsModal({
         payment_method_id: line.method.id,
         method_revision: line.method.revision,
         amount: line.amount,
+        ...(line.tip_allocation_amount !== undefined
+          ? { tip_allocation_amount: line.tip_allocation_amount }
+          : {}),
         received_amount: line.received_amount,
         reference: line.reference || null,
       })),
@@ -385,6 +411,12 @@ export function AddPaymentsModal({
                 <div className="payment-draft-line" key={line.key}>
                   <div>
                     <strong>{line.method.name}</strong>
+                    {line.tip_allocation_amount !== undefined && (
+                      <small>
+                        Propina incluida:{' '}
+                        {formatMoney(line.tip_allocation_amount, snapshot.currency)}
+                      </small>
+                    )}
                     {line.account_id && (
                       <small>
                         {snapshot.accounts.find((item) => item.id === line.account_id)?.label}
@@ -411,6 +443,18 @@ export function AddPaymentsModal({
             {remaining > 0n && (
               <>
                 <PaymentOptions embedded={embedded} title="Abono o cambiar cuenta">
+                  {snapshot.tip_allocation_enabled && (
+                    <Field
+                      label="Propina incluida en el pago a preparar"
+                      hint={`Propina disponible sin asignar: ${formatMoney(unitsToMoney(tipAvailable), snapshot.currency)}. Ya incluida en el importe; no se suma otra vez.`}
+                    >
+                      <input
+                        inputMode="decimal"
+                        value={paymentTip}
+                        onChange={(event) => setPaymentTip(event.target.value)}
+                      />
+                    </Field>
+                  )}
                   {!!snapshot.accounts.length && (
                     <Field label="Cuenta de este pago">
                       <select

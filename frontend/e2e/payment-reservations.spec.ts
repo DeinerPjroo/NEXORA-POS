@@ -1,6 +1,69 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('explicit tip allocation is entered at checkout and retained in installments and refunds', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const { order, cash } = await workspace(page)
+  await writeApi(page, 'PUT', 'sales/settings', {
+    revision: 2,
+    confirmed: true,
+    tax_mode: 'none',
+    tax_name: 'Prueba',
+    tax_rate: '0',
+    tip_enabled: true,
+    tip_tax_mode: 'excluded',
+  })
+  await page.goto(`/pedidos/${order.data.id}/cobrar`)
+  await page.getByLabel('Propina voluntaria', { exact: true }).fill('2')
+  await page.getByRole('button', { name: 'Actualizar total', exact: true }).click()
+  await page.getByRole('checkbox', { name: /Confirmo que el cliente/ }).check()
+  await page
+    .getByRole('checkbox', { name: 'Desglosar propina en cada pago de esta cuenta', exact: true })
+    .check()
+  await page.getByLabel('Propina incluida en este pago', { exact: true }).fill('1')
+  await page.getByLabel('Importe de este pago', { exact: true }).fill('6')
+  await page.getByLabel('Efectivo recibido', { exact: true }).fill('6')
+  await page.screenshot({ path: 'test-results/explicit-tip-checkout.png', fullPage: true })
+  await page.getByRole('button', { name: 'Confirmar cobro en efectivo', exact: true }).click()
+  await expect(page).toHaveURL(/\/ventas\/\d+$/, { timeout: 45_000 })
+  const saleId = page.url().split('/').pop()!
+  let current = await readApi<{
+    data: {
+      tip_allocation_enabled: boolean
+      payments: { tip_allocation_amount: string }[]
+      refunds: { tip_allocation_amount: string }[]
+    }
+  }>(page, `sales/${saleId}`)
+  expect(current.data.tip_allocation_enabled).toBe(true)
+  expect(current.data.payments[0].tip_allocation_amount).toBe('1.0000')
+  await page.getByRole('button', { name: 'Agregar pagos', exact: true }).click()
+  await page.getByLabel('Propina incluida en el pago a preparar', { exact: true }).fill('1')
+  await page.getByLabel('Efectivo recibido para este pago', { exact: true }).fill('6')
+  await page.getByRole('button', { name: 'Agregar pago al lote', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar lote de pagos', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Agregar pagos', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Devolución parcial', exact: true }).click()
+  await page.getByLabel('Importe a devolver del pago', { exact: true }).fill('2')
+  await page.getByLabel('Propina incluida en esta devolucion', { exact: true }).fill('0.5')
+  await page.getByRole('dialog').screenshot({ path: 'test-results/explicit-tip-refund.png' })
+  await page.getByRole('button', { name: 'Agregar devolución al lote', exact: true }).click()
+  await page
+    .getByLabel('Motivo de la devolución parcial', { exact: true })
+    .fill('Propina parcial confirmada')
+  await page.getByRole('button', { name: 'Confirmar devolución parcial', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  current = await readApi(page, `sales/${saleId}`)
+  expect(current.data.payments[1].tip_allocation_amount).toBe('1.0000')
+  expect(current.data.refunds[0].tip_allocation_amount).toBe('0.5000')
+  await page.goto(`/caja/sesiones/${cash.data.id}`)
+  const settlement = page.getByRole('region', { name: 'Resumen de cobros de caja', exact: true })
+  await expect(settlement.getByText('Cobrada: $ 2,00', { exact: true })).toBeVisible()
+  await expect(settlement.getByText(/Neto conocido:\s+\$\s+1,50/)).toBeVisible()
+  await settlement.screenshot({ path: 'test-results/explicit-tip-cash-summary.png' })
+})
+
 test('cash settlement keeps pending and electronic amounts outside physical cash', async ({
   page,
 }) => {

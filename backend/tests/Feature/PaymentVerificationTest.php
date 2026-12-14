@@ -93,6 +93,69 @@ class PaymentVerificationTest extends TestCase
         return ['idempotency_key' => (string) Str::uuid(), 'revision' => $request['revision'], 'action' => $action, 'reason' => $action === 'approve' ? null : 'Confirmado por el operador'];
     }
 
+    public function test_explicit_tip_allocations_survive_pending_approval_partial_and_full_refunds(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $this->putJson('/api/v1/sales/settings', ['revision' => 2, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Sin impuesto', 'tax_rate' => '0', 'tip_enabled' => true, 'tip_tax_mode' => 'excluded'])->assertOk();
+        $cash = $this->getJson('/api/v1/payment-methods')->json('data.0');
+        $body = $this->payload($work, $cash, ['settings_revision' => 3, 'tip_amount' => '10', 'tip_confirmed' => true, 'tip_allocation_enabled' => true, 'tip_allocation_amount' => '5', 'expected_total' => '110.01', 'payment_amount' => '20', 'received_amount' => '20']);
+        $url = '/api/v1/orders/'.$work['order']['id'].'/collect';
+        $missing = $body;
+        unset($missing['tip_allocation_amount']);
+        $this->postJson($url, $missing)->assertUnprocessable();
+        $this->postJson($url, [...$body, 'tip_allocation_enabled' => false])->assertUnprocessable();
+        $this->postJson($url, [...$body, 'payment_amount' => '110.01', 'received_amount' => '110.01', 'tip_allocation_amount' => '0'])->assertConflict();
+        $this->postJson($url, [...$body, 'tip_allocation_amount' => '11'])->assertConflict();
+        $this->assertDatabaseCount('sales', 0);
+        $sale = $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.tip_allocation_enabled', true)->assertJsonPath('data.payments.0.tip_allocation_amount', '5.0000')->json('data');
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.id', $sale['id']);
+        $add = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '90.01', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '90.01', 'received_amount' => '90.01', 'reference' => 'TIP-TEST', 'tip_allocation_amount' => '5']]];
+        $request = $this->postJson('/api/v1/sales/'.$sale['id'].'/payment-verifications', $add)->assertCreated()->json('data');
+        $refund = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_refundable' => '20', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'reason' => 'Propina devuelta explicitamente', 'refunds' => [['payment_id' => $sale['payments'][0]['id'], 'amount' => '6', 'tip_allocation_amount' => '2']]];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', [...$refund, 'refunds' => [['payment_id' => $sale['payments'][0]['id'], 'amount' => '6', 'tip_allocation_amount' => '6']]])->assertUnprocessable();
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', $refund)->assertOk()->assertJsonPath('data.refunds.0.tip_allocation_amount', '2.0000');
+        $decision = $this->decision($request);
+        $resolved = $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $decision)->assertOk()->json('data');
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $decision)->assertOk();
+        $current = $this->getJson('/api/v1/sales/'.$sale['id'])->assertOk()->assertJsonPath('data.payments.1.tip_allocation_amount', '5.0000')->json('data');
+        $full = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $current['revision'], 'cash_session_id' => $work['session']['id'], 'cash_revision' => 4, 'reason' => 'Devolver todo el remanente', 'refund_reference' => 'TIP-FULL'];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', $full)->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', $full)->assertOk();
+        $tips = DB::table('sale_refunds')->where('sale_id', $sale['id'])->pluck('tip_allocation_amount');
+        $this->assertSame('10.0000', $tips->reduce(fn ($sum, $tip) => bcadd($sum, $tip, 4), '0'));
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseCount('sale_refunds', 3);
+        $summary = $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->json('data.methods');
+        $rows = collect($summary)->keyBy('kind');
+        $this->assertSame('5.0000', $rows['cash']['tips']['applied_known']);
+        $this->assertSame('5.0000', $rows['cash']['tips']['refunded_known']);
+        $this->assertSame('0.0000', $rows['cash']['tips']['net_known']);
+    }
+
+    public function test_initial_verified_split_keeps_explicit_tip_and_cannot_disable_it_in_installments(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $this->putJson('/api/v1/sales/settings', ['revision' => 2, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Sin impuesto', 'tax_rate' => '0', 'tip_enabled' => true, 'tip_tax_mode' => 'excluded'])->assertOk();
+        $body = $this->payload($work, $method, ['settings_revision' => 3, 'tip_amount' => '10', 'tip_confirmed' => true, 'tip_allocation_enabled' => true, 'tip_allocation_amount' => '10', 'expected_total' => '110.01', 'payment_amount' => '55.01', 'received_amount' => '55.01', 'split_count' => 2, 'account_number' => 1]);
+        $request = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $body)->assertCreated()->json('data');
+        $this->assertDatabaseCount('sales', 0);
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request))->assertOk();
+        $sale = $this->getJson('/api/v1/sales/'.DB::table('sales')->value('id'))->assertOk()->assertJsonPath('data.tip_allocation_enabled', true)->assertJsonPath('data.payments.0.tip_allocation_amount', '10.0000')->json('data');
+        $cash = $this->getJson('/api/v1/payment-methods')->json('data.0');
+        $add = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '55', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $cash['id'], 'method_revision' => $cash['revision'], 'account_id' => $sale['accounts'][1]['id'], 'amount' => '55', 'received_amount' => '55', 'tip_allocation_amount' => '0']]];
+        $url = '/api/v1/sales/'.$sale['id'].'/payments';
+        $this->postJson($url, [...$add, 'tip_allocation_enabled' => false])->assertUnprocessable();
+        $missing = $add;
+        unset($missing['payments'][0]['tip_allocation_amount']);
+        $this->postJson($url, $missing)->assertUnprocessable();
+        $this->postJson($url, $add)->assertOk()->assertJsonPath('data.status', 'paid')->assertJsonPath('data.payments.1.tip_allocation_amount', '0.0000');
+        $this->assertDatabaseCount('payments', 2);
+    }
+
     public function test_verification_pending_is_not_money_and_approval_replays_exactly_once(): void
     {
         $owner = $this->owner();

@@ -100,6 +100,29 @@ class PaymentVerificationConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertSame([false, true], $accepted);
     }
 
+    public function test_competing_pending_payments_cannot_reserve_the_same_tip_twice(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $this->putJson('/api/v1/sales/settings', ['revision' => 2, 'confirmed' => true, 'tax_mode' => 'none', 'tax_name' => 'Sin impuesto', 'tax_rate' => '0', 'tip_enabled' => true, 'tip_tax_mode' => 'excluded'])->assertOk();
+        $cash = $this->getJson('/api/v1/payment-methods')->json('data.0');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash, ['settings_revision' => 3, 'tip_amount' => '10', 'tip_confirmed' => true, 'tip_allocation_enabled' => true, 'tip_allocation_amount' => '0', 'expected_total' => '110.01', 'payment_amount' => '20', 'received_amount' => '20']))->assertCreated()->json('data');
+        $body = ['sale_revision' => $sale['revision'], 'expected_balance' => '90.01', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '10', 'received_amount' => '10', 'reference' => 'TIP-RACE', 'tip_allocation_amount' => '10']]];
+        $jobs = [];
+        foreach (range(1, 2) as $i) {
+            $jobs[] = $this->job($owner, 'payment.verification.add', $sale['id'], [...$body, 'idempotency_key' => (string) Str::uuid()]);
+        }
+        $results = $this->race($jobs);
+        $this->oneWinner($results);
+        $winner = $jobs[array_search(true, array_column($results, 'accepted'), true)];
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertDatabaseCount('payment_verification_requests', 1);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('cash_movements', 1);
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertOk()->assertJsonPath('data.expected_amount', '20.0000');
+    }
+
     public function test_verification_request_and_direct_payment_race_never_leave_both_active(): void
     {
         $owner = $this->owner();

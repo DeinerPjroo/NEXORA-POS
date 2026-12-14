@@ -40,6 +40,15 @@ final class RefundCash
                     throw ValidationException::withMessages(['refund_references' => 'Registra una referencia para cada devolución no efectiva.']);
                 }
                 $lines[] = ['payment_id' => $payment->id, 'amount' => bcsub($payment->amount, $returned[$payment->id] ?? '0', 4), 'reference' => $reference];
+                if ($sale->tip_allocation_enabled) {
+                    abort_if($payment->tip_allocation_amount === null, 409, 'Falta el desglose original de propina.');
+                    $tip = $payment->tip_allocation_amount;
+                    foreach ($sale->refunds->where('payment_id', $payment->id) as $refund) {
+                        abort_if($refund->tip_allocation_amount === null, 409, 'Falta el desglose de una devolucion anterior.');
+                        $tip = bcsub($tip, $refund->tip_allocation_amount, 4);
+                    }
+                    $lines[array_key_last($lines)]['tip_allocation_amount'] = $tip;
+                }
             }
             $amounts = app(SaleBalance::class)->amounts($sale);
             $returnedNow = app(RecordRefunds::class)->execute($actor, $sale, $data, $lines);

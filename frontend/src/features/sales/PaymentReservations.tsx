@@ -9,6 +9,7 @@ import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 export type PaymentReservations = {
   pending_count: number
   reserved_amount: string
+  reserved_tip_amount?: string
   currency: string
   initial_pending: boolean
   accounts: { account_id: number; amount: string }[]

@@ -16,6 +16,13 @@ final class RecordRefunds
     {
         $sale->load('payments', 'refunds');
         $returned = app(SaleBalance::class)->refundedByPayment($sale);
+        $returnedTips = [];
+        foreach ($sale->refunds as $refund) {
+            if ($sale->tip_allocation_enabled) {
+                abort_if($refund->tip_allocation_amount === null, 409, 'Falta el desglose de una devolucion anterior.');
+                $returnedTips[$refund->payment_id] = bcadd($returnedTips[$refund->payment_id] ?? '0', $refund->tip_allocation_amount, 4);
+            }
+        }
         $sum = '0.0000';
         $custody = isset($data['custody_collection_id']);
         abort_if($custody && count($lines) !== 1, 422, 'La devolución en custodia corresponde a un solo pago.');
@@ -28,6 +35,13 @@ final class RecordRefunds
                 throw ValidationException::withMessages(['refunds' => 'Cada devolución debe ser positiva y no superar el importe aún devolvible del pago original.']);
             }
             $cash = $payment->method_kind === 'cash';
+            $tip = TipAllocation::value($line, (bool) $sale->tip_allocation_enabled);
+            if ($sale->tip_allocation_enabled) {
+                abort_if($payment->tip_allocation_amount === null, 409, 'No se puede inferir la propina del pago original.');
+                $tipRemaining = bcsub($payment->tip_allocation_amount, $returnedTips[$payment->id] ?? '0', 4);
+                abort_unless(bccomp($tip, $tipRemaining, 4) <= 0 && bccomp(bcsub($line['amount'], $tip, 4), bcsub($remaining, $tipRemaining, 4), 4) <= 0, 422, 'El desglose supera la propina o el resto aun devolvible del pago original.');
+                $returnedTips[$payment->id] = bcadd($returnedTips[$payment->id] ?? '0', $tip, 4);
+            }
             $reference = $line['reference'] ?? null;
             if (! $cash && ! filled($reference)) {
                 throw ValidationException::withMessages(['refunds' => 'Registra una referencia para cada devolución no efectiva.']);
@@ -47,7 +61,7 @@ final class RecordRefunds
             }
             SaleRefund::create(['sale_id' => $sale->id, 'payment_id' => $payment->id, 'branch_id' => $sale->branch_id, 'cash_session_id' => $custody ? null : $data['cash_session_id'],
                 'courier_collection_id' => $collection?->id, 'confirmed_courier_handover' => $custody ? true : null,
-                'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'amount' => $line['amount'], 'reason' => $data['reason'], 'reference' => $reference, 'created_at' => now()]);
+                'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'amount' => $line['amount'], 'tip_allocation_amount' => $tip, 'reason' => $data['reason'], 'reference' => $reference, 'created_at' => now()]);
             $returned[$payment->id] = bcadd($previous, $line['amount'], 4);
             $sum = bcadd($sum, $line['amount'], 4);
         }

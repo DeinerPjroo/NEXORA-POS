@@ -120,6 +120,7 @@ export type Sale = Omit<SaleQuote, 'order_revision' | 'accounts_preview'> & {
   net_paid_amount: string
   effective_total: string
   cancelled_balance: string
+  tip_allocation_enabled?: boolean
   tip_confirmed: boolean
   payments: SalePayment[]
   refunds: SaleRefund[]
@@ -138,6 +139,8 @@ export type Sale = Omit<SaleQuote, 'order_revision' | 'accounts_preview'> & {
     account_id: number | null
     cash_session_id: number | null
     amount: string
+    tip_allocation_amount?: string | null
+    tip_refundable_amount?: string | null
     refunded_amount: string
     refundable_amount: string
     method: string
@@ -162,6 +165,8 @@ export type Sale = Omit<SaleQuote, 'order_revision' | 'accounts_preview'> & {
   refund?: {
     id: number
     amount: string
+    tip_allocation_amount?: string | null
+    tip_refundable_amount?: string | null
     reason: string
     reference: string | null
     created_at: string

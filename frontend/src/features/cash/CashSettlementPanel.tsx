@@ -29,6 +29,13 @@ type Settlement = {
     refunded: string
     net: string
     review_counts_current: Record<string, number>
+    tips: {
+      applied_known: string
+      refunded_known: string
+      net_known: string
+      payments_without_allocation: number
+      refunds_without_allocation: number
+    }
   }[]
   pending_verification: { count: number; amount: string }
   movement_breakdown: { category: string; direction: string; amount: string; count: number }[]
@@ -162,6 +169,7 @@ export function CashSettlementPanel({
                   <th>Devuelto aqui</th>
                   <th>Neto de esta sesion</th>
                   <th>Conciliacion actual</th>
+                  <th>Propina desglosada</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,6 +191,23 @@ export function CashSettlementPanel({
                         : Object.entries(method.review_counts_current)
                             .map(([state, count]) => `${reviewNames[state] ?? state}: ${count}`)
                             .join(' | ') || 'Sin pagos de esta sesion'}
+                    </td>
+                    <td>
+                      <span>
+                        Cobrada: {formatMoney(method.tips.applied_known, session.currency)}
+                      </span>
+                      <small className="table-secondary">
+                        Devuelta: {formatMoney(method.tips.refunded_known, session.currency)} · Neto
+                        conocido: {formatMoney(method.tips.net_known, session.currency)}
+                      </small>
+                      {(method.tips.payments_without_allocation > 0 ||
+                        method.tips.refunds_without_allocation > 0) && (
+                        <small className="table-secondary muted">
+                          Sin desglose: {method.tips.payments_without_allocation} pagos /{' '}
+                          {method.tips.refunds_without_allocation} devoluciones; excluidos de estas
+                          propinas.
+                        </small>
+                      )}
                     </td>
                   </tr>
                 ))}

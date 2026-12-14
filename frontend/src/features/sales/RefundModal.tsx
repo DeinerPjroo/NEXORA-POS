@@ -66,6 +66,11 @@ export function RefundModal({ sale: initial, onClose }: { sale: Sale; onClose: (
           {formatMoney(sale.balance_due, sale.currency)} se cancela. Solo los pagos de efectivo
           generan salida de caja. La venta y los pagos originales se conservan.
         </p>
+        {sale.tip_allocation_enabled && (
+          <p className="notice">
+            Incluye toda la propina desglosada que aun quede por devolver en cada pago original.
+          </p>
+        )}
         <ErrorNotice error={operation.error || cash.error} />
         <OperationNotice uncertain={operation.uncertain} />
         <fieldset disabled={operation.locked} className="form-stack">

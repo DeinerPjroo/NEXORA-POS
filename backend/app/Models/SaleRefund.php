@@ -28,6 +28,6 @@ final class SaleRefund extends Model
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:4', 'created_at' => 'datetime'];
+        return ['amount' => 'decimal:4', 'tip_allocation_amount' => 'decimal:4', 'created_at' => 'datetime'];
     }
 }

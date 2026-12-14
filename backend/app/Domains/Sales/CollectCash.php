@@ -53,7 +53,7 @@ final class CollectCash
             $couponService = app(RedeemCoupon::class);
             ['redemption' => $redemption, 'coupon' => $coupon, 'adjusted' => $adjusted, 'totals' => $totals] = app(PrepareSaleQuote::class)->calculate($order, $settings, $data, $at, true);
             abort_unless(bccomp($totals['total'], $data['expected_total'], 4) === 0, 409, 'El total cambió. Revisa el cobro.');
-            $sale = Sale::create([...$totals, 'branch_id' => $branch->id, 'order_id' => $order->id, 'created_by' => $actor->id,
+            $sale = Sale::create([...$totals, 'tip_allocation_enabled' => (bool) ($data['tip_allocation_enabled'] ?? false), 'branch_id' => $branch->id, 'order_id' => $order->id, 'created_by' => $actor->id,
                 'receipt_number' => $settings->next_receipt_number, 'status' => 'paid', 'business_name' => $actor->tenant()->value('name'),
                 'branch_name' => $branch->name, 'branch_address' => $branch->address, 'discount_reason' => $adjusted['discount_reason'] ?? null, 'tip_confirmed' => bccomp($totals['tip_amount'], '0', 4) > 0, 'coupon_redemption' => $coupon, 'loyalty_redemption' => $redemption, 'created_at' => $at])->refresh();
             if ($coupon) {
@@ -71,6 +71,9 @@ final class CollectCash
                 throw ValidationException::withMessages(['account_number' => 'Elige una cuenta de la división confirmada.']);
             }
             $line = ['amount' => $data['payment_amount'] ?? $account?->amount ?? $sale->total, 'received_amount' => $data['received_amount'], 'reference' => $data['payment_reference'] ?? null, 'account_id' => $account?->id];
+            if (isset($data['tip_allocation_amount'])) {
+                $line['tip_allocation_amount'] = $data['tip_allocation_amount'];
+            }
             if (isset($data['payment_method_id'])) {
                 $line += ['payment_method_id' => $data['payment_method_id'], 'method_revision' => $data['method_revision']];
             }

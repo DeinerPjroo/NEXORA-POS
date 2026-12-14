@@ -168,6 +168,8 @@ function CheckoutForm({
   const [cashId, setCashId] = useState('')
   const [received, setReceived] = useState('')
   const [paymentAmount, setPaymentAmount] = useState<string | null>(null)
+  const [allocateTip, setAllocateTip] = useState(false)
+  const [paymentTip, setPaymentTip] = useState('0')
   const [splitCount, setSplitCount] = useState('')
   const [accountNumber, setAccountNumber] = useState('1')
   const [result, setResult] = useState<Sale | null>(null)
@@ -327,6 +329,9 @@ function CheckoutForm({
         : {}),
       payment_reference: new FormData(event.currentTarget).get('payment_reference') || null,
       payment_amount: normalizedPayment,
+      ...(allocateTip && moneyUnits(quote.data.data.tip_amount) > 0n
+        ? { tip_allocation_enabled: true, tip_allocation_amount: paymentTip.replace(',', '.') }
+        : {}),
       ...(splitCount
         ? { split_count: Number(splitCount), account_number: Number(accountNumber) }
         : {}),
@@ -574,6 +579,32 @@ function CheckoutForm({
                 canTip={settings.tip_enabled && can('sales.tips')}
                 fetching={quote.isFetching}
               />
+              {quote.data && moneyUnits(quote.data.data.tip_amount) > 0n && (
+                <div className="form-stack">
+                  <label className="check-line">
+                    <input
+                      type="checkbox"
+                      checked={allocateTip}
+                      onChange={(event) => setAllocateTip(event.target.checked)}
+                    />{' '}
+                    Desglosar propina en cada pago de esta cuenta
+                  </label>
+                  {allocateTip && (
+                    <Field
+                      label="Propina incluida en este pago"
+                      hint="Forma parte del importe del pago; no se suma de nuevo. Esta cuenta conservara el desglose en abonos y devoluciones."
+                    >
+                      <input
+                        value={paymentTip}
+                        onChange={(event) => setPaymentTip(event.target.value)}
+                        inputMode="decimal"
+                        required
+                        pattern="[0-9]+([.,][0-9]{1,2})?"
+                      />
+                    </Field>
+                  )}
+                </div>
+              )}
               {['orders.view', 'customers.view', 'loyalty.redeem', 'sales.discount'].every(can) && (
                 <LoyaltyRedemptionControl
                   orderId={order.id}

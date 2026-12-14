@@ -11,6 +11,7 @@ final class PaymentVerificationGuard
     public static function assertAvailable(Sale $sale, array $lines, ?PaymentVerificationRequest $own = null): void
     {
         $reserved = self::reservations($sale->order_id, $own);
+        TipAllocation::assertPayments($sale, $lines, $reserved);
         $pending = $reserved['requests'];
         abort_if($pending->contains(fn ($r) => $r->source_mode === 'collect') || (! $sale->exists && $pending->isNotEmpty()), 409, 'Este pedido tiene una solicitud inicial pendiente. Apruebala o cancelala.');
         $balance = bcsub(app(SaleBalance::class)->amounts($sale)['balance_due'], $reserved['amount'], 4);
@@ -36,11 +37,13 @@ final class PaymentVerificationGuard
         $pending = PaymentVerificationRequest::where('order_id', $orderId)->where('status', 'pending')->when($own, fn ($q) => $q->whereKeyNot($own->id))->limit(501)->get();
         abort_if($pending->count() > 500, 409, 'Demasiadas solicitudes pendientes; revisalas antes de continuar.');
         $amount = '0.0000';
+        $tip = '0.0000';
         $accounts = [];
         $evidence = [];
         foreach ($pending as $request) {
             $amount = bcadd($amount, $request->amount, 4);
             foreach ($request->summary['lines'] as $line) {
+                $tip = bcadd($tip, $line['tip_allocation_amount'] ?? '0', 4);
                 if (isset($line['account_id'])) {
                     $accounts[(int) $line['account_id']] = bcadd($accounts[(int) $line['account_id']] ?? '0', $line['amount'], 4);
                 }
@@ -50,7 +53,7 @@ final class PaymentVerificationGuard
             }
         }
 
-        return ['requests' => $pending, 'amount' => $amount, 'accounts' => $accounts, 'evidence_ids' => $evidence];
+        return ['requests' => $pending, 'amount' => $amount, 'tip' => $tip, 'accounts' => $accounts, 'evidence_ids' => $evidence];
     }
 
     public static function assertCommand(PaymentVerificationRequest $request, Sale $sale, array $session, array $lines): void
@@ -60,6 +63,7 @@ final class PaymentVerificationGuard
         $expected = $current->summary['lines'];
         abort_unless(count($expected) === count($lines), 409);
         foreach ($lines as $i => $line) {
+            abort_unless(($expected[$i]['tip_allocation_amount'] ?? null) === ($line['tip_allocation_amount'] ?? null), 409, 'El desglose de propina cambio.');
             foreach (['amount', 'received_amount'] as $key) {
                 abort_unless(bccomp($expected[$i][$key], $line[$key], 4) === 0, 409);
             }

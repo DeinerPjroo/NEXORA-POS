@@ -26,6 +26,9 @@ export function PaymentHistory({ sale }: { sale: Sale }) {
         payment.method_kind === 'cash' ? (
           <section className="receipt-refund" key={payment.id}>
             <h3>Pago en efectivo · {payment.method_name}</h3>
+            {payment.tip_allocation_amount != null && (
+              <p>Propina incluida: {formatMoney(payment.tip_allocation_amount, sale.currency)}</p>
+            )}
             {payment.account_id && (
               <p>
                 {sale.accounts.find((account) => account.id === payment.account_id)?.label} · Pago #
@@ -57,6 +60,9 @@ export function PaymentHistory({ sale }: { sale: Sale }) {
         ) : (
           <section className="receipt-refund" key={payment.id}>
             <h3>Pago manual no efectivo</h3>
+            {payment.tip_allocation_amount != null && (
+              <p>Propina incluida: {formatMoney(payment.tip_allocation_amount, sale.currency)}</p>
+            )}
             {payment.evidence_id && (
               <a
                 className="button secondary"

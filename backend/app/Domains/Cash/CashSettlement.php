@@ -31,6 +31,7 @@ final class CashSettlement
                 abort_unless($payment->sale && $payment->sale->currency === $session->currency, 409, 'Revisa la moneda de los registros de caja.');
                 $key = json_encode([$payment->payment_method_id, $payment->method, $payment->method_name, $payment->method_kind], JSON_THROW_ON_ERROR);
                 $methods[$key] ??= ['code' => $payment->method, 'name' => $payment->method_name, 'kind' => $payment->method_kind, 'applied' => '0.0000', 'refunded' => '0.0000', 'net' => '0.0000', 'payment_count' => 0, 'refund_count' => 0, 'review_counts_current' => []];
+                $methods[$key]['tips'] ??= ['applied_known' => '0.0000', 'refunded_known' => '0.0000', 'net_known' => '0.0000', 'payments_without_allocation' => 0, 'refunds_without_allocation' => 0];
 
                 return $key;
             };
@@ -38,6 +39,11 @@ final class CashSettlement
                 $key = $group($payment);
                 $methods[$key]['applied'] = bcadd($methods[$key]['applied'], $payment->amount, 4);
                 $methods[$key]['payment_count']++;
+                if ($payment->tip_allocation_amount === null) {
+                    $methods[$key]['tips']['payments_without_allocation']++;
+                } else {
+                    $methods[$key]['tips']['applied_known'] = bcadd($methods[$key]['tips']['applied_known'], $payment->tip_allocation_amount, 4);
+                }
                 $state = app(PaymentReviewState::class)->status($payment);
                 $methods[$key]['review_counts_current'][$state] = ($methods[$key]['review_counts_current'][$state] ?? 0) + 1;
             }
@@ -45,10 +51,16 @@ final class CashSettlement
                 $key = $group($refund->payment);
                 $methods[$key]['refunded'] = bcadd($methods[$key]['refunded'], $refund->amount, 4);
                 $methods[$key]['refund_count']++;
+                if ($refund->tip_allocation_amount === null) {
+                    $methods[$key]['tips']['refunds_without_allocation']++;
+                } else {
+                    $methods[$key]['tips']['refunded_known'] = bcadd($methods[$key]['tips']['refunded_known'], $refund->tip_allocation_amount, 4);
+                }
             }
             abort_if(count($methods) > 1000, 422, 'La consulta supera 1000 grupos de metodos historicos.');
             foreach ($methods as &$method) {
                 $method['net'] = bcsub($method['applied'], $method['refunded'], 4);
+                $method['tips']['net_known'] = bcsub($method['tips']['applied_known'], $method['tips']['refunded_known'], 4);
             }
             unset($method);
             $income = '0.0000';

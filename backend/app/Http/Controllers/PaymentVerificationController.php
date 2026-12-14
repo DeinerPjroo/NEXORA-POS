@@ -49,7 +49,7 @@ final class PaymentVerificationController extends Controller
         $snapshot = PaymentVerificationGuard::reservations($order->id);
         abort_if($snapshot['requests']->contains(fn ($r) => $r->currency !== $order->currency), 409, 'Revisa la moneda del pedido y sus solicitudes.');
 
-        return response()->json(['data' => ['pending_count' => $snapshot['requests']->count(), 'reserved_amount' => $snapshot['amount'], 'currency' => $order->currency,
+        return response()->json(['data' => ['pending_count' => $snapshot['requests']->count(), 'reserved_amount' => $snapshot['amount'], 'reserved_tip_amount' => $snapshot['tip'], 'currency' => $order->currency,
             'initial_pending' => $snapshot['requests']->contains(fn ($r) => $r->source_mode === 'collect'),
             'accounts' => collect($snapshot['accounts'])->map(fn ($amount, $id) => ['account_id' => (int) $id, 'amount' => $amount])->values()]])->header('Cache-Control', 'private, no-store');
     }

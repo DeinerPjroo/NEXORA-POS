@@ -10,7 +10,12 @@ import { useOperation } from '../operations/useOperation'
 import type { Sale, SalePayment } from './types'
 import { useSalesCash } from './useSalesCash'
 
-type DraftRefund = { payment: SalePayment; amount: string; reference: string }
+type DraftRefund = {
+  payment: SalePayment
+  amount: string
+  reference: string
+  tip_allocation_amount?: string
+}
 
 export function PartialRefundModal({
   sale: initial,
@@ -25,6 +30,7 @@ export function PartialRefundModal({
   const [cashId, setCashId] = useState('')
   const [amount, setAmount] = useState('')
   const [reference, setReference] = useState('')
+  const [tip, setTip] = useState('0')
   const available = sale.payments.filter(
     (p) => moneyUnits(p.refundable_amount) > 0n && !lines.some((line) => line.payment.id === p.id),
   )
@@ -35,6 +41,10 @@ export function PartialRefundModal({
     /^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/.test(normalized) &&
     moneyUnits(normalized) > 0n &&
     moneyUnits(normalized) <= moneyUnits(payment.refundable_amount) &&
+    (!sale.tip_allocation_enabled ||
+      (/^(?:0|[1-9][0-9]{0,14})(?:\.[0-9]{1,2})?$/.test(tip.replace(',', '.')) &&
+        moneyUnits(tip.replace(',', '.')) <= moneyUnits(normalized) &&
+        moneyUnits(tip.replace(',', '.')) <= moneyUnits(payment.tip_refundable_amount ?? '0'))) &&
     (payment.method_kind === 'cash' || !!reference.trim())
   const total = lines.reduce((sum, line) => sum + moneyUnits(line.amount), 0n)
   const client = useQueryClient()
@@ -67,12 +77,14 @@ export function PartialRefundModal({
       {
         payment,
         amount: normalized,
+        ...(sale.tip_allocation_enabled ? { tip_allocation_amount: tip.replace(',', '.') } : {}),
         reference: payment.method_kind === 'non_cash' ? reference : '',
       },
     ])
     setPaymentId('')
     setAmount('')
     setReference('')
+    setTip('0')
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,6 +102,9 @@ export function PartialRefundModal({
       refunds: lines.map((line) => ({
         payment_id: line.payment.id,
         amount: line.amount,
+        ...(line.tip_allocation_amount !== undefined
+          ? { tip_allocation_amount: line.tip_allocation_amount }
+          : {}),
         reference: line.reference || null,
       })),
     })
@@ -131,6 +146,11 @@ export function PartialRefundModal({
                     {line.payment.method_name} · Pago #{line.payment.id}
                   </strong>
                   {line.reference && <small>Manual · {line.reference}</small>}
+                  {line.tip_allocation_amount !== undefined && (
+                    <small>
+                      Propina incluida: {formatMoney(line.tip_allocation_amount, sale.currency)}
+                    </small>
+                  )}
                 </div>
                 <b>{formatMoney(line.amount, sale.currency)}</b>
                 <button
@@ -175,6 +195,18 @@ export function PartialRefundModal({
                   inputMode="decimal"
                 />
               </Field>
+              {sale.tip_allocation_enabled && (
+                <Field
+                  label="Propina incluida en esta devolucion"
+                  hint={`Propina aun devolvible: ${formatMoney(payment?.tip_refundable_amount ?? '0', sale.currency)}. Incluida en el importe, no adicional.`}
+                >
+                  <input
+                    value={tip}
+                    onChange={(event) => setTip(event.target.value)}
+                    inputMode="decimal"
+                  />
+                </Field>
+              )}
               {payment?.method_kind === 'non_cash' && (
                 <Field label="Referencia de la devolución parcial">
                   <input

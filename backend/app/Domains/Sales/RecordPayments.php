@@ -37,7 +37,7 @@ final class RecordPayments
                 app(CashLedger::class)->registerNonCash($step, $sale->branch_id, $sale->currency, ['order_id' => $sale->order_id, 'mode' => 'settle']);
             }
             $payment = Payment::create(['sale_id' => $sale->id, 'account_id' => $line['account_id'] ?? null, 'branch_id' => $sale->branch_id, 'cash_session_id' => $custody ? null : $sessionData['cash_session_id'],
-                'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'amount' => Money::normalize($line['amount']), 'method' => $method->code,
+                'cash_movement_id' => $movement?->id, 'actor_id' => $actor->id, 'tip_allocation_amount' => TipAllocation::value($line, (bool) $sale->tip_allocation_enabled), 'amount' => Money::normalize($line['amount']), 'method' => $method->code,
                 'instrument_id' => $instrument?->id, 'instrument_snapshot' => PaymentInstrumentSelection::snapshot($instrument), 'payment_method_id' => $method->id, 'method_configuration' => $configuration, 'method_name' => $method->name, 'method_kind' => $method->kind, 'method_revision' => $method->revision,
                 ...($verification ? ['verification_request_id' => $verification->id] : []), 'provenance' => $custody ? 'courier_cash' : 'operator', 'reference' => $line['reference'] ?? null, 'received_amount' => Money::normalize($line['received_amount']),
                 'change_amount' => bcsub($line['received_amount'], $line['amount'], 4), 'created_at' => now()]);
@@ -66,6 +66,7 @@ final class RecordPayments
                 $sale->setRelation($relation, collect());
             }
         }
+        TipAllocation::assertPayments($sale, $lines);
         $capabilities = CloudPaymentCapabilities::forOrder(Order::findOrFail($sale->order_id), $sale);
         $capabilities = array_values(array_unique([...$capabilities, ...array_intersect($continuation, array_keys(CloudPaymentCapabilities::AVAILABLE))]));
         $custody = isset($sessionData['custody_delivery_id']);

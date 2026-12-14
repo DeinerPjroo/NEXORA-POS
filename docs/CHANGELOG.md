@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.34.6 - 2026-12-14
+
+- PAY12B3: asignacion explicita de propinas al cobrar, abonar y devolver; reservas concurrentes protegidas y cierre con importes conocidos separados de historia sin desglose.
+- Migracion104 aditiva con respaldo verificado en3318, pruebas SQL solo3320 y flujo Chromium aprobado. PAY12B4 sigue pendiente.
+
 ## 0.34.5 - 2026-12-14
 
 - PAY12B2: desglose de efectivo por vinculos reales de cobros, devoluciones y fondos/rendiciones de reparto; no infiere origen por motivos ni duplica ventas. SQL4/97 y Chromium1 aprobados. Propinas explicitas y PAY12 pendientes.
