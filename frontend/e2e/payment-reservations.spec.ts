@@ -132,6 +132,16 @@ test('cash settlement keeps pending and electronic amounts outside physical cash
   ).toContainText('$ 3,00')
   await expect(report.getByText('Sin conciliar: 1', { exact: true })).toBeVisible()
   await expect(
+    report.getByText('Total cobrado registrado (2 pagos)', { exact: true }),
+  ).toBeVisible()
+  await report.getByText('Abonos y combinacion de metodos', { exact: true }).click()
+  await expect(
+    report.getByText('No completaban el total original (2 pagos)', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    report.getByText('Con otro metodo ya registrado (1 pagos)', { exact: true }),
+  ).toBeVisible()
+  await expect(
     report.getByText('Propina no disponible: sin desglose.', { exact: true }),
   ).toHaveCount(2)
   await report.getByText('Custodia actual de la sucursal', { exact: true }).click()

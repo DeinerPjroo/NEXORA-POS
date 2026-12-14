@@ -9,6 +9,15 @@ import { useSession } from '../auth/SessionProvider'
 import type { CashSession } from '../operations/types'
 
 type Settlement = {
+  collections: {
+    applied: string
+    refunded: string
+    net: string
+    payment_count: number
+    sale_count: number
+    partial: { payment_count: number; sale_count: number; amount: string }
+    mixed: { payment_count: number; sale_count: number; amount: string }
+  }
   session_revision: number
   currency: string
   as_of: string
@@ -113,6 +122,50 @@ export function CashSettlementPanel({
             Pagos y devoluciones registrados en esta sesion. Las devoluciones de otras sesiones no
             reescriben este desglose.
           </p>
+          <div className="cash-session-metrics">
+            <section>
+              <span>
+                Total cobrado registrado ({query.data.data.collections.payment_count} pagos)
+              </span>
+              <strong>{formatMoney(query.data.data.collections.applied, session.currency)}</strong>
+            </section>
+            <section>
+              <span>Devoluciones registradas aqui</span>
+              <strong>{formatMoney(query.data.data.collections.refunded, session.currency)}</strong>
+            </section>
+            <section>
+              <span>Cobros menos devoluciones de esta sesion</span>
+              <strong>{formatMoney(query.data.data.collections.net, session.currency)}</strong>
+            </section>
+          </div>
+          <details>
+            <summary>Abonos y combinacion de metodos</summary>
+            <div className="cash-session-metrics">
+              <section>
+                <span>
+                  No completaban el total original (
+                  {query.data.data.collections.partial.payment_count} pagos)
+                </span>
+                <strong>
+                  {formatMoney(query.data.data.collections.partial.amount, session.currency)}
+                </strong>
+              </section>
+              <section>
+                <span>
+                  Con otro metodo ya registrado ({query.data.data.collections.mixed.payment_count}{' '}
+                  pagos)
+                </span>
+                <strong>
+                  {formatMoney(query.data.data.collections.mixed.amount, session.currency)}
+                </strong>
+              </section>
+            </div>
+            <p className="small muted">
+              Cada cobro se compara con los pagos anteriores de su venta. Los abonos futuros no
+              cambian esta clasificacion. Ambos grupos pueden coincidir; no se suman al total ni
+              equivalen al estado actual de la cuenta.
+            </p>
+          </details>
           <div className="cash-session-metrics">
             <section>
               <span>Entradas fisicas</span>

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.34.9 - 2026-12-14
+
+- PAY12C2A: totales de cobros, devoluciones y neto por sesion, con subconjuntos de abonos y metodos combinados segun pagos anteriores, sin reclasificar cierres por pagos futuros.
+- SQL4/102 y Chromium1 aprobados; sin migracion ni pruebas en principal. Conciliacion agrupada pendiente.
+
 ## 0.34.8 - 2026-12-14
 
 - PAY12C1: detalle de instrumentos, comprobantes autorizados y revisiones manuales en historial, Excel y PDF. Preserva importes revisados y advierte revisiones desactualizadas.

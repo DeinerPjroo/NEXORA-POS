@@ -19,7 +19,7 @@ final class CashSettlement
 
         return DB::transaction(function () use ($session) {
             $session = CashSession::findOrFail($session->id);
-            $payments = Payment::where('cash_session_id', $session->id)->with('sale:id,tenant_id,branch_id,currency,revision', 'latestReview')->orderBy('id')->limit(20001)->get();
+            $payments = Payment::where('cash_session_id', $session->id)->with('sale:id,tenant_id,branch_id,currency,revision,total', 'latestReview')->orderBy('id')->limit(20001)->get();
             $refunds = SaleRefund::where('cash_session_id', $session->id)->with('payment.sale:id,tenant_id,branch_id,currency,revision')->orderBy('id')->limit(20001)->get();
             $pending = PaymentVerificationRequest::where('cash_session_id', $session->id)->where('status', 'pending')->limit(20001)->get(['id', 'amount', 'currency']);
             $movements = $session->movements()->limit(20001)->get();
@@ -80,7 +80,7 @@ final class CashSettlement
             $calculated = bcsub(bcadd($session->opening_amount, $income, 4), $expense, 4);
             $breakdown = app(CashMovementBreakdown::class)->read($session, $movements, $payments, $refunds);
 
-            return ['custody_current' => app(CashCustodySnapshot::class)->read($session), 'movement_breakdown' => $breakdown, 'session_id' => $session->id, 'session_revision' => $session->revision, 'currency' => $session->currency, 'as_of' => now()->toIso8601String(), 'basis' => 'posting_session', 'physical' => ['opening' => $session->opening_amount, 'income' => $income, 'expense' => $expense, 'calculated_expected' => $calculated, 'recorded_expected' => $session->expected_amount, 'matches_ledger' => bccomp($calculated, $session->expected_amount, 4) === 0, 'counted' => $session->counted_amount, 'difference' => $session->difference], 'methods' => array_values($methods), 'pending_verification' => ['count' => $pending->count(), 'amount' => $reserved]];
+            return ['collections' => app(CashPaymentSummary::class)->read($payments, $refunds), 'custody_current' => app(CashCustodySnapshot::class)->read($session), 'movement_breakdown' => $breakdown, 'session_id' => $session->id, 'session_revision' => $session->revision, 'currency' => $session->currency, 'as_of' => now()->toIso8601String(), 'basis' => 'posting_session', 'physical' => ['opening' => $session->opening_amount, 'income' => $income, 'expense' => $expense, 'calculated_expected' => $calculated, 'recorded_expected' => $session->expected_amount, 'matches_ledger' => bccomp($calculated, $session->expected_amount, 4) === 0, 'counted' => $session->counted_amount, 'difference' => $session->difference], 'methods' => array_values($methods), 'pending_verification' => ['count' => $pending->count(), 'amount' => $reserved]];
         });
     }
 }

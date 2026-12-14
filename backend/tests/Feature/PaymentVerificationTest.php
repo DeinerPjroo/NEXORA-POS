@@ -373,6 +373,26 @@ class PaymentVerificationTest extends TestCase
         $this->getJson('/api/v1/cash/sessions/'.$later['id'].'/settlement')->assertNotFound();
     }
 
+    public function test_collection_classification_does_not_change_old_session_after_later_mixed_payment(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $cash = collect($this->getJson('/api/v1/payment-methods')->json('data'))->firstWhere('code', 'cash');
+        $bank = $this->method();
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash, ['payment_amount' => '20', 'received_amount' => '20']))->assertCreated()->json('data');
+        $path = '/api/v1/cash/sessions/'.$work['session']['id'].'/settlement';
+        $before = $this->getJson($path)->assertOk()->assertJsonPath('data.collections.applied', '20.0000')->assertJsonPath('data.collections.partial.payment_count', 1)->assertJsonPath('data.collections.mixed.payment_count', 0)->json('data.collections');
+        $this->postJson('/api/v1/cash/sessions/'.$work['session']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '20'])->assertOk();
+        $later = $this->postJson('/api/v1/cash/registers/'.$work['session']['cash_register_id'].'/open', ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP'])->assertCreated()->json('data');
+        $paid = $this->postJson('/api/v1/sales/'.$sale['id'].'/payments', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '80.01', 'cash_session_id' => $later['id'], 'cash_revision' => 1, 'payments' => [['payment_method_id' => $bank['id'], 'method_revision' => 1, 'amount' => '80.01', 'received_amount' => '80.01', 'reference' => 'ABONO-OTRA-CAJA']]])->assertOk()->json('data');
+        $this->assertSame($before, $this->getJson($path)->assertOk()->json('data.collections'));
+        $laterPath = '/api/v1/cash/sessions/'.$later['id'].'/settlement';
+        $this->getJson($laterPath)->assertOk()->assertJsonPath('data.collections.applied', '80.0100')->assertJsonPath('data.collections.partial.payment_count', 0)->assertJsonPath('data.collections.mixed.payment_count', 1)->assertJsonPath('data.collections.mixed.amount', '80.0100')->assertJsonPath('data.physical.recorded_expected', '0.0000');
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $paid['revision'], 'expected_refundable' => '100.01', 'cash_session_id' => $later['id'], 'cash_revision' => 2, 'reason' => 'Devolucion del abono', 'refunds' => [['payment_id' => $paid['payments'][1]['id'], 'amount' => '10', 'reference' => 'REF-ABONO']]])->assertOk();
+        $this->getJson($laterPath)->assertOk()->assertJsonPath('data.collections.refunded', '10.0000')->assertJsonPath('data.collections.net', '70.0100')->assertJsonPath('data.collections.mixed.amount', '80.0100');
+        $this->assertSame($before, $this->getJson($path)->assertOk()->json('data.collections'));
+    }
+
     public function test_cash_settlement_requires_cash_and_sales_permissions_without_recording_money(): void
     {
         $owner = $this->owner();

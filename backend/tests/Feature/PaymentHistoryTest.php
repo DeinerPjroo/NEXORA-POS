@@ -69,6 +69,7 @@ class PaymentHistoryTest extends TestCase
         $this->assertSame('40.0000', $rows['sale_collections']['amount']);
         $this->assertSame('10.0000', $rows['sale_refunds']['amount']);
         $this->assertCount(2, $rows);
+        $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->assertJsonPath('data.collections.applied', '100.0100')->assertJsonPath('data.collections.refunded', '30.0100')->assertJsonPath('data.collections.net', '70.0000')->assertJsonPath('data.collections.partial.amount', '40.0000')->assertJsonPath('data.collections.mixed.amount', '60.0100');
         $this->getJson('/api/v1/finance/payments?cash_session_id='.$work['session']['id'].'&method_kind=non_cash')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('summary.0.net_paid_amount', '40.0000');
         $this->getJson('/api/v1/finance/payments?cash_session_id=999999999')->assertNotFound();
         $this->getJson('/api/v1/finance/payments?cash_session_id=-1')->assertUnprocessable();
