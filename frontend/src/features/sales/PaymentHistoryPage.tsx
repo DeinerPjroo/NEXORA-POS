@@ -15,7 +15,20 @@ import type { HistoryPage, PaymentEntry } from './payment-history-types'
 import { reviewStates } from './payment-history-types'
 import { ManualReviewModal, PaymentReviewsModal } from './PaymentReviewModals'
 
-const emptyFilters = { branch: '', kind: '', reference: '', from: '', to: '', review: '', cash: '' }
+const emptyFilters = {
+  branch: '',
+  kind: '',
+  reference: '',
+  from: '',
+  to: '',
+  review: '',
+  cash: '',
+  method: '',
+  instrument: '',
+  employee: '',
+  channel: '',
+  group: '',
+}
 
 export function PaymentHistoryPage() {
   const [search] = useSearchParams()
@@ -43,6 +56,11 @@ export function PaymentHistoryPage() {
     to: filters.to,
     review_status: filters.review,
     cash_session_id: filters.cash,
+    method_name: filters.method,
+    instrument_name: filters.instrument,
+    employee_name: filters.employee,
+    channel: filters.channel,
+    group_by: filters.group,
   }))
     if (value) params.set(key, value)
   const query = useQuery({
@@ -77,6 +95,59 @@ export function PaymentHistoryPage() {
       <ErrorNotice error={context.error} />
       <form className="panel form-stack payment-history-filters" onSubmit={apply}>
         <div className="form-grid">
+          <Field label="Nombre historico del metodo">
+            <input
+              maxLength={120}
+              value={draft.method}
+              onChange={(event) => setDraft({ ...draft, method: event.target.value })}
+            />
+          </Field>
+          <Field
+            label="Cuenta o datafono historico"
+            hint="Busca el nombre guardado en el pago, incluida su cuenta de liquidacion."
+          >
+            <input
+              maxLength={120}
+              value={draft.instrument}
+              onChange={(event) => setDraft({ ...draft, instrument: event.target.value })}
+            />
+          </Field>
+          {can('team.view') && (
+            <Field label="Usuario que registro el pago (nombre actual)">
+              <input
+                maxLength={120}
+                value={draft.employee}
+                onChange={(event) => setDraft({ ...draft, employee: event.target.value })}
+              />
+            </Field>
+          )}
+          <Field label="Canal del pedido">
+            <select
+              value={draft.channel}
+              onChange={(event) => setDraft({ ...draft, channel: event.target.value })}
+            >
+              <option value="">Todos los canales</option>
+              <option value="dine_in">Mesa</option>
+              <option value="takeaway">Recogida</option>
+              <option value="delivery">Domicilio</option>
+            </select>
+          </Field>
+          <Field
+            label="Agrupar informe Excel y PDF"
+            hint="Agrupa todo el filtro al preparar el reporte; la lista conserva pagos individuales."
+          >
+            <select
+              value={draft.group}
+              onChange={(event) => setDraft({ ...draft, group: event.target.value })}
+            >
+              <option value="">Sin agrupacion adicional</option>
+              <option value="method">Metodo historico</option>
+              <option value="instrument">Cuenta o datafono historico</option>
+              <option value="branch">Sucursal historica</option>
+              {can('team.view') && <option value="employee">Usuario (nombre actual)</option>}
+              <option value="channel">Canal del pedido</option>
+            </select>
+          </Field>
           {can('cash.view') && (
             <Field label="Sesion de caja (numero)">
               <input

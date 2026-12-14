@@ -158,5 +158,9 @@ class PaymentHistoryTest extends TestCase
             ->assertJsonPath('data.0.instrument_snapshot.name', 'Terminal historico')->assertJsonPath('data.0.instrument_snapshot.settlement_receiver.identifier_hint', '***1234')
             ->assertJsonPath('data.0.recorded_by_id', $w['owner']->id)->assertJsonPath('data.0.administratively_verified', false)
             ->assertJsonMissingPath('data.0.instrument_snapshot.details')->assertJsonMissingPath('data.0.instrument_snapshot.identifier')->assertJsonMissingPath('data.0.instrument_snapshot.settlement_receiver.identifier');
+        $this->getJson('/api/v1/finance/payments?instrument_name=historico&method_name=original&channel=takeaway&employee_name=Ana')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/finance/payments?instrument_name=NO-EXPOSE')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/finance/payments?instrument_name='.rawurlencode('%'))->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/finance/payments?channel=delivery')->assertOk()->assertJsonCount(0, 'data');
     }
 }

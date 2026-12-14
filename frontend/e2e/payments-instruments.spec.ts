@@ -134,6 +134,11 @@ test('receiver and card terminal management connect to a real manual payment', a
   )
   await page.getByLabel('Desde la fecha', { exact: true }).fill(day)
   await page.getByLabel('Hasta la fecha', { exact: true }).fill(day)
+  await page.getByLabel('Nombre historico del metodo', { exact: true }).fill('Transferencia DEMO')
+  await page.getByLabel('Cuenta o datafono historico', { exact: true }).fill('Bancolombia DEMO')
+  await page.getByLabel('Usuario que registro el pago (nombre actual)', { exact: true }).fill('Ana')
+  await page.getByLabel('Canal del pedido', { exact: true }).selectOption('takeaway')
+  await page.getByLabel('Agrupar informe Excel y PDF', { exact: true }).selectOption('instrument')
   await page.getByRole('button', { name: 'Aplicar filtros', exact: true }).click()
   await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
   await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
@@ -149,5 +154,8 @@ test('receiver and card terminal management connect to a real manual payment', a
     preview.getByRole('heading', { name: 'Ultima revision manual (estado actual)', exact: true }),
   ).toBeVisible()
   await expect(preview).not.toContainText('DEMO-ACCOUNT-1234')
+  await expect(
+    preview.getByRole('heading', { name: 'Cobros agrupados · Instrumento historico', exact: true }),
+  ).toBeVisible()
   await preview.screenshot({ path: 'test-results/payment-reconciliation-print.png' })
 })

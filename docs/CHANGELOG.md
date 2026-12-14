@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.1 - 2026-12-14
+
+- PAY13A: filtros historicos y agrupaciones de cobros en Excel/PDF por metodo, instrumento, sede, usuario o canal, sin duplicar ventas ni mezclar monedas.
+- SQL14/290 y Chromium con filtros/PDF aprobados; sin migracion ni pruebas en principal. PAY13B pendiente.
+
 ## 0.35.0 - 2026-12-14
 
 - PAY12 completo funcionalmente: conciliacion agrupada atomica con importes observados explicitos y replay exacto, sin modificar dinero.

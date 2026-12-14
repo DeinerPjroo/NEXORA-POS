@@ -72,6 +72,24 @@ class PaymentReportTest extends TestCase
         $this->assertDatabaseCount('sale_refunds', 2);
     }
 
+    public function test_grouped_reports_use_all_filtered_payments_without_duplicating_sale_totals(): void
+    {
+        $w = $this->work();
+        $r = $this->getJson($this->url().'&group_by=method&per_page=1&page=2')->assertOk()->assertJsonCount(2, 'sections.2.rows')->assertJsonPath('summary.0.net_paid_amount', '70.0000')->json();
+        $rows = $r['sections'][2]['rows'];
+        $this->assertSame('70.0000', array_reduce($rows, fn ($sum, $row) => bcadd($sum, $row[6], 4), '0'));
+        $this->getJson($this->url().'&group_by=employee&employee_name=Ana')->assertOk()->assertJsonCount(1, 'sections.2.rows')->assertJsonPath('sections.2.rows.0.2', '2')->assertJsonPath('sections.2.rows.0.3', '1')->assertJsonPath('sections.2.rows.0.6', '70.0000');
+        $this->getJson($this->url().'&group_by=channel&channel=takeaway')->assertOk()->assertJsonPath('sections.2.rows.0.0', 'Recogida')->assertJsonPath('sections.2.rows.0.6', '70.0000');
+        $this->getJson($this->url().'&group_by=branch&method_name=Transferencia')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('sections.2.rows.0.6', '40.0000');
+        $this->getJson($this->url().'&group_by=instrument')->assertOk()->assertJsonPath('sections.2.rows.0.0', 'Sin instrumento registrado');
+        $role = DB::table('roles')->where('tenant_id', $w['owner']->tenant_id)->where('name', 'Encargado de inventario')->first();
+        DB::table('role_permission')->insertOrIgnore(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'permission_id' => DB::table('permissions')->where('key', 'sales.view')->value('id')]);
+        $user = User::factory()->create(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'all_branches' => true]);
+        $this->actingAs($user);
+        $this->getJson($this->url().'&group_by=employee')->assertForbidden();
+        $this->getJson('/api/v1/finance/payments?employee_name=Ana')->assertForbidden();
+    }
+
     public function test_cash_session_filter_is_preserved_in_report_and_rejects_revoked_branch(): void
     {
         $w = $this->work();

@@ -26,6 +26,9 @@ type Report = {
     search?: string
     branch_id?: number | null
     cash_session_id?: number | null
+    method_name?: string | null
+    instrument_name?: string | null
+    employee_name?: string | null
     channel?: string | null
     method_kind?: string | null
     reference?: string | null
@@ -424,6 +427,15 @@ function FinancialReportDocument({
       )}
       {!report.period_label && (
         <p>Referencia contiene: {report.filters.reference || 'Sin filtro'}</p>
+      )}
+      {(report.filters.method_name ||
+        report.filters.instrument_name ||
+        report.filters.employee_name) && (
+        <p>
+          Metodo historico: {report.filters.method_name || 'Todos'} · Instrumento historico:{' '}
+          {report.filters.instrument_name || 'Todos'} · Usuario (nombre actual):{' '}
+          {report.filters.employee_name || 'Todos'}
+        </p>
       )}
       <p>
         {report.notes ??

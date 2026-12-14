@@ -7,6 +7,7 @@ use App\Domains\Reporting\PaymentWorkbook;
 use App\Domains\Sales\PaymentBalance;
 use App\Domains\Sales\PaymentHistory;
 use App\Domains\Sales\PaymentReconciliationContext;
+use App\Domains\Sales\PaymentReportGroups;
 use App\Domains\Sales\PaymentReviewState;
 use App\Http\Requests\PaymentHistoryRequest;
 use Carbon\CarbonImmutable;
@@ -36,6 +37,7 @@ final class PaymentReportController extends Controller
             $rows[] = ['Empresa', $company->name];
             $rows[] = ['Sucursal solicitada', $data['branch_id'] ?? 'Todas las autorizadas', 'Tipo de metodo', $data['method_kind'] ?? 'Todos'];
             $rows[] = ['Sesion de caja solicitada', $data['cash_session_id'] ?? 'Todas las autorizadas'];
+            $rows[] = ['Metodo contiene', $data['method_name'] ?? '', 'Instrumento historico contiene', $data['instrument_name'] ?? '', 'Usuario (nombre actual) contiene', $data['employee_name'] ?? '', 'Canal', $data['channel'] ?? 'Todos', 'Agrupacion', $data['group_by'] ?? 'Sin agrupar'];
             $rows[] = ['Referencia contiene', $data['reference'] ?? '', 'Revision manual', $data['review_status'] ?? 'Todas'];
             foreach ($summary as $item) {
                 $rows[] = ['Resumen del filtro completo', $item['currency'], 'Pagos', $item['count'], 'Aplicado', $item['applied_amount'], 'Devuelto', $item['refunded_amount'], 'Neto', $item['net_paid_amount']];
@@ -58,7 +60,10 @@ final class PaymentReportController extends Controller
                 ['title' => 'Instrumentos y comprobantes registrados', 'columns' => ['Pago', 'Instrumento historico', 'Cuenta de liquidacion historica', 'Validacion administrativa', 'Comprobante registrado', 'Usuario del registro (ID)'], 'rows' => $instrumentRows],
                 ['title' => 'Ultima revision manual (estado actual)', 'columns' => ['Pago', 'Estado actual', 'Moneda', 'Neto al revisar', 'Observado', 'Diferencia', 'Referencia revisada', 'Responsable de revision', 'Fecha de revision'], 'rows' => $reviewRows],
             ];
-            $notes = 'Pagos por fecha de registro; devoluciones acumuladas actuales. Instrumentos historicos, sin datos bancarios completos. La revision conserva los importes observados en su fecha: una revision desactualizada requiere volver a revisar. Registro, verificacion administrativa y conciliacion manual no confirman liquidacion bancaria ni comisiones.';
+            if (! empty($data['group_by'])) {
+                $sections[] = app(PaymentReportGroups::class)->section($request->user(), $payments, $data['group_by']);
+            }
+            $notes = 'Pagos por fecha de registro; devoluciones acumuladas actuales. Instrumentos historicos, sin datos bancarios completos. La revision conserva los importes observados en su fecha: una revision desactualizada requiere volver a revisar. Registro, verificacion administrativa y conciliacion manual no confirman liquidacion bancaria ni comisiones. Las ventas distintas pueden repetirse entre grupos: no sumarlas como ventas nuevas.';
             $rows[] = [$notes];
             foreach ($sections as $section) {
                 $rows[] = [$section['title']];
@@ -68,7 +73,7 @@ final class PaymentReportController extends Controller
             $rows[] = $columns;
             array_push($rows, ...$details);
 
-            return ['sections' => $sections, 'notes' => $notes, 'company_name' => $company->name, 'columns' => $columns, 'payment_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'cash_session_id', 'method_kind', 'reference', 'review_status'])), 'count' => $payments->count(), 'summary' => $summary, 'timezone' => $timezone, 'from' => $data['from'], 'to' => $data['to'], 'generated_at' => $at, 'file_name' => 'nexora-pagos-'.$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows)];
+            return ['sections' => $sections, 'notes' => $notes, 'company_name' => $company->name, 'columns' => $columns, 'payment_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'cash_session_id', 'method_kind', 'reference', 'review_status', 'method_name', 'instrument_name', 'employee_name', 'channel', 'group_by'])), 'count' => $payments->count(), 'summary' => $summary, 'timezone' => $timezone, 'from' => $data['from'], 'to' => $data['to'], 'generated_at' => $at, 'file_name' => 'nexora-pagos-'.$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows)];
         });
     }
 }
