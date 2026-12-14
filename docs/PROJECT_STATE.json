@@ -4,12 +4,12 @@
   "reference_date": "2026-12-14",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.34.1",
+  "version": "0.34.2",
   "phase": 5,
   "module": "Nexora Payments y Capture",
   "status": "IN_PROGRESS",
-  "active_task": "PAY-11",
-  "last_completed_task": "PAY-10",
+  "active_task": "PAY-12",
+  "last_completed_task": "PAY-11",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
   "recipe_commercial_verification": "3.3-B2/padreB COMPLETED: receta exacta por variante, reglas append-only por opcion con efectos add/remove/none por porcion. FK tenant/producto/version/variante/opcion/insumo, revisiones/UUID/Tenant lock/auditoria, no retiradas excesivas. Desglose actual de pedidos usa solo hojas reales vigentes y snapshots, exige recetas/pedidos/scopes/revision; no stock/dinero ni costo historico. Nativas5/100 y regresion7/105; SQL5/100 y carrera final1/13 en esquemas conservados; Chromium2/57.1s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista dirigidos. Migracion56 aplicada/DDL. SeguirC costos reales; D-F pendientes.",
@@ -19,7 +19,7 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "PAY10 integracion operacional y contexto de cobro; seguirPAY11..16/PAY05B sin Cloud general ni30dias. Pruebas SQL solo3320.",
+  "next_task": "PAY-12 arqueo/cierre/conciliacion; despues PAY13/14/04B/05B/15/16, sin simulacion mensual ni Cloud general.",
   "baseline_commit": "a487f235649d2a7cf769b317a66229e8beabdd6a",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
   "branch": "main",
@@ -35,7 +35,6 @@
     "DIAN",
     "SMTP externo",
     "Modelo visual EER Workbench; MySQL8.4 sí verificado en CI",
-    "Reparación interna Aria176 del servidor MariaDB compartido para GRANT local",
     "Almacenamiento/retención externa de respaldos y despliegue productivo"
   ],
   "test_baseline": {
@@ -257,12 +256,14 @@
     "host": "127.0.0.1",
     "port": 3318,
     "database": "nexora_pos",
-    "tables": 135,
-    "foreign_keys": 349,
-    "applied_migrations": 102,
+    "tables": 143,
+    "foreign_keys": 394,
+    "applied_migrations": 106,
     "pending_migrations": 0,
-    "verified_task": "PAY-03A",
-    "shared_servers_untouched": true
+    "verified_task": "PAY11-readonly-metadata",
+    "shared_servers_untouched": true,
+    "datadir": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\verify3319-20261213-233043-43d855\\data\\",
+    "recovery": 0
   },
   "cloud_report_controls_verification": "5-E4C2 COMPLETED en informes/condiciones nuevas de beneficios: assertModules central protege calculos/exportaciones Analytics, costos e inventarios; comisiones conserva modulo propio. Centro Analytics explica restriccion sin quitar permisos ni consultar informes ocultos. Cupones/programas/recetas existentes requieren modulo al habilitar nuevas condiciones; desactivar sigue permitido. Reglas activas y compromisos emitidos se conservan: no se suprimen puntos/comisiones ni cupones validos automaticamente por cambio comercial. Pagos, saldos y calculos originales intactos. SQL34/754, Unit21/48, Chromium1/25s y build/TS/Pint/Prettier/vista aprobados. Sin migracion/datos reales ni auditoria general. Seguir5-E4C3 cierre de cobertura (reapertura de caja para obligaciones previas sin sesion abierta, cuentas por pagar y asistencia); no cerrarE4/BE/fase5.",
   "cloud_pos_cash_dependency": "5-E4DEP COMPLETED: decision explicita POS incluye Caja. Planes nuevos/activacion y nuevas excepciones validan dependencia; editor selecciona Caja con POS. Contratos/versiones anteriores intactos: licencia efectiva identifica Caja incluida por POS, sin cambiar precios ni condiciones originales; contextos de servicio POS conservan continuidad de Caja. SQL16 casos aprobados y concurrencia final2/18, Unit22/53, Chromium1/43.9s, build/TypeScript y revision visual aprobados. Sin migracion ni cambios en XAMPP. Seguir5-E4C3 continuidad de obligaciones sin caja abierta, cuentas por pagar/asistencia; E4/fase5 siguen abiertos.",
@@ -279,14 +280,57 @@
       "transfer",
       "card"
     ],
-    "manual_only": true,
-    "advanced_capture_verification_pending": true,
+    "advanced_capture_verification_pending": false,
     "no_month_simulation_generated": true,
     "demo_instruments": [
       "LOUIS_DEMO_BANK",
       "LOUIS_DEMO_CARD"
     ],
-    "instrument_selection": "optional"
+    "instrument_selection": "optional",
+    "evidence_requirement": "optional",
+    "verification_requirement": "optional",
+    "capture_qr_enabled": true,
+    "capture_device_enabled": true,
+    "commercial_coverage": "active",
+    "commercial_limits": {
+      "branch": {
+        "configured": true,
+        "unlimited": true,
+        "limit": null
+      },
+      "employee": {
+        "configured": true,
+        "unlimited": true,
+        "limit": null
+      },
+      "terminal": {
+        "configured": true,
+        "unlimited": true,
+        "limit": null
+      },
+      "payment_capture_device": {
+        "configured": true,
+        "unlimited": false,
+        "limit": 2
+      },
+      "payment_storage_mb": {
+        "configured": true,
+        "unlimited": false,
+        "limit": 100
+      },
+      "payment_receiver": {
+        "configured": true,
+        "unlimited": true,
+        "limit": null
+      },
+      "payment_terminal": {
+        "configured": true,
+        "unlimited": true,
+        "limit": null
+      }
+    },
+    "physical_verification": "partial_user_report_pairing_and_camera_only",
+    "bank_integration": false
   },
   "payments_method_policy_verification": "PAY-02B COMPLETED: configuracion schema1 por metodo (icono/color/orden, sucursales/canales, permiso adicional, referencia opcional/requerida, saldo parcial y mezcla) validada en servidor. Selector contextual y botones reales usan configuracion; motor RecordPayments valida bajo locks, conserva snapshot nuevo por pago y respeta no-mezcla anterior. Parcial deshabilitado exige saldar en mismo envio, no prohibe dividir entre metodos si mezcla autorizada. Legado null mantiene comportamiento y devoluciones no consultan nuevas restricciones. SQL43/561 y Chromium2 (29.7s/21.5s), build/TS/Pint/vista aprobados. Migracion98 SOLO3318 tras backup+SHA256:134tablas/345FK/101migraciones/0pendientes, seis conteos intactos/configuraciones historicas null. Sin nuevos pagos reales ni cambios XAMPP. Seguir PAY-03; comprobantes/solicitudes previas/Capture aun pendientes, no retomar Cloud ni generar30dias.",
   "payments_instruments_verification": "PAY-03A COMPLETED: directorio real PaymentInstrument (cuentas receptoras/datafonos), detalles cifrados encrypted:array, codigo/tipo estables, sucursales/moneda/estado/revision y cuenta de liquidacion validada. Permisos payments.instruments.view/manage nuevos solo propietarios; selector operativo sales.collect recibe datos enmascarados y exige sucursal autorizada. Pago valida instrumento activo/revision/tipo/moneda/sucursal bajo Tenant lock y conserva FK/snapshot sin numero bancario completo; historia/devoluciones no se reescriben. Replay revalida alcance antes de devolver detalles privados. UI Admin y selector en primer cobro/abonos integrados, con requisitos opcionales/obligatorios reales y DTO incierto. SQL33/438+caso final de replay1/5; Chromium final1/47.8s con cobro desde UI, build/TS/Pint/vista aprobados. Primer navegador agoto presupuesto45s, caso ampliado120s sin cambiar timeouts de negocio. Migracion99 SOLO3318 con backup+SHA256:135tablas/349FK/102migraciones/0pendientes; seis conteos intactos, pagos historicos sin instrumento inventado y0huerfanos nuevos. Exportador DDL conserva modo sin conexion. Louis tiene cuenta Bancolombia DEMO y datafono DEMO cifrados, seleccion opcional en sus metodos; sin ventas/pagos/empresa extra ni XAMPP intervenido. QR bancario privado opcional pendiente de PAY-05, PAY-03 padre abierto por esa dependencia; continuarPAY-04..16.",
@@ -324,10 +368,16 @@
     ],
     "limitations": "El usuario tomo la foto, pero no la envio. No afirmar verificacion fisica extremo a extremo ni cerrar PAY16."
   },
-  "active_blocker": {
-    "kind": "low_disk_space",
-    "free_bytes": 1056837632,
-    "minimum_test_guard_bytes": 1073741824,
-    "impact": "PAY11 y siguientes requieren espacio para pruebas dirigidas y artefactos; preservar entornos existentes."
-  }
+  "active_blocker": null,
+  "infrastructure_check": {
+    "date": "2026-12-14",
+    "free_bytes": 49237962752,
+    "free_gib": 45.86,
+    "primary_identity_verified": true,
+    "test_identity_verified": true,
+    "test_port": 3320,
+    "no_cleanup_performed": true
+  },
+  "shared_server_repair_is_not_a_dependency": true,
+  "payments_partial_mixed_refunds_verification": "PAY-11 COMPLETED funcionalmente: cierre total por devolucion bloqueado bajo Tenant lock mientras existan verificaciones pendientes, sin movimientos ni cancelaciones silenciosas; devolucion parcial del dinero recibido conserva deuda y permite aprobar abonos luego. Kernel/idempotencia/custodia intactos. SQL3320:16/251 devoluciones-integracion, SplitAccount14 aprobados en grupo dirigido, tres metodos+dos comprobantes+devoluciones/replay1/39 y carrera solicitud vs cierre/replay1/16. Test nuevo inicialmente uso UUID nuevo en supuesto replay y recibio409 correcto; corregido a DTO/UUID exactos y aprobado. Evidencias originales permanecen vinculadas tras devolver; pendiente no es ingreso. Sin cambios UI/migracion/pruebas en3318. Disco resuelto45.86GiB, identidades principal3318 y test3320 recovery0 verificadas; esquema principal143tablas/394FK/106migraciones/0pendientes consultado solo lectura. SeguirPAY12; PAY13/14/04B/05B/15/16 abiertos, fisicos limitados a SamsungChrome vinculacion/camara."
 }

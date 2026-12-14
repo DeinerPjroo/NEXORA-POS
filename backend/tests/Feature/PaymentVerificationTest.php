@@ -226,4 +226,60 @@ class PaymentVerificationTest extends TestCase
         $this->assertDatabaseHas('payments', ['verification_request_id' => $request['id'], 'actor_id' => $reviewer->id]);
         $this->assertDatabaseHas('payment_verification_requests', ['id' => $request['id'], 'created_by' => $owner->id, 'resolved_by' => $reviewer->id]);
     }
+
+    public function test_pending_installment_survives_partial_refund_but_blocks_full_closure(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $method = $this->verificationMethod();
+        $cash = collect($this->getJson('/api/v1/payment-methods')->assertOk()->json('data'))->firstWhere('code', 'cash');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash, ['payment_amount' => '20.01', 'received_amount' => '20.01']))->assertCreated()->json('data');
+        $pending = $this->postJson('/api/v1/sales/'.$sale['id'].'/payment-verifications', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '80', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '30', 'received_amount' => '30', 'reference' => 'ABONO-PENDIENTE']]])->assertCreated()->json('data');
+        $full = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'reason' => 'Cerrar cuenta de prueba'];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', $full)->assertConflict();
+        $this->assertDatabaseCount('sale_refunds', 0);
+        $this->assertDatabaseCount('cash_movements', 1);
+        $partial = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_refundable' => '20.01', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'reason' => 'Devolver parte del pago recibido', 'refunds' => [['payment_id' => $sale['payments'][0]['id'], 'amount' => '5']]];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', $partial)->assertOk()->assertJsonPath('data.balance_due', '80.0000')->assertJsonPath('data.net_paid_amount', '15.0100');
+        $this->postJson('/api/v1/payment-verifications/'.$pending['id'].'/resolve', $this->decision($pending))->assertOk();
+        $fresh = $this->getJson('/api/v1/sales/'.$sale['id'])->assertOk()->assertJsonPath('data.balance_due', '50.0000')->assertJsonPath('data.net_paid_amount', '45.0100')->json('data');
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseCount('sale_refunds', 1);
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', [...$full, 'sale_revision' => $fresh['revision'], 'cash_revision' => 4, 'refund_references' => [['payment_id' => $fresh['payments'][1]['id'], 'reference' => 'DEV-ABONO']]])->assertOk()->assertJsonPath('data.status', 'refunded')->assertJsonPath('data.balance_due', '0.0000');
+    }
+
+    public function test_three_method_verified_batch_keeps_evidence_through_partial_and_full_refunds(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $bank = $this->verificationMethod(['evidence_requirement' => 'required']);
+        $card = $this->method(['code' => 'card', 'name' => 'Datafono', 'configuration' => [...PaymentMethodPolicy::effective(new PaymentMethod(['kind' => 'non_cash'])), 'verification_requirement' => 'required', 'evidence_requirement' => 'required']]);
+        $cash = collect($this->getJson('/api/v1/payment-methods')->assertOk()->json('data'))->firstWhere('code', 'cash');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash, ['payment_amount' => '20.01', 'received_amount' => '20.01']))->assertCreated()->json('data');
+        $order = $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertOk()->json('data');
+        $lines = [];
+        foreach ([[$bank, '30'], [$card, '50']] as [$method, $amount]) {
+            $capture = $this->postJson('/api/v1/payment-captures', ['idempotency_key' => (string) Str::uuid(), 'order_id' => $order['id'], 'order_revision' => $order['revision'], 'cash_session_id' => $work['session']['id'], 'payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => $amount])->assertCreated()->json('data');
+            $proof = $this->photo($capture);
+            $lines[] = ['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => $amount, 'received_amount' => $amount, 'reference' => 'DEMO-'.$method['code'], 'evidence_id' => $proof['id']];
+        }
+        $pending = $this->postJson('/api/v1/sales/'.$sale['id'].'/payment-verifications', ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '80', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => $lines])->assertCreated()->json('data');
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('payment_evidence_links', 0);
+        $approval = $this->decision($pending);
+        $this->postJson('/api/v1/payment-verifications/'.$pending['id'].'/resolve', $approval)->assertOk();
+        $this->postJson('/api/v1/payment-verifications/'.$pending['id'].'/resolve', $approval)->assertOk();
+        $paid = $this->getJson('/api/v1/sales/'.$sale['id'])->assertOk()->assertJsonPath('data.balance_due', '0.0000')->assertJsonPath('data.net_paid_amount', '100.0100')->json('data');
+        $this->assertDatabaseCount('payments', 3);
+        $this->assertDatabaseCount('payment_evidence_links', 2);
+        $partial = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $paid['revision'], 'expected_refundable' => '100.01', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 4, 'reason' => 'Devolucion parcial mixta', 'refunds' => [['payment_id' => $paid['payments'][1]['id'], 'amount' => '10', 'reference' => 'DEV-BANK'], ['payment_id' => $paid['payments'][2]['id'], 'amount' => '5', 'reference' => 'DEV-CARD']]];
+        $fresh = $this->postJson('/api/v1/sales/'.$sale['id'].'/refunds', $partial)->assertOk()->assertJsonPath('data.net_paid_amount', '85.0100')->assertJsonPath('data.balance_due', '0.0000')->json('data');
+        $full = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $fresh['revision'], 'cash_session_id' => $work['session']['id'], 'cash_revision' => 6, 'reason' => 'Devolver todo el remanente', 'refund_references' => [['payment_id' => $paid['payments'][1]['id'], 'reference' => 'FINAL-BANK'], ['payment_id' => $paid['payments'][2]['id'], 'reference' => 'FINAL-CARD']]];
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', $full)->assertOk()->assertJsonPath('data.status', 'refunded')->assertJsonPath('data.refunded_amount', '100.0100')->assertJsonPath('data.net_paid_amount', '0.0000');
+        $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', $full)->assertOk();
+        $this->assertDatabaseCount('payments', 3);
+        $this->assertDatabaseCount('sale_refunds', 5);
+        $this->assertDatabaseCount('payment_evidence_links', 2);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'expected_amount' => '0.0000']);
+    }
 }

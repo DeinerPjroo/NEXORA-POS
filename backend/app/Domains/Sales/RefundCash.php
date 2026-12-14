@@ -5,6 +5,7 @@ namespace App\Domains\Sales;
 use App\Domains\Customers\SyncSaleLoyalty;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
+use App\Models\PaymentVerificationRequest;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -19,6 +20,7 @@ final class RefundCash
         return app(IdempotentOperation::class)->run($actor, 'sale.refund.'.$sale->id, $data, Sale::class, function ($data) use ($actor, $sale) {
             $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
             abort_unless(in_array($sale->status, ['paid', 'partially_paid', 'partially_refunded'], true), 409, 'Esta venta ya está cerrada por devolución.');
+            abort_if(PaymentVerificationRequest::where('order_id', $sale->order_id)->where('status', 'pending')->exists(), 409, 'Resuelve o cancela las verificaciones pendientes antes de devolver y cerrar toda la cuenta.');
             $sale->load('payments', 'refunds');
             abort_if(isset($data['sale_revision']) && $sale->revision !== (int) $data['sale_revision'], 409, 'La venta cambió. Revisa los pagos antes de devolver.');
             if (($sale->status !== 'paid' || $sale->payments->count() > 1) && ! isset($data['sale_revision'])) {

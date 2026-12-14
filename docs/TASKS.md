@@ -481,8 +481,8 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-08 | COMPLETED | Solicitudes y verificacion previa | PAY-07 |
 | PAY-09 | COMPLETED | Tiempo real y recuperacion | PAY-08 |
 | PAY-10 | COMPLETED | Terminal/canales, avisos e historial recuperable A-E | PAY-09 |
-| PAY-11 | PENDING | Parciales/mixtos/devoluciones | PAY-10 |
-| PAY-12 | PENDING | Arqueo/cierre/conciliacion | PAY-11 |
+| PAY-11 | COMPLETED | Parciales/mixtos/devoluciones | PAY-10 |
+| PAY-12 | IN_PROGRESS | Arqueo/cierre/conciliacion | PAY-11 |
 | PAY-13 | PENDING | Informes/permisos/auditoria | PAY-12 |
 | PAY-14 | PENDING | Studio | PAY-13 |
 | PAY-15 | PENDING | Configuracion Louis Pizza | PAY-14 |
@@ -529,4 +529,4 @@ DB3318 incidente: RECUPERADA para operacion mediante exportacion de datos actual
 
 PAY09 completo funcionalmente: auxiliares SQL4/58+carreras3/34 en motor3320,24checks identidad; usuarios efimeros revocados y principal3318 intacta. SeguirPAY10.
 
-PAY-11 siguiente: pendiente por espacio libre C: inferior a1GiB tras verificacion final. No nuevas tandas SQL/E2E ni limpieza de .runtime/instancias. Liberar espacio antes de continuar.
+Bloqueo por disco resuelto2026-12-14:45.86GiB libres e identidades3318/3320 correctas. PAY11 retomado; no se elimino .runtime ni esquemas previos.

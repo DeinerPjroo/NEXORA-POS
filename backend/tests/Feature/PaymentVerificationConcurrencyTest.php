@@ -139,6 +139,26 @@ class PaymentVerificationConcurrencyTest extends SqlConcurrencyTestCase
         $this->oneWinner($results);
         $pending = DB::table('payment_verification_requests')->where('status', 'pending')->count();
         $this->assertSame($pending ? 'open' : 'closed', DB::table('cash_sessions')->where('id', $work['session']['id'])->value('status'));
-        $this->assertSame(0,DB::table('payments')->count());
+        $this->assertSame(0, DB::table('payments')->count());
+    }
+
+    public function test_pending_installment_and_full_refund_race_cannot_close_a_reserved_account(): void
+    {
+        $owner = $this->owner();
+        $method = $this->verificationMethod();
+        $work = $this->work($owner);
+        $cash = collect($this->getJson('/api/v1/payment-methods')->assertOk()->json('data'))->firstWhere('code', 'cash');
+        $sale = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/collect', $this->payload($work, $cash, ['payment_amount' => '20.01', 'received_amount' => '20.01']))->assertCreated()->json('data');
+        $request = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'expected_balance' => '80', 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'payments' => [['payment_method_id' => $method['id'], 'method_revision' => $method['revision'], 'amount' => '30', 'received_amount' => '30', 'reference' => 'ABONO']]];
+        $refund = ['idempotency_key' => (string) Str::uuid(), 'sale_revision' => $sale['revision'], 'cash_session_id' => $work['session']['id'], 'cash_revision' => 2, 'reason' => 'Cerrar cuenta por devolucion'];
+        $jobs = [$this->job($owner, 'payment.verification.add', $sale['id'], $request), $this->job($owner, 'sale.refund', $sale['id'], $refund)];
+        $results = $this->race($jobs);
+        $this->oneWinner($results);
+        $pending = DB::table('payment_verification_requests')->where('status', 'pending')->count();
+        $this->assertSame($pending ? 'partially_paid' : 'refunded', DB::table('sales')->where('id', $sale['id'])->value('status'));
+        $this->assertSame(1, DB::table('payments')->count());
+        $this->assertSame($pending ? 0 : 1, DB::table('sale_refunds')->count());
+        $winner = $results[0]['accepted'] ? $jobs[0] : $jobs[1];
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
     }
 }

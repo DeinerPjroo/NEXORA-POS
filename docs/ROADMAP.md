@@ -13,7 +13,7 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 
 ## Actualizacion 2026-12-14
 
-Payments prioritario: PAY10 completado funcionalmente; siguiente PAY11, condicionado a liberar espacio en C: (guardia1GiB). SQL solo motor3320, nunca principal3318. Pruebas fisicas Samsung S25 Ultra/Chrome limitadas a vinculacion y toma de foto; PAY16 abierto. Sin simulacion30dias ni retorno Cloud general.
+Payments prioritario: PAY10 y PAY11 completados funcionalmente; siguiente PAY12. Bloqueo de disco resuelto2026-12-14 (45.86GiB libres; guardia1GiB conservada). SQL solo motor3320, nunca principal3318. Pruebas fisicas Samsung S25 Ultra/Chrome limitadas a vinculacion y toma de foto; PAY16 abierto. Sin simulacion30dias ni retorno Cloud general.
 
 ## Prioridad vigente (2026-12-12)
 

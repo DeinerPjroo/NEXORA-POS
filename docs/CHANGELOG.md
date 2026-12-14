@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.34.2 - 2026-12-14
+
+- PAY11: devolucion total protege verificaciones pendientes; parciales y mixtos conservan saldo, comprobantes e idempotencia. Carrera SQL y flujo efectivo/transferencia/datafono aprobados.
+- Contexto actualizado: disco disponible, esquema privado y configuracion real de Louis; pruebas fisicas siguen parciales.
+
 ## 0.34.1 - 2026-12-14
 
 - Centro de avisos de pagos en Terminal, con filtros, recuperacion e historial autorizado; sin interrupciones automaticas.
