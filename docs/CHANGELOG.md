@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.9 - 2026-12-14
+
+- Exportacion cifrada disponible en el centro de verificacion para pendientes y rechazados; imagen y formularios se cierran al bloquear sesion.
+- Chromium en ancho movil emulado aprobado sin ventas ni movimientos de caja; pruebas fisicas siguen pendientes.
+
 ## 0.35.8 - 2026-12-14
 
 - El iniciador backend reutiliza la instancia del mismo proyecto y rechaza puertos ocupados por otros servicios, sin detener procesos.

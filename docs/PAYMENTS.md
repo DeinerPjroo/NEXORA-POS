@@ -1,5 +1,7 @@
 # Pagos
 
+0.35.9: en Verificacion de pagos, abrir solicitud > Ver comprobante > Exportar comprobante cifrado. Disponible tambien para pendientes/rechazados, con los mismos permisos de evidencia e informes. Bloquear la pantalla cierra la imagen y elimina la clave del formulario. La prueba automatizada en390px no acredita pruebas fisicas de telefono.
+
 0.35.7: historial ofrece copia cifrada de comprobante con permisos y clave no persistida; originales retenidos indefinidamente, sin borrado automatico. Ver [respaldos](BACKUPS.md). Louis conserva metodos/derechos/cuotas y ahora datafono con comprobante opcional. PAY16 permanece abierto por pruebas fisicas de Capture.
 
 PAY-09 en curso: caja/verificadores escuchan canal privado por empresa/sucursal; telefonos Capture solo su canal auxiliar. Los mensajes contienen unicamente `refresh:true`; cada lectura revalida permisos y contexto. Avisos tras commit, nunca rollback, reconexion y respaldo por consultas periodicas. No avisos garantizados con navegador cerrado. Ver HANDOFF por incidente actual de3318: pruebas SQL posteriores y estabilidad pendientes.

@@ -1,3 +1,4 @@
+import { PaymentEvidenceExport } from './PaymentEvidenceExport'
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { PaymentOperationsReportPanel } from './PaymentOperationsReportPanel'
 import { useEffect, useRef, useState } from 'react'
@@ -280,6 +281,13 @@ export function PaymentVerificationsPage() {
   const can = useCan()
   const { screenBlocked } = useSession()
   const client = useQueryClient()
+  useEffect(() => {
+    if (screenBlocked) {
+      setViewing(null)
+      setProof(null)
+      setMobile(false)
+    }
+  }, [screenBlocked])
   const params = new URLSearchParams({ status, page: String(page) })
   if (branch) params.set('branch_id', branch)
   const connected = useOperationalRealtime(branch, !!viewing, 'payments')
@@ -398,7 +406,7 @@ export function PaymentVerificationsPage() {
           <Pagination meta={query.data.meta} pending={query.isFetching} onPage={setPage} />
         </>
       )}
-      {current && (
+      {current && !screenBlocked && (
         <Modal
           title={`Solicitud #${current.id} ? ${states[current.status]}`}
           onClose={() => {
@@ -451,7 +459,7 @@ export function PaymentVerificationsPage() {
           )}
         </Modal>
       )}
-      {mobile && (
+      {mobile && !screenBlocked && (
         <Modal title="Verificar desde el telefono" onClose={() => setMobile(false)}>
           <ErrorNotice error={mobileEntry.error} />
           {mobileEntry.isPending && <Loading />}
@@ -474,13 +482,14 @@ export function PaymentVerificationsPage() {
           )}
         </Modal>
       )}
-      {proof && (
+      {proof && !screenBlocked && can('payments.evidence.view') && (
         <Modal title="Comprobante privado" onClose={() => setProof(null)}>
           <img
             src={`/api/v1/payment-evidence/${proof}`}
             alt="Comprobante de la solicitud"
             style={{ width: '100%', maxHeight: '65vh', objectFit: 'contain' }}
           />
+          <PaymentEvidenceExport evidenceId={proof} />
         </Modal>
       )}
     </>
