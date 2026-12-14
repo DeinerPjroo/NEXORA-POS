@@ -486,7 +486,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-13 | PENDING | Informes/permisos/auditoria | PAY-12 |
 | PAY-14 | PENDING | Studio | PAY-13 |
 | PAY-15 | PENDING | Configuracion Louis Pizza | PAY-14 |
-| PAY-16 | PENDING | Estabilizacion integral dirigida | PAY-15 |
+| PAY-16 | PENDING | Estabilizacion dirigida; Louis/Samsung preparado, validacion fisica pendiente | PAY-15 |
 
 
 | PAY-02A | COMPLETED | Plantillas manuales, historial y activacion segura/idempotente | PAY-01 |

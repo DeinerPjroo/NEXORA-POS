@@ -1,0 +1,75 @@
+# Prueba fisica de Nexora Capture - Louis Pizza
+
+Preparacion: 14/12/2026. La prueba fisica del Samsung S25 Ultra requiere comprobarla en el telefono; las pruebas de navegador no la sustituyen.
+
+## Configuracion actual
+
+- Louis Pizza, empresa 1: DEMO Cloud oculto, anual sin cobro, del 14/12/2026 al 14/12/2027. Conserva los modulos anteriores.
+- Comprobantes: 100 MiB. Telefonos Capture vigentes: 2. No se asigno el plan a otros restaurantes.
+- Transferencia: comprobante opcional; carga, QR temporal y telefono vinculado habilitados. Verificacion opcional: permite registro directo o solicitud previa. La referencia sigue siendo obligatoria.
+- Caja PC: http://127.0.0.1:5174/pos . Capture WiFi: http://192.168.1.4:5198 . Backend privado: 127.0.0.1:8001 . Reverb de caja: 127.0.0.1:8085.
+- Los QR Capture no usan localhost. No son los QR bancarios de las cuentas receptoras.
+- Reverb queda privado al PC. La cola del telefono tiene actualizacion automatica de respaldo cada 5 s; la recepcion en caja comprueba tambien cada 2 s. Mantener el navegador del telefono abierto.
+
+## Iniciar despues de reiniciar Windows
+
+Desde PowerShell, en `C:\xampp\htdocs\NEXORA POS`, usa una terminal para cada servicio que no este ya iniciado:
+
+```powershell
+.\scripts\dev-backend.cmd
+```
+
+```powershell
+npm run dev --prefix frontend
+```
+
+```powershell
+npm run capture --prefix frontend
+```
+
+Opcional para avisos inmediatos en caja, en otra terminal:
+
+```powershell
+cd backend
+C:\xampp\php\php.exe artisan reverb:start --host=127.0.0.1 --port=8085
+```
+
+El iniciador del backend comprueba/inicia exclusivamente la instancia privada 3318. XAMPP 3308 no sustituye esa instancia. No lanzar un segundo backend o Reverb si sus servicios ya estan funcionando. Los iniciadores de frontend y Capture reconocen su instancia existente.
+
+## Probar QR temporal desde el Samsung
+
+1. Conecta PC y Samsung al mismo WiFi. En el telefono abre http://192.168.1.4:5198/capture/device para comprobar que carga Capture; sin vinculo puede indicar falta de autorizacion.
+2. En el PC inicia sesion con el administrador de Louis Pizza, entra a Terminal, abre su caja si hace falta y prepara un pedido de prueba identificable. Usa un pedido propio de prueba, no una cuenta real de un cliente.
+3. Pulsa Cobrar y elige Transferencia. Revisa importe, cuenta receptora opcional y referencia de prueba. Deben aparecer Adjuntar comprobante, Foto desde el telefono (QR), Foto con telefono vinculado y Enviar a verificacion antes de cobrar.
+4. Pulsa Foto desde el telefono (QR), luego Generar QR temporal. Escanea ESTE QR de la instalacion actual con la camara del Samsung; abre el enlace en su navegador.
+5. Elige Foto del comprobante, toma una fotografia de prueba y pulsa Enviar fotografia a caja. Los formatos admitidos son JPG/PNG/WebP.
+6. Espera Foto recibida en el telefono y la miniatura Comprobante recibido en caja, sin recargar el PC. El QR dura 5 minutos y permite una fotografia; si vence, genera otro.
+7. La fotografia no registra un pago. Decide entre registro directo y verificacion segun el apartado siguiente.
+
+## Probar telefono vinculado
+
+1. En el cobro de un pedido de prueba, elige Transferencia y Foto con telefono vinculado.
+2. Pulsa Vincular telefono a la caja, elige la vigencia y Generar QR para vincular.
+3. Escanea el QR desde el Samsung, escribe Samsung S25 Ultra y pulsa Vincular a la caja. No requiere credenciales empresariales para fotografiar y no concede permisos de cobro ni aprobacion.
+4. En el PC selecciona ese telefono y pulsa Solicitar fotografia a este telefono.
+5. En el Samsung manten abierto Capture, abre la solicitud de la cola, toca Fotografiar comprobante y Enviar esta fotografia. La foto debe llegar automaticamente a la solicitud correspondiente del PC.
+6. Repite con otro pedido si quieres comprobar la cola, usando una captura nueva para cada contexto. No cambies importe/metodo/pedido despues de generar una solicitud: cancela y crea otra si cambian.
+7. Al terminar revoca el telefono desde caja. El vinculo tambien vence por su vigencia, cierre de caja o fin de la autorizacion original; no es una sesion empresarial.
+
+## Registro directo o verificacion
+
+- Directo: deja desmarcado Enviar a verificacion antes de cobrar y pulsa Confirmar pago manual. Esto SI registra el pago en la base de desarrollo.
+- Con verificacion: marca la casilla y pulsa Enviar a verificacion. Hasta aprobar no hay pago ni ingreso. Puedes volver a otros pedidos.
+- En Admin, abre Ventas > Verificacion de pagos (`/ventas/verificaciones`). Revisa el comprobante y aprueba o rechaza con la cuenta autorizada.
+- Para aprobar desde el Samsung usa Abrir en telefono en ese centro, escanea su QR e inicia sesion con tus credenciales individuales. Este acceso es distinto del QR de fotografias y respeta autenticacion/MFA/permisos.
+- Aprobar registra el pago una sola vez. Rechazar libera la reserva para corregir o cobrar de otra manera. Una imagen o aprobacion manual no constituye confirmacion bancaria.
+- Para exigir siempre la revision: Admin > Metodos de pago > Transferencia > Verificacion antes de cobrar = Obligatoria. Comprobantes privados se configura por separado como opcional/obligatorio. Cambia estas reglas antes de crear solicitudes, no durante una verificacion pendiente.
+
+## Si algo no aparece
+
+- Recarga la terminal tras el cambio de configuracion y entra con el administrador de Louis. Los empleados necesitan sus permisos de comprobantes, cobro y solicitud de verificacion; aprobar/rechazar requiere permisos separados.
+- Si el telefono no carga 192.168.1.4:5198, comprueba el mismo WiFi y que el PC conserve esa IP. No se modifico el firewall. Un bloqueo de red debe diagnosticarse antes de autorizar cambios.
+- Si cambia la IP WiFi, actualizar exclusivamente NEXORA_CAPTURE_URL y el origen exacto de Capture en SANCTUM_STATEFUL_DOMAINS del backend, conservando los demas origenes; reiniciar solo los servicios afectados.
+- No borrar comprobantes ni vinculos directamente de MariaDB. Las pruebas SQL automatizadas usan exclusivamente el motor independiente 3320; no ejecutar migrate:fresh, seeds ni tests sobre 3318.
+
+La preparacion conserva respaldo previo, auditoria Cloud y de metodos, configuracion anterior privada y conteos financieros. No se generaron pedidos, ventas ni pagos de preparacion en Louis. Los pedidos que registres manualmente al probar si permanecen como operaciones de desarrollo.
