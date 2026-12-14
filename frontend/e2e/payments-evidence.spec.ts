@@ -122,13 +122,11 @@ test('private evidence reaches checkout and is applied once without cash income'
     return c.toDataURL('image/jpeg').split(',')[1]
   })
   const captureDialog = page.getByRole('dialog', { name: 'Comprobante del pago' })
-  await captureDialog
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'comprobante.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(photo, 'base64'),
-    })
+  await captureDialog.locator('input[type=file]').setInputFiles({
+    name: 'comprobante.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(photo, 'base64'),
+  })
   await expect(captureDialog.getByAltText('Vista previa del comprobante')).toBeVisible()
   await captureDialog.getByRole('button', { name: 'Adjuntar a este pago', exact: true }).click()
   await expect(captureDialog).toHaveCount(0)
@@ -161,4 +159,34 @@ test('private evidence reaches checkout and is applied once without cash income'
     `cash/sessions/${cash.data.id}`,
   )
   expect(balance.data.expected_amount).toBe('0.0000')
+  await page.goto('/ventas/historial')
+  await page.getByRole('button', { name: 'Exportar comprobante cifrado', exact: true }).click()
+  const exportDialog = page.getByRole('dialog', {
+    name: 'Copia privada del comprobante',
+    exact: true,
+  })
+  await exportDialog
+    .getByLabel(/Clave del archivo/)
+    .fill('Archive-private-fixture-password-1234567890')
+  await exportDialog
+    .getByLabel('Motivo de la copia', { exact: true })
+    .fill('Copia de prueba autorizada')
+  expect(await exportDialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
+  await exportDialog.screenshot({ path: 'test-results/payment-evidence-private-export.png' })
+  const download = page.waitForEvent('download')
+  await exportDialog.getByRole('button', { name: 'Descargar ZIP cifrado', exact: true }).click()
+  expect((await download).suggestedFilename()).toBe('nexora-comprobantes.zip')
+  await expect(exportDialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Exportar comprobante cifrado', exact: true }).click()
+  await expect(page.getByRole('dialog').getByLabel(/Clave del archivo/)).toHaveValue('')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click()
+  const original = await page.request.get(
+    `/api/v1/payment-evidence/${sale.data.payment.evidence_id}`,
+    { headers: { Origin: 'http://127.0.0.1:5199', Accept: 'application/json' } },
+  )
+  expect(original.ok()).toBe(true)
+  expect(
+    (await readApi<{ data: { expected_amount: string } }>(page, `cash/sessions/${cash.data.id}`))
+      .data.expected_amount,
+  ).toBe('0.0000')
 })

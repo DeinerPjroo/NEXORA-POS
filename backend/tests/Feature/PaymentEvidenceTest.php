@@ -83,6 +83,69 @@ class PaymentEvidenceTest extends TestCase
         return $first;
     }
 
+    public function test_evidence_export_is_encrypted_scoped_audited_and_never_removes_originals(): void
+    {
+        Storage::fake('payment_evidence');
+        $owner = $this->owner();
+        $method = $this->method(['configuration' => [...PaymentMethodPolicy::effective(new PaymentMethod(['kind' => 'non_cash'])), 'evidence_requirement' => 'optional']]);
+        $work = $this->work($owner);
+        $evidence = $this->photo($this->capture($work, $method));
+        $password = str_repeat('private-test-', 4);
+        $body = ['evidence_ids' => [$evidence['id']], 'password' => $password, 'reason' => 'Respaldo privado solicitado'];
+        $response = $this->postJson('/api/v1/payment-evidence/export', $body)->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertJsonPath('data.count', 1)->assertJsonPath('data.retention', 'preserved_no_automatic_deletion');
+        $bytes = base64_decode($response->json('data.archive_base64'), true);
+        $this->assertSame(hash('sha256', $bytes), $response->json('data.sha256'));
+        $file = tempnam(sys_get_temp_dir(), 'nx-proof-test-');
+        file_put_contents($file, $bytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($file) === true);
+        $name = 'payment-evidence/'.$evidence['id'].'.jpg';
+        $this->assertFalse($zip->getFromName($name));
+        $zip->setPassword($password);
+        $path = DB::table('payment_evidence')->where('id', $evidence['id'])->value('stored_path');
+        $this->assertSame(Storage::disk('payment_evidence')->get($path), $zip->getFromName($name));
+        $manifest = json_decode($zip->getFromName('manifest.json'), true);
+        $this->assertSame('payment_evidence_export', $manifest['purpose']);
+        $this->assertSame(hash('sha256', $zip->getFromName($name)), $manifest['files'][$name]);
+        $zip->close();
+        unlink($file);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('payment_evidence', 1);
+        $log = DB::table('audit_logs')->where('action', 'payment.evidence.export_prepared')->value('metadata');
+        $this->assertStringNotContainsString($password, $log);
+        $this->assertStringNotContainsString($path, $log);
+        $this->postJson('/api/v1/payment-evidence/export', [...$body, 'password' => 'short'])->assertUnprocessable();
+        $this->postJson('/api/v1/payment-evidence/export', [...$body, 'evidence_ids' => [$evidence['id'], 999999]])->assertNotFound();
+        $owner->forceFill(['all_branches' => false])->save();
+        DB::table('employee_branches')->where('user_id', $owner->id)->delete();
+        $this->actingAs($owner->fresh())->postJson('/api/v1/payment-evidence/export', $body)->assertNotFound();
+        $owner->forceFill(['all_branches' => true])->save();
+        $owner->role->permissions()->detach(DB::table('permissions')->where('key', 'payments.reports.export')->value('id'));
+        $this->actingAs($owner->fresh())->postJson('/api/v1/payment-evidence/export', $body)->assertForbidden();
+        $this->owner('other-export@example.test');
+        $this->postJson('/api/v1/payment-evidence/export', $body)->assertNotFound();
+        $this->assertTrue(Storage::disk('payment_evidence')->exists($path));
+    }
+
+    public function test_evidence_export_rejects_tampered_files_and_oversized_selections_before_audit(): void
+    {
+        Storage::fake('payment_evidence');
+        $owner = $this->owner();
+        $method = $this->method(['configuration' => [...PaymentMethodPolicy::effective(new PaymentMethod(['kind' => 'non_cash'])), 'evidence_requirement' => 'optional']]);
+        $work = $this->work($owner);
+        $evidence = $this->photo($this->capture($work, $method));
+        $body = ['evidence_ids' => [$evidence['id']], 'password' => str_repeat('private-test-', 4), 'reason' => 'Copia de prueba'];
+        $path = DB::table('payment_evidence')->where('id', $evidence['id'])->value('stored_path');
+        Storage::disk('payment_evidence')->put($path, 'tampered');
+        $this->postJson('/api/v1/payment-evidence/export', $body)->assertConflict();
+        DB::table('payment_evidence')->where('id', $evidence['id'])->update(['byte_size' => 26 * 1024 * 1024]);
+        $this->postJson('/api/v1/payment-evidence/export', $body)->assertUnprocessable();
+        $this->assertSame(0, DB::table('audit_logs')->where('action', 'payment.evidence.export_prepared')->count());
+        $this->assertDatabaseCount('payment_evidence', 1);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_private_evidence_is_not_money_and_required_payment_is_atomic_and_idempotent(): void
     {
         Storage::fake('payment_evidence');

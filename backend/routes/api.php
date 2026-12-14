@@ -303,6 +303,7 @@ Route::prefix('v1')->group(function () {
         Route::get('payment-captures/{paymentCapture}', [PaymentEvidenceController::class, 'show']);
         Route::post('payment-captures/{paymentCapture}/evidence', [PaymentEvidenceController::class, 'upload'])->middleware('throttle:30,1');
         Route::post('payment-captures/{paymentCapture}/cancel', [PaymentEvidenceController::class, 'cancel']);
+        Route::post('payment-evidence/export', [PaymentEvidenceController::class, 'export'])->middleware('throttle:payment-evidence-export');
         Route::get('payment-evidence/{paymentEvidence}', [PaymentEvidenceController::class, 'image']);
         Route::post('payment-instruments/{paymentInstrument}/qr', [PaymentEvidenceController::class, 'bankUpload'])->middleware('throttle:30,1');
         Route::get('payment-instruments/{paymentInstrument}/qr', [PaymentEvidenceController::class, 'bankImage']);

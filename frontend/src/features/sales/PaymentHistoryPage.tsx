@@ -1,3 +1,4 @@
+import { PaymentEvidenceExport } from './PaymentEvidenceExport'
 import { PaymentReportExport } from './PaymentReportExport'
 import { PaymentReviewBatchModal } from './PaymentReviewBatchModal'
 import { PaymentInsightsPanel } from './PaymentInsightsPanel'
@@ -418,6 +419,9 @@ export function PaymentHistoryPage() {
                           >
                             Ver comprobante
                           </a>
+                        )}
+                        {entry.evidence_id !== null && (
+                          <PaymentEvidenceExport evidenceId={entry.evidence_id} />
                         )}
                         <small className="sale-order-id">
                           {entry.method_kind === 'cash'

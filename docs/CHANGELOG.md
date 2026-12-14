@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.35.7 - 2026-12-14
+
+- Exportacion privada de comprobantes cifrados desde historial; retencion indefinida sin eliminacion automatica.
+- Restauracion sintetica verificada exclusivamente en3320 sin ampliar privilegios del runner; configuracion Louis completada con comprobante opcional del datafono.
+- SQL2/45 y Chromium aprobados; PAY16 conserva pendientes fisicos expresos.
+
 ## 0.35.6 - 2026-12-14
 
 - Cloud Capture consolidado; respaldo cifrado global incluye comprobantes privados con hashes e integridad previa.

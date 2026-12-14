@@ -106,6 +106,51 @@ final class BackupArchive
         chmod($file, 0600);
     }
 
+    public function evidenceBytes(array $files, #[\SensitiveParameter] string $password): string
+    {
+        $this->requireEncryption($password);
+        $file = tempnam(sys_get_temp_dir(), 'nx-proof-');
+        if ($file === false) {
+            throw new RuntimeException('No se pudo preparar el archivo privado.');
+        }
+        chmod($file, 0600);
+        $zip = null;
+        try {
+            $zip = $this->open($file, $password, ZipArchive::OVERWRITE);
+            $manifest = ['format' => 2, 'purpose' => 'payment_evidence_export', 'created_at' => gmdate(DATE_ATOM), 'files' => []];
+            foreach ($files as $name => $bytes) {
+                $this->safeName($name);
+                if (! str_starts_with($name, 'payment-evidence/')) {
+                    throw new RuntimeException('Solo se admiten comprobantes privados.');
+                }
+                if (! $zip->addFromString($name, $bytes) || ! $zip->setEncryptionName($name, ZipArchive::EM_AES_256, $password)) {
+                    throw new RuntimeException('No se pudo cifrar el comprobante.');
+                }
+                $manifest['files'][$name] = hash('sha256', $bytes);
+            }
+            $zip->addFromString('manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+            if (! $zip->setEncryptionName('manifest.json', ZipArchive::EM_AES_256, $password)) {
+                throw new RuntimeException('No se pudo cifrar el manifiesto.');
+            }
+            $closed = $zip->close();
+            $zip = null;
+            if (! $closed) {
+                throw new RuntimeException('No se pudo completar el archivo cifrado.');
+            }
+            $bytes = file_get_contents($file);
+            if ($bytes === false) {
+                throw new RuntimeException('No se pudo leer el archivo cifrado.');
+            }
+
+            return $bytes;
+        } finally {
+            if ($zip !== null) {
+                $zip->close();
+            }
+            unlink($file);
+        }
+    }
+
     private function safeName(string $name): void
     {
         if (! preg_match('/\A(?:database\.sql|keys\.json|manifest\.json|(?:catalog|payment-evidence)\/[A-Za-z0-9_.\/-]+)\z/', $name)

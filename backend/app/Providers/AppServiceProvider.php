@@ -109,6 +109,7 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
         RateLimiter::for('registration', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
+        RateLimiter::for('payment-evidence-export', fn (Request $request) => Limit::perMinute(6)->by('payment-evidence-export:'.($request->user()?->id ?? $request->ip())));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?? $request->ip()));
         RateLimiter::for('recovery', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
         RateLimiter::for('credentials', fn (Request $request) => Limit::perMinute(5)->by('credentials:'.$request->user()->id));
