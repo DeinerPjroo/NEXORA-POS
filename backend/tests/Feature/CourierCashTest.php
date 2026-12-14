@@ -85,6 +85,11 @@ class CourierCashTest extends TestCase
         $this->assertDatabaseCount('cash_movements', 2);
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
+        $summary = $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertOk()->assertJsonPath('data.physical.recorded_expected', '940.0000')->json('data.movement_breakdown');
+        $rows = collect($summary)->keyBy('category');
+        $this->assertSame('100.0100', $rows['courier_advances']['amount']);
+        $this->assertSame('40.0100', $rows['courier_returns']['amount']);
+        $this->assertCount(2, $rows);
     }
 
     public function test_stale_cash_or_custody_and_over_return_are_rejected_atomically(): void

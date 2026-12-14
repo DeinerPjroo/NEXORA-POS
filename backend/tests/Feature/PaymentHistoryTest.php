@@ -64,6 +64,11 @@ class PaymentHistoryTest extends TestCase
             ->assertJsonMissingPath('data.0.tenant_id')->assertJsonMissingPath('data.0.expected_amount');
         $this->assertDatabaseCount('audit_logs', $audit);
         $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertJsonPath('data.expected_amount', '1030.0000');
+        $summary = $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement')->assertOk()->json('data.movement_breakdown');
+        $rows = collect($summary)->keyBy('category');
+        $this->assertSame('40.0000', $rows['sale_collections']['amount']);
+        $this->assertSame('10.0000', $rows['sale_refunds']['amount']);
+        $this->assertCount(2, $rows);
         $this->getJson('/api/v1/finance/payments?cash_session_id='.$work['session']['id'].'&method_kind=non_cash')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('summary.0.net_paid_amount', '40.0000');
         $this->getJson('/api/v1/finance/payments?cash_session_id=999999999')->assertNotFound();
         $this->getJson('/api/v1/finance/payments?cash_session_id=-1')->assertUnprocessable();

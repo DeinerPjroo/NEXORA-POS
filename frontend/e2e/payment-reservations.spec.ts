@@ -74,6 +74,10 @@ test('cash settlement keeps pending and electronic amounts outside physical cash
   )
   expect(current.data.expected_amount).toBe('2.0000')
   await report.screenshot({ path: 'test-results/cash-settlement-summary.png' })
+  await report.getByText('Desglose del efectivo por origen', { exact: true }).click()
+  await expect(
+    report.getByRole('row').filter({ hasText: 'Cobros de ventas en efectivo' }),
+  ).toContainText('$ 2,00')
   await report.getByRole('link', { name: 'Revisar pagos no efectivos de esta caja' }).click()
   await expect(page.getByLabel('Sesion de caja (numero)', { exact: true })).toHaveValue(
     String(cash.data.id),

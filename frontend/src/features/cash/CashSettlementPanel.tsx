@@ -31,6 +31,16 @@ type Settlement = {
     review_counts_current: Record<string, number>
   }[]
   pending_verification: { count: number; amount: string }
+  movement_breakdown: { category: string; direction: string; amount: string; count: number }[]
+}
+const movementNames: Record<string, string> = {
+  sale_collections: 'Cobros de ventas en efectivo',
+  sale_refunds: 'Devoluciones de ventas desde caja',
+  courier_remittances: 'Cobros entregados por repartidores',
+  courier_advances: 'Fondos entregados a repartidores',
+  courier_returns: 'Fondos devueltos por repartidores',
+  other_income: 'Otras entradas registradas',
+  other_expense: 'Otras salidas registradas',
 }
 const reviewNames: Record<string, string> = {
   pending: 'Sin conciliar',
@@ -114,6 +124,35 @@ export function CashSettlementPanel({
               movimientos antes de continuar.
             </p>
           )}
+          <details>
+            <summary>Desglose del efectivo por origen</summary>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Origen</th>
+                    <th>Movimiento</th>
+                    <th>Registros</th>
+                    <th>Importe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {query.data.data.movement_breakdown.map((row) => (
+                    <tr key={row.category}>
+                      <td>{movementNames[row.category] ?? row.category}</td>
+                      <td>{row.direction === 'income' ? 'Entrada' : 'Salida'}</td>
+                      <td>{row.count}</td>
+                      <td>{formatMoney(row.amount, session.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="small muted">
+              Solo efectivo que entro o salio de esta caja. No representa el dinero que permanece en
+              custodia del repartidor ni duplica las ventas al recibir una entrega.
+            </p>
+          </details>
           <div className="table-wrap">
             <table>
               <thead>

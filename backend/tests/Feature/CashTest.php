@@ -69,6 +69,12 @@ class CashTest extends TestCase
         $this->getJson('/api/v1/cash/sessions/'.$session['id'])->assertJsonPath('data.expected_amount', '100000.1275')->assertJsonPath('data.revision', 2);
         $this->postJson($path, [...$data, 'amount' => '1'])->assertConflict();
         $this->assertDatabaseCount('cash_movements', 1);
+        $this->postJson($path, ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'type' => 'expense', 'amount' => '1.0044', 'reason' => 'Devolucion recibo V-000001'])->assertCreated();
+        $summary = $this->getJson('/api/v1/cash/sessions/'.$session['id'].'/settlement')->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->json('data.movement_breakdown');
+        $rows = collect($summary)->keyBy('category');
+        $this->assertSame('0.0025', $rows['other_income']['amount']);
+        $this->assertSame('1.0044', $rows['other_expense']['amount']);
+        $this->assertCount(2, $rows);
     }
 
     public function test_invalid_egress_zero_and_stale_revision_leave_no_partial_records(): void

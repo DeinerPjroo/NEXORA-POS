@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.34.5 - 2026-12-14
+
+- PAY12B2: desglose de efectivo por vinculos reales de cobros, devoluciones y fondos/rendiciones de reparto; no infiere origen por motivos ni duplica ventas. SQL4/97 y Chromium1 aprobados. Propinas explicitas y PAY12 pendientes.
+
 ## 0.34.4 - 2026-12-14
 
 - PAY12B1: acceso desde caja a conciliacion con filtro seguro por sesion, incluido en historial y exportaciones. SQL11/208 y Chromium1 aprobados. Propinas explicitas elegidas y pendientes; PAY12 abierto.

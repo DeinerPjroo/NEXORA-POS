@@ -109,6 +109,12 @@ class CourierCollectionTest extends TestCase
         $this->assertDatabaseCount('payments', 1);
         $this->assertDatabaseCount('sale_refunds', 1);
         $this->assertDatabaseCount('courier_settlements', 2);
+        $summary = $this->getJson('/api/v1/cash/sessions/'.$cash['id'].'/settlement')->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->json('data.movement_breakdown');
+        $rows = collect($summary)->keyBy('category');
+        $this->assertSame('100.0100', $rows['courier_remittances']['amount']);
+        $this->assertSame(2, $rows['courier_remittances']['count']);
+        $this->assertSame('100.0100', $rows['sale_refunds']['amount']);
+        $this->assertCount(2, $rows);
     }
 
     public function test_collection_validation_and_audit_failure_roll_back_sale_payment_receipt_and_custody(): void

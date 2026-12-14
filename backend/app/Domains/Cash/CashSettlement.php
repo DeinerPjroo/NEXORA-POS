@@ -66,8 +66,9 @@ final class CashSettlement
                 $reserved = bcadd($reserved, $request->amount, 4);
             }
             $calculated = bcsub(bcadd($session->opening_amount, $income, 4), $expense, 4);
+            $breakdown = app(CashMovementBreakdown::class)->read($session, $movements, $payments, $refunds);
 
-            return ['session_id' => $session->id, 'session_revision' => $session->revision, 'currency' => $session->currency, 'as_of' => now()->toIso8601String(), 'basis' => 'posting_session', 'physical' => ['opening' => $session->opening_amount, 'income' => $income, 'expense' => $expense, 'calculated_expected' => $calculated, 'recorded_expected' => $session->expected_amount, 'matches_ledger' => bccomp($calculated, $session->expected_amount, 4) === 0, 'counted' => $session->counted_amount, 'difference' => $session->difference], 'methods' => array_values($methods), 'pending_verification' => ['count' => $pending->count(), 'amount' => $reserved]];
+            return ['movement_breakdown' => $breakdown, 'session_id' => $session->id, 'session_revision' => $session->revision, 'currency' => $session->currency, 'as_of' => now()->toIso8601String(), 'basis' => 'posting_session', 'physical' => ['opening' => $session->opening_amount, 'income' => $income, 'expense' => $expense, 'calculated_expected' => $calculated, 'recorded_expected' => $session->expected_amount, 'matches_ledger' => bccomp($calculated, $session->expected_amount, 4) === 0, 'counted' => $session->counted_amount, 'difference' => $session->difference], 'methods' => array_values($methods), 'pending_verification' => ['count' => $pending->count(), 'amount' => $reserved]];
         });
     }
 }
