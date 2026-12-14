@@ -1,3 +1,4 @@
+import { PaymentReservationNotice, usePaymentReservations } from './PaymentReservations'
 import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
 import { useCan } from '../auth/SessionProvider'
 import { PaymentEvidenceControl } from './PaymentEvidenceControl'
@@ -47,6 +48,11 @@ export function AddPaymentsModal({
   onLockChange?: (locked: boolean) => void
 }) {
   const [snapshot] = useState(sale)
+  const reservations = usePaymentReservations(snapshot.order_id, snapshot.branch_id)
+  const reservationsReady = !!reservations.data && !reservations.error
+  const held = reservations.data?.data
+  const accountHeld = (id: number) =>
+    moneyUnits(held?.accounts.find((a) => a.account_id === id)?.amount ?? '0')
   const [lines, setLines] = useState<DraftPayment[]>([])
   const [captureBusy, setCaptureBusy] = useState(false)
   const [proof, setProof] = useState<{ key: string; id: number } | null>(null)
@@ -64,18 +70,20 @@ export function AddPaymentsModal({
     cash.data?.data.find((item) => String(item.id) === cashId) ??
     (cashId === '' ? cash.data?.data[0] : undefined)
   const total = lines.reduce((sum, line) => sum + moneyUnits(line.amount), 0n)
-  const remaining = moneyUnits(snapshot.balance_due) - total
-  const accounts = snapshot.accounts
-    .map((account) => ({
-      ...account,
-      remaining:
-        moneyUnits(account.balance_due) -
-        lines
-          .filter((line) => line.account_id === account.id)
-          .reduce((sum, line) => sum + moneyUnits(line.amount), 0n),
-    }))
-    .filter((account) => account.remaining > 0n)
-  const account = accounts.find((item) => item.id === accountId) ?? accounts[0]
+  const availableTotal = moneyUnits(snapshot.balance_due) - moneyUnits(held?.reserved_amount ?? '0')
+  const remaining = availableTotal > total ? availableTotal - total : 0n
+  const accountLimits = snapshot.accounts.map((account) => ({
+    ...account,
+    remaining:
+      moneyUnits(account.balance_due) -
+      accountHeld(account.id) -
+      lines
+        .filter((line) => line.account_id === account.id)
+        .reduce((sum, line) => sum + moneyUnits(line.amount), 0n),
+  }))
+  const accounts = accountLimits.filter((account) => account.remaining > 0n)
+  const batchFits = total <= availableTotal && accountLimits.every((a) => a.remaining >= 0n)
+  const account = accountId !== null ? accounts.find((item) => item.id === accountId) : accounts[0]
   const limit = account?.remaining ?? remaining
   const normalized = (amount ?? unitsToMoney(limit).slice(0, -2)).replace(',', '.')
   const tendered = received.replace(',', '.')
@@ -94,6 +102,8 @@ export function AddPaymentsModal({
   const proofKey = JSON.stringify([proofContext, method?.id, method?.revision, lines.length])
   const evidenceId = proof?.key === proofKey ? proof.id : null
   const ready =
+    reservationsReady &&
+    batchFits &&
     !!method &&
     !captureBusy &&
     (method.configuration?.evidence_requirement !== 'required' || !!evidenceId) &&
@@ -206,7 +216,7 @@ export function AddPaymentsModal({
       operation.send({})
       return
     }
-    if (!selected || !lines.length) return
+    if (!selected || !lines.length || !reservationsReady || !batchFits) return
     operation.send({
       sale_revision: snapshot.revision,
       expected_balance: snapshot.balance_due.slice(0, -2),
@@ -226,7 +236,7 @@ export function AddPaymentsModal({
       })),
     })
   }
-  if (activeVerification)
+  if (activeVerification && !operation.locked && !captureBusy)
     return (
       <PaymentContainer embedded={embedded} title="Verificacion de pago" onClose={onClose}>
         <PaymentVerificationPending
@@ -283,6 +293,7 @@ export function AddPaymentsModal({
           )}
         </div>
         <ErrorNotice error={operation.error || cash.error || methods.error} />
+        <PaymentReservationNotice state={reservations} />
         <OperationNotice uncertain={operation.uncertain} />
         {lines.some(
           (l) =>
@@ -616,7 +627,11 @@ export function AddPaymentsModal({
           </button>
           <Submit
             pending={operation.isPending}
-            disabled={captureBusy || (!operation.uncertain && (!lines.length || !selected))}
+            disabled={
+              captureBusy ||
+              (!operation.uncertain &&
+                (!lines.length || !selected || !reservationsReady || !batchFits))
+            }
           >
             {operation.uncertain
               ? embedded

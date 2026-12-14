@@ -1,3 +1,4 @@
+import { PaymentReservationNotice, usePaymentReservations } from './PaymentReservations'
 import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
 import { PaymentEvidenceControl } from './PaymentEvidenceControl'
 import { InstrumentSelector } from './PaymentInstrumentsPage'
@@ -153,6 +154,9 @@ function CheckoutForm({
   terminal: boolean
 } & EmbeddedCheckout) {
   const can = useCan()
+  const reservations = usePaymentReservations(order.id, order.branch_id)
+  const reservationsReady = !!reservations.data && !reservations.error
+  const initialHeld = (reservations.data?.data.pending_count ?? 0) > 0
   const client = useQueryClient()
   const digital = !!onCollected
   const OptionsPanel = digital ? 'details' : 'div'
@@ -297,7 +301,7 @@ function CheckoutForm({
       operation.send({})
       return
     }
-    if (!quote.data || !selected || !method) return
+    if (!reservationsReady || initialHeld || !quote.data || !selected || !method) return
     operation.send({
       order_revision: quote.data.data.order_revision,
       settings_revision: quote.data.data.settings_revision,
@@ -330,7 +334,7 @@ function CheckoutForm({
       expected_total: quote.data.data.total.replace(/00$/, ''),
     })
   }
-  if (activeVerification)
+  if (activeVerification && !operation.locked && !captureBusy)
     return (
       <PaymentVerificationPending
         request={activeVerification}
@@ -363,6 +367,7 @@ function CheckoutForm({
             Registrar cobro
           </h2>
         </div>
+        <PaymentReservationNotice state={reservations} />
         {digital && (
           <div className="digital-pay-total">
             <span>TOTAL A COBRAR</span>
@@ -762,7 +767,9 @@ function CheckoutForm({
           pending={operation.isPending}
           disabled={
             !operation.uncertain &&
-            (!quote.data ||
+            (!reservationsReady ||
+              initialHeld ||
+              !quote.data ||
               quote.isError ||
               quote.isFetching ||
               !selected ||

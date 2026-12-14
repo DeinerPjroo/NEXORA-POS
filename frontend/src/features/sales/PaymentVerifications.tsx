@@ -67,7 +67,6 @@ export function PaymentVerificationPending({
   onReleased: () => void
 }) {
   const { screenBlocked } = useSession()
-  useOperationalRealtime(String(request.branch_id), false, 'payments')
   const finished = useRef(false)
   const query = useQuery({
     queryKey: ['payment-verification', request.id],

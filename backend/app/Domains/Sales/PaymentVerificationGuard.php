@@ -10,23 +10,15 @@ final class PaymentVerificationGuard
     // Caller holds the Tenant lock. Holds reserve authorization only, never money.
     public static function assertAvailable(Sale $sale, array $lines, ?PaymentVerificationRequest $own = null): void
     {
-        $pending = PaymentVerificationRequest::where('order_id', $sale->order_id)->where('status', 'pending')->when($own, fn ($q) => $q->whereKeyNot($own->id))->limit(501)->get();
-        abort_if($pending->count() > 500, 409, 'Demasiadas solicitudes pendientes; revisalas antes de continuar.');
+        $reserved = self::reservations($sale->order_id, $own);
+        $pending = $reserved['requests'];
         abort_if($pending->contains(fn ($r) => $r->source_mode === 'collect') || (! $sale->exists && $pending->isNotEmpty()), 409, 'Este pedido tiene una solicitud inicial pendiente. Apruebala o cancelala.');
-        $balance = app(SaleBalance::class)->amounts($sale)['balance_due'];
+        $balance = bcsub(app(SaleBalance::class)->amounts($sale)['balance_due'], $reserved['amount'], 4);
         $accounts = collect(app(SplitAccounts::class)->balances($sale))->keyBy('id')->map(fn ($a) => $a['balance_due'])->all();
-        $proofs = [];
-        foreach ($pending as $request) {
-            $balance = bcsub($balance, $request->amount, 4);
-            foreach ($request->summary['lines'] as $held) {
-                if (isset($held['account_id'])) {
-                    $accounts[$held['account_id']] = bcsub($accounts[$held['account_id']] ?? '0', $held['amount'], 4);
-                }
-                if (isset($held['evidence_id'])) {
-                    $proofs[] = $held['evidence_id'];
-                }
-            }
+        foreach ($reserved['accounts'] as $id => $amount) {
+            $accounts[$id] = bcsub($accounts[$id] ?? '0', $amount, 4);
         }
+        $proofs = $reserved['evidence_ids'];
         foreach ($lines as $line) {
             $balance = bcsub($balance, $line['amount'], 4);
             abort_if(isset($line['evidence_id']) && in_array((int) $line['evidence_id'], $proofs, true), 409, 'El comprobante ya pertenece a una solicitud pendiente.');
@@ -36,6 +28,29 @@ final class PaymentVerificationGuard
             }
         }
         abort_if(bccomp($balance, '0', 4) < 0, 409, 'El importe supera el saldo libre de solicitudes pendientes.');
+    }
+
+    // Read-only projection of the same holds enforced by payment recording.
+    public static function reservations(int $orderId, ?PaymentVerificationRequest $own = null): array
+    {
+        $pending = PaymentVerificationRequest::where('order_id', $orderId)->where('status', 'pending')->when($own, fn ($q) => $q->whereKeyNot($own->id))->limit(501)->get();
+        abort_if($pending->count() > 500, 409, 'Demasiadas solicitudes pendientes; revisalas antes de continuar.');
+        $amount = '0.0000';
+        $accounts = [];
+        $evidence = [];
+        foreach ($pending as $request) {
+            $amount = bcadd($amount, $request->amount, 4);
+            foreach ($request->summary['lines'] as $line) {
+                if (isset($line['account_id'])) {
+                    $accounts[(int) $line['account_id']] = bcadd($accounts[(int) $line['account_id']] ?? '0', $line['amount'], 4);
+                }
+                if (isset($line['evidence_id'])) {
+                    $evidence[] = (int) $line['evidence_id'];
+                }
+            }
+        }
+
+        return ['requests' => $pending, 'amount' => $amount, 'accounts' => $accounts, 'evidence_ids' => $evidence];
     }
 
     public static function assertCommand(PaymentVerificationRequest $request, Sale $sale, array $session, array $lines): void

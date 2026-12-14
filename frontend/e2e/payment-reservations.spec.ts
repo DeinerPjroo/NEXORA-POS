@@ -1,0 +1,214 @@
+import { test, expect, type Page } from '@playwright/test'
+import { fixtureWorkspace, readApi, writeApi } from './helpers'
+
+async function workspace(page: Page) {
+  await fixtureWorkspace(page, 'Payment reservations')
+  const scope = await readApi<{ branches: { id: number }[] }>(page, 'operations/context')
+  const method = await writeApi<{ data: { id: number; revision: number } }>(
+    page,
+    'POST',
+    'payment-methods',
+    {
+      idempotency_key: crypto.randomUUID(),
+      code: 'review-bank',
+      name: 'Transferencia a verificar',
+      kind: 'non_cash',
+      is_active: true,
+      configuration: {
+        schema_version: 1,
+        icon: 'landmark',
+        color: 'emerald',
+        sort_order: 0,
+        branch_ids: null,
+        channels: ['takeaway'],
+        allow_partial: true,
+        allow_mixed: true,
+        require_reference: false,
+        usage_permission: null,
+        verification_requirement: 'required',
+        verification_separate_approver: false,
+      },
+    },
+  )
+  const category = await writeApi<{ id: number }>(page, 'POST', 'categories', {
+    name: 'Menu',
+    color: '#123456',
+    is_active: true,
+  })
+  const product = await writeApi<{ data: { id: number } }>(page, 'POST', 'products', {
+    name: 'Pizza',
+    sku: 'VERIFY-PIZZA',
+    category_id: category.id,
+    sale_price: '10',
+    currency: 'COP',
+    is_active: true,
+    is_available: true,
+  })
+  await writeApi(page, 'PUT', 'sales/settings', {
+    revision: 1,
+    confirmed: true,
+    tax_mode: 'none',
+    tax_name: 'Prueba',
+    tax_rate: '0',
+  })
+  const registers = await readApi<{ data: { id: number }[] }>(page, 'cash/registers')
+  const cash = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `cash/registers/${registers.data[0].id}/open`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      opening_amount: '0',
+      currency: 'COP',
+    },
+  )
+  const order = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: scope.branches[0].id,
+    channel: 'takeaway',
+    currency: 'COP',
+    items: [
+      { product_id: product.data.id, product_revision: 1, quantity: 1, expected_unit_price: '10' },
+    ],
+  })
+  return { scope, method, cash, order }
+}
+
+test('a collector sees aggregate holds without verifier access and can collect after rejection', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const { scope, method, cash, order } = await workspace(page)
+  const pending = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${order.data.id}/payment-verifications`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: 1,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      received_amount: '10',
+      payment_method_id: method.data.id,
+      method_revision: method.data.revision,
+    },
+  )
+  const role = await writeApi<{ id: number }>(page, 'POST', 'roles', {
+    name: 'Cajero sin verificador',
+    permissions: ['sales.collect', 'orders.view'],
+  })
+  const email = `collector-${crypto.randomUUID()}@example.test`
+  const password = `Collector-${crypto.randomUUID()}A1`
+  await writeApi(page, 'POST', 'employees', {
+    idempotency_key: crypto.randomUUID(),
+    name: 'Cajero de prueba',
+    email,
+    role_id: role.id,
+    is_active: true,
+    branch_ids: [scope.branches[0].id],
+    password,
+    password_confirmation: password,
+  })
+  const staff = await browser.newContext()
+  const cashier = await staff.newPage()
+  await cashier.goto('http://127.0.0.1:5199/ingresar')
+  await cashier.getByLabel('Correo electr\u00f3nico', { exact: true }).fill(email)
+  await cashier.getByLabel('Contrase\u00f1a', { exact: true }).fill(password)
+  await cashier.getByRole('button', { name: 'Entrar a mi espacio', exact: true }).click()
+  await expect(cashier).not.toHaveURL(/ingresar$/)
+  await cashier.goto(`http://127.0.0.1:5199/pedidos/${order.data.id}/cobrar`)
+  await expect(cashier.getByRole('status', { name: 'Importes en verificacion' })).toBeVisible({
+    timeout: 30_000,
+  })
+  await cashier.getByLabel('Efectivo recibido', { exact: true }).fill('10')
+  await expect(
+    cashier.getByRole('button', { name: 'Confirmar cobro en efectivo', exact: true }),
+  ).toBeDisabled()
+  expect(
+    (
+      await cashier.request.get('http://127.0.0.1:5199/api/v1/payment-verifications', {
+        headers: { Origin: 'http://127.0.0.1:5199', Accept: 'application/json' },
+      })
+    ).status(),
+  ).toBe(403)
+  await cashier.screenshot({ path: 'test-results/payment-reserved-collector.png', fullPage: true })
+  await writeApi(page, 'POST', `payment-verifications/${pending.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'reject',
+    reason: 'Transferencia no confirmada',
+  })
+  await expect(cashier.getByRole('status', { name: 'Importes en verificacion' })).toHaveCount(0, {
+    timeout: 15_000,
+  })
+  await expect(
+    cashier.getByRole('button', { name: 'Confirmar cobro en efectivo', exact: true }),
+  ).toBeEnabled()
+  const collection = cashier.waitForResponse(
+    (r) => r.url().endsWith(`/orders/${order.data.id}/collect`) && r.request().method() === 'POST',
+  )
+  await cashier.getByRole('button', { name: 'Confirmar cobro en efectivo', exact: true }).click()
+  expect((await collection).status()).toBe(201)
+  const final = await readApi<{ data: { sale_id: number } }>(page, `orders/${order.data.id}`)
+  const sale = await readApi<{ data: { payments: unknown[]; balance_due: string } }>(
+    page,
+    `sales/${final.data.sale_id}`,
+  )
+  expect(sale.data.payments).toHaveLength(1)
+  expect(Number(sale.data.balance_due)).toBe(0)
+  await staff.close()
+})
+
+test('a lost verification response keeps the exact retry despite live pending holds', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { order } = await workspace(page)
+  await page.goto(`/pedidos/${order.data.id}/cobrar`)
+  await page.getByRole('button', { name: /M\u00e9todo:/ }).click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Transferencia a verificar', exact: false })
+    .click()
+  const bodies: string[] = []
+  await page.route(`**/api/v1/orders/${order.data.id}/payment-verifications`, async (route) => {
+    bodies.push(route.request().postData()!)
+    const response = await route.fetch()
+    expect(response.status()).toBe(201)
+    if (bodies.length === 1) await route.abort('failed')
+    else await route.fulfill({ response })
+  })
+  await page.getByRole('button', { name: 'Enviar a verificacion', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Reintentar cobro', exact: true })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Importes en verificacion' })).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page.getByRole('button', { name: 'Reintentar cobro', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Reintentar cobro', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toBeVisible()
+  expect(bodies).toHaveLength(2)
+  expect(bodies[0]).toBe(bodies[1])
+  const requests = await readApi<{ data: { id: number }[] }>(
+    page,
+    `payment-verifications?order_id=${order.data.id}`,
+  )
+  expect(requests.data).toHaveLength(1)
+  const untouched = await readApi<{ data: { sale_id: number | null } }>(
+    page,
+    `orders/${order.data.id}`,
+  )
+  expect(untouched.data.sale_id).toBeNull()
+  await writeApi(page, 'POST', `payment-verifications/${requests.data[0].id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'approve',
+  })
+  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toHaveCount(
+    0,
+    { timeout: 15_000 },
+  )
+})

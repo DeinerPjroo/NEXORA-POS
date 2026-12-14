@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domains\Sales\CapturePublicUrl;
+use App\Domains\Sales\PaymentVerificationGuard;
 use App\Domains\Sales\PaymentVerificationService;
 use App\Http\Requests\AddPaymentsRequest;
 use App\Http\Requests\SaleCommandRequest;
@@ -19,6 +20,17 @@ use Illuminate\Validation\Rule;
 
 final class PaymentVerificationController extends Controller
 {
+    public function reservations(Request $request, Order $order)
+    {
+        abort_unless($request->user()->hasPermission('sales.collect'), 403);
+        $snapshot = PaymentVerificationGuard::reservations($order->id);
+        abort_if($snapshot['requests']->contains(fn ($r) => $r->currency !== $order->currency), 409, 'Revisa la moneda del pedido y sus solicitudes.');
+
+        return response()->json(['data' => ['pending_count' => $snapshot['requests']->count(), 'reserved_amount' => $snapshot['amount'], 'currency' => $order->currency,
+            'initial_pending' => $snapshot['requests']->contains(fn ($r) => $r->source_mode === 'collect'),
+            'accounts' => collect($snapshot['accounts'])->map(fn ($amount, $id) => ['account_id' => (int) $id, 'amount' => $amount])->values()]])->header('Cache-Control', 'private, no-store');
+    }
+
     public function mobileEntry(Request $request)
     {
         abort_unless($request->user()->hasPermission('payments.verification.view'), 403);

@@ -49,9 +49,12 @@ export function useOperationalRealtime(
             surface === 'kitchen'
               ? query.queryKey[0] === 'kitchen-tickets' && query.queryKey[1] === branchId
               : surface === 'payments'
-                ? ['payment-verifications', 'payment-verification', 'capture-devices'].includes(
-                    String(query.queryKey[0]),
-                  )
+                ? [
+                    'payment-verifications',
+                    'payment-verification',
+                    'payment-reservations',
+                    'capture-devices',
+                  ].includes(String(query.queryKey[0]))
                 : query.queryKey[0] === 'dining-occupancy' &&
                   query.queryKey[2] === Number(branchId),
         })
