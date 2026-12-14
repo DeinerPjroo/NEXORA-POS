@@ -3,17 +3,24 @@
 namespace App\Domains\Sales;
 
 use App\Domains\Catalog\CatalogSearch;
+use App\Models\CashSession;
 use App\Models\Payment;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 final class PaymentHistory
 {
     public function query(User $actor, array $data): Builder
     {
+        if (! empty($data['cash_session_id'])) {
+            Gate::authorize('cash.view');
+            CashSession::findOrFail($data['cash_session_id']);
+        }
         $query = Payment::with(['sale:id,tenant_id,branch_id,branch_name,receipt_number,currency,status,revision', 'account:id,tenant_id,label', 'refunds:id,tenant_id,payment_id,amount', 'latestReview'])
+            ->when($data['cash_session_id'] ?? null, fn ($q, $id) => $q->where('cash_session_id', $id))
             ->when($data['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
             ->when($data['method_kind'] ?? null, fn ($q, $kind) => $q->where('method_kind', $kind))
             ->when($data['reference'] ?? null, fn ($q, $value) => $q->whereRaw("reference LIKE ? ESCAPE '!'", [CatalogSearch::pattern($value)]));

@@ -33,6 +33,7 @@ final class PaymentReportController extends Controller
             $rows = [['Nexora POS · Reporte de pagos'], ['Desde', $data['from'], 'Hasta (inclusive)', $data['to'], 'Zona', $timezone], ['Consultado', $at], ['Fecha del pago; devoluciones acumuladas actuales. Neto no es ganancia ni confirmación bancaria.'], ['Importes como texto decimal exacto; no son fórmulas ni totales de ventas.']];
             $rows[] = ['Empresa', $company->name];
             $rows[] = ['Sucursal solicitada', $data['branch_id'] ?? 'Todas las autorizadas', 'Tipo de metodo', $data['method_kind'] ?? 'Todos'];
+            $rows[] = ['Sesion de caja solicitada', $data['cash_session_id'] ?? 'Todas las autorizadas'];
             $rows[] = ['Referencia contiene', $data['reference'] ?? '', 'Revision manual', $data['review_status'] ?? 'Todas'];
             foreach ($summary as $item) {
                 $rows[] = ['Resumen del filtro completo', $item['currency'], 'Pagos', $item['count'], 'Aplicado', $item['applied_amount'], 'Devuelto', $item['refunded_amount'], 'Neto', $item['net_paid_amount']];
@@ -47,7 +48,7 @@ final class PaymentReportController extends Controller
                 $details[] = $line;
             }
 
-            return ['company_name' => $company->name, 'columns' => $columns, 'payment_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'method_kind', 'reference', 'review_status'])), 'count' => $payments->count(), 'summary' => $summary, 'timezone' => $timezone, 'from' => $data['from'], 'to' => $data['to'], 'generated_at' => $at, 'file_name' => 'nexora-pagos-'.$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows)];
+            return ['company_name' => $company->name, 'columns' => $columns, 'payment_rows' => $details, 'filters' => (object) array_intersect_key($data, array_flip(['branch_id', 'cash_session_id', 'method_kind', 'reference', 'review_status'])), 'count' => $payments->count(), 'summary' => $summary, 'timezone' => $timezone, 'from' => $data['from'], 'to' => $data['to'], 'generated_at' => $at, 'file_name' => 'nexora-pagos-'.$data['from'].'-'.$data['to'].'.xlsx', 'spreadsheet_base64' => $workbook->encode($rows)];
         });
     }
 }

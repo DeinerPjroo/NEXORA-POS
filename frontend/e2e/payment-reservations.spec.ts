@@ -74,6 +74,12 @@ test('cash settlement keeps pending and electronic amounts outside physical cash
   )
   expect(current.data.expected_amount).toBe('2.0000')
   await report.screenshot({ path: 'test-results/cash-settlement-summary.png' })
+  await report.getByRole('link', { name: 'Revisar pagos no efectivos de esta caja' }).click()
+  await expect(page.getByLabel('Sesion de caja (numero)', { exact: true })).toHaveValue(
+    String(cash.data.id),
+  )
+  await expect(page.getByRole('heading', { name: 'Historial de pagos', exact: true })).toBeVisible()
+  await expect(page.getByText('Transferencia a verificar', { exact: true }).first()).toBeVisible()
 })
 
 test('terminal payment notices recover requests and do not interrupt another order', async ({

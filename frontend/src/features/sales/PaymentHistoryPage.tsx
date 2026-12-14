@@ -1,7 +1,7 @@
 import { PaymentReportExport } from './PaymentReportExport'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { formatMoney } from '../../lib/money'
@@ -14,11 +14,17 @@ import type { HistoryPage, PaymentEntry } from './payment-history-types'
 import { reviewStates } from './payment-history-types'
 import { ManualReviewModal, PaymentReviewsModal } from './PaymentReviewModals'
 
-const emptyFilters = { branch: '', kind: '', reference: '', from: '', to: '', review: '' }
+const emptyFilters = { branch: '', kind: '', reference: '', from: '', to: '', review: '', cash: '' }
 
 export function PaymentHistoryPage() {
-  const [draft, setDraft] = useState(emptyFilters)
-  const [filters, setFilters] = useState(emptyFilters)
+  const [search] = useSearchParams()
+  const initialFilters = {
+    ...emptyFilters,
+    cash: search.get('cash_session_id') ?? '',
+    kind: search.get('method_kind') ?? '',
+  }
+  const [draft, setDraft] = useState(initialFilters)
+  const [filters, setFilters] = useState(initialFilters)
   const [page, setPage] = useState(1)
   const [reviewing, setReviewing] = useState<PaymentEntry | null>(null)
   const [history, setHistory] = useState<PaymentEntry | null>(null)
@@ -33,6 +39,7 @@ export function PaymentHistoryPage() {
     from: filters.from,
     to: filters.to,
     review_status: filters.review,
+    cash_session_id: filters.cash,
   }))
     if (value) params.set(key, value)
   const query = useQuery({
@@ -66,6 +73,17 @@ export function PaymentHistoryPage() {
       <ErrorNotice error={context.error} />
       <form className="panel form-stack payment-history-filters" onSubmit={apply}>
         <div className="form-grid">
+          {can('cash.view') && (
+            <Field label="Sesion de caja (numero)">
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={draft.cash}
+                onChange={(event) => setDraft({ ...draft, cash: event.target.value })}
+              />
+            </Field>
+          )}
           <Field label="Sucursal del historial">
             <select
               value={draft.branch}

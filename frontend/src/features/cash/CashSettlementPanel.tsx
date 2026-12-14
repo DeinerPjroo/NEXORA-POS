@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { api } from '../../lib/api'
 import { formatMoney } from '../../lib/money'
 import { ErrorNotice, Loading } from '../../components/ui'
@@ -154,6 +155,12 @@ export function CashSettlementPanel({
             La conciliacion es una declaracion humana actual, independiente del cierre y de la
             aprobacion previa; no confirma movimientos con el banco.
           </p>
+          <Link
+            className="button secondary"
+            to={`/ventas/historial?cash_session_id=${session.id}&method_kind=non_cash`}
+          >
+            Revisar pagos no efectivos de esta caja
+          </Link>
         </>
       )}
     </section>

@@ -64,6 +64,9 @@ class PaymentHistoryTest extends TestCase
             ->assertJsonMissingPath('data.0.tenant_id')->assertJsonMissingPath('data.0.expected_amount');
         $this->assertDatabaseCount('audit_logs', $audit);
         $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertJsonPath('data.expected_amount', '1030.0000');
+        $this->getJson('/api/v1/finance/payments?cash_session_id='.$work['session']['id'].'&method_kind=non_cash')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('summary.0.net_paid_amount', '40.0000');
+        $this->getJson('/api/v1/finance/payments?cash_session_id=999999999')->assertNotFound();
+        $this->getJson('/api/v1/finance/payments?cash_session_id=-1')->assertUnprocessable();
     }
 
     public function test_summary_is_for_current_page_and_filters_use_historical_method_and_literal_reference(): void
@@ -97,6 +100,8 @@ class PaymentHistoryTest extends TestCase
         $second = $this->work('second-history@example.test');
         $this->getJson('/api/v1/finance/payments')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('summary.0.net_paid_amount', '70.0000')->assertJsonMissing(['id' => $first['sale']['payments'][0]['id']]);
         $this->getJson('/api/v1/finance/payments?branch_id='.$first['branch'])->assertUnprocessable();
+        $this->getJson('/api/v1/finance/payments?cash_session_id='.$first['session']['id'])->assertNotFound();
+        $this->getJson('/api/v1/finance/payments?cash_session_id='.$second['session']['id'])->assertOk()->assertJsonCount(2, 'data');
         $this->getJson('/api/v1/finance/payments?tenant_id='.$first['owner']->tenant_id)->assertUnprocessable();
         $this->getJson('/api/v1/finance/payments?branch_id='.$second['branch'])->assertOk()->assertJsonCount(2, 'data');
     }
@@ -112,6 +117,7 @@ class PaymentHistoryTest extends TestCase
         $this->actingAs($user->fresh());
         $this->getJson('/api/v1/finance/payments')->assertOk()->assertJsonCount(2, 'data')->assertJsonMissingPath('data.0.expected_amount')->assertJsonMissingPath('data.0.cash_session');
         $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'])->assertForbidden();
+        $this->getJson('/api/v1/finance/payments?cash_session_id='.$work['session']['id'])->assertForbidden();
     }
 
     public function test_invalid_dates_ranges_and_unbounded_pages_are_rejected(): void

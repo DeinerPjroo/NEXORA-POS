@@ -10,6 +10,7 @@ use App\Models\Category;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Role;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -54,6 +55,22 @@ class PaymentReportTest extends TestCase
         $date = now('America/Bogota')->toDateString();
 
         return '/api/v1/finance/payments/report?from='.$date.'&to='.$date;
+    }
+
+    public function test_cash_session_filter_is_preserved_in_report_and_rejects_revoked_branch(): void
+    {
+        $w = $this->work();
+        $this->getJson($this->url().'&cash_session_id='.$w['session']['id'].'&method_kind=non_cash')
+            ->assertOk()->assertJsonPath('count', 1)->assertJsonPath('filters.cash_session_id', (string) $w['session']['id'])
+            ->assertJsonPath('summary.0.net_paid_amount', '40.0000');
+        $role = DB::table('roles')->where('tenant_id', $w['owner']->tenant_id)->where('name', 'Encargado de inventario')->first();
+        foreach (['sales.view', 'cash.view'] as $permission) {
+            DB::table('role_permission')->insertOrIgnore(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'permission_id' => DB::table('permissions')->where('key', $permission)->value('id')]);
+        }
+        $user = User::factory()->create(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'all_branches' => false]);
+        $this->actingAs($user);
+        $this->getJson('/api/v1/finance/payments?cash_session_id='.$w['session']['id'])->assertNotFound();
+        $this->getJson($this->url().'&cash_session_id='.$w['session']['id'])->assertNotFound();
     }
 
     public function test_full_filter_summary_and_xlsx_preserve_balances_and_literal_cells_without_writes(): void

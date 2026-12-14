@@ -25,6 +25,7 @@ type Report = {
     state?: string
     search?: string
     branch_id?: number | null
+    cash_session_id?: number | null
     channel?: string | null
     method_kind?: string | null
     reference?: string | null
@@ -411,6 +412,8 @@ function FinancialReportDocument({
           {report.filters.channel ?? 'Todos'} - Tipo de método:{' '}
           {report.filters.method_kind ?? 'Todos'} - Revisión manual:{' '}
           {report.filters.review_status ?? 'Todas'}
+          {report.filters.cash_session_id != null &&
+            ` - Sesion de caja: ${report.filters.cash_session_id}`}
         </p>
       )}
       {subject === 'documentos' && (

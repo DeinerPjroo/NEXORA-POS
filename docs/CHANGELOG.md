@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.34.4 - 2026-12-14
+
+- PAY12B1: acceso desde caja a conciliacion con filtro seguro por sesion, incluido en historial y exportaciones. SQL11/208 y Chromium1 aprobados. Propinas explicitas elegidas y pendientes; PAY12 abierto.
+
 ## 0.34.3 - 2026-12-14
 
 - Resumen de caja por sesion: efectivo, metodos, devoluciones, pendientes y conciliacion actual separados. Las devoluciones de otra sesion no cambian el cierre original.
