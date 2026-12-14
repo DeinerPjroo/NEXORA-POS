@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.8 - 2026-12-14
+
+- El iniciador backend reutiliza la instancia del mismo proyecto y rechaza puertos ocupados por otros servicios, sin detener procesos.
+- Seis pruebas CLI y dos HTTP/9 aserciones aprobadas; inicio real sin nuevos procesos. PAY16 continua pendiente de pruebas fisicas Capture.
+
 ## 0.35.7 - 2026-12-14
 
 - Exportacion privada de comprobantes cifrados desde historial; retencion indefinida sin eliminacion automatica.

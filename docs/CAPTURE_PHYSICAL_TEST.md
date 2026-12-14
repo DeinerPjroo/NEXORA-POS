@@ -34,6 +34,8 @@ cd backend
 C:\xampp\php\php.exe artisan reverb:start --host=127.0.0.1 --port=8085
 ```
 
+Desde0.35.8, `dev-backend.cmd` reconoce el backend existente de este mismo proyecto y termina sin iniciar otro servidor. Si el puerto pertenece a otro proyecto o no permite validar su identidad, se detiene sin intervenirlo. La comprobacion de identidad solo existe en desarrollo local.
+
 El iniciador del backend comprueba/inicia exclusivamente la instancia privada 3318. XAMPP 3308 no sustituye esa instancia. No lanzar un segundo backend o Reverb si sus servicios ya estan funcionando. Los iniciadores de frontend y Capture reconocen su instancia existente.
 
 ## Probar QR temporal desde el Samsung
