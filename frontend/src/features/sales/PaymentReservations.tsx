@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ShieldCheck, RefreshCw } from 'lucide-react'
 import { api } from '../../lib/api'
-import { formatMoney } from '../../lib/money'
+import { formatMoney, moneyUnits, unitsToMoney } from '../../lib/money'
 import { ErrorNotice } from '../../components/ui'
 import { useSession } from '../auth/SessionProvider'
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
@@ -26,8 +26,10 @@ export function usePaymentReservations(orderId: number, branchId: number) {
 }
 export function PaymentReservationNotice({
   state,
+  balance,
 }: {
   state: ReturnType<typeof usePaymentReservations>
+  balance?: { effective_total: string; net_paid_amount: string; balance_due: string }
 }) {
   if (state.error)
     return (
@@ -46,6 +48,38 @@ export function PaymentReservationNotice({
       </p>
     )
   const held = state.data?.data
+  const available =
+    balance && held ? moneyUnits(balance.balance_due) - moneyUnits(held.reserved_amount) : 0n
+  if (balance && held)
+    return (
+      <section className="payment-balance-summary" aria-label="Estado real de los pagos">
+        <div>
+          <span>Total de la cuenta</span>
+          <strong>{formatMoney(balance.effective_total, held.currency)}</strong>
+        </div>
+        <div>
+          <span>Cobrado neto</span>
+          <strong>{formatMoney(balance.net_paid_amount, held.currency)}</strong>
+        </div>
+        <div>
+          <span>Saldo pendiente real</span>
+          <strong>{formatMoney(balance.balance_due, held.currency)}</strong>
+        </div>
+        <div>
+          <span>En verificacion</span>
+          <strong>{formatMoney(held.reserved_amount, held.currency)}</strong>
+        </div>
+        <div>
+          <span>Disponible para nuevos pagos</span>
+          <strong>
+            {formatMoney(unitsToMoney(available > 0n ? available : 0n), held.currency)}
+          </strong>
+        </div>
+        <small>
+          Las solicitudes pendientes y los pagos preparados todavia no son dinero cobrado.
+        </small>
+      </section>
+    )
   if (!held?.pending_count) return null
   return (
     <div className="notice" role="status" aria-label="Importes en verificacion">

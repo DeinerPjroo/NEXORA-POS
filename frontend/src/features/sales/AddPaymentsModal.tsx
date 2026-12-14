@@ -293,7 +293,7 @@ export function AddPaymentsModal({
           )}
         </div>
         <ErrorNotice error={operation.error || cash.error || methods.error} />
-        <PaymentReservationNotice state={reservations} />
+        <PaymentReservationNotice state={reservations} balance={snapshot} />
         <OperationNotice uncertain={operation.uncertain} />
         {lines.some(
           (l) =>
@@ -518,8 +518,9 @@ export function AddPaymentsModal({
               </div>
             )}
             <p className="muted small">
-              Saldo después del envío: {formatMoney(unitsToMoney(remaining), snapshot.currency)}.
-              Solo los importes de efectivo cambian el saldo de caja.
+              Disponible para preparar otros pagos:{' '}
+              {formatMoney(unitsToMoney(remaining), snapshot.currency)}. Solo los importes de
+              efectivo cambian el saldo de caja.
             </p>
           </div>
           {embedded && (

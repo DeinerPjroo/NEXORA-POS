@@ -212,3 +212,66 @@ test('a lost verification response keeps the exact retry despite live pending ho
     { timeout: 15_000 },
   )
 })
+
+test('prepared installments never appear as collected money in the payment summary', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { order, cash } = await workspace(page)
+  const methods = await readApi<{ data: { id: number; revision: number; kind: string }[] }>(
+    page,
+    'payment-methods',
+  )
+  const method = methods.data.find((m) => m.kind === 'cash')!
+  const sale = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${order.data.id}/collect`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: 1,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      payment_amount: '2',
+      received_amount: '2',
+      payment_method_id: method.id,
+      method_revision: method.revision,
+    },
+  )
+  await page.goto(`/ventas/${sale.data.id}`)
+  await page.getByRole('button', { name: 'Agregar pagos', exact: true }).click()
+  const summary = page.getByRole('region', { name: 'Estado real de los pagos' })
+  await expect(summary).toBeVisible()
+  await expect(
+    summary.locator('div').filter({ has: page.getByText('Total de la cuenta', { exact: true }) }),
+  ).toContainText('$ 10,00')
+  await expect(
+    summary.locator('div').filter({ has: page.getByText('Cobrado neto', { exact: true }) }),
+  ).toContainText('$ 2,00')
+  await expect(
+    summary.locator('div').filter({ has: page.getByText('Saldo pendiente real', { exact: true }) }),
+  ).toContainText('$ 8,00')
+  await expect(
+    summary.locator('div').filter({ has: page.getByText('En verificacion', { exact: true }) }),
+  ).toContainText('$ 0,00')
+  await page.getByLabel('Importe a agregar', { exact: true }).fill('3')
+  await page.getByLabel('Efectivo recibido para este pago', { exact: true }).fill('3')
+  await page.getByRole('button', { name: 'Agregar pago al lote', exact: true }).click()
+  await expect(
+    summary.locator('div').filter({ has: page.getByText('Cobrado neto', { exact: true }) }),
+  ).toContainText('$ 2,00')
+  await expect(
+    summary.locator('div').filter({ has: page.getByText('Saldo pendiente real', { exact: true }) }),
+  ).toContainText('$ 8,00')
+  await expect(page.getByText(/Disponible para preparar otros pagos:/)).toContainText('$ 5,00')
+  await summary.screenshot({ path: 'test-results/payment-balance-summary.png' })
+  const current = await readApi<{ data: { payments: unknown[]; balance_due: string } }>(
+    page,
+    `sales/${sale.data.id}`,
+  )
+  expect(current.data.payments).toHaveLength(1)
+  expect(Number(current.data.balance_due)).toBe(8)
+})

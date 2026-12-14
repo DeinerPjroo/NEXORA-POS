@@ -480,7 +480,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-07 | COMPLETED | Telefonos vinculados | PAY-06 |
 | PAY-08 | COMPLETED | Solicitudes y verificacion previa | PAY-07 |
 | PAY-09 | COMPLETED | Tiempo real y recuperacion | PAY-08 |
-| PAY-10 | IN_PROGRESS | Integracion Terminal y canales; PAY10A reservas/reintento completado | PAY-09 |
+| PAY-10 | IN_PROGRESS | Integracion Terminal y canales; PAY10A reservas/reintento y PAY10B resumen real completados; siguen indicadores operativos | PAY-09 |
 | PAY-11 | PENDING | Parciales/mixtos/devoluciones | PAY-10 |
 | PAY-12 | PENDING | Arqueo/cierre/conciliacion | PAY-11 |
 | PAY-13 | PENDING | Informes/permisos/auditoria | PAY-12 |

@@ -92,3 +92,27 @@
     flex: 1;
   }
 }
+.payment-balance-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.payment-balance-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid var(--line, #d2e0ed);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.payment-balance-summary span,
+.payment-balance-summary small {
+  font-size: 0.78rem;
+}
+.payment-balance-summary > small {
+  grid-column: 1 / -1;
+}
+.payment-balance-summary > div:first-child {
+  grid-column: 1 / -1;
+}
