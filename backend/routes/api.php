@@ -286,6 +286,7 @@ Route::prefix('v1')->group(function () {
         });
         Route::get('orders/{order}/payment-reservations', [\App\Http\Controllers\PaymentVerificationController::class, 'reservations']);
         Route::get('payment-verifications', [\App\Http\Controllers\PaymentVerificationController::class, 'index']);
+        Route::get('payment-verifications/updates', [\App\Http\Controllers\PaymentVerificationController::class, 'updates']);
         Route::get('payment-verifications/mobile-entry', [\App\Http\Controllers\PaymentVerificationController::class, 'mobileEntry'])->middleware('throttle:30,1');
         Route::get('payment-verifications/{paymentVerification}', [\App\Http\Controllers\PaymentVerificationController::class, 'show']);
         Route::post('orders/{order}/payment-verifications', [\App\Http\Controllers\PaymentVerificationController::class, 'collect'])->middleware('throttle:30,1');

@@ -8,7 +8,9 @@ use App\Domains\Sales\PaymentVerificationService;
 use App\Http\Requests\AddPaymentsRequest;
 use App\Http\Requests\SaleCommandRequest;
 use App\Http\Resources\SaleResource;
+use App\Models\Branch;
 use App\Models\Order;
+use App\Models\PaymentVerificationEvent;
 use App\Models\PaymentVerificationRequest;
 use App\Models\Sale;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
@@ -16,10 +18,31 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 final class PaymentVerificationController extends Controller
 {
+    public function updates(Request $request)
+    {
+        $actor = $request->user();
+        abort_unless($actor->can('payments.verification.view') || $actor->can('payments.verification.request'), 403);
+        $data = $request->validate(['branch_id' => ['required', 'integer', 'min:1'], 'cursor' => ['sometimes', 'integer', 'min:0']]);
+        Branch::findOrFail($data['branch_id']);
+        $roots = PaymentVerificationRequest::where('branch_id', $data['branch_id'])->when(! $actor->can('payments.verification.view'), fn ($q) => $q->where('created_by', $actor->id));
+
+        return DB::transaction(function () use ($roots, $data) {
+            $events = PaymentVerificationEvent::whereIn('request_id', (clone $roots)->select('id'));
+            $cursor = $data['cursor'] ?? (int) (clone $events)->max('id');
+            $rows = (clone $events)->where('id', '>', $cursor)->orderBy('id')->limit(21)->get(['id', 'request_id', 'action', 'created_at']);
+            $more = $rows->count() > 20;
+            $rows = $rows->take(20);
+            $orders = (clone $roots)->whereIn('id', $rows->pluck('request_id'))->pluck('order_id', 'id');
+
+            return response()->json(['data' => $rows->map(fn ($event) => ['id' => $event->id, 'request_id' => $event->request_id, 'order_id' => $orders[$event->request_id], 'action' => $event->action, 'created_at' => $event->created_at]), 'cursor' => (int) ($rows->last()?->id ?? $cursor), 'has_more' => $more, 'pending_count' => (clone $roots)->where('status', 'pending')->count()])->header('Cache-Control', 'private, no-store');
+        });
+    }
+
     public function reservations(Request $request, Order $order)
     {
         abort_unless($request->user()->hasPermission('sales.collect'), 403);

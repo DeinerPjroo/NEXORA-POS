@@ -11,6 +11,10 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 | 5 · Plataforma SaaS | Superadministración, planes/precios/módulos, suscripciones y landing comercial | Restricciones de plan en servidor, auditoría de acceso excepcional, facturacion comercial interna manual, sin cobros reales ni pasarelas y métricas sin datos ajenos expuestos |
 | 6 · Expansión | Expo/React Native, Electron/SQLite, offline/sync, QR, domicilios, hardware y DIAN | Pruebas de fallos/conflictos, deduplicación, dispositivos físicos y habilitación real por integración |
 
+## Actualizacion 2026-12-14
+
+Payments prioritario: PAY10 completado funcionalmente; siguiente PAY11, condicionado a liberar espacio en C: (guardia1GiB). SQL solo motor3320, nunca principal3318. Pruebas fisicas Samsung S25 Ultra/Chrome limitadas a vinculacion y toma de foto; PAY16 abierto. Sin simulacion30dias ni retorno Cloud general.
+
 ## Prioridad vigente (2026-12-12)
 
 Nexora Payments/Capture es el bloque prioritario antes de retomar Cloud o generar simulaciones de Louis Pizza. Reutilizar pagos, revisiones posteriores, caja, permisos, Reverb y Studio; una solicitud previa pendiente NO es un pago confirmado. Sin bancos/pasarelas/hardware reales, tuneles publicos ni implementacion offline. Cloud se retoma desde5-E4C3B, preservando pendientes proveedores/custodia/BE y fases posteriores. Base3318:100migraciones/134tablas/345FK; XAMPP3308/3306 intocables.

@@ -1,6 +1,66 @@
 import { test, expect, type Page } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('terminal payment notices recover requests and do not interrupt another order', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const { order, cash, method } = await workspace(page)
+  const baseline = page.waitForResponse(
+    (r) => r.url().includes('/payment-verifications/updates?') && r.status() === 200,
+  )
+  await page.goto('/pedidos')
+  await baseline
+  const pending = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${order.data.id}/payment-verifications`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: 1,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      received_amount: '10',
+      payment_method_id: method.data.id,
+      method_revision: method.data.revision,
+    },
+  )
+  await expect(page.getByRole('button', { name: /Avisos de pagos: [1-9]/ })).toBeVisible({
+    timeout: 25_000,
+  })
+  await expect(page).toHaveURL(/\/pedidos$/)
+  await page.getByRole('button', { name: /Avisos de pagos:/ }).click()
+  const center = page.getByRole('dialog', { name: 'Avisos de pagos', exact: true })
+  await expect(center.getByRole('link', { name: 'Recuperar cobro', exact: true })).toBeVisible({
+    timeout: 20_000,
+  })
+  await center.getByRole('link', { name: 'Recuperar cobro', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toBeVisible({
+    timeout: 45_000,
+  })
+  await page.goto('/pedidos')
+  await writeApi(page, 'POST', `payment-verifications/${pending.data.id}/resolve`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 1,
+    action: 'reject',
+    reason: 'Verificacion de prueba rechazada',
+  })
+  await expect(page).toHaveURL(/\/pedidos$/)
+  await page.getByRole('button', { name: /Avisos de pagos:/ }).click()
+  const reopened = page.getByRole('dialog', { name: 'Avisos de pagos', exact: true })
+  await reopened.getByLabel('Estado de solicitudes', { exact: true }).selectOption('rejected')
+  await expect(reopened.getByText(/Pago rechazado/).first()).toBeVisible({ timeout: 20_000 })
+  await reopened.screenshot({ path: 'test-results/payment-notification-center.png' })
+  const unchanged = await readApi<{ data: { sale_id: number | null } }>(
+    page,
+    `orders/${order.data.id}`,
+  )
+  expect(unchanged.data.sale_id).toBeNull()
+})
+
 test('delivery cards show payment verification independently from dispatch status', async ({
   page,
 }) => {

@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.34.1 - 2026-12-14
+
+- Centro de avisos de pagos en Terminal, con filtros, recuperacion e historial autorizado; sin interrupciones automaticas.
+- PAY10 funcional completo. SQL dirigido3/71, Chromium1, compilacion/TypeScript y vista aprobados.
+- Pruebas fisicas declaradas: Samsung S25 Ultra/Chrome, vinculacion y camara; envio y finanzas aun pendientes. PAY11 detenido por poco espacio disponible.
+
 ## 0.24.0 · 2026-11-19
 
 - Inicio y retorno por permisos, sin bucles para operadores sin resumen ni capacidades operativas. Login hidrata perfil una vez y limpia caché de dominio/mutaciones.

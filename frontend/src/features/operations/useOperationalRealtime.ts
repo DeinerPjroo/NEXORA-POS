@@ -51,6 +51,7 @@ export function useOperationalRealtime(
               : surface === 'payments'
                 ? [
                     'payment-verifications',
+                    'payment-updates',
                     'payment-verification',
                     'payment-reservations',
                     'dining-occupancy',

@@ -191,4 +191,65 @@ class PaymentReservationsTest extends TestCase
         $this->getJson('/api/v1/orders/'.$work['order']['id'])->assertNotFound();
         $this->getJson('/api/v1/orders')->assertOk()->assertJsonCount(0, 'data');
     }
+
+    public function test_payment_updates_resume_from_cursor_without_private_details_or_foreign_tenants(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $method = $this->verificationMethod();
+        $url = '/api/v1/payment-verifications/updates?branch_id='.$work['order']['branch_id'];
+        $cursor = $this->getJson($url)->assertOk()->assertJsonCount(0, 'data')->json('cursor');
+        $root = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated()->json('data');
+        $first = $this->getJson($url.'&cursor='.$cursor)->assertOk()->assertJsonPath('pending_count', 1)->assertJsonCount(1, 'data')->assertJsonPath('data.0.order_id', $work['order']['id'])->assertJsonMissingPath('data.0.amount')->assertJsonMissingPath('data.0.summary');
+        $cursor = $first->json('cursor');
+        $this->postJson('/api/v1/payment-verifications/'.$root['id'].'/resolve', $this->decision($root, 'reject'))->assertOk();
+        $this->getJson($url.'&cursor='.$cursor)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.action', 'rejected')->assertJsonPath('pending_count', 0);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+        $this->owner('isolated-feed@example.test');
+        $this->getJson($url.'&cursor=0')->assertNotFound();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_payment_updates_page_all_events_without_skipping_decisions(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $method = $this->verificationMethod();
+        for ($i = 0; $i < 11; $i++) {
+            $root = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated()->json('data');
+            $this->postJson('/api/v1/payment-verifications/'.$root['id'].'/resolve', $this->decision($root, 'cancel'))->assertOk();
+        }
+        $url = '/api/v1/payment-verifications/updates?branch_id='.$work['order']['branch_id'];
+        $first = $this->getJson($url.'&cursor=0')->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('has_more', true);
+        $last = $this->getJson($url.'&cursor='.$first->json('cursor'))->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('has_more', false);
+        $ids = [...array_column($first->json('data'), 'id'), ...array_column($last->json('data'), 'id')];
+        $this->assertCount(22, array_unique($ids));
+        $this->getJson($url.'&cursor='.$last->json('cursor'))->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('pending_count', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_payment_updates_permissions_and_requester_ownership_are_enforced(): void
+    {
+        $owner = $this->owner();
+        $work = $this->work($owner);
+        $method = $this->verificationMethod();
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $this->payload($work, $method))->assertCreated();
+        foreach ([['payments.verification.request'], ['orders.view']] as $permissions) {
+            $staff = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner, $permissions) {
+                $role = Role::create(['name' => 'Avisos '.Str::uuid(), 'is_system' => false]);
+                $role->permissions()->attach(DB::table('permissions')->whereIn('key', $permissions)->pluck('id'), ['tenant_id' => $owner->tenant_id]);
+
+                return User::factory()->create(['role_id' => $role->id, 'is_active' => true, 'all_branches' => true, 'password' => $owner->password]);
+            });
+            Auth::forgetGuards();
+            $this->actingAs($staff, 'web');
+            $response = $this->getJson('/api/v1/payment-verifications/updates?branch_id='.$work['order']['branch_id'].'&cursor=0');
+            if ($permissions === ['orders.view']) {
+                $response->assertForbidden();
+            } else {
+                $response->assertOk()->assertExactJson(['data' => [], 'cursor' => 0, 'has_more' => false, 'pending_count' => 0]);
+            }
+        }
+        $this->assertDatabaseCount('payments', 0);
+    }
 }

@@ -1,6 +1,6 @@
 # Prueba fisica de Nexora Capture - Louis Pizza
 
-Preparacion: 14/12/2026. La prueba fisica del Samsung S25 Ultra requiere comprobarla en el telefono; las pruebas de navegador no la sustituyen.
+Preparacion: 14/12/2026. Resultado fisico reportado por el usuario: Samsung S25 Ultra con Google Chrome; vinculacion y toma de fotografia verificadas. No envio la foto. No verificados fisicamente: QR temporal independiente, envio, recepcion automatica en caja, registro directo y aprobacion/rechazo. Version de Chrome/Android no indicada. Las pruebas automatizadas no sustituyen esas comprobaciones.
 
 ## Configuracion actual
 

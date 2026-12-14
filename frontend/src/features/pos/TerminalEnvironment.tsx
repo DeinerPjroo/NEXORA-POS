@@ -1,3 +1,4 @@
+import { PaymentNotifications } from '../sales/PaymentNotifications'
 import {
   Armchair,
   Monitor,
@@ -171,6 +172,11 @@ export function TerminalEnvironment({
                 ))}
             </nav>
             <CommercialRightsNotice compact />
+            {(can('payments.verification.view') || can('payments.verification.request')) && (
+              <PaymentNotifications
+                disabled={guard.navigation || guard.controls || pathname.endsWith('/cobrar')}
+              />
+            )}
             <span className="terminal-operator" title={session?.user.name}>
               <UserRound size={16} aria-hidden="true" />
               <span>{session?.user.name}</span>
