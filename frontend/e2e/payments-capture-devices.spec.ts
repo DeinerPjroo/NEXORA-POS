@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { fixtureWorkspace, readApi, writeApi } from './helpers'
+import { fixtureWorkspace, readApi, writeApi, insecurePhoneOrigin } from './helpers'
 
 test('linked phone receives a queued request and sends its real photo to cashier', async ({
   page,
@@ -133,6 +133,8 @@ test('linked phone receives a queued request and sends its real photo to cashier
     isMobile: true,
     hasTouch: true,
   })
+  const lanPhone = process.env.NEXORA_E2E_PHONE_HTTP === '1'
+  if (lanPhone) await insecurePhoneOrigin(mobileContext)
   const phone = await mobileContext.newPage()
   const authCalls: string[] = []
   const captureFrames: string[] = []
@@ -144,15 +146,23 @@ test('linked phone receives a queued request and sends its real photo to cashier
   })
   // Keep the real scoped path/secret while routing only to the isolated test server.
   const url = new URL(payload.data.url)
-  url.host = '127.0.0.1:5199'
+  url.host = lanPhone ? '192.168.1.4:5197' : '127.0.0.1:5199'
   await phone.goto(url.href)
+  if (lanPhone) {
+    expect(await phone.evaluate(() => isSecureContext)).toBe(false)
+    expect(await phone.evaluate(() => typeof crypto.randomUUID)).toBe('undefined')
+  }
   await phone.getByLabel('Nombre del telefono', { exact: true }).fill('Telefono E2E')
   await phone.getByRole('button', { name: 'Vincular a la caja', exact: true }).click()
   await expect(phone.getByRole('heading', { name: 'Telefono E2E', exact: true })).toBeVisible()
-  if (process.env.NEXORA_E2E_REVERB === '1')
+  if (process.env.NEXORA_E2E_REVERB === '1' && !lanPhone)
     await expect(phone.getByRole('status', { name: 'Conexion Capture' })).toContainText(
       'Conectado en tiempo real',
       { timeout: 30_000 },
+    )
+  if (lanPhone)
+    await expect(phone.getByRole('status', { name: 'Conexion Capture' })).toContainText(
+      'Actualizacion automatica cada 5 segundos',
     )
   const cookies = await mobileContext.cookies()
   expect(cookies).toHaveLength(1)
@@ -167,7 +177,7 @@ test('linked phone receives a queued request and sends its real photo to cashier
   await deviceDialog
     .getByRole('button', { name: 'Solicitar fotografia a este telefono', exact: true })
     .click()
-  if (process.env.NEXORA_E2E_REVERB === '1') {
+  if (process.env.NEXORA_E2E_REVERB === '1' && !lanPhone) {
     await expect
       .poll(() => captureFrames.filter((frame) => frame.includes('capture.changed')).length, {
         timeout: 30_000,

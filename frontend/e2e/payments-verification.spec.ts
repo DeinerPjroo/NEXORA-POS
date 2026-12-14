@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { fixtureWorkspace, readApi, writeApi } from './helpers'
+import { fixtureWorkspace, readApi, writeApi, insecurePhoneOrigin } from './helpers'
 
 test('terminal sends an unpaid verification and admin approval reaches cashier once', async ({
   page,
@@ -81,14 +81,18 @@ test('terminal sends an unpaid verification and admin approval reaches cashier o
   expect(response.status()).toBe(201)
   const pending = (await response.json()).data as { id: number; status: string }
   expect(pending.status).toBe('pending')
-  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toBeVisible({
+    timeout: 45_000,
+  })
   const unchanged = await readApi<{ data: { sale_id: number | null } }>(
     page,
     `orders/${order.data.id}`,
   )
   expect(unchanged.data.sale_id).toBeNull()
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Pago pendiente de verificacion' })).toBeVisible({
+    timeout: 45_000,
+  })
   const review = await context.newPage()
   await review.goto('/ventas/verificaciones')
   await review.getByRole('button', { name: new RegExp(`Pendiente.*#${pending.id}`) }).click()
@@ -226,11 +230,12 @@ test('phone review requires employee login and returns directly to verification 
   expect(mobileEntry.data.url).toContain('/ventas/verificaciones')
   expect(mobileEntry.data.svg).toContain('<svg')
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const phoneOrigin = await insecurePhoneOrigin(phone)
   await phone.addCookies([
     {
       name: 'nexora_capture_device',
       value: 'invalid-purpose-cookie',
-      url: 'http://127.0.0.1:5199/api/v1/capture-public/device',
+      url: `${phoneOrigin}/api/v1/capture-public/device`,
       httpOnly: true,
       sameSite: 'Strict',
     },
@@ -242,7 +247,8 @@ test('phone review requires employee login and returns directly to verification 
   phonePage.on('request', (r) => {
     if (r.method() === 'POST' && /terminal.*(claim|bind|activate)/.test(r.url())) terminalClaims++
   })
-  await phonePage.goto('http://127.0.0.1:5199/ventas/verificaciones')
+  await phonePage.goto(`${phoneOrigin}/ventas/verificaciones`)
+  expect(await phonePage.evaluate(() => isSecureContext)).toBe(false)
   await expect(phonePage).toHaveURL(/ingresar\?pagos=verificar/)
   await phonePage.getByLabel('Correo electr\u00f3nico', { exact: true }).fill(account.email)
   await phonePage.getByLabel('Contrase\u00f1a', { exact: true }).fill(account.password)

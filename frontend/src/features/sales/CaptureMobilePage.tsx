@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, ShieldCheck } from 'lucide-react'
 import { preparePaymentPhoto } from './payment-photo'
@@ -11,7 +12,7 @@ export function CaptureMobilePage() {
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
-  const key = useRef(crypto.randomUUID())
+  const key = useRef(randomUuid())
   const frozen = useRef<FormData | null>(null)
   useEffect(() => {
     window.history.replaceState(null, '', window.location.pathname)

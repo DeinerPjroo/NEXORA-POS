@@ -38,7 +38,7 @@ El iniciador del backend comprueba/inicia exclusivamente la instancia privada 33
 
 ## Probar QR temporal desde el Samsung
 
-1. Conecta PC y Samsung al mismo WiFi. En el telefono abre http://192.168.1.4:5198/capture/device para comprobar que carga Capture; sin vinculo puede indicar falta de autorizacion.
+1. Conecta PC y Samsung al mismo WiFi. En el telefono abre http://192.168.1.4:5198/captura-vinculada para comprobar que carga Capture; sin vinculo puede indicar falta de autorizacion.
 2. En el PC inicia sesion con el administrador de Louis Pizza, entra a Terminal, abre su caja si hace falta y prepara un pedido de prueba identificable. Usa un pedido propio de prueba, no una cuenta real de un cliente.
 3. Pulsa Cobrar y elige Transferencia. Revisa importe, cuenta receptora opcional y referencia de prueba. Deben aparecer Adjuntar comprobante, Foto desde el telefono (QR), Foto con telefono vinculado y Enviar a verificacion antes de cobrar.
 4. Pulsa Foto desde el telefono (QR), luego Generar QR temporal. Escanea ESTE QR de la instalacion actual con la camara del Samsung; abre el enlace en su navegador.
@@ -50,7 +50,7 @@ El iniciador del backend comprueba/inicia exclusivamente la instancia privada 33
 
 1. En el cobro de un pedido de prueba, elige Transferencia y Foto con telefono vinculado.
 2. Pulsa Vincular telefono a la caja, elige la vigencia y Generar QR para vincular.
-3. Escanea el QR desde el Samsung, escribe Samsung S25 Ultra y pulsa Vincular a la caja. No requiere credenciales empresariales para fotografiar y no concede permisos de cobro ni aprobacion.
+3. Escanea el QR desde el Samsung, escribe Samsung S25 Ultra y pulsa Vincular a la caja. Usa siempre el mismo navegador del telefono para conservar ese vinculo. No requiere credenciales empresariales para fotografiar y no concede permisos de cobro ni aprobacion.
 4. En el PC selecciona ese telefono y pulsa Solicitar fotografia a este telefono.
 5. En el Samsung manten abierto Capture, abre la solicitud de la cola, toca Fotografiar comprobante y Enviar esta fotografia. La foto debe llegar automaticamente a la solicitud correspondiente del PC.
 6. Repite con otro pedido si quieres comprobar la cola, usando una captura nueva para cada contexto. No cambies importe/metodo/pedido despues de generar una solicitud: cancela y crea otra si cambian.
@@ -73,3 +73,5 @@ El iniciador del backend comprueba/inicia exclusivamente la instancia privada 33
 - No borrar comprobantes ni vinculos directamente de MariaDB. Las pruebas SQL automatizadas usan exclusivamente el motor independiente 3320; no ejecutar migrate:fresh, seeds ni tests sobre 3318.
 
 La preparacion conserva respaldo previo, auditoria Cloud y de metodos, configuracion anterior privada y conteos financieros. No se generaron pedidos, ventas ni pagos de preparacion en Louis. Los pedidos que registres manualmente al probar si permanecen como operaciones de desarrollo.
+
+Correccion de compatibilidad LAN: UUID v4 con fuente criptografica getRandomValues cuando randomUUID no existe en HTTP privado. Sin Math.random ni cambios de seguridad del navegador. El enlace antiguo /capture/device redirige a /captura-vinculada. Referencia: [Web Cryptography Level 2](https://www.w3.org/TR/webcrypto-2/).

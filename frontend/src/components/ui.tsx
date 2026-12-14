@@ -1,3 +1,4 @@
+import { randomUuid } from '../lib/uuid'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, ArrowRight, Check, LoaderCircle, X } from 'lucide-react'
@@ -70,7 +71,7 @@ export function Field({
   children: ReactNode
   hint?: string
 }) {
-  const id = useRef(`field-${crypto.randomUUID()}`)
+  const id = useRef(`field-${randomUuid()}`)
   return (
     <div className="field">
       <label htmlFor={id.current}>{label}</label>

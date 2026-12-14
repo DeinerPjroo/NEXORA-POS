@@ -13,7 +13,7 @@ const env = {
   ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
   APP_URL: 'http://127.0.0.1:8011', FRONTEND_URL: 'http://127.0.0.1:5199',
   DB_CONNECTION: 'sqlite', DB_DATABASE: database, DB_URL: '', SESSION_DRIVER: 'database', CACHE_STORE: 'database',
-  SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5199,127.0.0.1:8011', SESSION_SECURE_COOKIE: 'false',
+  SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5199,127.0.0.1:8011,192.168.1.4:5197', SESSION_SECURE_COOKIE: 'false',
   SESSION_DOMAIN: 'null', MAIL_MAILER: 'log', QUEUE_CONNECTION: 'sync', BCRYPT_ROUNDS: '4',
   NEXORA_CAPTURE_URL: 'http://192.168.1.4:5198',
   PAYMENT_EVIDENCE_ROOT: resolve(root, '.runtime/e2e-payment-evidence'),
@@ -23,7 +23,7 @@ const env = {
     BROADCAST_CONNECTION: 'reverb', REVERB_APP_ID: 'nexora-e2e', REVERB_APP_KEY: 'nexora-e2e-key',
     REVERB_APP_SECRET: 'nexora-e2e-test-only-secret', REVERB_HOST: '127.0.0.1', REVERB_PORT: '8086',
     REVERB_SCHEME: 'http', REVERB_SERVER_HOST: '127.0.0.1', REVERB_SERVER_PORT: '8086',
-    REVERB_ALLOWED_ORIGINS: '127.0.0.1',
+    REVERB_ALLOWED_ORIGINS: '127.0.0.1,192.168.1.4',
   } : { BROADCAST_CONNECTION: 'null' }),
 }
 const migrate = spawnSync('php', ['artisan', 'migrate', '--seed', '--force', '--no-interaction'], { cwd, env, stdio: 'inherit', windowsHide: true })

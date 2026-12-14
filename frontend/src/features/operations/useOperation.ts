@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api, ApiError } from '../../lib/api'
@@ -7,7 +8,7 @@ export function useOperation<T>(
   onSuccess: (result: T) => void | Promise<void>,
   method: 'POST' | 'PUT' | 'DELETE' = 'POST',
 ) {
-  const [key, setKey] = useState(() => crypto.randomUUID())
+  const [key, setKey] = useState(() => randomUuid())
   const last = useRef<Record<string, unknown> | FormData | null>(null)
   const mutation = useMutation({
     mutationFn: (body: Record<string, unknown> | FormData) =>
@@ -15,7 +16,7 @@ export function useOperation<T>(
     onSuccess: async (result) => {
       await onSuccess(result.data)
       last.current = null
-      setKey(crypto.randomUUID())
+      setKey(randomUuid())
     },
   })
   const uncertain =

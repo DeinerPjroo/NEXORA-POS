@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { CaptureDevicePanel } from './CaptureDevicePanel'
 import { preparePaymentPhoto } from './payment-photo'
 import { CaptureQrPanel } from './CaptureQrPanel'
@@ -88,10 +89,10 @@ export function PaymentEvidenceControl({
             order_revision: order.data.revision,
             payment_method_id: method.id,
             method_revision: method.revision,
-            idempotency_key: crypto.randomUUID(),
+            idempotency_key: randomUuid(),
           },
           file: file!,
-          uploadKey: crypto.randomUUID(),
+          uploadKey: randomUuid(),
         }
       }
       const dto = frozen.current

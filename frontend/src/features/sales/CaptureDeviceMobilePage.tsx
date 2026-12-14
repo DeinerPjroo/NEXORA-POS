@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { useCaptureDeviceRealtime } from './useCaptureDeviceRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { Camera, CheckCircle2, Smartphone } from 'lucide-react'
@@ -35,7 +36,7 @@ export function CaptureDevicePairPage() {
     setBusy(true)
     setError('')
     try {
-      frozen.current ??= { secret, name: name.trim(), idempotency_key: crypto.randomUUID() }
+      frozen.current ??= { secret, name: name.trim(), idempotency_key: randomUuid() }
       await captureDeviceApi(`pair/${encodeURIComponent(selector)}`, frozen.current)
       location.replace('/captura-vinculada')
     } catch (e) {
@@ -186,7 +187,7 @@ export function CaptureDeviceMobilePage() {
     try {
       if (!frozen.current) {
         const form = new FormData()
-        form.set('idempotency_key', crypto.randomUUID())
+        form.set('idempotency_key', randomUuid())
         form.set('image', file!)
         frozen.current = form
       }

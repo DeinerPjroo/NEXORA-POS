@@ -1,5 +1,5 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import { expect, request } from '@playwright/test'
+import type { Page, BrowserContext } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -93,4 +93,28 @@ export async function writeApi<T>(
   })
   expect(response.ok()).toBe(true)
   return response.json()
+}
+
+// An actual insecure browser origin, transported exclusively to the isolated E2E server.
+// Port 5197 has no production listener: a missed route cannot touch development data.
+export async function insecurePhoneOrigin(context: BrowserContext) {
+  const origin = 'http://192.168.1.4:5197'
+  await context.route(`${origin}/**`, async (route) => {
+    const upstream = await request.newContext()
+    try {
+      const url = new URL(route.request().url())
+      url.host = '127.0.0.1:5199'
+      const headers = { ...route.request().headers() }
+      delete headers.host
+      const response = await upstream.fetch(url.href, {
+        method: route.request().method(),
+        headers,
+        ...(route.request().postDataBuffer() ? { data: route.request().postDataBuffer()! } : {}),
+      })
+      await route.fulfill({ response })
+    } finally {
+      await upstream.dispose()
+    }
+  })
+  return origin
 }

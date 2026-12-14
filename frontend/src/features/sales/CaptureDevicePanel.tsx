@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -60,7 +61,7 @@ export function CaptureDevicePanel({
   const [closing, setClosing] = useState(false)
   const [error, setError] = useState('')
   const frozen = useRef<Record<string, unknown> | null>(null)
-  const cancelKey = useRef(crypto.randomUUID())
+  const cancelKey = useRef(randomUuid())
   const received = useRef(onReceived)
   received.current = onReceived
   const devices = useQuery({
@@ -138,7 +139,7 @@ export function CaptureDevicePanel({
           method_revision: method.revision,
           capture_channel: 'device',
           capture_device_id: phone.id,
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: randomUuid(),
         }
       }
       const result = await api<{ data: Capture }>('payment-captures', {
@@ -321,7 +322,7 @@ function PairPhoneModal({
   const [closing, setClosing] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [error, setError] = useState('')
-  const cancelKey = useRef(crypto.randomUUID())
+  const cancelKey = useRef(randomUuid())
   const paired = useRef(onPaired)
   paired.current = onPaired
   const operation = useOperation<PairQr>('capture-devices/pairing', (result) => setQr(result))

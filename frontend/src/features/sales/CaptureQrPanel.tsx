@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError, errorText } from '../../lib/api'
@@ -33,7 +34,7 @@ export function CaptureQrPanel({
   const [error, setError] = useState('')
   const [tick, setTick] = useState(Date.now())
   const frozen = useRef<Frozen | null>(null)
-  const closingKey = useRef(crypto.randomUUID())
+  const closingKey = useRef(randomUuid())
   const [closing, setClosing] = useState(false)
   const received = useRef(onReceived)
   useEffect(() => {
@@ -98,9 +99,9 @@ export function CaptureQrPanel({
             payment_method_id: method.id,
             method_revision: method.revision,
             capture_channel: 'qr',
-            idempotency_key: crypto.randomUUID(),
+            idempotency_key: randomUuid(),
           },
-          issueKey: crypto.randomUUID(),
+          issueKey: randomUuid(),
         }
       }
       const dto = frozen.current
@@ -207,7 +208,7 @@ export function CaptureQrPanel({
           className="button secondary"
           disabled={busy || uncertain}
           onClick={() => {
-            if (frozen.current) frozen.current.issueKey = crypto.randomUUID()
+            if (frozen.current) frozen.current.issueKey = randomUuid()
             void generate()
           }}
         >

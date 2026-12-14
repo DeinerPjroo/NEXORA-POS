@@ -1,3 +1,4 @@
+import { randomUuid } from '../../lib/uuid'
 import { PaymentReservationNotice, usePaymentReservations } from './PaymentReservations'
 import { PaymentVerificationPending, type PaymentVerification } from './PaymentVerifications'
 import { useCan } from '../auth/SessionProvider'
@@ -195,7 +196,7 @@ export function AddPaymentsModal({
     setLines([
       ...lines,
       {
-        key: crypto.randomUUID(),
+        key: randomUuid(),
         ...(account ? { account_id: account.id } : {}),
         method,
         instrument,

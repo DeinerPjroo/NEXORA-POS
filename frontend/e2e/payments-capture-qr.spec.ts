@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { fixtureWorkspace, readApi, writeApi } from './helpers'
+import { fixtureWorkspace, readApi, writeApi, insecurePhoneOrigin } from './helpers'
 
 test('temporary QR accepts a photo from an independent phone and updates cashier automatically', async ({
   page,
@@ -126,6 +126,7 @@ test('temporary QR accepts a photo from an independent phone and updates cashier
     isMobile: true,
     hasTouch: true,
   })
+  await insecurePhoneOrigin(mobileContext)
   const phone = await mobileContext.newPage()
   const authCalls: string[] = []
   phone.on('request', (r) => {
@@ -133,8 +134,10 @@ test('temporary QR accepts a photo from an independent phone and updates cashier
   })
   // Use the same real capture URL path/token against the isolated test server; no request reaches development data.
   const captureUrl = new URL(payload.data.url)
-  captureUrl.host = '127.0.0.1:5199'
+  captureUrl.host = '192.168.1.4:5197'
   await phone.goto(captureUrl.href)
+  expect(await phone.evaluate(() => isSecureContext)).toBe(false)
+  expect(await phone.evaluate(() => typeof crypto.randomUUID)).toBe('undefined')
   await expect(
     phone.getByRole('heading', { name: 'Fotografia del comprobante', exact: true }),
   ).toBeVisible()
@@ -155,13 +158,11 @@ test('temporary QR accepts a photo from an independent phone and updates cashier
     ctx.fillText('FOTO TELEFONO DEMO', 20, 80)
     return c.toDataURL('image/jpeg').split(',')[1]
   })
-  await phone
-    .getByLabel('Foto del comprobante', { exact: true })
-    .setInputFiles({
-      name: 'telefono.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(photo, 'base64'),
-    })
+  await phone.getByLabel('Foto del comprobante', { exact: true }).setInputFiles({
+    name: 'telefono.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(photo, 'base64'),
+  })
   await expect(phone.getByAltText('Vista previa del comprobante')).toBeVisible()
   await phone.getByRole('button', { name: 'Enviar fotografia a caja', exact: true }).click()
   await expect(phone.getByRole('heading', { name: 'Foto recibida', exact: true })).toBeVisible()
