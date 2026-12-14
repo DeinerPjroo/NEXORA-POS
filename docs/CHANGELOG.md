@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.3 - 2026-12-14
+
+- PAY13B2: informe real de estados/tiempos de verificacion y uso Capture, con consulta y Excel/PDF; pendientes no cuentan como ingresos y datos privados no se exportan.
+- SQL1/39 y Chromium aprobados, sin migracion ni pruebas en principal. PAY13C pendiente.
+
 ## 0.35.2 - 2026-12-14
 
 - PAY13B1: consulta de informes y exportacion con permisos independientes, resumen del periodo sin descargar y motor compartido.

@@ -15,6 +15,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -91,6 +92,38 @@ class PaymentVerificationTest extends TestCase
     private function decision(array $request, string $action = 'approve'): array
     {
         return ['idempotency_key' => (string) Str::uuid(), 'revision' => $request['revision'], 'action' => $action, 'reason' => $action === 'approve' ? null : 'Confirmado por el operador'];
+    }
+
+    public function test_operational_report_keeps_pending_rejections_times_and_capture_separate_from_money(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-14 12:00:00', config('app.timezone')));
+        $owner = $this->owner();
+        $method = $this->verificationMethod(['evidence_requirement' => 'required']);
+        $work = $this->work($owner);
+        $capture = $this->capture($work, $method);
+        $proof = $this->photo($capture);
+        $body = $this->payload($work, $method, ['evidence_id' => $proof['id']]);
+        $request = $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', $body)->assertCreated()->json('data');
+        $this->travel(120)->seconds();
+        $this->postJson('/api/v1/payment-verifications/'.$request['id'].'/resolve', $this->decision($request, 'reject'))->assertOk();
+        $this->postJson('/api/v1/orders/'.$work['order']['id'].'/payment-verifications', [...$body, 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $url = '/api/v1/finance/payment-operations?from=2026-12-14&to=2026-12-14';
+        $report = $this->getJson($url)->assertOk()->assertJsonPath('data.count', 2)->assertJsonPath('data.sections.0.rows.0.1', 'Rechazadas')->assertJsonPath('data.sections.0.rows.0.5', '120.00')->assertJsonPath('data.sections.0.rows.1.1', 'Pendientes')->assertJsonPath('data.sections.0.rows.1.5', 'No disponible')->assertJsonPath('data.sections.2.rows.0.0', 'Carga desde caja')->assertJsonPath('data.sections.2.rows.0.1', '1')->assertJsonPath('data.sections.3.rows.0.0', '0')->assertJsonMissingPath('data.spreadsheet_base64');
+        $this->assertStringNotContainsString($capture['public_id'], $report->getContent());
+        $this->getJson(str_replace('payment-operations?', 'payment-operations/report?', $url))->assertOk()->assertJsonCount(4, 'sections')->assertJsonPath('count', 2)->assertJsonMissingPath('command');
+        $this->getJson($url.'&employee_name=Ana')->assertOk()->assertJsonPath('data.count', 2);
+        $this->getJson($url.'&employee_name='.rawurlencode('%'))->assertOk()->assertJsonPath('data.count', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseHas('cash_sessions', ['id' => $work['session']['id'], 'expected_amount' => '0.0000', 'revision' => 1]);
+        $role = app(TenantContext::class)->run($owner->tenant_id, fn () => Role::create(['name' => 'Solo informes', 'is_system' => false]));
+        $role->permissions()->attach(DB::table('permissions')->where('key', 'payments.reports.view')->pluck('id'), ['tenant_id' => $owner->tenant_id]);
+        $staff = User::factory()->create(['tenant_id' => $owner->tenant_id, 'role_id' => $role->id, 'all_branches' => true]);
+        $this->actingAs($staff)->getJson($url)->assertForbidden();
+        $foreign = $this->owner('foreign-operation-report@example.test');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.count', 0)->assertJsonCount(0, 'data.sections.2.rows');
+        $this->getJson($url.'&branch_id='.$work['order']['branch_id'])->assertNotFound();
+        $this->travelBack();
     }
 
     public function test_explicit_tip_allocations_survive_pending_approval_partial_and_full_refunds(): void

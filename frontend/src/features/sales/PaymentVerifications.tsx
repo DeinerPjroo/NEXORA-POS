@@ -1,4 +1,5 @@
 import { useOperationalRealtime } from '../operations/useOperationalRealtime'
+import { PaymentOperationsReportPanel } from './PaymentOperationsReportPanel'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Clock3, RefreshCw, ShieldCheck, XCircle } from 'lucide-react'
@@ -362,6 +363,9 @@ export function PaymentVerificationsPage() {
       </div>
       <ErrorNotice error={query.error} />
       {query.isPending && <Loading />}
+      {can('payments.reports.view') && can('payments.verification.view') && (
+        <PaymentOperationsReportPanel branch={branch} />
+      )}
       <div className="verification-grid">
         {!query.error &&
           query.data?.data.map((r) => (

@@ -113,6 +113,41 @@ test('cash settlement keeps pending and electronic amounts outside physical cash
       ],
     },
   )
+  const root = await readApi<{ data: { created_at: string } }>(
+    page,
+    `payment-verifications/${pending.data.id}`,
+  )
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(
+    new Date(root.data.created_at),
+  )
+  await page.goto('/ventas/verificaciones')
+  await page.getByText('Informe de verificaciones y Nexora Capture', { exact: true }).click()
+  await page.getByLabel('Verificaciones desde', { exact: true }).fill(day)
+  await page.getByLabel('Verificaciones hasta', { exact: true }).fill(day)
+  await page
+    .getByRole('button', { name: 'Consultar verificaciones del periodo', exact: true })
+    .click()
+  const operations = page.getByRole('region', {
+    name: 'Resultado verificaciones y Capture',
+    exact: true,
+  })
+  await expect(operations.getByRole('row').filter({ hasText: 'Pendientes' })).toContainText(
+    'No disponible',
+  )
+  await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
+  const preview = page.getByRole('dialog', {
+    name: 'Vista para imprimir o guardar PDF',
+    exact: true,
+  })
+  await expect(
+    preview.getByRole('heading', {
+      name: 'Solicitudes creadas en el periodo, estado actual',
+      exact: true,
+    }),
+  ).toBeVisible()
+  await preview.screenshot({ path: 'test-results/payment-operations-report.png' })
+  await page.getByRole('button', { name: 'Cerrar vista', exact: true }).click()
   await page.goto(`/caja/sesiones/${cash.data.id}`)
   const report = page.getByRole('region', { name: 'Resumen de cobros de caja', exact: true })
   await expect(report.getByText('Pendiente de verificar (1)', { exact: true })).toBeVisible({
