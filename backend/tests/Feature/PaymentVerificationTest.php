@@ -378,7 +378,7 @@ class PaymentVerificationTest extends TestCase
             $this->actingAs($staff, 'web');
             $response = $this->getJson('/api/v1/cash/sessions/'.$work['session']['id'].'/settlement');
             if (count($permissions) === 2) {
-                $response->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->assertJsonCount(0, 'data.methods');
+                $response->assertOk()->assertJsonPath('data.physical.matches_ledger', true)->assertJsonCount(0, 'data.methods')->assertJsonPath('data.custody_current', null);
             } else {
                 $response->assertForbidden();
             }

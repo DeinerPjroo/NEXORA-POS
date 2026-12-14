@@ -90,6 +90,7 @@ class CourierCashTest extends TestCase
         $this->assertSame('100.0100', $rows['courier_advances']['amount']);
         $this->assertSame('40.0100', $rows['courier_returns']['amount']);
         $this->assertCount(2, $rows);
+        $this->getJson('/api/v1/cash/sessions/'.$this->cash['id'].'/settlement')->assertOk()->assertJsonPath('data.custody_current.basis', 'branch_current')->assertJsonPath('data.custody_current.float_held', '60.0000')->assertJsonPath('data.custody_current.accounts_with_float', 1)->assertJsonPath('data.custody_current.customer_cash_pending', '0.0000');
     }
 
     public function test_stale_cash_or_custody_and_over_return_are_rejected_atomically(): void

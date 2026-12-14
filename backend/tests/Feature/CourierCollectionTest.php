@@ -102,6 +102,7 @@ class CourierCollectionTest extends TestCase
         $body = [...$this->key(), 'collection_revision' => 1, 'expected_pending' => '100.01', 'amount' => '30', 'cash_session_id' => $cash['id'], 'cash_revision' => 1, 'confirmed_handover' => true, 'reason' => 'Entrega parcial de efectivo'];
         $this->postJson($url, $body)->assertOk();
         $this->postJson($url, $body)->assertOk();
+        $this->getJson('/api/v1/cash/sessions/'.$cash['id'].'/settlement')->assertOk()->assertJsonPath('data.custody_current.customer_cash_pending', '70.0100')->assertJsonPath('data.custody_current.collections_pending', 1)->assertJsonPath('data.custody_current.float_held', '0.0000');
         $this->postJson('/api/v1/sales/'.$sale['id'].'/refund', [...$this->key(), 'sale_revision' => $sale['revision'], 'cash_session_id' => $cash['id'], 'cash_revision' => 2, 'reason' => 'Devolución física desde caja'])->assertOk()->assertJsonPath('data.net_paid_amount', '0.0000');
         $this->getJson('/api/v1/deliveries/collections?branch_id='.$this->branch)->assertOk()->assertJsonPath('data.0.pending', '70.0100');
         $this->postJson($url, [...$body, ...$this->key(), 'collection_revision' => 2, 'expected_pending' => '70.01', 'amount' => '70.01', 'cash_revision' => 3])->assertOk();
@@ -115,6 +116,7 @@ class CourierCollectionTest extends TestCase
         $this->assertSame(2, $rows['courier_remittances']['count']);
         $this->assertSame('100.0100', $rows['sale_refunds']['amount']);
         $this->assertCount(2, $rows);
+        $this->getJson('/api/v1/cash/sessions/'.$cash['id'].'/settlement')->assertOk()->assertJsonPath('data.custody_current.customer_cash_pending', '0.0000')->assertJsonPath('data.custody_current.collections_pending', 0);
     }
 
     public function test_collection_validation_and_audit_failure_roll_back_sale_payment_receipt_and_custody(): void

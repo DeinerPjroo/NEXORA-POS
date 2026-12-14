@@ -38,6 +38,14 @@ type Settlement = {
     }
   }[]
   pending_verification: { count: number; amount: string }
+  custody_current: {
+    basis: 'branch_current'
+    as_of: string
+    float_held: string
+    customer_cash_pending: string
+    accounts_with_float: number
+    collections_pending: number
+  } | null
   movement_breakdown: { category: string; direction: string; amount: string; count: number }[]
 }
 const movementNames: Record<string, string> = {
@@ -225,6 +233,39 @@ export function CashSettlementPanel({
           >
             Revisar pagos no efectivos de esta caja
           </Link>
+          {query.data.data.custody_current && (
+            <details>
+              <summary>Custodia actual de la sucursal</summary>
+              <p className="small muted">
+                Consulta actual, incluso al revisar una caja cerrada. No es el saldo historico del
+                cierre ni efectivo recibido en el cajon. Actualiza el resumen para consultar de
+                nuevo.
+              </p>
+              <div className="cash-session-metrics">
+                <section>
+                  <span>
+                    Fondos aun con repartidores (
+                    {query.data.data.custody_current.accounts_with_float})
+                  </span>
+                  <strong>
+                    {formatMoney(query.data.data.custody_current.float_held, session.currency)}
+                  </strong>
+                </section>
+                <section>
+                  <span>
+                    Cobros pendientes de entrega (
+                    {query.data.data.custody_current.collections_pending})
+                  </span>
+                  <strong>
+                    {formatMoney(
+                      query.data.data.custody_current.customer_cash_pending,
+                      session.currency,
+                    )}
+                  </strong>
+                </section>
+              </div>
+            </details>
+          )}
         </>
       )}
     </section>
