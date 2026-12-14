@@ -144,6 +144,12 @@ test('receiver and card terminal management connect to a real manual payment', a
   const period = page.getByRole('region', { name: 'Resumen de pagos del periodo', exact: true })
   await expect(period.getByText('Neto · COP', { exact: true })).toBeVisible()
   await expect(period.getByText('$ 10,00', { exact: true })).toHaveCount(2)
+  await period
+    .getByText('Abonos y metodos previos del periodo (subconjuntos no sumables)', { exact: true })
+    .click()
+  await expect(
+    period.getByRole('row').filter({ hasText: 'No completaban el total original' }),
+  ).toContainText('0.0000')
   await page.getByRole('button', { name: 'Preparar reporte Excel', exact: true }).click()
   await page.getByRole('button', { name: 'Ver para imprimir / PDF', exact: true }).click()
   const preview = page.getByRole('dialog', {

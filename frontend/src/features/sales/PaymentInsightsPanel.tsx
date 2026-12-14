@@ -5,6 +5,7 @@ import { ErrorNotice } from '../../components/ui'
 import { useSession } from '../auth/SessionProvider'
 
 type Report = {
+  patterns: { title: string; columns: string[]; rows: string[][] }
   count: number
   as_of: string
   timezone: string
@@ -119,6 +120,34 @@ export function PaymentInsightsPanel({ params, ready }: { params: string; ready:
             <p className="small muted">
               Cada pago se cuenta una vez; las ventas distintas pueden repetirse entre grupos y no
               deben sumarse como ventas nuevas.
+            </p>
+          </details>
+          <details>
+            <summary>{report.patterns.title}</summary>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    {report.patterns.columns.map((column) => (
+                      <th key={column}>{column}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.patterns.rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((cell, j) => (
+                        <td key={j}>{cell}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="small muted">
+              Se consideran los pagos anteriores a cada cobro, incluso fuera del periodo. Los
+              subconjuntos pueden coincidir y no se suman al total ni representan el estado actual
+              de la venta.
             </p>
           </details>
         </>

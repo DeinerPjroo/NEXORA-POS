@@ -22,7 +22,7 @@ final class PaymentHistory
             Gate::authorize('cash.view');
             CashSession::findOrFail($data['cash_session_id']);
         }
-        $query = Payment::with(['sale:id,tenant_id,branch_id,order_id,branch_name,receipt_number,currency,status,revision', 'account:id,tenant_id,label', 'refunds:id,tenant_id,payment_id,amount', 'latestReview'])
+        $query = Payment::with(['sale:id,tenant_id,branch_id,order_id,total,branch_name,receipt_number,currency,status,revision', 'account:id,tenant_id,label', 'refunds:id,tenant_id,payment_id,amount', 'latestReview'])
             ->when($data['cash_session_id'] ?? null, fn ($q, $id) => $q->where('cash_session_id', $id))
             ->when($data['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
             ->when($data['method_kind'] ?? null, fn ($q, $kind) => $q->where('method_kind', $kind))

@@ -6,6 +6,7 @@ export type AnalyticsReport = {
   permissions: string[]
   to?: string
   exportable?: boolean
+  exportPermissions?: string[]
   domain?: 'sales' | 'products' | 'expenses' | 'cancellations'
   discountsOnly?: boolean
 }
@@ -35,6 +36,18 @@ export const analyticsReports: AnalyticsReport[] = [
     permissions: ['sales.view'],
     to: '/ventas/historial',
     exportable: true,
+    exportPermissions: ['payments.reports.view', 'payments.reports.export'],
+  },
+  {
+    id: 'payment-operations',
+    title: 'Verificaciones y Nexora Capture',
+    category: 'Pagos',
+    description:
+      'Estados actuales, tiempos registrados y cargas reales; solicitudes no equivalen a ingresos.',
+    permissions: ['payments.reports.view', 'payments.verification.view'],
+    to: '/ventas/verificaciones',
+    exportable: true,
+    exportPermissions: ['payments.reports.export'],
   },
   {
     id: 'expenses',
@@ -216,6 +229,11 @@ export const analyticsReports: AnalyticsReport[] = [
   },
 ]
 export const availableAnalyticsReports = (can: (permission: string) => boolean) =>
-  analyticsReports.filter((report) => report.permissions.every(can))
+  analyticsReports
+    .filter((report) => report.permissions.every(can))
+    .map((report) => ({
+      ...report,
+      exportable: !!report.exportable && (report.exportPermissions ?? []).every(can),
+    }))
 export const canAccessAnalytics = (can: (permission: string) => boolean) =>
   availableAnalyticsReports(can).length > 0

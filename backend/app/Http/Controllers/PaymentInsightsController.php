@@ -17,7 +17,7 @@ final class PaymentInsightsController extends Controller
             $report = $reader->read($request->user(), $data);
             $section = $groups->section($request->user(), $report['payments'], $data['group_by'] ?? 'method');
 
-            return response()->json(['data' => ['summary' => $report['summary'], 'section' => $section, 'count' => $report['payments']->count(), 'as_of' => now()->toIso8601String(), 'timezone' => $report['timezone']]])->header('Cache-Control', 'private, no-store');
+            return response()->json(['data' => ['patterns' => $report['patterns'], 'summary' => $report['summary'], 'section' => $section, 'count' => $report['payments']->count(), 'as_of' => now()->toIso8601String(), 'timezone' => $report['timezone']]])->header('Cache-Control', 'private, no-store');
         });
     }
 }

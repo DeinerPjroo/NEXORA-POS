@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.4 - 2026-12-14
+
+- PAY13 completo funcionalmente: patrones del periodo, Analytics y permisos efectivos de exportacion integrados; consulta y Excel/PDF comparten calculos.
+- SQL7/150, moneda aislada unit1/3 y Chromium aprobados. SeguirPAY14; bloque de pagos y fisicos aun pendientes.
+
 ## 0.35.3 - 2026-12-14
 
 - PAY13B2: informe real de estados/tiempos de verificacion y uso Capture, con consulta y Excel/PDF; pendientes no cuentan como ingresos y datos privados no se exportan.

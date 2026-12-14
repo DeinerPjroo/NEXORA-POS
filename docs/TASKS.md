@@ -483,8 +483,8 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-10 | COMPLETED | Terminal/canales, avisos e historial recuperable A-E | PAY-09 |
 | PAY-11 | COMPLETED | Parciales/mixtos/devoluciones | PAY-10 |
 | PAY-12 | COMPLETED | Resumen/custodia/propinas/conciliacion individual y agrupada verificados | PAY-11 |
-| PAY-13 | IN_PROGRESS | A/B completos; C patrones del periodo y consolidacion dirigida pendientes | PAY-12 |
-| PAY-14 | PENDING | Studio | PAY-13 |
+| PAY-13 | COMPLETED | Informes/filtros/permisos y auditoria dirigidos verificados | PAY-12 |
+| PAY-14 | IN_PROGRESS | Studio | PAY-13 |
 | PAY-15 | PENDING | Configuracion Louis Pizza | PAY-14 |
 | PAY-16 | PENDING | Estabilizacion dirigida; Samsung/Chrome: vinculacion y camara verificadas; envio y finanzas fisicos pendientes | PAY-15 |
 

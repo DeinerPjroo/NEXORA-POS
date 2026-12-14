@@ -82,6 +82,9 @@ class PaymentReportTest extends TestCase
         $this->getJson($this->url().'&group_by=channel&channel=takeaway')->assertOk()->assertJsonPath('sections.2.rows.0.0', 'Recogida')->assertJsonPath('sections.2.rows.0.6', '70.0000');
         $this->getJson($this->url().'&group_by=branch&method_name=Transferencia')->assertOk()->assertJsonPath('count', 1)->assertJsonPath('sections.2.rows.0.6', '40.0000');
         $this->getJson($this->url().'&group_by=instrument')->assertOk()->assertJsonPath('sections.2.rows.0.0', 'Sin instrumento registrado');
+        $this->getJson($this->url())->assertOk()->assertJsonPath('sections.2.rows.0.4', '40.0000')->assertJsonPath('sections.2.rows.1.4', '60.0100');
+        $insights = str_replace('/report?', '/insights?', $this->url());
+        $this->getJson($insights.'&method_name=Transferencia')->assertOk()->assertJsonPath('data.patterns.rows.0.4', '0.0000')->assertJsonPath('data.patterns.rows.1.4', '60.0100')->assertJsonPath('data.summary.0.net_paid_amount', '40.0000');
         $role = DB::table('roles')->where('tenant_id', $w['owner']->tenant_id)->where('name', 'Encargado de inventario')->first();
         DB::table('role_permission')->insertOrIgnore(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'permission_id' => DB::table('permissions')->where('key', 'sales.view')->value('id')]);
         $user = User::factory()->create(['tenant_id' => $w['owner']->tenant_id, 'role_id' => $role->id, 'all_branches' => true]);

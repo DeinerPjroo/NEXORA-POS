@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales;
 
+use App\Domains\Cash\CashPaymentSummary;
 use App\Domains\Cloud\CloudEntitlements;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,15 @@ final class PaymentReportData
         $payments = $query->limit(2000)->get();
         $summary = app(PaymentHistory::class)->summarize($payments);
 
-        return compact('company', 'timezone', 'payments', 'summary');
+        $patternRows = [];
+        foreach ($payments->groupBy(fn ($payment) => $payment->sale->currency) as $currency => $bucket) {
+            $patterns = app(CashPaymentSummary::class)->read($bucket, collect());
+            foreach (['partial' => 'No completaban el total original', 'mixed' => 'Con otro metodo ya registrado'] as $kind => $label) {
+                $patternRows[] = [$currency, $label, (string) $patterns[$kind]['payment_count'], (string) $patterns[$kind]['sale_count'], $patterns[$kind]['amount']];
+            }
+        }
+        $patterns = ['title' => 'Abonos y metodos previos del periodo (subconjuntos no sumables)', 'columns' => ['Moneda', 'Criterio al registrar el cobro', 'Pagos', 'Ventas distintas en el subconjunto', 'Importe aplicado del subconjunto'], 'rows' => $patternRows];
+
+        return compact('company', 'timezone', 'payments', 'summary', 'patterns');
     }
 }

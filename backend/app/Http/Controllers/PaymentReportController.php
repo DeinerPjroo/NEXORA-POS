@@ -20,7 +20,7 @@ final class PaymentReportController extends Controller
         $data = $request->validated();
 
         return DB::transaction(function () use ($request, $workbook, $data) {
-            ['company' => $company, 'timezone' => $timezone, 'payments' => $payments, 'summary' => $summary] = app(PaymentReportData::class)->read($request->user(), $data);
+            ['company' => $company, 'timezone' => $timezone, 'payments' => $payments, 'summary' => $summary, 'patterns' => $patterns] = app(PaymentReportData::class)->read($request->user(), $data);
             $at = now()->toIso8601String();
             $rows = [['Nexora POS · Reporte de pagos'], ['Desde', $data['from'], 'Hasta (inclusive)', $data['to'], 'Zona', $timezone], ['Consultado', $at], ['Fecha del pago; devoluciones acumuladas actuales. Neto no es ganancia ni confirmación bancaria.'], ['Importes como texto decimal exacto; no son fórmulas ni totales de ventas.']];
             $rows[] = ['Empresa', $company->name];
@@ -52,7 +52,8 @@ final class PaymentReportController extends Controller
             if (! empty($data['group_by'])) {
                 $sections[] = app(PaymentReportGroups::class)->section($request->user(), $payments, $data['group_by']);
             }
-            $notes = 'Pagos por fecha de registro; devoluciones acumuladas actuales. Instrumentos historicos, sin datos bancarios completos. La revision conserva los importes observados en su fecha: una revision desactualizada requiere volver a revisar. Registro, verificacion administrativa y conciliacion manual no confirman liquidacion bancaria ni comisiones. Las ventas distintas pueden repetirse entre grupos: no sumarlas como ventas nuevas.';
+            $sections[] = $patterns;
+            $notes = 'Pagos por fecha de registro; devoluciones acumuladas actuales. Instrumentos historicos, sin datos bancarios completos. La revision conserva los importes observados en su fecha: una revision desactualizada requiere volver a revisar. Registro, verificacion administrativa y conciliacion manual no confirman liquidacion bancaria ni comisiones. Las ventas distintas pueden repetirse entre grupos: no sumarlas como ventas nuevas. Abonos y metodos previos se calculan con pagos anteriores al cobro; sus subconjuntos pueden coincidir y no equivalen al estado actual ni a lotes historicos de pago.';
             $rows[] = [$notes];
             foreach ($sections as $section) {
                 $rows[] = [$section['title']];
