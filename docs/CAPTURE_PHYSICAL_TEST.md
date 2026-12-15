@@ -2,6 +2,23 @@
 
 Preparacion: 14/12/2026. Resultado fisico reportado por el usuario: Samsung S25 Ultra con Google Chrome; vinculacion y toma de fotografia verificadas. No envio la foto. No verificados fisicamente: QR temporal independiente, envio, recepcion automatica en caja, registro directo y aprobacion/rechazo. Version de Chrome/Android no indicada. Las pruebas automatizadas no sustituyen esas comprobaciones.
 
+## Aceptacion automatizada del 14/12/2026
+
+Aprobados5 recorridos Chromium y4 WebKit, mas carrera SQL3320 de aprobacion/rechazo/replay (1 caso/14 aserciones). Incluye QR temporal, carga de imagen JPEG generada, recepcion automatica, telefono vinculado, cobro directo, acceso con credenciales sin plaza POS, aprobacion/rechazo desde interfaz movil y conservacion de comprobantes. Se repitieron solo casos afectados por correcciones del transporte/selectores de prueba. No se cambiaron reglas de negocio ni seguridad de cookies.
+
+WebKit en Windows usa contexto movil y origen HTTP privado real del proxy temporal E2E5197; no es Safari en un iPhone fisico. La interceptacion de Playwright alteraba multipart y omitia cookies; el nuevo transporte conserva bytes y cabeceras. Destino fijo5199, API8011 y SQLite E2E dedicado; no utiliza Capture5198 ni la base3318. El proxy requiere bandera E2E, verifica identidad e IP local y rechaza puerto ocupado sin detener servicios. No cambia firewall.
+
+Para repetir SOLO cuando sea necesario, desde la raiz del proyecto:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path (Get-Location) '.runtime/playwright-browsers'
+npx.cmd --prefix frontend playwright install webkit
+$env:NEXORA_E2E_REVERB = '1'
+npm.cmd run test:e2e --prefix frontend -- --config=playwright.capture-webkit.config.ts payments-capture-qr.spec.ts payments-capture-devices.spec.ts payments-verification.spec.ts
+```
+
+La IP de este entorno de pruebas es192.168.1.4. Si no pertenece al equipo, el proxy se niega a iniciar; no modifica la red. Estos resultados no sustituyen el escaneo optico ni el uso de camaras fisicas. El reporte fisico de Samsung/Chrome sigue limitado a vinculacion y toma de foto; envio, recepcion y decisiones reales siguen sin confirmacion del usuario.
+
 ## Configuracion actual
 
 - Louis Pizza, empresa 1: DEMO Cloud oculto, anual sin cobro, del 14/12/2026 al 14/12/2027. Conserva los modulos anteriores.

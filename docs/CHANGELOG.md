@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## Validacion dirigida de Payments - 2026-12-14
+
+- Cinco recorridos Chromium y cuatro WebKit aprobados; aprobacion/rechazo movil, fotos y cobros reales del entorno E2E. Carrera SQL3320:1/14 aprobada.
+- Transporte HTTP de pruebas conserva cookies y multipart de WebKit; no se modifico el producto ni se validaron camaras fisicas. Version funcional conservada0.35.9; PAY16 sigue abierto por hardware.
+
 ## 0.35.9 - 2026-12-14
 
 - Exportacion cifrada disponible en el centro de verificacion para pendientes y rechazados; imagen y formularios se cierran al bloquear sesion.

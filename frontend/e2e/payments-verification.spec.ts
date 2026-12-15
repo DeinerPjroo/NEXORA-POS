@@ -242,6 +242,7 @@ test('phone review requires employee login and returns directly to verification 
   ])
   const denied = await phone.request.get('http://127.0.0.1:5199/api/v1/payment-verifications')
   expect(denied.status()).toBe(401)
+  phone.setDefaultTimeout(20_000)
   const phonePage = await phone.newPage()
   let terminalClaims = 0
   phonePage.on('request', (r) => {
@@ -276,5 +277,67 @@ test('phone review requires employee login and returns directly to verification 
     `payment-verifications/${pending.data.id}`,
   )
   expect(final.data.status).toBe('approved')
+  const nextOrder = await writeApi<{ data: { id: number } }>(page, 'POST', 'orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: scope.branches[0].id,
+    channel: 'takeaway',
+    currency: 'COP',
+    items: [
+      { product_id: product.data.id, product_revision: 1, quantity: 1, expected_unit_price: '10' },
+    ],
+  })
+  const session = await readApi<{ data: { revision: number } }>(
+    page,
+    `cash/sessions/${cash.data.id}`,
+  )
+  const rejectable = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `orders/${nextOrder.data.id}/payment-verifications`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      cash_session_id: cash.data.id,
+      cash_revision: session.data.revision,
+      order_revision: 1,
+      settings_revision: 2,
+      discount_amount: '0',
+      expected_total: '10',
+      received_amount: '10',
+      payment_method_id: method.data.id,
+      method_revision: method.data.revision,
+    },
+  )
+  await phonePage.goto(`${phoneOrigin}/ventas/verificaciones`)
+  await phonePage
+    .getByRole('button', { name: new RegExp(`Pendiente.*#${rejectable.data.id}`) })
+    .click()
+  await phonePage
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Rechazar', exact: true })
+    .click()
+  const rejection = phonePage.getByRole('dialog', { name: 'Rechazar solicitud', exact: true })
+  await rejection
+    .getByLabel('Motivo', { exact: true })
+    .fill('Prueba de rechazo desde navegador movil')
+  const rejectedResponse = phonePage.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/payment-verifications/${rejectable.data.id}/resolve`) &&
+      response.request().method() === 'POST',
+  )
+  await rejection.getByRole('button', { name: 'Rechazar solicitud', exact: true }).click()
+  expect((await rejectedResponse).status()).toBe(200)
+  const rejected = await readApi<{ data: { status: string; resolved_sale_id: number | null } }>(
+    page,
+    `payment-verifications/${rejectable.data.id}`,
+  )
+  expect(rejected.data.status).toBe('rejected')
+  expect(rejected.data.resolved_sale_id).toBeNull()
+  const reservations = await readApi<{ data: { pending_count: number } }>(
+    page,
+    `orders/${nextOrder.data.id}/payment-reservations`,
+  )
+  expect(reservations.data.pending_count).toBe(0)
+  expect((await readApi<{ data: unknown[] }>(page, 'sales')).data).toHaveLength(1)
+  expect(terminalClaims).toBe(0)
   await phone.close()
 })

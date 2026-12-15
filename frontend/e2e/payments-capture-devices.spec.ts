@@ -148,13 +148,16 @@ test('linked phone receives a queued request and sends its real photo to cashier
   const url = new URL(payload.data.url)
   url.host = lanPhone ? '192.168.1.4:5197' : '127.0.0.1:5199'
   await phone.goto(url.href)
+  await phone.bringToFront()
   if (lanPhone) {
     expect(await phone.evaluate(() => isSecureContext)).toBe(false)
     expect(await phone.evaluate(() => typeof crypto.randomUUID)).toBe('undefined')
   }
   await phone.getByLabel('Nombre del telefono', { exact: true }).fill('Telefono E2E')
   await phone.getByRole('button', { name: 'Vincular a la caja', exact: true }).click()
-  await expect(phone.getByRole('heading', { name: 'Telefono E2E', exact: true })).toBeVisible()
+  await expect(phone.getByRole('heading', { name: 'Telefono E2E', exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
   if (process.env.NEXORA_E2E_REVERB === '1' && !lanPhone)
     await expect(phone.getByRole('status', { name: 'Conexion Capture' })).toContainText(
       'Conectado en tiempo real',
@@ -189,6 +192,7 @@ test('linked phone receives a queued request and sends its real photo to cashier
         expect(JSON.parse(event.data)).toEqual({ refresh: true })
     }
   }
+  await phone.bringToFront()
   await phone.getByRole('button', { name: /Solicitud 1.*Fotografiar comprobante/ }).click()
   await expect(phone.getByLabel('Foto para la solicitud', { exact: true })).toHaveAttribute(
     'capture',

@@ -99,12 +99,13 @@ export async function writeApi<T>(
 // Port 5197 has no production listener: a missed route cannot touch development data.
 export async function insecurePhoneOrigin(context: BrowserContext) {
   const origin = 'http://192.168.1.4:5197'
+  if (process.env.NEXORA_E2E_REAL_PHONE_HTTP === '1') return origin
   await context.route(`${origin}/**`, async (route) => {
     const upstream = await request.newContext()
     try {
       const url = new URL(route.request().url())
       url.host = '127.0.0.1:5199'
-      const headers = { ...route.request().headers() }
+      const headers = { ...(await route.request().allHeaders()) }
       delete headers.host
       const response = await upstream.fetch(url.href, {
         method: route.request().method(),
