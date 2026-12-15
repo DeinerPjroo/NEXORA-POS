@@ -4,7 +4,7 @@
   "reference_date": "2026-12-15",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.36.0",
+  "version": "0.36.1",
   "phase": 5,
   "module": "Simulacion mensual Louis Pizza",
   "status": "IN_PROGRESS",
@@ -19,7 +19,7 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "SIM01 comando dev/plan/preflight; piloto aislado3320, luego30dias Louis tenant1 con respaldo. Tras simulacion e informes validados retomarCloud5-E4; iPhone fisico externo.",
+  "next_task": "Resolver criterio historico comercial del simulador: contrato actual no cubre15nov..14dic. Plan/preflight aprobados, ejecutar despues piloto3320 por servicios antes de generar en3318. No omitir validaciones.",
   "baseline_commit": "a487f235649d2a7cf769b317a66229e8beabdd6a",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
   "branch": "main",
@@ -464,11 +464,28 @@
   "payments_capture_reload_fix": "PAY16D /0.35.10 (2026-12-15): usuario reporta funcionamiento general positivo y recarga intermitente al aceptar foto en QR y vinculado. Se encontro mecanismo concreto de Vite que recarga tras desconexion/reconexion; Capture5198 ahora compila/serve con vite preview, sin cliente HMR/ReactRefresh. No se afirma causa fisica unica ni descarta Android por memoria. Iniciador conserva URL/API8001 y reconoce modo estable; build separado .runtime/capture-web, E2E .runtime/capture-web-e2e, emptyOutDirfalse sin borrar assets/respaldos/runtime. Terminal5174 conserva desarrollo. TS/build y Chromium2/2.4min sobre bundle compilado: ambos flujos conservan preview/timeOrigin tras fondo/offline/online y envian a caja/cobran una vez. Sin SQL tests ni cambios financieros/seguridad/tokens; secreto QR sigue solo memoria. Reiniciado SOLO proceso Capture5198 tras verificar listener/PID/parent absoluto de este workspace y marker; nuevo servidor preview200/assets compilados/sin @viteclient, backend8001up200 e inicio duplicado reutilizado. Version principalservicio aplicada; falta usuario repetir camara fisica y confirmar que desaparecio recarga. PAY16 abierto, noCloud/30dias.",
   "payments_completion": "PAY16/PAY01..16 COMPLETED en alcance validado (0.36.0,2026-12-15): usuario confirma fisicamente Samsung S25 Ultra/Google Chrome: QR temporal independiente, camara, correccion recarga, envio/recepcion automatica, telefono vinculado, registro directo y aprobacion/rechazo administrativos. Fuente=user_report, no prueba propia del agente; iPhone fisico permanece externo sin bloquear este cierre acotado. Siguiente prioridad autorizada: simulacion30dias SOLO Louis Pizza tenant1 por servicios existentes, comando dev reproducible/dry-run/lote/reanudacion, piloto SQL SOLO3320, identidad/espacio/respaldo+SHA256 antes de generar en3318; sin reemplazar datos, alterar credenciales/OSclock/validaciones/FK ni comunicaciones externas. Preservar XAMPP3308/3306/runtime/respaldos. Objetivos de volumen orientativos, no forzar finanzas. Despues de simulacion validada retomarCloud5-E4 real, nunca Desktop/Mobile/offline aun. Sustituye prohibiciones anteriores de simulacion por PAY16 pendiente.",
   "simulation_monthly": {
-    "status": "planning",
+    "status": "planning_blocked_by_historical_coverage",
     "tenant_id": 1,
     "production_generated": false,
     "pilot_completed": false,
     "requested_completed_days": 30,
-    "volume_targets_are_approximate": true
+    "volume_targets_are_approximate": true,
+    "from_date": "2026-11-15",
+    "to_date": "2026-12-14",
+    "planned_orders": 2700,
+    "planned_channel_counts": {
+      "dine_in": 1759,
+      "delivery": 673,
+      "takeaway": 268
+    },
+    "planning_implemented": true,
+    "execution_implemented": false,
+    "backup_before_generation": "pending_before_any_main_writes",
+    "historical_coverage": {
+      "state_at_first_operation": "scheduled",
+      "existing_period_starts_at_utc": "2026-12-14T01:28:19Z",
+      "decision_required": true
+    },
+    "verification": "SIM01-A (0.36.1): comando nexora:simulation-plan SOLO lectura implementado, no ejecutor. Tenant1/Louis unico+sucursal activa explicitos, entorno local o testing3320 con identidad real, rango1..31 dias completos pasados, semilla/lote/intensidad y plan_hash/namespaces reproducibles. Objetivo90/dia=2700 para15nov..14dic2026:1759mesa/673domicilio/268recogida, mas fines de semana, sin inventar ventas/importes. No idempotencia de operaciones/journal ni piloto operacional aun: esos pasos se declaran pendientes. Unit puro2/71 y native3320 1/19 aprobados; test usa SOLO migrate sobre esquema nuevo, sin fresh/reset/wipe/TRUNCATE ni limpiezas destructivas. Dry-run principal3318 verificado:0 registros escritos, catalogo96productos/94variantes/3salones/60mesas,0insumos/recetas/proveedores. Bloqueo real: contrato DEMO inicia2026-12-14T01:28:19Z, licencia evaluada15nov10Bogota=scheduled/sin terminos. No eludir licencia ni backdatear registros financieros tras crearlos. Pendiente decision de arquitectura para un modo historico exclusivo del comando que valide derechos/cupos DEMO ACTUALES y rotule SIMULADO, sin reescribir contrato ni autorizar APIs/produccion. No datos mensuales generados, no piloto/backup principal de generacion aun, noCloud general. Espacio~26.7GiB e identidad3318/recovery0 comprobados; originales/XAMPP/respaldos/runtime intactos."
   }
 }

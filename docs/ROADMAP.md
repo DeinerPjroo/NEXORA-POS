@@ -17,6 +17,8 @@ Nexora Payments/Capture PAY01..16 completado en alcance funcional y fisico Samsu
 
 Siguiente: simulacion mensual integral en Louis Pizza existente (tenant1), objetivos orientativos sin forzar dinero. SIM01 plan/comando protegido, SIM02 piloto aislado3320, SIM03 generacion cronologica por servicios tras respaldo verificado e identidad3318, SIM04 integridad/reportes y jornada actual. No reemplazar datos ni desactivar validaciones. No cambiar XAMPP3308/3306, instancias originales ni respaldos/runtime.
 
+SIM01-A: plan/preflight readonly disponibles, pure2/71 y SQL3320 1/19. Plan30dias2700 pedidos; aun no hay ejecutor ni piloto operativo. Bloqueo confirmado: contrato DEMO no cubre el inicio historico. Debe definirse un contexto historico de simulacion con autorizacion vigente, explicito y exclusivo del comando, o mantener la generacion detenida; nunca omitir reglas ni reescribir documentos existentes.
+
 Tras validar la simulacion, retomar Cloud desde5-E4 preservando proveedores/custodia/BE. No iniciar Desktop/Mobile/offline. Esta secuencia sustituye las prohibiciones anteriores de generar simulacion por estar PAY16 abierto.
 
 ## Siguiente incremento (referencias historicas)

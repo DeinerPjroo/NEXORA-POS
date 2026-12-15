@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.36.1 - 2026-12-15
+
+- Planificador y preflight de simulacion mensual: calendario reproducible, alcance explicitamente protegido y cero escrituras de negocio.
+- Unit2/71 y SQL3320 1/19 aprobados sin operaciones destructivas. Generador/piloto pendientes por criterio de cobertura historica; no hay datos mensuales en Louis.
+
 ## 0.36.0 - 2026-12-15
 
 - PAY16 cerrado en alcance fisico Samsung/Chrome confirmado por usuario; iPhone pendiente externo.
