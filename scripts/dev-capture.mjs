@@ -28,7 +28,7 @@ if (
   url.hash ||
   !Number.isInteger(port) ||
   port < 1024 ||
-  [3306, 3308, 3318, 3319, 5174, 8001, 8011, 5199].includes(port)
+  [3306, 3308, 3318, 3319, 3320, 5174, 8001, 8011, 5199].includes(port)
 ) {
   console.error(
     "Este iniciador requiere una IPv4 privada HTTP y puerto propio (ejemplo http://192.168.1.4:5198). HTTPS se configura en el despliegue.",
@@ -46,7 +46,22 @@ if (!available) {
       signal: AbortSignal.timeout(2000),
     });
     const marker = await response.json();
-    if (marker.application === "nexora-pos" && marker.capture === true) {
+    if (
+      marker.application === "nexora-pos" &&
+      marker.capture === true &&
+      marker.kind === "vite-development"
+    ) {
+      console.error(
+        "Capture sigue usando el servidor de desarrollo anterior. Reinicia solo Capture y vuelve a ejecutar npm run capture --prefix frontend.",
+      );
+      process.exit(1);
+    }
+
+    if (
+      marker.application === "nexora-pos" &&
+      marker.capture === true &&
+      marker.kind === "vite-preview"
+    ) {
       console.log(`Nexora Capture ya esta disponible: ${url.origin}`);
       process.exit(0);
     }
@@ -62,7 +77,7 @@ console.log(
 const server = spawn(
   process.execPath,
   [
-    "node_modules/vite/bin/vite.js",
+    resolve(root, "scripts/start-capture-preview.mjs"),
     "--host",
     host,
     "--port",

@@ -2,6 +2,14 @@
 
 Preparacion: 14/12/2026. Resultado fisico reportado por el usuario: Samsung S25 Ultra con Google Chrome; vinculacion y toma de fotografia verificadas. No envio la foto. No verificados fisicamente: QR temporal independiente, envio, recepcion automatica en caja, registro directo y aprobacion/rechazo. Version de Chrome/Android no indicada. Las pruebas automatizadas no sustituyen esas comprobaciones.
 
+## Recarga al volver de la camara - 15/12/2026
+
+El usuario informa funcionamiento general y recarga intermitente al aceptar la foto, tanto con QR como telefono vinculado. Desde0.35.10, `npm run capture --prefix frontend` compila la aplicacion y sirve una vista estable en5198, sin cliente de recarga de Vite. No cambia la sincronizacion de pedidos/fotos ni el backend. Conserva builds en `.runtime/capture-web` sin eliminarlos. Al actualizar codigo, reiniciar SOLO Capture para recompilar cuando no haya fotos en proceso; no aplica cambios automaticamente a una captura abierta.
+
+Aplicado y verificado en la instalacion actual. Para probarlo en el Samsung: cerrar la pestana Capture anterior; generar/escanear un QR temporal nuevo. Para telefono vinculado, volver a abrir `/captura-vinculada` conservando su cookie, o vincular de nuevo si expiro. Tomar, aceptar y enviar una foto en cada modo. Falta confirmar fisicamente que la recarga no vuelve a ocurrir; el cambio elimina un mecanismo concreto de recarga, no acredita comportamiento de la camara/Android bajo cualquier condicion.
+
+Regresion automatizada:2 casos sobre bundle estable, cambian de pestana y pasan offline/online manteniendo foto y documento (`timeOrigin`), luego envian a caja y completan cobro en fixtures aislados. Configuracion reproducible: `npm.cmd run test:e2e --prefix frontend -- --config=playwright.capture-stable.config.ts payments-capture-qr.spec.ts payments-capture-devices.spec.ts`. API8011, builds E2E separados, sin tocar3318 ni servicios compartidos.
+
 ## Aceptacion automatizada del 14/12/2026
 
 Aprobados5 recorridos Chromium y4 WebKit, mas carrera SQL3320 de aprobacion/rechazo/replay (1 caso/14 aserciones). Incluye QR temporal, carga de imagen JPEG generada, recepcion automatica, telefono vinculado, cobro directo, acceso con credenciales sin plaza POS, aprobacion/rechazo desde interfaz movil y conservacion de comprobantes. Se repitieron solo casos afectados por correcciones del transporte/selectores de prueba. No se cambiaron reglas de negocio ni seguridad de cookies.

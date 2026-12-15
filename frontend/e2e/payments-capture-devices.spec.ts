@@ -1,3 +1,4 @@
+import { verifyCaptureCameraReturn } from './helpers'
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi, insecurePhoneOrigin } from './helpers'
 
@@ -215,6 +216,7 @@ test('linked phone receives a queued request and sends its real photo to cashier
     mimeType: 'image/jpeg',
     buffer: Buffer.from(photo, 'base64'),
   })
+  await verifyCaptureCameraReturn(phone, 'Vista previa de esta solicitud')
   await expect(phone.locator('main')).toHaveCSS('overflow-y', 'auto')
   await phone.screenshot({ path: 'test-results/payments-capture-linked-phone.png', fullPage: true })
   await phone.getByRole('button', { name: 'Enviar esta fotografia', exact: true }).click()

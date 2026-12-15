@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
 
+const captureServer = process.env.NEXORA_CAPTURE_SERVER === '1'
+const captureTest = process.env.NEXORA_API_URL === 'http://127.0.0.1:8011'
+
 export default defineConfig({
   cacheDir:
     process.env.NEXORA_CAPTURE_SERVER === '1'
@@ -15,6 +18,20 @@ export default defineConfig({
     tailwindcss(),
     {
       name: 'nexora-dev-identity',
+      configurePreviewServer(server) {
+        server.middlewares.use((request, response, next) => {
+          if (request.url?.split('?')[0] !== '/__nexora_dev') return next()
+          response.setHeader('Content-Type', 'application/json')
+          response.setHeader('Cache-Control', 'no-store')
+          response.end(
+            JSON.stringify({
+              application: 'nexora-pos',
+              kind: 'vite-preview',
+              capture: captureServer,
+            }),
+          )
+        })
+      },
       configureServer(server) {
         server.middlewares.use((request, response, next) => {
           if (request.url?.split('?')[0] !== '/__nexora_dev') return next()
@@ -31,6 +48,17 @@ export default defineConfig({
       },
     },
   ],
+  build: captureServer
+    ? {
+        outDir: fileURLToPath(
+          new URL(
+            captureTest ? '../.runtime/capture-web-e2e' : '../.runtime/capture-web',
+            import.meta.url,
+          ),
+        ),
+        emptyOutDir: false,
+      }
+    : undefined,
   server: {
     fs:
       process.env.NEXORA_CAPTURE_SERVER === '1'

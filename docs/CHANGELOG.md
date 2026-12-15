@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.35.10 - 2026-12-15
+
+- Capture utiliza bundle compilado sin recarga de desarrollo al reconectar, conservando API y URL existentes. El iniciador compila y sirve sin eliminar builds previos.
+- Dos pruebas dirigidas conservan foto tras fondo/offline/online y completan envio/cobro; build/TS aprobados. Aplicado en5198, pendiente confirmacion en camara fisica.
+
 ## Validacion dirigida de Payments - 2026-12-14
 
 - Cinco recorridos Chromium y cuatro WebKit aprobados; aprobacion/rechazo movil, fotos y cobros reales del entorno E2E. Carrera SQL3320:1/14 aprobada.

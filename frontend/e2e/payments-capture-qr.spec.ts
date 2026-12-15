@@ -1,3 +1,4 @@
+import { verifyCaptureCameraReturn } from './helpers'
 import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi, writeApi, insecurePhoneOrigin } from './helpers'
 
@@ -164,6 +165,7 @@ test('temporary QR accepts a photo from an independent phone and updates cashier
     buffer: Buffer.from(photo, 'base64'),
   })
   await expect(phone.getByAltText('Vista previa del comprobante')).toBeVisible()
+  await verifyCaptureCameraReturn(phone, 'Vista previa del comprobante')
   await phone.getByRole('button', { name: 'Enviar fotografia a caja', exact: true }).click()
   await expect(phone.getByRole('heading', { name: 'Foto recibida', exact: true })).toBeVisible()
   await phone.screenshot({

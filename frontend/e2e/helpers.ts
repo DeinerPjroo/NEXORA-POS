@@ -119,3 +119,24 @@ export async function insecurePhoneOrigin(context: BrowserContext) {
   })
   return origin
 }
+
+// Recreate returning from a background camera/network interruption without using hardware.
+export async function verifyCaptureCameraReturn(page: Page, previewName: string) {
+  if (process.env.NEXORA_E2E_STABLE_CAPTURE !== '1') return
+  const initialTime = await page.evaluate(() => performance.timeOrigin)
+  const marker = await page.request.get('/__nexora_dev')
+  expect(await marker.json()).toMatchObject({ capture: true, kind: 'vite-preview' })
+  await expect(
+    page.locator('script[src*="/@vite/client"], script[src*="/@react-refresh"]'),
+  ).toHaveCount(0)
+  await expect(page.getByAltText(previewName, { exact: true })).toBeVisible()
+  const background = await page.context().newPage()
+  await background.bringToFront()
+  await page.context().setOffline(true)
+  await page.context().setOffline(false)
+  await background.close()
+  await page.bringToFront()
+  await page.waitForFunction(() => navigator.onLine && !document.hidden)
+  await expect(page.getByAltText(previewName, { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(initialTime)
+}

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "project": "Nexora POS",
-  "reference_date": "2026-12-14",
+  "reference_date": "2026-12-15",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.35.9",
+  "version": "0.35.10",
   "phase": 5,
   "module": "Nexora Payments y Capture",
   "status": "IN_PROGRESS",
@@ -19,7 +19,7 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "PAY16: pendiente prueba fisica de escaneo/camara/envio/recepcion desde Samsung e iPhone; aceptacion automatizada dirigida ya aprobada en Chromium/WebKit/3320. No repetir estas tandas sin cambios ni reanudar Cloud general/30dias.",
+  "next_task": "PAY16: usuario debe repetir camara real en QR temporal y telefono vinculado con Capture estable5198 para confirmar recarga resuelta. Recorridos automatizados de reconexion/seleccion/envio aprobados; no reiterar suites ni retomar Cloud/30dias.",
   "baseline_commit": "a487f235649d2a7cf769b317a66229e8beabdd6a",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
   "branch": "main",
@@ -395,7 +395,19 @@
       "administrative_approval",
       "administrative_rejection"
     ],
-    "limitations": "El usuario tomo la foto, pero no la envio. No afirmar verificacion fisica extremo a extremo ni cerrar PAY16."
+    "limitations": "El usuario tomo la foto, pero no la envio. No afirmar verificacion fisica extremo a extremo ni cerrar PAY16.",
+    "latest_feedback": {
+      "reported_at": "2026-12-15",
+      "general_working_report": true,
+      "per_flow_results_not_itemized": true,
+      "issue": "Intermittent reload after accepting camera photo",
+      "issue_modes": [
+        "temporary_qr",
+        "linked_phone"
+      ],
+      "fix_applied": "stable_capture_preview_without_hmr",
+      "physical_retest_after_fix": "pending"
+    }
   },
   "active_blocker": null,
   "infrastructure_check": {
@@ -445,5 +457,6 @@
     "optical_qr_scan_tested": false,
     "production_logic_changed": false,
     "notes": "PAY16C: aceptacion automatizada dirigida aprobada a solicitud del usuario, sin nueva version funcional (0.35.9). Chromium5 recorridos y WebKit4, mas carrera aprobar/rechazar/replay SQL3320 1/14. QR temporal/envio/recepcion/cobro directo; vinculo/cola/foto/eventos; login movil sin plaza POS; aprobacion y rechazo por UI liberando reserva sin otra venta; comprobantes/bloqueo. Chromium cola inicial requirio foreground/espera30s de prueba. WebKit inicial fallo por puente de interceptacion: headers() omitia cookies y postDataBuffer alteraba multipart (repro binaria directo=true/interceptado=false). Proxy E2E HTTP5197 transmite bytes/cookies hacia5199/8011, guardado por bandera/identidad/IP propia, sin tocar5198 ni firewall; helper legado usa allHeaders. Selectores de rechazo a?adidos corregidos (Rechazar abre, confirmacion Rechazar solicitud, sin checkbox de aprobacion); reintentos SOLO afectados aprobados, incluido tramo nuevo en ambos motores. No cambio de negocio ni prueba3318/XAMPP, esquemas/respaldos/runtime conservados. WebKit instalado SOLO.runtime. Esto NO prueba lectura optica/camaras Samsung o iPhone: fisicos siguen pendientes, PAY16 permanece abierto y Cloud/30dias no se reanudan."
-  }
+  },
+  "payments_capture_reload_fix": "PAY16D /0.35.10 (2026-12-15): usuario reporta funcionamiento general positivo y recarga intermitente al aceptar foto en QR y vinculado. Se encontro mecanismo concreto de Vite que recarga tras desconexion/reconexion; Capture5198 ahora compila/serve con vite preview, sin cliente HMR/ReactRefresh. No se afirma causa fisica unica ni descarta Android por memoria. Iniciador conserva URL/API8001 y reconoce modo estable; build separado .runtime/capture-web, E2E .runtime/capture-web-e2e, emptyOutDirfalse sin borrar assets/respaldos/runtime. Terminal5174 conserva desarrollo. TS/build y Chromium2/2.4min sobre bundle compilado: ambos flujos conservan preview/timeOrigin tras fondo/offline/online y envian a caja/cobran una vez. Sin SQL tests ni cambios financieros/seguridad/tokens; secreto QR sigue solo memoria. Reiniciado SOLO proceso Capture5198 tras verificar listener/PID/parent absoluto de este workspace y marker; nuevo servidor preview200/assets compilados/sin @viteclient, backend8001up200 e inicio duplicado reutilizado. Version principalservicio aplicada; falta usuario repetir camara fisica y confirmar que desaparecio recarga. PAY16 abierto, noCloud/30dias."
 }
