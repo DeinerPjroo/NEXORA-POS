@@ -1,6 +1,6 @@
 # Prueba fisica de Nexora Capture - Louis Pizza
 
-Preparacion: 14/12/2026. Resultado fisico reportado por el usuario: Samsung S25 Ultra con Google Chrome; vinculacion y toma de fotografia verificadas. No envio la foto. No verificados fisicamente: QR temporal independiente, envio, recepcion automatica en caja, registro directo y aprobacion/rechazo. Version de Chrome/Android no indicada. Las pruebas automatizadas no sustituyen esas comprobaciones.
+Validacion fisica confirmada por el usuario el15/12/2026, Samsung S25 Ultra con Google Chrome: QR temporal independiente, toma de fotos, correccion de recarga, envio/recepcion automatica, telefono vinculado, registro directo, aprobacion y rechazo. PAY16 cerrado en ese alcance. No se proporcionaron versiones de navegador/Android ni se probo un iPhone fisico; iPhone es pendiente externo. Las secciones de pruebas anteriores conservan evidencia historica, sustituida por esta confirmacion para el estado actual.
 
 ## Recarga al volver de la camara - 15/12/2026
 

@@ -11,15 +11,13 @@ No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integri
 | 5 · Plataforma SaaS | Superadministración, planes/precios/módulos, suscripciones y landing comercial | Restricciones de plan en servidor, auditoría de acceso excepcional, facturacion comercial interna manual, sin cobros reales ni pasarelas y métricas sin datos ajenos expuestos |
 | 6 · Expansión | Expo/React Native, Electron/SQLite, offline/sync, QR, domicilios, hardware y DIAN | Pruebas de fallos/conflictos, deduplicación, dispositivos físicos y habilitación real por integración |
 
-## Actualizacion 2026-12-14
+## Prioridad vigente - 2026-12-15
 
-Payments prioritario: PAY10 y PAY11 completados funcionalmente; siguiente PAY12. Bloqueo de disco resuelto2026-12-14 (45.86GiB libres; guardia1GiB conservada). SQL solo motor3320, nunca principal3318. Pruebas fisicas Samsung S25 Ultra/Chrome limitadas a vinculacion y toma de foto; PAY16 abierto. Sin simulacion30dias ni retorno Cloud general.
+Nexora Payments/Capture PAY01..16 completado en alcance funcional y fisico Samsung S25 Ultra/Chrome confirmado por el usuario. Compatibilidad fisica iPhone pendiente externa, sin afirmar su prueba. Sin integracion bancaria real ni cierre general de fases3/4/5.
 
-## Prioridad vigente (2026-12-12)
+Siguiente: simulacion mensual integral en Louis Pizza existente (tenant1), objetivos orientativos sin forzar dinero. SIM01 plan/comando protegido, SIM02 piloto aislado3320, SIM03 generacion cronologica por servicios tras respaldo verificado e identidad3318, SIM04 integridad/reportes y jornada actual. No reemplazar datos ni desactivar validaciones. No cambiar XAMPP3308/3306, instancias originales ni respaldos/runtime.
 
-Nexora Payments/Capture es el bloque prioritario antes de retomar Cloud o generar simulaciones de Louis Pizza. Reutilizar pagos, revisiones posteriores, caja, permisos, Reverb y Studio; una solicitud previa pendiente NO es un pago confirmado. Sin bancos/pasarelas/hardware reales, tuneles publicos ni implementacion offline. Cloud se retoma desde5-E4C3B, preservando pendientes proveedores/custodia/BE y fases posteriores. Base3318:100migraciones/134tablas/345FK; XAMPP3308/3306 intocables.
-
-Secuencia: PAY-01 revision dirigida; PAY-02 metodos configurables; PAY-03 cuentas/datafonos; PAY-04 derechos Cloud; PAY-05 evidencia privada; PAY-06 QR temporal; PAY-07 telefono vinculado; PAY-08 solicitudes/verificacion previa; PAY-09 tiempo real; PAY-10 terminal/canales; PAY-11 abonos/mixtos/devoluciones; PAY-12 cierre/conciliacion; PAY-13 informes/ACL/auditoria; PAY-14 Studio; PAY-15 configuracion Louis; PAY-16 estabilizacion dirigida. No marcar capacidades futuras como disponibles ni producir30dias ficticios.
+Tras validar la simulacion, retomar Cloud desde5-E4 preservando proveedores/custodia/BE. No iniciar Desktop/Mobile/offline. Esta secuencia sustituye las prohibiciones anteriores de generar simulacion por estar PAY16 abierto.
 
 ## Siguiente incremento (referencias historicas)
 

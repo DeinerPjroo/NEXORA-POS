@@ -1,5 +1,7 @@
 # Tareas y criterios de aceptación
 
+PAY16/PAY01..16 COMPLETED en alcance validado (0.36.0,2026-12-15): usuario confirma fisicamente Samsung S25 Ultra/Google Chrome: QR temporal independiente, camara, correccion recarga, envio/recepcion automatica, telefono vinculado, registro directo y aprobacion/rechazo administrativos. Fuente=user_report, no prueba propia del agente; iPhone fisico permanece externo sin bloquear este cierre acotado. Siguiente prioridad autorizada: simulacion30dias SOLO Louis Pizza tenant1 por servicios existentes, comando dev reproducible/dry-run/lote/reanudacion, piloto SQL SOLO3320, identidad/espacio/respaldo+SHA256 antes de generar en3318; sin reemplazar datos, alterar credenciales/OSclock/validaciones/FK ni comunicaciones externas. Preservar XAMPP3308/3306/runtime/respaldos. Objetivos de volumen orientativos, no forzar finanzas. Despues de simulacion validada retomarCloud5-E4 real, nunca Desktop/Mobile/offline aun. Sustituye prohibiciones anteriores de simulacion por PAY16 pendiente.
+
 PAY16D /0.35.10 (2026-12-15): usuario reporta funcionamiento general positivo y recarga intermitente al aceptar foto en QR y vinculado. Se encontro mecanismo concreto de Vite que recarga tras desconexion/reconexion; Capture5198 ahora compila/serve con vite preview, sin cliente HMR/ReactRefresh. No se afirma causa fisica unica ni descarta Android por memoria. Iniciador conserva URL/API8001 y reconoce modo estable; build separado .runtime/capture-web, E2E .runtime/capture-web-e2e, emptyOutDirfalse sin borrar assets/respaldos/runtime. Terminal5174 conserva desarrollo. TS/build y Chromium2/2.4min sobre bundle compilado: ambos flujos conservan preview/timeOrigin tras fondo/offline/online y envian a caja/cobran una vez. Sin SQL tests ni cambios financieros/seguridad/tokens; secreto QR sigue solo memoria. Reiniciado SOLO proceso Capture5198 tras verificar listener/PID/parent absoluto de este workspace y marker; nuevo servidor preview200/assets compilados/sin @viteclient, backend8001up200 e inicio duplicado reutilizado. Version principalservicio aplicada; falta usuario repetir camara fisica y confirmar que desaparecio recarga. PAY16 abierto, noCloud/30dias.
 
 PAY16C: aceptacion automatizada dirigida aprobada a solicitud del usuario, sin nueva version funcional (0.35.9). Chromium5 recorridos y WebKit4, mas carrera aprobar/rechazar/replay SQL3320 1/14. QR temporal/envio/recepcion/cobro directo; vinculo/cola/foto/eventos; login movil sin plaza POS; aprobacion y rechazo por UI liberando reserva sin otra venta; comprobantes/bloqueo. Chromium cola inicial requirio foreground/espera30s de prueba. WebKit inicial fallo por puente de interceptacion: headers() omitia cookies y postDataBuffer alteraba multipart (repro binaria directo=true/interceptado=false). Proxy E2E HTTP5197 transmite bytes/cookies hacia5199/8011, guardado por bandera/identidad/IP propia, sin tocar5198 ni firewall; helper legado usa allHeaders. Selectores de rechazo a?adidos corregidos (Rechazar abre, confirmacion Rechazar solicitud, sin checkbox de aprobacion); reintentos SOLO afectados aprobados, incluido tramo nuevo en ambos motores. No cambio de negocio ni prueba3318/XAMPP, esquemas/respaldos/runtime conservados. WebKit instalado SOLO.runtime. Esto NO prueba lectura optica/camaras Samsung o iPhone: fisicos siguen pendientes, PAY16 permanece abierto y Cloud/30dias no se reanudan.
@@ -500,7 +502,7 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | PAY-13 | COMPLETED | Informes/filtros/permisos y auditoria dirigidos verificados | PAY-12 |
 | PAY-14 | COMPLETED | Presentacion de cobros Studio validada | PAY-13 |
 | PAY-15 | COMPLETED | Configuracion Louis Pizza | PAY-14 |
-| PAY-16 | IN_PROGRESS | Estabilizacion dirigida; Samsung/Chrome: vinculacion y camara verificadas; envio y finanzas fisicos pendientes | PAY-15 |
+| PAY-16 | COMPLETED | Estabilizacion dirigida; Samsung/Chrome: vinculacion y camara verificadas; envio y finanzas fisicos pendientes | PAY-15 |
 
 
 | PAY-02A | COMPLETED | Plantillas manuales, historial y activacion segura/idempotente | PAY-01 |
@@ -544,3 +546,12 @@ DB3318 incidente: RECUPERADA para operacion mediante exportacion de datos actual
 PAY09 completo funcionalmente: auxiliares SQL4/58+carreras3/34 en motor3320,24checks identidad; usuarios efimeros revocados y principal3318 intacta. SeguirPAY10.
 
 Bloqueo por disco resuelto2026-12-14:45.86GiB libres e identidades3318/3320 correctas. PAY11 retomado; no se elimino .runtime ni esquemas previos.
+
+## Simulacion mensual Louis Pizza
+
+| Tarea | Estado | Alcance |
+| --- | --- | --- |
+| SIM-01 | IN_PROGRESS | Comando protegido, plan/dry-run, preflight e idempotencia |
+| SIM-02 | PENDING | Piloto aislado3320 e integridad |
+| SIM-03 | PENDING | Generacion30dias tenant1 por servicios y jornada actual |
+| SIM-04 | PENDING | Informes e integridad final; despues Cloud5-E4 |

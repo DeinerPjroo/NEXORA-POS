@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.36.0 - 2026-12-15
+
+- PAY16 cerrado en alcance fisico Samsung/Chrome confirmado por usuario; iPhone pendiente externo.
+- Inicia preparacion segura de simulacion mensual Louis Pizza, antes de retomar Cloud. Sin datos mensuales generados aun.
+
 ## 0.35.10 - 2026-12-15
 
 - Capture utiliza bundle compilado sin recarga de desarrollo al reconectar, conservando API y URL existentes. El iniciador compila y sirve sin eliminar builds previos.
