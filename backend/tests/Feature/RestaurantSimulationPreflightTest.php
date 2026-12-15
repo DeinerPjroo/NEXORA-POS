@@ -102,6 +102,16 @@ class RestaurantSimulationPreflightTest extends TestCase
         });
         $result = $simulation->run($owner, $planData, $historical, function () use ($owner, $branch, $historical, $product) {
             $this->assertTrue(HistoricalSimulation::requiresCommercialClock());
+            HistoricalSimulation::at($historical->addDay(), function () use ($historical) {
+                $this->assertTrue(CarbonImmutable::now()->equalTo($historical->addDay()));
+            });
+            $this->assertTrue(CarbonImmutable::now()->equalTo($historical));
+            try {
+                HistoricalSimulation::at($historical->addYears(2), fn () => $this->fail('Outside period entered'));
+                $this->fail('Outside period accepted');
+            } catch (\LogicException $e) {
+                $this->assertStringContainsString('fuera del lote', $e->getMessage());
+            }
             $this->assertTrue(CarbonImmutable::now()->equalTo($historical));
             try {
                 CloudPaymentCapabilities::assertAllowed(['verification'], 'verification');

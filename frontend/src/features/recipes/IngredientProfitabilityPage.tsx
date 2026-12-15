@@ -269,7 +269,7 @@ export function IngredientProfitabilityPage() {
         <strong>Margen estimado · ventas saldadas sin devoluciones del periodo completo</strong>
         <p>
           {q.data?.context.basis ??
-            'Hasta 2000 ventas y 20000 lineas. Las recetas son actuales; los costos corresponden a la fecha elegida.'}
+            'Hasta 5000 ventas y 20000 lineas. Las recetas son actuales; los costos corresponden a la fecha elegida.'}
         </p>
         <small>
           {q.data?.context.sales_on_page ?? 0} ventas evaluadas · moneda {currency} ·{' '}

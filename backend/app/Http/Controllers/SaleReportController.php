@@ -23,9 +23,9 @@ final class SaleReportController extends Controller
             if ($discountsOnly) {
                 $q->where('discount_amount', '>', '0');
             }
-            $check = (clone $q)->withCount('payments', 'refunds')->limit(2001)->get(['id']);
-            abort_if($check->count() > 2000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 ventas o 50000 movimientos. Reduce el período o los filtros.');
-            $sales = $q->with(['order:id,tenant_id,branch_id,channel', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderByDesc('created_at')->orderByDesc('id')->limit(2000)->get();
+            $check = (clone $q)->withCount('payments', 'refunds')->limit(5001)->get(['id']);
+            abort_if($check->count() > 5000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'El filtro supera 5000 ventas o 50000 movimientos. Reduce el período o los filtros.');
+            $sales = $q->with(['order:id,tenant_id,branch_id,channel', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderByDesc('created_at')->orderByDesc('id')->limit(5000)->get();
             $byEmployee = ($data['group_by'] ?? null) === 'employee';
             // Users have no tenant global scope: constrain the lookup explicitly.
             $names = $byEmployee ? User::where('tenant_id', $request->user()->tenant_id)->whereIn('id', $sales->pluck('created_by')->unique())->pluck('name', 'id') : collect();

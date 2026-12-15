@@ -69,8 +69,8 @@ final class IngredientProfitability
             $financial = null;
             $exclusions = [];
             if ($full) {
-                $all = (clone $query)->orderByDesc('id')->limit(2001)->get();
-                abort_if($all->count() > 2000, 422, 'El filtro supera 2000 ventas; reduce el periodo. No se truncan resultados.');
+                $all = (clone $query)->orderByDesc('id')->limit(5001)->get();
+                abort_if($all->count() > 5000, 422, 'El filtro supera 5000 ventas; reduce el periodo. No se truncan resultados.');
                 $ids = $all->modelKeys();
                 abort_if(Payment::whereIn('sale_id', $ids)->count() + SaleRefund::whereIn('sale_id', $ids)->count() > 50000, 422, 'El filtro supera 50000 pagos/devoluciones. Reduce el periodo.');
                 abort_if(OrderItem::whereIn('order_id', $all->pluck('order_id'))->count() > 20000, 422, 'El filtro supera 20000 lineas de pedidos. Reduce el periodo.');

@@ -53,6 +53,21 @@ final class HistoricalSimulation
         return self::$scope !== null && ! self::$commercial;
     }
 
+    public static function at(CarbonImmutable $instant, callable $operation): mixed
+    {
+        $previous = self::$scope ?? throw new LogicException('Falta contexto historico.');
+        $day = $instant->setTimezone($previous['timezone'])->toDateString();
+        if ($day < $previous['from'] || $day > $previous['to']) {
+            throw new LogicException('Fecha fuera del lote.');
+        }
+        self::$scope['historical_at'] = $instant->toISOString();
+        try {
+            return Carbon::withTestNow($instant, fn () => CarbonImmutable::withTestNow($instant, $operation));
+        } finally {
+            self::$scope = $previous;
+        }
+    }
+
     public function run(User $actor, array $plan, CarbonImmutable $historical, callable $operation): mixed
     {
         if (PHP_SAPI !== 'cli' || ! app()->runningInConsole() || isset($_SERVER['REQUEST_METHOD']) || ! app()->environment(['local', 'testing']) || app()->configurationIsCached() || self::$scope !== null) {
@@ -95,6 +110,7 @@ final class HistoricalSimulation
             Auth::setUser($current);
             config(['broadcasting.default' => 'null']);
             self::$scope = ['schema_version' => 1, 'label' => 'SIMULADO', 'batch' => $configuration['batch'], 'plan_hash' => $plan['plan_hash'], 'tenant_id' => 1,
+                'from' => $configuration['from'], 'to' => $configuration['to'], 'timezone' => $configuration['timezone'],
                 'branch_id' => (int) $configuration['branch_id'], 'actor_id' => $current->id, 'auth_version' => $current->mfa_version,
                 'contract_revision' => $license['revision'], 'contract_source' => $license['source'],
                 'historical_at' => $historical->toISOString(), 'commercial_clock' => 'real_execution_time'];

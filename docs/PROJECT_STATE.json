@@ -4,12 +4,12 @@
   "reference_date": "2026-12-15",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.36.2",
+  "version": "0.36.3",
   "phase": 5,
   "module": "Simulacion mensual Louis Pizza",
   "status": "IN_PROGRESS",
-  "active_task": "SIM-01",
-  "last_completed_task": "PAY-16",
+  "active_task": "SIM-03",
+  "last_completed_task": "SIM-02",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
   "recipe_commercial_verification": "3.3-B2/padreB COMPLETED: receta exacta por variante, reglas append-only por opcion con efectos add/remove/none por porcion. FK tenant/producto/version/variante/opcion/insumo, revisiones/UUID/Tenant lock/auditoria, no retiradas excesivas. Desglose actual de pedidos usa solo hojas reales vigentes y snapshots, exige recetas/pedidos/scopes/revision; no stock/dinero ni costo historico. Nativas5/100 y regresion7/105; SQL5/100 y carrera final1/13 en esquemas conservados; Chromium2/57.1s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista dirigidos. Migracion56 aplicada/DDL. SeguirC costos reales; D-F pendientes.",
@@ -464,10 +464,10 @@
   "payments_capture_reload_fix": "PAY16D /0.35.10 (2026-12-15): usuario reporta funcionamiento general positivo y recarga intermitente al aceptar foto en QR y vinculado. Se encontro mecanismo concreto de Vite que recarga tras desconexion/reconexion; Capture5198 ahora compila/serve con vite preview, sin cliente HMR/ReactRefresh. No se afirma causa fisica unica ni descarta Android por memoria. Iniciador conserva URL/API8001 y reconoce modo estable; build separado .runtime/capture-web, E2E .runtime/capture-web-e2e, emptyOutDirfalse sin borrar assets/respaldos/runtime. Terminal5174 conserva desarrollo. TS/build y Chromium2/2.4min sobre bundle compilado: ambos flujos conservan preview/timeOrigin tras fondo/offline/online y envian a caja/cobran una vez. Sin SQL tests ni cambios financieros/seguridad/tokens; secreto QR sigue solo memoria. Reiniciado SOLO proceso Capture5198 tras verificar listener/PID/parent absoluto de este workspace y marker; nuevo servidor preview200/assets compilados/sin @viteclient, backend8001up200 e inicio duplicado reutilizado. Version principalservicio aplicada; falta usuario repetir camara fisica y confirmar que desaparecio recarga. PAY16 abierto, noCloud/30dias.",
   "payments_completion": "PAY16/PAY01..16 COMPLETED en alcance validado (0.36.0,2026-12-15): usuario confirma fisicamente Samsung S25 Ultra/Google Chrome: QR temporal independiente, camara, correccion recarga, envio/recepcion automatica, telefono vinculado, registro directo y aprobacion/rechazo administrativos. Fuente=user_report, no prueba propia del agente; iPhone fisico permanece externo sin bloquear este cierre acotado. Siguiente prioridad autorizada: simulacion30dias SOLO Louis Pizza tenant1 por servicios existentes, comando dev reproducible/dry-run/lote/reanudacion, piloto SQL SOLO3320, identidad/espacio/respaldo+SHA256 antes de generar en3318; sin reemplazar datos, alterar credenciales/OSclock/validaciones/FK ni comunicaciones externas. Preservar XAMPP3308/3306/runtime/respaldos. Objetivos de volumen orientativos, no forzar finanzas. Despues de simulacion validada retomarCloud5-E4 real, nunca Desktop/Mobile/offline aun. Sustituye prohibiciones anteriores de simulacion por PAY16 pendiente.",
   "simulation_monthly": {
-    "status": "historical_context_and_directory_implemented_full_executor_pending",
+    "status": "main_generation_in_progress",
     "tenant_id": 1,
     "production_generated": false,
-    "pilot_completed": false,
+    "pilot_completed": true,
     "requested_completed_days": 30,
     "volume_targets_are_approximate": true,
     "from_date": "2026-11-15",
@@ -479,8 +479,8 @@
       "takeaway": 268
     },
     "planning_implemented": true,
-    "execution_implemented": false,
-    "backup_before_generation": "pending_before_any_main_writes",
+    "execution_implemented": true,
+    "backup_before_generation": "encrypted_archive_sha256_and_full_restore_verified_143_tables",
     "historical_coverage": {
       "state_at_first_operation": "scheduled",
       "existing_period_starts_at_utc": "2026-12-14T01:28:19Z",
@@ -492,15 +492,14 @@
     "atomic_step_journal_implemented": true,
     "directory_preparation_implemented": true,
     "basic_financial_pilot_completed": true,
-    "full_operational_pilot_completed": false,
+    "full_operational_pilot_completed": true,
     "main_preflight_authorized": true,
-    "main_business_records_written": 0,
+    "main_business_records_written": null,
     "remaining": [
-      "chronological_full_domain_executor",
-      "full_3320_operational_pilot_and_integrity",
-      "verified_main_backup_before_generation",
-      "2700_orders_and_analytics_validation",
-      "resume_cloud_5_E4_after_success"
+      "finish_main_2700_generation",
+      "final_integrity_and_protected_originals",
+      "admin_terminal_analytics_ui_verification",
+      "resume_cloud_after_success"
     ],
     "journal_parallel_race_verified": true,
     "sql3320_verification": {
@@ -508,6 +507,18 @@
       "assertions": 91,
       "database": "nexora_test_93bf4ccafd4a6750",
       "destructive_operations": false
+    },
+    "pilot_orders": 403,
+    "pilot_sql_port": 3320,
+    "pilot_orphans": 0,
+    "pilot_foreign_keys_checked": 394,
+    "sql_directed_assertions": 94,
+    "main_generation_started": true,
+    "main_generation_completed": false,
+    "migrations_applied": 109,
+    "main_generation_progress": {
+      "completed_days": 1,
+      "orders": 102
     }
   }
 }

@@ -43,7 +43,7 @@ final class SimulationJournal
             if (! $batch) {
                 Audit::record('simulation.batch', 'SIMULADO: lote historico vinculado a un plan inmutable.', $actor);
             }
-            $receipt = AuditLog::where('action', 'simulation.step')->where('metadata->step_key', $key)->first();
+            $receipt = AuditLog::where('action', 'simulation.step')->where('simulation_step_key', $key)->first();
             if ($receipt) {
                 $metadata = $receipt->metadata;
                 if (! hash_equals($metadata['payload_hash'], $hash) || ! hash_equals($metadata['simulation']['plan_hash'], $scope['plan_hash']) || $metadata['simulation']['actor_id'] !== $scope['actor_id'] || $metadata['simulation']['historical_at'] !== $scope['historical_at']) {

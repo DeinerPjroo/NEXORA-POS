@@ -20,7 +20,7 @@ final class Audit
             'description' => $description,
             'metadata' => $metadata,
             'ip_address' => request()->ip(),
-            'created_at' => $simulation !== null ? HistoricalSimulation::realNow() : now(),
+            'created_at' => $simulation !== null ? HistoricalSimulation::realNow()->setTimezone(config('app.timezone')) : now(),
         ]);
     }
 }

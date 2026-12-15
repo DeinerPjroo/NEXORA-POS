@@ -23,7 +23,7 @@ final class SimulationDirectory
         'Carne de res|kg', 'Pechuga de pollo|kg', 'Alitas de pollo|kg', 'Pasta lasana|kg', 'Salsa bechamel|l',
         'Leche|l', 'Helado vainilla|kg', 'Helado chocolate|kg', 'Helado fresa|kg', 'Fresa|kg', 'Maracuya|kg',
         'Limon|kg', 'Corozo|kg', 'Zanahoria|kg', 'Mango|kg', 'Banano|kg', 'Crema de leche|l', 'Yogurt|l',
-        'Chocolate|kg', 'Cafe|kg', 'Milo|kg', 'Brownie|unit', 'Vaso para llevar|unit', 'Caja pizza|unit', 'Bolsa domicilio|unit',
+        'Chocolate|kg', 'Cafe|kg', 'Milo|kg', 'Brownie|unit', 'Vaso para llevar|unit', 'Caja pizza|unit', 'Bolsa domicilio|unit', 'Coca Cola 1.5 L|unit', 'Gaseosa 400 ml|unit', 'Kola Roman 1.5 L|unit', 'Soda|unit', 'Cerveza Aguila|unit', 'Club Colombia|unit', 'Coronita|unit', 'Heineken|unit', 'Smirnoff|unit', 'Like|unit', 'Crema de coco|l', 'Hielo|kg', 'Agua potable|l', 'Nuggets|kg', 'Pan shawarma|unit',
     ];
 
     public function prepare(User $actor, int $customers = 500, int $ingredients = 75, int $suppliers = 12): array

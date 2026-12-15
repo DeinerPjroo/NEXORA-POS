@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.36.3 - 2026-12-15
+
+- Generador integral por dominios y checkpoints; piloto de403 pedidos en3320/394FK/0huerfanos y prueba dirigida1/94 aprobados.
+- Indice106 aditivo, limites de informes5000 sin truncar y respaldo cifrado restaurado/verificado. Generacion2700 pedidos iniciada en3318; integridad y UI finales pendientes.
+
 ## 0.36.2 - 2026-12-15
 
 - Contexto historico CLI acotado, derechos comerciales actuales, auditoria dual y journal atomico de reanudacion; contratos intactos.

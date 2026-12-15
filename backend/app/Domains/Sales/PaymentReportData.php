@@ -22,9 +22,9 @@ final class PaymentReportData
         $to = CarbonImmutable::createFromFormat('!Y-m-d', $data['to'], $timezone);
         abort_unless($from->diffInDays($to) <= 365, 422, 'El reporte admite hasta 366 dias.');
         $query = app(PaymentHistory::class)->query($actor, $data);
-        $preflight = (clone $query)->setEagerLoads([])->withCount('refunds')->limit(2001)->get(['id']);
-        abort_if($preflight->count() > 2000 || $preflight->sum('refunds_count') > 50000, 422, 'El filtro supera 2000 pagos o 50000 devoluciones. Reduce el periodo o los filtros.');
-        $payments = $query->limit(2000)->get();
+        $preflight = (clone $query)->setEagerLoads([])->withCount('refunds')->limit(5001)->get(['id']);
+        abort_if($preflight->count() > 5000 || $preflight->sum('refunds_count') > 50000, 422, 'El filtro supera 5000 pagos o 50000 devoluciones. Reduce el periodo o los filtros.');
+        $payments = $query->limit(5000)->get();
         $summary = app(PaymentHistory::class)->summarize($payments);
 
         $patternRows = [];
