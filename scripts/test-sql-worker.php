@@ -158,6 +158,21 @@ try {
             $resource = $input['resource_id'];
             $data = $input['data'];
             $model = match ($operation) {
+                'simulation.journal' => (function () use ($actor, $data) {
+                    $configuration = $data['configuration'];
+                    $plan = app(\App\Domains\Development\RestaurantSimulationPlan::class)->build([
+                        'tenant' => $configuration['tenant_id'], 'branch' => $configuration['branch_id'], 'from' => $configuration['from'], 'to' => $configuration['to'],
+                        'seed' => $configuration['seed'], 'batch' => $configuration['batch'], 'daily_orders' => $configuration['daily_orders'],
+                    ], $configuration['timezone'], \App\Domains\Development\HistoricalSimulation::realNow());
+
+                    return app(\App\Domains\Development\HistoricalSimulation::class)->run($actor, $plan, \Carbon\CarbonImmutable::parse($data['historical_at']), function () use ($actor, $configuration) {
+                        return app(\App\Domains\Development\SimulationJournal::class)->step('race.register', ['branch' => $configuration['branch_id']], function ($key) use ($actor, $configuration) {
+                            usleep(200000);
+
+                            return app(CashOperations::class)->createRegister($actor, ['branch_id' => $configuration['branch_id'], 'name' => 'SIMULADO race', 'code' => 'SIM-RACE', 'idempotency_key' => $key]);
+                        });
+                    });
+                })(),
                 'terminal.binding' => app(PosTerminalBindings::class)->execute($actor, PosTerminal::findOrFail($resource), $data),
                 'terminal.save' => app(ManagePosTerminal::class)->execute($actor, $data, $resource ? PosTerminal::findOrFail($resource) : null),
                 'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),

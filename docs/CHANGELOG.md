@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.36.2 - 2026-12-15
+
+- Contexto historico CLI acotado, derechos comerciales actuales, auditoria dual y journal atomico de reanudacion; contratos intactos.
+- SQL3320 dirigido1/91 aprobado: preparacion reanudable de directorios, piloto financiero basico y carrera real del journal. Preflight principal autorizado:0 escrituras. Ejecutor/piloto mensual completo, respaldo y2700 pedidos siguen pendientes.
+
 ## 0.36.1 - 2026-12-15
 
 - Planificador y preflight de simulacion mensual: calendario reproducible, alcance explicitamente protegido y cero escrituras de negocio.

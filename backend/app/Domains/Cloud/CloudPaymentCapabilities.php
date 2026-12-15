@@ -2,6 +2,7 @@
 
 namespace App\Domains\Cloud;
 
+use App\Domains\Development\HistoricalSimulation;
 use App\Domains\Sales\CaptureDeviceService;
 use App\Models\Order;
 use App\Models\Sale;
@@ -53,6 +54,9 @@ final class CloudPaymentCapabilities
     {
         if (! isset(self::AVAILABLE[$capability])) {
             throw new \LogicException('Capacidad de pago desconocida.');
+        }
+        if (HistoricalSimulation::metadata() !== null) {
+            $codes = array_intersect($codes, self::codes(CloudLicense::forCompany(1)));
         }
         abort_unless(in_array($capability, $codes, true), 403, 'La licencia no autoriza nuevos usos de '.self::AVAILABLE[$capability].'.');
     }

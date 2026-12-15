@@ -5,6 +5,7 @@ namespace App\Domains\Sales;
 use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudPaymentCapabilities;
 use App\Domains\Cloud\CompanyAccess;
+use App\Domains\Development\HistoricalSimulation;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Tenancy\BranchAccess;
@@ -20,6 +21,7 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -177,6 +179,10 @@ final class CaptureDeviceService
 
     public static function activeCount(int $tenant): int
     {
+        if (HistoricalSimulation::requiresCommercialClock()) {
+            return HistoricalSimulation::commercial($tenant, fn () => self::activeCount($tenant));
+        }
+
         return app(TenantContext::class)->run($tenant, function () use ($tenant) {
             $count = 0;
             foreach (PaymentCaptureDevice::withoutGlobalScopes()->where('tenant_id', $tenant)->whereNull('revoked_at')->where('expires_at', '>', now())->lazyById(100) as $device) {
@@ -195,7 +201,7 @@ final class CaptureDeviceService
             $this->authorize($device);
 
             return true;
-        } catch (AuthorizationException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
+        } catch (AuthorizationException|ModelNotFoundException) {
             return false;
         } catch (HttpExceptionInterface $failure) {
             if ($failure->getStatusCode() === 423) {
@@ -206,13 +212,13 @@ final class CaptureDeviceService
         }
     }
 
-    private function capacity(int $tenant,array $authorization): void
+    private function capacity(int $tenant, array $authorization): void
     {
         if ($authorization['mode'] === 'legacy') {
             return;
         }
         $limit = $authorization['limit'] ?? ['configured' => false];
-        abort_unless($limit['configured'],409,'El cupo de telefonos Capture no esta definido.');
-        abort_if(! $limit['unlimited'] && self::activeCount($tenant) >= $limit['limit'],409,'Se alcanzo el cupo de telefonos Capture vigentes.');
+        abort_unless($limit['configured'], 409, 'El cupo de telefonos Capture no esta definido.');
+        abort_if(! $limit['unlimited'] && self::activeCount($tenant) >= $limit['limit'], 409, 'Se alcanzo el cupo de telefonos Capture vigentes.');
     }
 }

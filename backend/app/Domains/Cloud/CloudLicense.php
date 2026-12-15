@@ -2,6 +2,7 @@
 
 namespace App\Domains\Cloud;
 
+use App\Domains\Development\HistoricalSimulation;
 use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
 use App\Models\Tenant;
@@ -12,6 +13,10 @@ final class CloudLicense
 {
     public static function forCompany(int $tenantId): array
     {
+        if (HistoricalSimulation::requiresCommercialClock()) {
+            return HistoricalSimulation::commercial($tenantId, fn () => self::forCompany($tenantId));
+        }
+
         return DB::transaction(function () use ($tenantId) {
             $tenant = Tenant::findOrFail($tenantId);
             $now = CarbonImmutable::now();

@@ -2,6 +2,8 @@
 
 namespace App\Domains\Cloud;
 
+use App\Domains\Development\HistoricalSimulation;
+
 final class CommercialServiceContext
 {
     public static function capture(int $tenantId, array $required = []): array
@@ -48,6 +50,11 @@ final class CommercialServiceContext
 
     public static function assertContinuation(int $tenantId, ?array $context, string $module): void
     {
+        if (HistoricalSimulation::metadata() !== null) {
+            CloudEntitlements::assertModuleChange($tenantId, $module);
+
+            return;
+        }
         if (! self::permits($context, $module)) {
             CloudEntitlements::assertModuleChange($tenantId, $module);
         }

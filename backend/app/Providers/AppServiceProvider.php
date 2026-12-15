@@ -2,13 +2,16 @@
 
 namespace App\Providers;
 
+use App\Domains\Development\HistoricalSimulation;
 use App\Domains\Dining\DiningRealtime;
+use App\Domains\Identity\Audit;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Kitchen\KitchenRealtime;
 use App\Domains\Sales\CaptureDeviceRealtime;
 use App\Domains\Sales\PaymentsRealtime;
 use App\Domains\Tenancy\BranchAccess;
 use App\Domains\Tenancy\TenantContext;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CashSession;
 use App\Models\Category;
@@ -35,7 +38,10 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Http\Client\Events\RequestSending;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -60,6 +66,24 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen('eloquent.created: App\\Models\\*', function (string $event, array $payload) {
+            $model = $payload[0];
+            $scope = HistoricalSimulation::metadata();
+            if ($scope !== null && ! $model instanceof AuditLog && (int) $model->tenant_id === 1) {
+                Audit::record('simulation.resource', 'SIMULADO: recurso creado por el lote historico.', User::findOrFail($scope['actor_id']), [
+                    'resource_type' => $model::class, 'resource_id' => $model->getKey(), 'resource_table' => $model->getTable(),
+                ]);
+            }
+        });
+        // A historical simulation must fail before attempting external communication.
+        // Ordinary requests keep their existing transports and configuration.
+        foreach ([RequestSending::class, MessageSending::class, NotificationSending::class] as $event) {
+            Event::listen($event, function () {
+                if (HistoricalSimulation::metadata() !== null) {
+                    throw new \LogicException('Comunicacion externa prohibida durante simulacion historica.');
+                }
+            });
+        }
         if ($this->app->runningInConsole()) {
             Event::listen(CommandStarting::class, function ($event) {
                 $command = (string) $event->command;
