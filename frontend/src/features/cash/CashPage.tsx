@@ -147,9 +147,14 @@ export function CashPage() {
                   {!register.current_session &&
                     !canStart('cash') &&
                     can('cash.manage') &&
-                    can('orders.view') &&
-                    can('sales.view') &&
-                    (can('sales.collect') || can('sales.refund')) && (
+                    ((can('orders.view') &&
+                      can('sales.view') &&
+                      (can('sales.collect') || can('sales.refund'))) ||
+                      (can('payables.view') &&
+                        can('payables.pay') &&
+                        can('purchases.view') &&
+                        can('catalog.costs') &&
+                        can('cash.movements'))) && (
                       <button
                         className="button secondary"
                         disabled={!active || !register.is_active}

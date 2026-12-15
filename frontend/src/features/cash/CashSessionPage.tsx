@@ -54,11 +54,19 @@ export function CashSessionPage() {
           )
         }
       />
-      {session.completion_order_id && (
+      {(session.completion_order_id || session.completion_payable_id) && (
         <p className="operation-note" role="status">
-          Caja exclusiva del pedido #{session.completion_order_id} ·{' '}
-          {session.completion_mode === 'settle' ? 'Cobro pendiente' : 'Devolución o cancelación'}.
-          Cierra esta sesión al finalizar.
+          Caja exclusiva del{' '}
+          {session.completion_payable_id
+            ? `proveedor #${session.completion_payable_id}`
+            : `pedido #${session.completion_order_id}`}{' '}
+          ·{' '}
+          {session.completion_mode === 'supplier_pay'
+            ? 'Pago a proveedor'
+            : session.completion_mode === 'settle'
+              ? 'Cobro pendiente'
+              : 'Devolución o cancelación'}
+          . Cierra esta sesión al finalizar.
         </p>
       )}
       <div className="cash-session-metrics">
@@ -92,18 +100,21 @@ export function CashSessionPage() {
             <p className="eyebrow">MOVIMIENTOS DE EFECTIVO</p>
             <h2>El recorrido de tu efectivo</h2>
           </div>
-          {session.status === 'open' && !session.completion_order_id && can('cash.movements') && (
-            <div className="operation-actions">
-              <button className="button primary" onClick={() => setCommand('income')}>
-                <ArrowDownLeft size={16} />
-                Registrar ingreso
-              </button>
-              <button className="button secondary" onClick={() => setCommand('expense')}>
-                <ArrowUpRight size={16} />
-                Registrar egreso
-              </button>
-            </div>
-          )}
+          {session.status === 'open' &&
+            !session.completion_order_id &&
+            !session.completion_payable_id &&
+            can('cash.movements') && (
+              <div className="operation-actions">
+                <button className="button primary" onClick={() => setCommand('income')}>
+                  <ArrowDownLeft size={16} />
+                  Registrar ingreso
+                </button>
+                <button className="button secondary" onClick={() => setCommand('expense')}>
+                  <ArrowUpRight size={16} />
+                  Registrar egreso
+                </button>
+              </div>
+            )}
         </div>
         <p className="muted operation-note">
           El esperado incluye apertura, movimientos manuales, cobros y devoluciones. Registrar o

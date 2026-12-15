@@ -1758,7 +1758,7 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cash_movements', 0);
     }
 
-    public function test_cloud_prior_received_purchase_can_register_and_settle_document_without_new_commercial_starts(): void
+    private function priorSupplierWork(bool $includeSecond = false): array
     {
         $owner = $this->restaurant('commercial-payable@example.test', 'Obligaciones previas');
         $this->actingAs($owner, 'web')->withHeader('Origin', 'http://127.0.0.1:5174');
@@ -1770,6 +1770,16 @@ final class CloudIdentityTest extends TestCase
         $context = $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/receipt-context')->assertOk()->json('data');
         $line = $context['lines'][0];
         $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/receipts', ['idempotency_key' => (string) Str::uuid(), 'revision' => $context['revision'], 'reference' => 'ENT-01', 'reason' => 'Recepcion previa', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => [['purchase_order_line_id' => $line['id'], 'quantity' => '1', 'expected_remaining' => $line['remaining_quantity'], 'stock_revision' => $line['stock_revision'], 'expected_stock_quantity' => $line['stock_quantity']]]])->assertCreated();
+        $secondOrder = null;
+        if ($includeSecond) {
+            $originalOrder = $order;
+            $order = $this->postJson('/api/v1/purchase-orders', [...$draft, 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data');
+            $context = $this->getJson('/api/v1/purchase-orders/'.$order['id'].'/receipt-context')->assertOk()->json('data');
+            $line = $context['lines'][0];
+            $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/receipts', ['idempotency_key' => (string) Str::uuid(), 'revision' => $context['revision'], 'reference' => 'ENT-01', 'reason' => 'Recepcion previa', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => [['purchase_order_line_id' => $line['id'], 'quantity' => '1', 'expected_remaining' => $line['remaining_quantity'], 'stock_revision' => $line['stock_revision'], 'expected_stock_quantity' => $line['stock_quantity']]]])->assertCreated();
+            $secondOrder = $order;
+            $order = $originalOrder;
+        }
         $bank = app(TenantContext::class)->run($owner->tenant_id, fn () => PaymentMethod::create(['code' => 'BANK', 'name' => 'Transferencia', 'kind' => 'non_cash', 'is_active' => true]));
         $this->user();
         $this->login();
@@ -1777,7 +1787,15 @@ final class CloudIdentityTest extends TestCase
         $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
         $this->actingAs($owner, 'web');
         $this->postJson('/api/v1/purchase-orders', [...$draft, 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
-        $body = ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'COP', 'expected_timezone' => $context['timezone'], 'document_number' => 'FACTURA-PREVIA', 'document_date' => now()->toDateString(), 'due_on' => now()->addDay()->toDateString(), 'amount' => '100', 'confirmed_document' => true, 'reason' => 'Reconocer obligacion recibida'];
+        $document = ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'COP', 'expected_timezone' => $context['timezone'], 'document_number' => 'FACTURA-PREVIA', 'document_date' => now()->toDateString(), 'due_on' => now()->addDay()->toDateString(), 'amount' => '100', 'confirmed_document' => true, 'reason' => 'Reconocer obligacion recibida'];
+
+        return compact('owner', 'branch', 'order', 'bank', 'document', 'secondOrder');
+    }
+
+    public function test_cloud_prior_received_purchase_can_register_and_settle_document_without_new_commercial_starts(): void
+    {
+        extract($this->priorSupplierWork());
+        $body = $document;
         $url = '/api/v1/purchase-orders/'.$order['id'].'/payable';
         $payable = $this->postJson($url, $body)->assertCreated()->json('data');
         $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.id', $payable['id']);
@@ -1796,6 +1814,38 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('supplier_payments', 1);
         $this->assertDatabaseCount('inventory_movements', 1);
         $this->assertDatabaseCount('cash_movements', 0);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_cloud_supplier_completion_restricts_cash_to_one_document_and_keeps_closed_replay(): void
+    {
+        extract($this->priorSupplierWork(true));
+        $payable = $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/payable', $document)->assertCreated()->json('data');
+        $otherPayable = $this->postJson('/api/v1/purchase-orders/'.$secondOrder['id'].'/payable', [...$document, 'idempotency_key' => (string) Str::uuid(), 'document_number' => 'FACTURA-OTRA'])->assertCreated()->json('data');
+        $register = DB::table('cash_registers')->where('tenant_id', $owner->tenant_id)->value('id');
+        $path = '/api/v1/cash/registers/'.$register.'/open';
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'currency' => 'COP', 'opening_amount' => '100'];
+        $this->postJson($path, $opening)->assertForbidden();
+        $body = [...$opening, 'completion_payable_id' => $payable['id'], 'completion_payable_revision' => 1, 'completion_expected_due' => '100', 'completion_mode' => 'supplier_pay', 'completion_reason' => 'Liquidar proveedor previo', 'completion_confirmed' => true];
+        $this->postJson($path, [...$body, 'completion_payable_revision' => 99])->assertConflict();
+        $this->postJson($path, [...$body, 'completion_confirmed' => false])->assertUnprocessable();
+        $this->postJson($path, [...$body, 'completion_order_id' => 1])->assertUnprocessable();
+        $session = $this->postJson($path, $body)->assertCreated()->assertJsonPath('data.completion_payable_id', $payable['id'])->json('data');
+        $this->postJson($path, $body)->assertCreated()->assertJsonPath('data.id', $session['id']);
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/movements', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'type' => 'income', 'amount' => '1', 'reason' => 'Movimiento no autorizado'])->assertConflict();
+        $cash = app(TenantContext::class)->run($owner->tenant_id, fn () => PaymentMethod::where('kind', 'cash')->firstOrFail());
+        $payment = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'expected_due' => '100', 'currency' => 'COP', 'amount' => '100', 'payment_method_id' => $cash->id, 'method_revision' => 1, 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'reference' => null, 'reason' => 'Entrega fisica confirmada', 'confirmed_payment' => true];
+        $payUrl = '/api/v1/supplier-payables/'.$payable['id'].'/payments';
+        $this->postJson('/api/v1/supplier-payables/'.$otherPayable['id'].'/payments', $payment)->assertConflict();
+        $this->assertDatabaseCount('cash_movements', 0);
+        $paid = $this->postJson($payUrl, $payment)->assertCreated()->assertJsonPath('data.balance_after', '0.0000')->json('data');
+        $this->postJson($payUrl, $payment)->assertCreated()->assertJsonPath('data.id', $paid['id']);
+        $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '0'])->assertOk();
+        $this->postJson($path, $body)->assertCreated()->assertJsonPath('data.status', 'closed');
+        $this->postJson($path, [...$body, 'idempotency_key' => (string) Str::uuid()])->assertConflict();
+        $this->assertDatabaseCount('cash_sessions', 1);
+        $this->assertDatabaseCount('cash_movements', 1);
+        $this->assertDatabaseCount('supplier_payments', 1);
         $this->assertDatabaseCount('sales', 0);
     }
 

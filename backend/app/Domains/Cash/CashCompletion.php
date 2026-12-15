@@ -3,10 +3,13 @@
 namespace App\Domains\Cash;
 
 use App\Domains\Cloud\CommercialServiceContext;
+use App\Domains\Purchasing\RecordSupplierPayment;
+use App\Domains\Purchasing\SupplierPayableBalance;
 use App\Domains\Sales\SaleBalance;
 use App\Models\CashSession;
 use App\Models\Order;
 use App\Models\Sale;
+use App\Models\SupplierPayable;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
@@ -15,6 +18,18 @@ final class CashCompletion
     // Called only under the shared Tenant lock. A client flag never grants a general cash opening.
     public static function authorize(User $actor, int $branch, string $currency, array $data): ?array
     {
+        abort_if(isset($data['completion_order_id'], $data['completion_payable_id']), 422, 'Selecciona una sola obligacion.');
+        if (isset($data['completion_payable_id'])) {
+            RecordSupplierPayment::authorizePay();
+            Gate::authorize('cash.movements');
+            $payable = SupplierPayable::where('branch_id', $branch)->lockForUpdate()->findOrFail($data['completion_payable_id']);
+            $balance = app(SupplierPayableBalance::class)->calculate($payable);
+            abort_unless($payable->currency === $currency && $balance['revision'] === (int) $data['completion_payable_revision'] && bccomp($balance['due'], $data['completion_expected_due'], 4) === 0, 409, 'El documento o su saldo cambiaron. Actualiza antes de abrir.');
+            abort_unless($data['completion_mode'] === 'supplier_pay' && bccomp($balance['due'], '0', 4) > 0, 409, 'El documento no tiene saldo pendiente.');
+            abort_unless(filter_var($data['completion_confirmed'] ?? false, FILTER_VALIDATE_BOOLEAN), 422, 'Confirma el uso exclusivo para este documento.');
+
+            return ['schema_version' => 2, 'kind' => 'supplier_payable', 'resource_id' => $payable->id, 'mode' => 'supplier_pay', 'revision' => $balance['revision'], 'expected_due' => $balance['due'], 'reason' => $data['completion_reason'], 'authorized_by' => $actor->id, 'authorized_at' => now()->toISOString()];
+        }
         if (! isset($data['completion_order_id'])) {
             return null;
         }
@@ -42,7 +57,12 @@ final class CashCompletion
     // Source is a separate internal argument supplied by the sales kernel, never request data.
     public static function assertSource(CashSession $session, ?array $source): void
     {
-        if ($session->completion_order_id === null) {
+        if ($session->completion_order_id === null && $session->completion_context === null) {
+            return;
+        }
+        if (($session->completion_context['schema_version'] ?? null) === 2) {
+            abort_unless($source !== null && ($source['kind'] ?? null) === 'supplier_payable' && ($source['resource_id'] ?? null) === ($session->completion_context['resource_id'] ?? null) && ($source['mode'] ?? null) === 'supplier_pay' && ($session->completion_context['kind'] ?? null) === 'supplier_payable' && ($session->completion_context['mode'] ?? null) === 'supplier_pay', 409, 'Esta caja solo admite el pago al proveedor autorizado.');
+
             return;
         }
         abort_unless(($session->completion_context['schema_version'] ?? null) === 1 && $source !== null && ($source['order_id'] ?? null) === $session->completion_order_id && ($source['mode'] ?? null) === ($session->completion_context['mode'] ?? null), 409, 'Esta caja solo admite la cuenta y operacion autorizadas.');

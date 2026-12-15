@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.37.1 - 2026-12-15
+
+- Caja restringida para documentos previos de proveedor, con UI integrada y prohibicion de otras operaciones. Sin migracion; pruebas dirigidas de permisos, dinero, concurrencia y navegador aprobadas.
+
 ## 0.37.0 - 2026-12-15
 
 - Simulacion integral completada:2700 pedidos/30dias y todos sus dominios relacionados; replay sin duplicados, originales preservados y reportes visibles/verificados.

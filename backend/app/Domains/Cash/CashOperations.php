@@ -5,6 +5,7 @@ namespace App\Domains\Cash;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Operations\Money;
+use App\Domains\Purchasing\RecordSupplierPayment;
 use App\Models\Branch;
 use App\Models\CashMovement;
 use App\Models\CashRegister;
@@ -39,6 +40,10 @@ final class CashOperations
     {
         Gate::authorize('cash.manage');
 
+        if (isset($data['completion_payable_id'])) {
+            RecordSupplierPayment::authorizePay();
+            Gate::authorize('cash.movements');
+        }
         if (isset($data['completion_order_id'])) {
             Gate::authorize('orders.view');
             Gate::authorize('sales.view');
@@ -54,7 +59,7 @@ final class CashOperations
             abort_if($currency !== $data['currency'], 409, 'La moneda cambió. Actualiza la página antes de abrir la caja.');
             $completion = CashCompletion::authorize($actor, $branch->id, $currency, $data);
             $amount = Money::normalize($data['opening_amount']);
-            $session = CashSession::create(['completion_order_id' => $completion ? (int) $data['completion_order_id'] : null, 'completion_context' => $completion, 'branch_id' => $branch->id, 'cash_register_id' => $register->id, 'opened_by' => $actor->id, 'currency' => $currency, 'status' => 'open', 'opening_amount' => $amount, 'expected_amount' => $amount, 'revision' => 1, 'opened_at' => now()]);
+            $session = CashSession::create(['completion_order_id' => isset($data['completion_order_id']) ? (int) $data['completion_order_id'] : null, 'completion_context' => $completion, 'branch_id' => $branch->id, 'cash_register_id' => $register->id, 'opened_by' => $actor->id, 'currency' => $currency, 'status' => 'open', 'opening_amount' => $amount, 'expected_amount' => $amount, 'revision' => 1, 'opened_at' => now()]);
             $register->active_session_id = $session->id;
             $register->save();
             Audit::record('cash.opened', 'Se abrió una sesión de caja.', $actor, ['cash_session_id' => $session->id, 'completion_order_id' => $session->completion_order_id, 'completion_context' => $completion]);

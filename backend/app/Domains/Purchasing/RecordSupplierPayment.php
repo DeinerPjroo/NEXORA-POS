@@ -59,7 +59,7 @@ final class RecordSupplierPayment
                 Gate::authorize('cash.view');
                 Gate::authorize('cash.movements');
                 abort_unless(isset($data['cash_session_id'], $data['cash_revision']), 422, 'Selecciona una caja abierta.');
-                $movement = app(CashLedger::class)->record($actor, $data, $payable->branch_id, $payable->currency, $amount, 'expense', mb_substr('Pago a proveedor · Documento #'.$payable->id.': '.$data['reason'], 0, 300));
+                $movement = app(CashLedger::class)->record($actor, $data, $payable->branch_id, $payable->currency, $amount, 'expense', mb_substr('Pago a proveedor · Documento #'.$payable->id.': '.$data['reason'], 0, 300), ['kind' => 'supplier_payable', 'resource_id' => $payable->id, 'mode' => 'supplier_pay']);
                 $session = $movement->cash_session_id;
             } else {
                 abort_unless($reference !== null && $reference !== '', 422, 'Indica la referencia del pago no efectivo.');

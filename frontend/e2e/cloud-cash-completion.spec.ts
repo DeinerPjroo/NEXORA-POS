@@ -2,6 +2,113 @@ import { test, expect } from '@playwright/test'
 import { fixtureCloud } from './cloud-helpers'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
+test('supplier document can open an exclusive completion cash session', async ({ page }) => {
+  await fixtureWorkspace(page, 'Continuidad de proveedor')
+  const registers = await readApi<{ data: { id: number; branch_id: number }[] }>(
+    page,
+    'cash/registers',
+  )
+  const branch = registers.data[0].branch_id
+  const item = await writeApi<{ data: { id: number } }>(page, 'POST', 'inventory/items', {
+    idempotency_key: crypto.randomUUID(),
+    name: 'Harina',
+    code: 'HARINA',
+    unit: 'kg',
+  })
+  const supplier = await writeApi<{ data: { id: number } }>(page, 'POST', 'suppliers', {
+    idempotency_key: crypto.randomUUID(),
+    revision: 0,
+    code: 'PROV',
+    name: 'Proveedor anterior',
+    tax_id: null,
+    contact_name: null,
+    email: null,
+    phone: null,
+    address: null,
+    notes: null,
+    is_active: true,
+    reason: 'Alta autorizada',
+  })
+  const order = await writeApi<{ data: { id: number } }>(page, 'POST', 'purchase-orders', {
+    idempotency_key: crypto.randomUUID(),
+    branch_id: branch,
+    supplier_id: supplier.data.id,
+    supplier_revision: 1,
+    currency: 'COP',
+    reference: 'ANTERIOR',
+    notes: null,
+    reason: 'Compra anterior',
+    items: [{ inventory_item_id: item.data.id, quantity: '1', unit_cost: '100' }],
+    expected_base_total: '100',
+  })
+  const ctx = await readApi<{
+    data: {
+      revision: number
+      timezone: string
+      lines: {
+        id: number
+        remaining_quantity: string
+        stock_revision: number
+        stock_quantity: string
+      }[]
+    }
+  }>(page, `purchase-orders/${order.data.id}/receipt-context`)
+  const line = ctx.data.lines[0]
+  await writeApi(page, 'POST', `purchase-orders/${order.data.id}/receipts`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: ctx.data.revision,
+    reference: 'ENT-01',
+    reason: 'Recepcion confirmada',
+    confirmed_received: true,
+    accept_unassigned_stock: true,
+    items: [
+      {
+        purchase_order_line_id: line.id,
+        quantity: '1',
+        expected_remaining: line.remaining_quantity,
+        stock_revision: line.stock_revision,
+        expected_stock_quantity: line.stock_quantity,
+      },
+    ],
+  })
+  const doc = await writeApi<{ data: { id: number } }>(
+    page,
+    'POST',
+    `purchase-orders/${order.data.id}/payable`,
+    {
+      idempotency_key: crypto.randomUUID(),
+      revision: 2,
+      currency: 'COP',
+      expected_timezone: ctx.data.timezone,
+      document_number: 'FAC-PREVIA',
+      document_date: '2026-12-01',
+      due_on: '2026-12-31',
+      amount: '100',
+      confirmed_document: true,
+      reason: 'Documento recibido',
+    },
+  )
+  const identity = await readApi<{ company: { id: number } }>(page, 'auth/me')
+  await fixtureCloud(identity.company.id)
+  await page.goto('/caja')
+  await page.getByRole('button', { name: 'Atender cuenta previa', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Tipo de obligacion', { exact: true }).selectOption('supplier')
+  await dialog.getByLabel('ID del documento por pagar', { exact: true }).fill(String(doc.data.id))
+  await dialog.getByRole('button', { name: 'Consultar cuenta', exact: true }).click()
+  await expect(dialog.getByText(/Documento FAC-PREVIA/)).toBeVisible()
+  await dialog.getByLabel('Motivo', { exact: true }).fill('Liquidar documento previo')
+  await dialog.getByLabel('Confirmo el uso exclusivo para esta cuenta.', { exact: true }).check()
+  await dialog.getByLabel('Base inicial de caja', { exact: true }).fill('100')
+  await page.screenshot({ path: 'test-results/cloud-supplier-completion-form.png' })
+  await dialog.getByRole('button', { name: 'Confirmar apertura', exact: true }).click()
+  await expect(
+    page.getByText(`Caja exclusiva del proveedor #${doc.data.id}`, { exact: false }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Registrar ingreso', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Registrar egreso', exact: true })).toHaveCount(0)
+})
+
 test('restricted cash opening keeps the prior account and blocks manual movements', async ({
   page,
 }) => {

@@ -98,6 +98,16 @@ class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
 
     public function test_supplier_payment_concurrency_excludes_overpayment_duplicate_cash_and_closed_sessions(): void
     {
+        $this->supplierPaymentRace(false);
+    }
+
+    public function test_supplier_restricted_cash_concurrency_preserves_one_session_and_one_payment(): void
+    {
+        $this->supplierPaymentRace(true);
+    }
+
+    private function supplierPaymentRace(bool $restricted): void
+    {
         $this->requireSql();
         PermissionCatalog::seed();
         $actor = app(RegisterCompany::class)->execute(['company_name' => 'Pagos SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => 'supplier-payment-sql@example.test', 'password' => 'SeguraNexora123']);
@@ -107,7 +117,19 @@ class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
         $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/receipts', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'reference' => null, 'reason' => 'Recepcion fisica confirmada', 'confirmed_received' => true, 'accept_unassigned_stock' => true, 'items' => [['purchase_order_line_id' => $order['lines'][0]['id'], 'quantity' => '1', 'expected_remaining' => '1', 'stock_revision' => 0, 'expected_stock_quantity' => '0']]])->assertCreated();
         $payable = $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/payable', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'currency' => 'COP', 'expected_timezone' => 'America/Bogota', 'document_number' => 'FACT-PAGO', 'document_date' => '2026-12-01', 'due_on' => '2026-12-31', 'amount' => '10', 'confirmed_document' => true, 'reason' => 'Documento verificado'])->assertCreated()->json('data');
         $register = app(TenantContext::class)->run($actor->tenant_id, fn () => CashRegister::create(['branch_id' => $branch, 'name' => 'Caja SQL', 'code' => 'SQL', 'is_active' => true])->id);
-        $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'currency' => 'COP', 'opening_amount' => '10'])->assertCreated()->json('data');
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'currency' => 'COP', 'opening_amount' => '10'];
+        if ($restricted) {
+            $opening += ['completion_payable_id' => $payable['id'], 'completion_payable_revision' => 1, 'completion_expected_due' => '10', 'completion_mode' => 'supplier_pay', 'completion_reason' => 'Documento previo', 'completion_confirmed' => true];
+            $job = ['operation' => 'cash.open', 'actor_id' => $actor->id, 'resource_id' => $register, 'data' => $opening];
+            $results = $this->race([$job, [...$job, 'data' => [...$opening, 'idempotency_key' => (string) Str::uuid()]]]);
+            $accepted = array_column($results, 'accepted');
+            sort($accepted);
+            $this->assertSame([false, true], $accepted);
+            $session = ['id' => $results[$results[0]['accepted'] ? 0 : 1]['id']];
+            $this->assertDatabaseCount('cash_sessions', 1);
+        } else {
+            $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', $opening)->assertCreated()->json('data');
+        }
         $data = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'expected_due' => '10', 'currency' => 'COP', 'amount' => '6', 'payment_method_id' => $cash, 'method_revision' => 1, 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'reference' => null, 'reason' => 'Pago fisico confirmado', 'confirmed_payment' => true];
         $job = ['operation' => 'supplier.payment', 'actor_id' => $actor->id, 'resource_id' => $payable['id'], 'data' => $data];
         $second = [...$job, 'data' => [...$data, 'idempotency_key' => (string) Str::uuid()]];

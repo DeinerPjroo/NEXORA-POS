@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../lib/api'
+import { formatMoney } from '../../lib/money'
 import { ErrorNotice, Field, Modal, Submit, useToast } from '../../components/ui'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { useOperation } from '../operations/useOperation'
@@ -27,6 +28,9 @@ export function CashCommandModal({
 }: Props) {
   const { session: identity } = useSession()
   const can = useCan()
+  const [completionKind, setCompletionKind] = useState<'order' | 'supplier'>(
+    can('sales.collect') || can('sales.refund') ? 'order' : 'supplier',
+  )
   const [orderNumber, setOrderNumber] = useState('')
   const [lookup, setLookup] = useState<number | null>(null)
   const [revision] = useState(session?.revision)
@@ -71,7 +75,7 @@ export function CashCommandModal({
           customer_name: string | null
         }
       }>(`orders/${lookup}`, { signal }),
-    enabled: completion && lookup !== null && !operation.locked,
+    enabled: completion && completionKind === 'order' && lookup !== null && !operation.locked,
     retry: false,
     refetchOnWindowFocus: false,
   })
@@ -79,18 +83,39 @@ export function CashCommandModal({
     queryKey: ['cash-completion-sale', order.data?.data.sale_id],
     queryFn: ({ signal }) =>
       api<{ data: { revision: number } }>(`sales/${order.data!.data.sale_id}`, { signal }),
-    enabled: completion && !!order.data?.data.sale_id && !operation.locked,
+    enabled:
+      completion && completionKind === 'order' && !!order.data?.data.sale_id && !operation.locked,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const payable = useQuery({
+    queryKey: ['cash-completion-payable', lookup],
+    queryFn: ({ signal }) =>
+      api<{
+        data: {
+          payable: { id: number; branch_id: number; currency: string; document_number: string }
+          balance: { revision: number; due: string }
+        }
+      }>(`supplier-payables/${lookup}/payment-context`, { signal }),
+    enabled: completion && completionKind === 'supplier' && lookup !== null && !operation.locked,
     retry: false,
     refetchOnWindowFocus: false,
   })
   const ready =
-    !completion ||
-    (!!order.data &&
-      !order.error &&
-      !order.isFetching &&
-      order.data.data.branch_id === register?.branch_id &&
-      order.data.data.currency === currency &&
-      (!order.data.data.sale_id || (!!sale.data && !sale.error && !sale.isFetching)))
+    completion && completionKind === 'supplier'
+      ? !!payable.data &&
+        !payable.error &&
+        !payable.isFetching &&
+        payable.data.data.payable.branch_id === register?.branch_id &&
+        payable.data.data.payable.currency === currency &&
+        Number(payable.data.data.balance.due) > 0
+      : !completion ||
+        (!!order.data &&
+          !order.error &&
+          !order.isFetching &&
+          order.data.data.branch_id === register?.branch_id &&
+          order.data.data.currency === currency &&
+          (!order.data.data.sale_id || (!!sale.data && !sale.error && !sale.isFetching)))
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
@@ -126,11 +151,32 @@ export function CashCommandModal({
         <fieldset disabled={operation.locked} className="form-stack">
           {completion && (
             <>
+              <Field label="Tipo de obligacion">
+                <select
+                  value={completionKind}
+                  onChange={(event) => {
+                    setCompletionKind(event.target.value as 'order' | 'supplier')
+                    setLookup(null)
+                    setOrderNumber('')
+                  }}
+                >
+                  {(can('sales.collect') || can('sales.refund')) && (
+                    <option value="order">Cuenta de pedido</option>
+                  )}
+                  {can('payables.pay') && can('cash.movements') && (
+                    <option value="supplier">Documento de proveedor</option>
+                  )}
+                </select>
+              </Field>
               <p className="operation-note">
-                Esta sesión solo permite cobrar o devolver la cuenta elegida. No admite otras
-                cuentas ni movimientos manuales.
+                Esta sesión solo permite atender la obligación elegida. No admite otras cuentas ni
+                movimientos manuales.
               </p>
-              <Field label="Número del pedido">
+              <Field
+                label={
+                  completionKind === 'supplier' ? 'ID del documento por pagar' : 'Número del pedido'
+                }
+              >
                 <input
                   inputMode="numeric"
                   value={orderNumber}
@@ -149,17 +195,48 @@ export function CashCommandModal({
               >
                 Consultar cuenta
               </button>
-              <ErrorNotice error={order.error ?? sale.error} />
-              {order.data && (
+              <ErrorNotice
+                error={completionKind === 'supplier' ? payable.error : (order.error ?? sale.error)}
+              />
+              {completionKind === 'supplier' && payable.data && (
+                <p className="muted">
+                  Documento {payable.data.data.payable.document_number} · Saldo{' '}
+                  {formatMoney(payable.data.data.balance.due, currency)}
+                </p>
+              )}
+              {completionKind === 'supplier' && ready && payable.data && (
+                <>
+                  <input
+                    type="hidden"
+                    name="completion_payable_id"
+                    value={payable.data.data.payable.id}
+                  />
+                  <input
+                    type="hidden"
+                    name="completion_payable_revision"
+                    value={payable.data.data.balance.revision}
+                  />
+                  <input
+                    type="hidden"
+                    name="completion_expected_due"
+                    value={payable.data.data.balance.due}
+                  />
+                </>
+              )}
+              {completionKind === 'order' && order.data && (
                 <p className="muted">
                   Pedido #{order.data.data.id} ·{' '}
                   {order.data.data.customer_name ?? 'Cuenta del restaurante'}
                 </p>
               )}
-              {order.data && !ready && !order.isFetching && !sale.isFetching && (
-                <p role="alert">Revisa que la cuenta pertenezca a esta sucursal y moneda.</p>
-              )}
-              {ready && order.data && (
+              {completionKind === 'order' &&
+                order.data &&
+                !ready &&
+                !order.isFetching &&
+                !sale.isFetching && (
+                  <p role="alert">Revisa que la cuenta pertenezca a esta sucursal y moneda.</p>
+                )}
+              {completionKind === 'order' && ready && order.data && (
                 <>
                   <input type="hidden" name="completion_order_id" value={order.data.data.id} />
                   <input
@@ -177,9 +254,14 @@ export function CashCommandModal({
                 </>
               )}
               <Field label="Operación autorizada">
-                <select name="completion_mode">
-                  {can('sales.collect') && <option value="settle">Cobrar saldo pendiente</option>}
-                  {can('sales.refund') && (
+                <select name="completion_mode" key={completionKind}>
+                  {completionKind === 'supplier' && (
+                    <option value="supplier_pay">Pagar documento al proveedor</option>
+                  )}
+                  {completionKind === 'order' && can('sales.collect') && (
+                    <option value="settle">Cobrar saldo pendiente</option>
+                  )}
+                  {completionKind === 'order' && can('sales.refund') && (
                     <option value="refund">Devolver o cancelar cuenta</option>
                   )}
                 </select>
