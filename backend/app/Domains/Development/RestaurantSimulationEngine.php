@@ -230,12 +230,12 @@ final class RestaurantSimulationEngine
 
             return app(RoleController::class)->store($request)->getOriginalContent();
         });
-        $this->job('review.role.scope-v2', ['role_id' => $role->id], function () use ($role) {
+        $this->job('review.role.scope-v3', ['role_id' => $role->id], function () use ($role) {
             $role = $role->fresh('permissions');
-            if ($role->permissions->contains('key', 'dining.reserve') && $role->permissions->contains('key', 'roles.view')) {
+            if ($role->permissions->contains('key', 'dining.reserve') && $role->permissions->contains('key', 'roles.view') && $role->permissions->contains('key', 'sales.collect')) {
                 return $role;
             }
-            $permissions = $role->permissions->pluck('key')->push('dining.reserve')->push('roles.view')->unique()->values()->all();
+            $permissions = $role->permissions->pluck('key')->push('dining.reserve')->push('roles.view')->push('sales.collect')->unique()->values()->all();
             $request = RoleRequest::create('/api/v1/roles/'.$role->id, 'PUT', ['revision' => $role->revision, 'name' => $role->name, 'permissions' => $permissions]);
             $route = new Route('PUT', 'api/v1/roles/{role}', fn () => null);
             $route->bind($request);

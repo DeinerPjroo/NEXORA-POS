@@ -90,71 +90,81 @@ try {
         report.views.push({ path, simulatedRowsVisible: true });
       }
     if (!process.argv.includes("--modules-only")) {
-      await page.goto("http://127.0.0.1:5174/salones/reservas");
-      await page
-        .getByLabel("Fecha de reservas", { exact: true })
-        .fill("2026-11-15");
-      await page
-        .getByLabel("Estado de reservas", { exact: true })
-        .selectOption("");
-      await page
-        .getByText(/SIMULADO/)
-        .filter({ visible: true })
-        .first()
-        .waitFor({ state: "visible" });
-      report.views.push({
-        path: "/salones/reservas",
-        simulatedRowsVisible: true,
-      });
-      await page.goto("http://127.0.0.1:5174/pos");
-      await page
-        .getByText(/Mesas y salones|Selecciona una mesa|MAPA DE MESAS/i)
-        .first()
-        .waitFor({ timeout: 60000 });
-      await page.screenshot({ path: runtime + "/terminal.png" });
-      report.views.push({ path: "/pos", rendered: true });
-      await page.goto("http://127.0.0.1:5174/inicio");
-      await page.getByLabel("Desde", { exact: true }).fill("2026-11-15");
-      await page.getByLabel("Hasta", { exact: true }).fill("2026-12-14");
-      const dashboard = page.waitForResponse((r) =>
-        r.url().includes("workspace/commercial-dashboard?from=2026-11-15"),
-      );
-      await page.getByRole("button", { name: "Consultar periodo" }).click();
-      const d = await dashboard;
-      report.api.dashboard = { status: d.status(), data: await d.json() };
-      if (d.status() !== 200) throw new Error("Dashboard read failed");
-      await page.screenshot({ path: runtime + "/dashboard.png" });
-      await page.goto("http://127.0.0.1:5174/admin/analytics?report=sales");
-      await page
-        .getByLabel("Reporte desde", { exact: true })
-        .fill("2026-11-15");
-      await page
-        .getByLabel("Reporte hasta", { exact: true })
-        .fill("2026-12-14");
-      await page.getByRole("button", { name: /Aplicar per/ }).click();
-      const sales = page.waitForResponse((r) =>
-        r.url().includes("finance/sales/report"),
-      );
-      await page
-        .getByRole("button", { name: "Preparar reporte Excel" })
-        .click();
-      const s = await sales;
-      const data = await s.json();
-      report.api.sales = {
-        status: s.status(),
-        count: data.count,
-        summary: data.summary,
-      };
-      if (s.status() !== 200 || !Number.isInteger(data.count) || data.count < 2600)
-        throw new Error("Monthly sales report incomplete");
-      await page.screenshot({ path: runtime + "/analytics.png" });
+      if (!process.argv.includes("--api-only")) {
+        await page.goto("http://127.0.0.1:5174/salones/reservas");
+        await page
+          .getByLabel("Fecha de reservas", { exact: true })
+          .fill("2026-11-15");
+        await page
+          .getByLabel("Estado de reservas", { exact: true })
+          .selectOption("");
+        await page
+          .getByText(/SIMULADO/)
+          .filter({ visible: true })
+          .first()
+          .waitFor({ state: "visible" });
+        report.views.push({
+          path: "/salones/reservas",
+          simulatedRowsVisible: true,
+        });
+        await page.goto("http://127.0.0.1:5174/pos");
+        await page
+          .locator(".dining-occupancy-grid button")
+          .first()
+          .waitFor({ state: "visible" });
+        await page
+          .getByText(/Mesas y salones|Selecciona una mesa|MAPA DE MESAS/i)
+          .first()
+          .waitFor({ timeout: 60000 });
+        await page.screenshot({ path: runtime + "/terminal.png" });
+        report.views.push({ path: "/pos", rendered: true });
+        await page.goto("http://127.0.0.1:5174/inicio");
+        await page.getByLabel("Desde", { exact: true }).fill("2026-11-15");
+        await page.getByLabel("Hasta", { exact: true }).fill("2026-12-14");
+        const dashboard = page.waitForResponse((r) =>
+          r.url().includes("workspace/commercial-dashboard?from=2026-11-15"),
+        );
+        await page.getByRole("button", { name: "Consultar periodo" }).click();
+        const d = await dashboard;
+        report.api.dashboard = { status: d.status(), data: await d.json() };
+        if (d.status() !== 200) throw new Error("Dashboard read failed");
+        await page.screenshot({ path: runtime + "/dashboard.png" });
+        await page.goto("http://127.0.0.1:5174/admin/analytics?report=sales");
+        await page
+          .getByLabel("Reporte desde", { exact: true })
+          .fill("2026-11-15");
+        await page
+          .getByLabel("Reporte hasta", { exact: true })
+          .fill("2026-12-14");
+        await page.getByRole("button", { name: /Aplicar per/ }).click();
+        const sales = page.waitForResponse((r) =>
+          r.url().includes("finance/sales/report"),
+        );
+        await page
+          .getByRole("button", { name: "Preparar reporte Excel" })
+          .click();
+        const s = await sales;
+        const data = await s.json();
+        report.api.sales = {
+          status: s.status(),
+          count: data.count,
+          summary: data.summary,
+        };
+        if (
+          s.status() !== 200 ||
+          !Number.isInteger(data.count) ||
+          data.count < 2600
+        )
+          throw new Error("Monthly sales report incomplete");
+        await page.screenshot({ path: runtime + "/analytics.png" });
+      }
       for (const endpoint of [
         "finance/payments/insights",
         "finance/products/report",
       ]) {
         const result = await page.evaluate(async (endpoint) => {
           const r = await fetch(
-            "http://127.0.0.1:8001/api/v1/" +
+            "/api/v1/" +
               endpoint +
               "?from=2026-11-15&to=2026-12-14&branch_id=1",
             { credentials: "include", headers: { Accept: "application/json" } },
@@ -192,9 +202,11 @@ try {
       "/verification-" +
       (process.argv.includes("--modules-only")
         ? "modules"
-        : process.argv.includes("--reports-only")
-          ? "reports"
-          : "full") +
+        : process.argv.includes("--api-only")
+          ? "api"
+          : process.argv.includes("--reports-only")
+            ? "reports"
+            : "full") +
       ".private.json",
     JSON.stringify(report, null, 2),
   );

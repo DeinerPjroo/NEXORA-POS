@@ -236,7 +236,7 @@ export function PaymentReportExport({
         ) : domain === 'inventory' ? (
           'Existencias actuales de todas las paginas del filtro: hasta 5000 insumos y 20000 saldos de lotes, sin truncar. Totales por unidad, sin valoracion monetaria.'
         ) : domain === 'profitability' ? (
-          'Hasta 93 dias, 2000 ventas, 20000 lineas y 50000 pagos/devoluciones. Todas las paginas del filtro, sin truncar; margen elegible y cobertura financiera separados.'
+          'Hasta 93 dias, 5000 ventas, 20000 lineas y 50000 pagos/devoluciones. Todas las paginas del filtro, sin truncar; margen elegible y cobertura financiera separados.'
         ) : domain === 'production' ? (
           costHistory ? (
             'Hasta 5000 registros y 366 dias, todas las paginas del filtro. Sin sumar costos unitarios ni reconstruir costos historicos de preparacion.'
@@ -255,7 +255,7 @@ export function PaymentReportExport({
           'Reporte completo por unidad: hasta 5000 insumos, 20000 entradas y 20000 clasificaciones; no se truncan resultados.'
         ) : (
           <>
-            Aplica un periodo desde/hasta. Incluye todas las paginas del filtro; hasta 2000 ventas o
+            Aplica un periodo desde/hasta. Incluye todas las paginas del filtro; hasta 5000 ventas o
             pagos y 50000 movimientos. Productos admite hasta 20000 lineas y cabeceras.
           </>
         )}

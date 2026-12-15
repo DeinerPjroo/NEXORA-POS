@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.37.0 - 2026-12-15
+
+- Simulacion integral completada:2700 pedidos/30dias y todos sus dominios relacionados; replay sin duplicados, originales preservados y reportes visibles/verificados.
+- Informes admiten5000ventas sin truncar; Terminal/Admin/Analytics comprobados con autenticacion normal. Continuidad Cloud retomada despues del cierre.
+
 ## 0.36.3 - 2026-12-15
 
 - Generador integral por dominios y checkpoints; piloto de403 pedidos en3320/394FK/0huerfanos y prueba dirigida1/94 aprobados.
