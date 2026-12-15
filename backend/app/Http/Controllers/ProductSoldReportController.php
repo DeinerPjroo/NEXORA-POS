@@ -21,11 +21,11 @@ final class ProductSoldReportController extends Controller
             $data = $request->validated();
             $byCategory = ($data['group_by'] ?? null) === 'category';
             [$company,$q] = $scope->build($request->user(), $data);
-            $check = (clone $q)->withCount('payments', 'refunds')->limit(2001)->get(['id', 'order_id']);
-            abort_if($check->count() > 2000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'Reduce el filtro: máximo 2000 ventas y 50000 movimientos.');
+            $check = (clone $q)->withCount('payments', 'refunds')->limit(5001)->get(['id', 'order_id']);
+            abort_if($check->count() > 5000 || $check->sum('payments_count') + $check->sum('refunds_count') > 50000, 422, 'Reduce el filtro: máximo 5000 ventas y 50000 movimientos.');
             $orders = Order::whereIn('id', $check->pluck('order_id'))->withCount('items', 'combos')->get(['id']);
             abort_if($orders->sum('items_count') + $orders->sum('combos_count') > 20000, 422, 'Reduce el filtro: máximo 20000 líneas y cabeceras.');
-            $sales = $q->with(['order:id,tenant_id,branch_id', 'order.items:id,tenant_id,order_id,order_combo_id,product_id,variant_id,product_name,variant_name,sku,quantity,line_subtotal,price_snapshot', 'order.combos:id,tenant_id,order_id,product_id,product_name,sku,quantity,snapshot', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderBy('id')->limit(2000)->get();
+            $sales = $q->with(['order:id,tenant_id,branch_id', 'order.items:id,tenant_id,order_id,order_combo_id,product_id,variant_id,product_name,variant_name,sku,quantity,line_subtotal,price_snapshot', 'order.combos:id,tenant_id,order_id,product_id,product_name,sku,quantity,snapshot', 'payments:id,tenant_id,sale_id,amount', 'refunds:id,tenant_id,sale_id,amount'])->orderBy('id')->limit(5000)->get();
             $groups = [];
             $summary = [];
             $returns = [];

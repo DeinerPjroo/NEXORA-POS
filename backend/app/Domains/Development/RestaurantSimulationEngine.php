@@ -78,6 +78,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable as Clock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -228,6 +229,24 @@ final class RestaurantSimulationEngine
             $request->validateResolved();
 
             return app(RoleController::class)->store($request)->getOriginalContent();
+        });
+        $this->job('review.role.scope-v2', ['role_id' => $role->id], function () use ($role) {
+            $role = $role->fresh('permissions');
+            if ($role->permissions->contains('key', 'dining.reserve') && $role->permissions->contains('key', 'roles.view')) {
+                return $role;
+            }
+            $permissions = $role->permissions->pluck('key')->push('dining.reserve')->push('roles.view')->unique()->values()->all();
+            $request = RoleRequest::create('/api/v1/roles/'.$role->id, 'PUT', ['revision' => $role->revision, 'name' => $role->name, 'permissions' => $permissions]);
+            $route = new Route('PUT', 'api/v1/roles/{role}', fn () => null);
+            $route->bind($request);
+            $route->setParameter('role', $role);
+            $request->setRouteResolver(fn () => $route);
+            $request->setUserResolver(fn () => $this->owner);
+            $request->setContainer(app());
+            $request->setRedirector(app('redirect'));
+            $request->validateResolved();
+
+            return app(RoleController::class)->update($request, $role);
         });
         $this->job('review.user', ['role_id' => $role->id, 'email' => $credentials['email']], fn ($key) => app(ManageEmployee::class)->execute($this->owner, ['idempotency_key' => $key, 'name' => 'SIMULADO Supervisor de verificacion', 'email' => $credentials['email'], 'password' => $credentials['password'], 'role_id' => $role->id, 'branch_ids' => [$this->branch], 'is_active' => true]));
     }
