@@ -7,6 +7,7 @@ use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Operations\Money;
 use App\Domains\Orders\TransferCourierCash;
 use App\Domains\Purchasing\RecordSupplierPayment;
+use App\Domains\Purchasing\RecoverSupplierPayment;
 use App\Models\Branch;
 use App\Models\CashMovement;
 use App\Models\CashRegister;
@@ -41,6 +42,11 @@ final class CashOperations
     {
         Gate::authorize('cash.manage');
 
+        if (isset($data['completion_payment_id'])) {
+            RecoverSupplierPayment::authorize();
+            Gate::authorize('cash.view');
+            Gate::authorize('cash.movements');
+        }
         if (isset($data['completion_custody_id'])) {
             TransferCourierCash::authorize();
         }

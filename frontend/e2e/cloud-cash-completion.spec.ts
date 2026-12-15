@@ -3,6 +3,7 @@ import { fixtureCloud } from './cloud-helpers'
 import { fixtureWorkspace, readApi, writeApi } from './helpers'
 
 test('supplier document can open an exclusive completion cash session', async ({ page }) => {
+  test.setTimeout(150_000)
   await fixtureWorkspace(page, 'Continuidad de proveedor')
   const registers = await readApi<{ data: { id: number; branch_id: number }[] }>(
     page,
@@ -107,6 +108,77 @@ test('supplier document can open an exclusive completion cash session', async ({
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Registrar ingreso', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Registrar egreso', exact: true })).toHaveCount(0)
+  const cashId = Number(new URL(page.url()).pathname.split('/').at(-1))
+  const method = (
+    await readApi<{ data: { id: number; kind: string }[] }>(page, 'payment-methods')
+  ).data.find((m) => m.kind === 'cash')!
+  const payment = (
+    await writeApi<{ data: { id: number } }>(
+      page,
+      'POST',
+      `supplier-payables/${doc.data.id}/payments`,
+      {
+        idempotency_key: crypto.randomUUID(),
+        revision: 1,
+        expected_due: '100',
+        currency: 'COP',
+        amount: '100',
+        payment_method_id: method.id,
+        method_revision: 1,
+        cash_session_id: cashId,
+        cash_revision: 1,
+        reference: null,
+        reason: 'Pago anterior confirmado',
+        confirmed_payment: true,
+      },
+    )
+  ).data
+  await writeApi(page, 'POST', `cash/sessions/${cashId}/close`, {
+    idempotency_key: crypto.randomUUID(),
+    revision: 2,
+    counted_amount: '0',
+  })
+  await page.goto('/caja')
+  await page.getByRole('button', { name: 'Atender cuenta previa', exact: true }).click()
+  await dialog.getByLabel('Tipo de obligacion').selectOption('recovery')
+  await dialog.getByLabel('ID del pago al proveedor', { exact: true }).fill(String(payment.id))
+  await dialog.getByRole('button', { name: 'Consultar cuenta', exact: true }).click()
+  await expect(dialog.getByText(/Recuperable/)).toBeVisible()
+  await dialog.getByLabel('Motivo', { exact: true }).fill('Recibir devolucion confirmada')
+  await dialog.getByLabel('Confirmo el uso exclusivo para esta cuenta.', { exact: true }).check()
+  await dialog.getByLabel('Base inicial de caja', { exact: true }).fill('0')
+  await dialog.getByRole('button', { name: 'Confirmar apertura', exact: true }).click()
+  await expect(
+    page.getByText(`Caja exclusiva del pago a proveedor #${payment.id}`, { exact: false }),
+  ).toBeVisible()
+  const recoveryId = Number(new URL(page.url()).pathname.split('/').at(-1))
+  await page.goto('/admin/cuentas-por-pagar')
+  await page.getByLabel('Estado de cuentas por pagar').selectOption('paid')
+  await page.getByRole('button', { name: 'Consultar compra y pagos', exact: true }).click()
+  await page
+    .getByRole('button', { name: `Recuperar dinero del pago #${payment.id}`, exact: true })
+    .click()
+  await page.getByLabel('Caja que recibió la recuperación').selectOption(String(recoveryId))
+  await page.getByLabel('Importe recibido del proveedor').fill('100')
+  await page.getByLabel('Motivo de recuperación').fill('Dinero recibido del proveedor')
+  await page.getByLabel('Confirmo que recibí realmente este dinero del proveedor.').check()
+  await page.screenshot({ path: 'test-results/cloud-supplier-recovery.png' })
+  const recorded = page.waitForResponse(
+    (r) =>
+      r.url().includes(`/supplier-payments/${payment.id}/recoveries`) &&
+      r.request().method() === 'POST',
+  )
+  await page.getByRole('button', { name: 'Confirmar recuperación recibida', exact: true }).click()
+  expect((await recorded).status()).toBe(201)
+  const final = await readApi<{
+    data: { balance: { due: string }; remaining: { recoverable: string } }
+  }>(page, `supplier-payments/${payment.id}/recovery-context`)
+  expect(final.data.balance.due).toBe('0.0000')
+  expect(final.data.remaining.recoverable).toBe('0.0000')
+  expect(
+    (await readApi<{ data: { expected_amount: string } }>(page, `cash/sessions/${recoveryId}`)).data
+      .expected_amount,
+  ).toBe('100.0000')
 })
 
 test('restricted cash opening keeps the prior account and blocks manual movements', async ({

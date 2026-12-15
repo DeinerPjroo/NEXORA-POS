@@ -1884,6 +1884,45 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
+    public function test_cloud_recovery_completion_receives_only_selected_prior_supplier_payment(): void
+    {
+        extract($this->priorSupplierWork());
+        $payable = $this->postJson('/api/v1/purchase-orders/'.$order['id'].'/payable', $document)->assertCreated()->json('data');
+        $register = DB::table('cash_registers')->where('tenant_id', $owner->tenant_id)->value('id');
+        $path = '/api/v1/cash/registers/'.$register.'/open';
+        $cash = $this->postJson($path, ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '100', 'currency' => 'COP', 'completion_payable_id' => $payable['id'], 'completion_payable_revision' => 1, 'completion_expected_due' => '100', 'completion_mode' => 'supplier_pay', 'completion_reason' => 'Liquidar documento previo', 'completion_confirmed' => true])->assertCreated()->json('data');
+        $method = app(TenantContext::class)->run($owner->tenant_id, fn () => PaymentMethod::where('kind', 'cash')->firstOrFail());
+        $pay = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'expected_due' => '100', 'currency' => 'COP', 'amount' => '40', 'payment_method_id' => $method->id, 'method_revision' => 1, 'cash_session_id' => $cash['id'], 'cash_revision' => 1, 'reference' => null, 'reason' => 'Pago fisico anterior', 'confirmed_payment' => true];
+        $first = $this->postJson('/api/v1/supplier-payables/'.$payable['id'].'/payments', $pay)->assertCreated()->json('data');
+        $second = $this->postJson('/api/v1/supplier-payables/'.$payable['id'].'/payments', [...$pay, 'idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'expected_due' => '60', 'amount' => '60', 'cash_revision' => 2])->assertCreated()->json('data');
+        $this->postJson('/api/v1/cash/sessions/'.$cash['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'counted_amount' => '0'])->assertOk();
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP', 'completion_payment_id' => $first['id'], 'completion_payment_revision' => 3, 'completion_expected_recoverable' => '40', 'completion_mode' => 'supplier_recover', 'completion_reason' => 'Recibir devolucion de proveedor', 'completion_confirmed' => true];
+        $this->postJson($path, [...$opening, 'completion_payment_revision' => 99])->assertConflict();
+        $this->postJson($path, [...$opening, 'completion_payable_id' => $payable['id']])->assertUnprocessable();
+        $recoveryCash = $this->postJson($path, $opening)->assertCreated()->assertJsonPath('data.completion_payment_id', $first['id'])->json('data');
+        $this->getJson('/api/v1/supplier-payments/'.$second['id'].'/recovery-context')->assertOk()->assertJsonCount(0, 'data.sessions');
+        $this->getJson('/api/v1/supplier-payments/'.$first['id'].'/recovery-context')->assertOk()->assertJsonCount(1, 'data.sessions');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'expected_due' => '0', 'expected_recoverable' => '40', 'currency' => 'COP', 'amount' => '10', 'cash_session_id' => $recoveryCash['id'], 'cash_revision' => 1, 'reference' => null, 'reason' => 'Dinero recibido fisicamente', 'confirmed_received' => true];
+        $this->postJson('/api/v1/supplier-payments/'.$second['id'].'/recoveries', [...$body, 'expected_recoverable' => '60'])->assertConflict();
+        $url = '/api/v1/supplier-payments/'.$first['id'].'/recoveries';
+        $result = $this->postJson($url, $body)->assertCreated()->json('data');
+        $this->postJson($url, $body)->assertCreated()->assertJsonPath('data.id', $result['id']);
+        $this->postJson($url, [...$body, 'idempotency_key' => (string) Str::uuid(), 'revision' => 4, 'expected_recoverable' => '30', 'amount' => '30', 'cash_revision' => 2])->assertCreated();
+        $this->postJson('/api/v1/cash/sessions/'.$recoveryCash['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'counted_amount' => '40'])->assertOk();
+        $this->postJson($path, $opening)->assertCreated()->assertJsonPath('data.status', 'closed');
+        $this->postJson($path, [...$opening, 'idempotency_key' => (string) Str::uuid(), 'completion_payment_revision' => 5, 'completion_expected_recoverable' => '0'])->assertConflict();
+        $this->getJson('/api/v1/supplier-payments/'.$first['id'].'/recovery-context')->assertOk()->assertJsonPath('data.balance.due', '0.0000');
+        $other = $this->restaurant('recovery-completion-other@example.test', 'Otra empresa');
+        $this->flushSession();
+        $this->actingAs($other);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('user.id', $other->id);
+        $this->postJson($path, $opening)->assertNotFound();
+        $this->assertDatabaseCount('supplier_payments', 2);
+        $this->assertDatabaseCount('supplier_recoveries', 2);
+        $this->assertDatabaseCount('cash_movements', 4);
+        $this->assertDatabaseCount('sales', 0);
+    }
+
     private function restrictCashWork(string $email, bool $paid = false, bool $nonCash = false): array
     {
         $work = $this->commercialOperationWork($email);

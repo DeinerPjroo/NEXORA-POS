@@ -56,24 +56,29 @@ export function CashSessionPage() {
       />
       {(session.completion_order_id ||
         session.completion_payable_id ||
-        session.completion_custody_id) && (
+        session.completion_custody_id ||
+        session.completion_payment_id) && (
         <p className="operation-note" role="status">
           Caja exclusiva del{' '}
-          {session.completion_custody_id
-            ? `${session.completion_mode === 'courier_return' ? 'fondo de repartidor' : 'cobro en reparto'} #${session.completion_custody_id}`
-            : session.completion_payable_id
-              ? `proveedor #${session.completion_payable_id}`
-              : `pedido #${session.completion_order_id}`}{' '}
+          {session.completion_payment_id
+            ? `pago a proveedor #${session.completion_payment_id}`
+            : session.completion_custody_id
+              ? `${session.completion_mode === 'supplier_recover' ? 'Recuperacion de pago' : session.completion_mode === 'courier_return' ? 'fondo de repartidor' : 'cobro en reparto'} #${session.completion_custody_id}`
+              : session.completion_payable_id
+                ? `proveedor #${session.completion_payable_id}`
+                : `pedido #${session.completion_order_id}`}{' '}
           ·{' '}
-          {session.completion_mode === 'courier_return'
-            ? 'Retorno de fondos'
-            : session.completion_mode === 'courier_settle'
-              ? 'Rendicion de cobro'
-              : session.completion_mode === 'supplier_pay'
-                ? 'Pago a proveedor'
-                : session.completion_mode === 'settle'
-                  ? 'Cobro pendiente'
-                  : 'Devolución o cancelación'}
+          {session.completion_mode === 'supplier_recover'
+            ? 'Recuperacion de pago'
+            : session.completion_mode === 'courier_return'
+              ? 'Retorno de fondos'
+              : session.completion_mode === 'courier_settle'
+                ? 'Rendicion de cobro'
+                : session.completion_mode === 'supplier_pay'
+                  ? 'Pago a proveedor'
+                  : session.completion_mode === 'settle'
+                    ? 'Cobro pendiente'
+                    : 'Devolución o cancelación'}
           . Cierra esta sesión al finalizar.
         </p>
       )}
@@ -112,6 +117,7 @@ export function CashSessionPage() {
             !session.completion_order_id &&
             !session.completion_payable_id &&
             !session.completion_custody_id &&
+            !session.completion_payment_id &&
             can('cash.movements') && (
               <div className="operation-actions">
                 <button className="button primary" onClick={() => setCommand('income')}>

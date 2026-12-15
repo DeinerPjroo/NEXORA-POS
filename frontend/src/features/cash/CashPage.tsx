@@ -151,7 +151,7 @@ export function CashPage() {
                       can('sales.view') &&
                       (can('sales.collect') || can('sales.refund'))) ||
                       (can('payables.view') &&
-                        can('payables.pay') &&
+                        (can('payables.pay') || can('payables.recover')) &&
                         can('purchases.view') &&
                         can('catalog.costs') &&
                         can('cash.movements')) ||

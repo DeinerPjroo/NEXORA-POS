@@ -28,7 +28,7 @@ final class SupplierRecoveryController extends Controller
         return ['data' => DB::transaction(function () use ($supplierPayment, $balances) {
             $payable = SupplierPayable::findOrFail($supplierPayment->supplier_payable_id);
 
-            return ['payment' => $supplierPayment, 'balance' => $balances->calculate($payable), 'remaining' => $balances->paymentBalance($supplierPayment), 'sessions' => $supplierPayment->method_kind === 'cash' ? CashSession::with('register:id,name')->whereHas('register', fn ($q) => $q->where('is_active', true)->whereColumn('cash_registers.active_session_id', 'cash_sessions.id'))->where('branch_id', $payable->branch_id)->where('currency', $payable->currency)->where('status', 'open')->orderBy('id')->get(['id', 'cash_register_id', 'revision']) : []];
+            return ['payment' => $supplierPayment, 'balance' => $balances->calculate($payable), 'remaining' => $balances->paymentBalance($supplierPayment), 'sessions' => $supplierPayment->method_kind === 'cash' ? CashSession::with('register:id,name')->whereHas('register', fn ($q) => $q->where('is_active', true)->whereColumn('cash_registers.active_session_id', 'cash_sessions.id'))->where('branch_id', $payable->branch_id)->where('currency', $payable->currency)->where('status', 'open')->where(fn ($q) => $q->whereNull('completion_context')->orWhere(fn ($q) => $q->where('completion_context->schema_version', 2)->where('completion_context->kind', 'supplier_payment')->where('completion_context->resource_id', $supplierPayment->id)->where('completion_context->mode', 'supplier_recover')))->orderBy('id')->get(['id', 'cash_register_id', 'revision']) : []];
         })];
     }
 

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.37.3 - 2026-12-15
+
+- Recuperacion de efectivo de pagos previos a proveedores mediante caja exclusiva, con seleccion real, remanentes/revisiones y permisos vigentes. Conserva pago original y deuda cerrada.
+- Pruebas dirigidas de dinero, aislamiento, auditoria, concurrencia e interfaz aprobadas; sin migracion ni escrituras en3318.
+
 ## 0.37.2 - 2026-12-15
 
 - Caja restringida para retorno de fondos y rendicion de cobros previos de repartidores, con consulta real y seleccion de cajas compatibles. Nuevos anticipos exigen derechos comerciales vigentes; continuidad e idempotencia preservadas.

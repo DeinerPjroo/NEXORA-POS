@@ -19,6 +19,16 @@ class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
 {
     public function test_supplier_recovery_concurrency_caps_original_payment_and_excludes_closed_cash(): void
     {
+        $this->recoveryRace(false);
+    }
+
+    public function test_supplier_restricted_recovery_concurrency_preserves_one_session_and_recovery(): void
+    {
+        $this->recoveryRace(true);
+    }
+
+    private function recoveryRace(bool $restricted): void
+    {
         $this->requireSql();
         PermissionCatalog::seed();
         $actor = app(RegisterCompany::class)->execute(['company_name' => 'Recuperaciones SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Admin', 'email' => 'supplier-recovery-sql@example.test', 'password' => 'SeguraNexora123']);
@@ -34,7 +44,18 @@ class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
         });
         $session = $this->postJson('/api/v1/cash/registers/'.$register.'/open', ['idempotency_key' => (string) Str::uuid(), 'currency' => 'COP', 'opening_amount' => '10'])->assertCreated()->json('data');
         $payment = $this->postJson('/api/v1/supplier-payables/'.$payable.'/payments', ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'expected_due' => '10', 'currency' => 'COP', 'amount' => '10', 'payment_method_id' => $cash, 'method_revision' => 1, 'cash_session_id' => $session['id'], 'cash_revision' => 1, 'reference' => null, 'reason' => 'Pago confirmado', 'confirmed_payment' => true])->assertCreated()->json('data');
-        $data = ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'expected_due' => '0', 'expected_recoverable' => '10', 'currency' => 'COP', 'amount' => '6', 'cash_session_id' => $session['id'], 'cash_revision' => 2, 'reference' => null, 'reason' => 'Dinero recibido realmente', 'confirmed_received' => true];
+        if ($restricted) {
+            $this->postJson('/api/v1/cash/sessions/'.$session['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '0'])->assertOk();
+            $opening = ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP', 'completion_payment_id' => $payment['id'], 'completion_payment_revision' => 2, 'completion_expected_recoverable' => '10', 'completion_mode' => 'supplier_recover', 'completion_reason' => 'Recibir recuperacion previa', 'completion_confirmed' => true];
+            $open = ['operation' => 'cash.open', 'actor_id' => $actor->id, 'resource_id' => $register, 'data' => $opening];
+            $results = $this->race([$open, [...$open, 'data' => [...$opening, 'idempotency_key' => (string) Str::uuid()]]]);
+            $accepted = array_column($results, 'accepted');
+            sort($accepted);
+            $this->assertSame([false, true], $accepted);
+            $session = ['id' => $results[$results[0]['accepted'] ? 0 : 1]['id']];
+            $this->assertDatabaseCount('cash_sessions', 2);
+        }
+        $data = ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'expected_due' => '0', 'expected_recoverable' => '10', 'currency' => 'COP', 'amount' => '6', 'cash_session_id' => $session['id'], 'cash_revision' => $restricted ? 1 : 2, 'reference' => null, 'reason' => 'Dinero recibido realmente', 'confirmed_received' => true];
         $job = ['operation' => 'supplier.recover', 'actor_id' => $actor->id, 'resource_id' => $payment['id'], 'data' => $data];
         $other = [...$job, 'data' => [...$data, 'idempotency_key' => (string) Str::uuid()]];
         $accepted = array_column($this->race([$job, $other]), 'accepted');
@@ -44,8 +65,8 @@ class PurchaseOrderConcurrencyTest extends SqlConcurrencyTestCase
         $winner = [$job, $other][array_search(true, $accepted, true)];
         $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
         $this->assertDatabaseCount('supplier_recoveries', 1);
-        $last = [...$job, 'data' => [...$data, 'idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'expected_recoverable' => '4', 'amount' => '4', 'cash_revision' => 3]];
-        $close = ['operation' => 'cash.close', 'actor_id' => $actor->id, 'resource_id' => $session['id'], 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'counted_amount' => '6', 'closing_note' => null]];
+        $last = [...$job, 'data' => [...$data, 'idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'expected_recoverable' => '4', 'amount' => '4', 'cash_revision' => $restricted ? 2 : 3]];
+        $close = ['operation' => 'cash.close', 'actor_id' => $actor->id, 'resource_id' => $session['id'], 'data' => ['idempotency_key' => (string) Str::uuid(), 'revision' => $restricted ? 2 : 3, 'counted_amount' => '6', 'closing_note' => null]];
         $accepted = array_column($this->race([$last, $close]), 'accepted');
         $sorted = $accepted;
         sort($sorted);

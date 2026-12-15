@@ -49,7 +49,7 @@ final class RecoverSupplierPayment
                 Gate::authorize('cash.view');
                 Gate::authorize('cash.movements');
                 abort_unless(isset($data['cash_session_id'], $data['cash_revision']), 422, 'Selecciona la caja que recibio el efectivo.');
-                $movement = app(CashLedger::class)->record($actor, $data, $payable->branch_id, $payable->currency, $amount, 'income', mb_substr('Recuperacion de pago a proveedor #'.$payment->id.': '.$data['reason'], 0, 300));
+                $movement = app(CashLedger::class)->record($actor, $data, $payable->branch_id, $payable->currency, $amount, 'income', mb_substr('Recuperacion de pago a proveedor #'.$payment->id.': '.$data['reason'], 0, 300), ['kind' => 'supplier_payment', 'resource_id' => $payment->id, 'mode' => 'supplier_recover']);
             } else {
                 abort_unless($payment->method_kind === 'non_cash' && $reference !== null && $reference !== '', 422, 'Indica la referencia de la recuperacion no efectiva.');
                 abort_if(isset($data['cash_session_id']) || isset($data['cash_revision']), 422, 'La recuperacion no efectiva no ingresa efectivo a caja.');
