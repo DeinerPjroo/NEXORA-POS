@@ -154,6 +154,10 @@ export function CashPage() {
                         can('payables.pay') &&
                         can('purchases.view') &&
                         can('catalog.costs') &&
+                        can('cash.movements')) ||
+                      (can('orders.view') &&
+                        can('orders.manage') &&
+                        can('cash.view') &&
                         can('cash.movements'))) && (
                       <button
                         className="button secondary"

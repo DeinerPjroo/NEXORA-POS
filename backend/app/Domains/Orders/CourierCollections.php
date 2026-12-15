@@ -48,7 +48,7 @@ final class CourierCollections
             $amount = Money::normalize($data['amount']);
             abort_unless(bccomp($amount, '0', 4) > 0 && bccomp($amount, $pending, 4) <= 0, 422, 'El importe debe ser positivo y no superar el efectivo pendiente.');
             abort_unless(filter_var($data['confirmed_handover'] ?? false, FILTER_VALIDATE_BOOLEAN), 422, 'Confirma la entrega física de efectivo.');
-            $movement = app(CashLedger::class)->record($actor, $data, $collection->branch_id, $collection->sale->currency, $amount, 'income', 'Rendición de cobro en reparto #'.$collection->id);
+            $movement = app(CashLedger::class)->record($actor, $data, $collection->branch_id, $collection->sale->currency, $amount, 'income', 'Rendición de cobro en reparto #'.$collection->id, ['kind' => 'courier_collection', 'resource_id' => $collection->id, 'mode' => 'courier_settle']);
             $settlement = CourierSettlement::create(['branch_id' => $collection->branch_id, 'courier_collection_id' => $collection->id, 'cash_session_id' => $data['cash_session_id'], 'cash_movement_id' => $movement->id, 'actor_id' => $actor->id, 'amount' => $amount, 'reason' => $data['reason'], 'confirmed_handover' => true, 'created_at' => now()]);
             Audit::record('courier.collection.settled', 'Se recibió físicamente efectivo de un cobro ya registrado, sin crear otro pago.', $actor, ['settlement_id' => $settlement->id, 'collection_id' => $collection->id, 'payment_id' => $collection->payment_id, 'amount' => $amount, 'reason' => $data['reason']]);
 

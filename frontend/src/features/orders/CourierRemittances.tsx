@@ -53,7 +53,7 @@ export function CourierRemittances({
               disabled={moneyUnits(row.pending) === 0n}
               onClick={() => setSelected(structuredClone(row))}
             >
-              Pedido #{row.order_id} · {row.courier_name} · Pendiente:{' '}
+              Cobro #{row.id} · Pedido #{row.order_id} · {row.courier_name} · Pendiente:{' '}
               {formatMoney(row.pending, row.currency)}
             </button>
           ))}
@@ -150,7 +150,11 @@ function SettleCollection({
                 onChange={(event) => {
                   const selected = sessions.data?.data.find(
                     (row) =>
-                      String(row.id) === event.target.value && row.currency === collection.currency,
+                      String(row.id) === event.target.value &&
+                      row.currency === collection.currency &&
+                      (!row.completion_mode ||
+                        (row.completion_mode === 'courier_settle' &&
+                          row.completion_custody_id === collection.id)),
                   )
                   setSession(selected ? structuredClone(selected) : null)
                   setConfirmed(false)
@@ -158,7 +162,13 @@ function SettleCollection({
               >
                 <option value="">Selecciona una caja abierta</option>
                 {sessions.data?.data
-                  .filter((row) => row.currency === collection.currency)
+                  .filter(
+                    (row) =>
+                      row.currency === collection.currency &&
+                      (!row.completion_mode ||
+                        (row.completion_mode === 'courier_settle' &&
+                          row.completion_custody_id === collection.id)),
+                  )
                   .map((row) => (
                     <option key={row.id} value={row.id}>
                       {row.register_name ?? 'Caja'} · Sesión #{row.id}

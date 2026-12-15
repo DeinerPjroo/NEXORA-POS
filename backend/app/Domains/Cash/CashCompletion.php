@@ -18,7 +18,10 @@ final class CashCompletion
     // Called only under the shared Tenant lock. A client flag never grants a general cash opening.
     public static function authorize(User $actor, int $branch, string $currency, array $data): ?array
     {
-        abort_if(isset($data['completion_order_id'], $data['completion_payable_id']), 422, 'Selecciona una sola obligacion.');
+        abort_if(count(array_filter(['completion_order_id', 'completion_payable_id', 'completion_custody_id'], fn ($key) => isset($data[$key]))) > 1, 422, 'Selecciona una sola obligacion.');
+        if (isset($data['completion_custody_id'])) {
+            return CustodyCompletion::authorize($actor, $branch, $currency, $data);
+        }
         if (isset($data['completion_payable_id'])) {
             RecordSupplierPayment::authorizePay();
             Gate::authorize('cash.movements');
@@ -61,7 +64,9 @@ final class CashCompletion
             return;
         }
         if (($session->completion_context['schema_version'] ?? null) === 2) {
-            abort_unless($source !== null && ($source['kind'] ?? null) === 'supplier_payable' && ($source['resource_id'] ?? null) === ($session->completion_context['resource_id'] ?? null) && ($source['mode'] ?? null) === 'supplier_pay' && ($session->completion_context['kind'] ?? null) === 'supplier_payable' && ($session->completion_context['mode'] ?? null) === 'supplier_pay', 409, 'Esta caja solo admite el pago al proveedor autorizado.');
+            $context = $session->completion_context;
+            $allowed = ['supplier_payable' => 'supplier_pay', 'courier_funds' => 'courier_return', 'courier_collection' => 'courier_settle'];
+            abort_unless(isset($allowed[$context['kind'] ?? '']) && $source !== null && ($source['kind'] ?? null) === $context['kind'] && ($source['resource_id'] ?? null) === ($context['resource_id'] ?? null) && ($source['mode'] ?? null) === $allowed[$context['kind']] && ($context['mode'] ?? null) === $allowed[$context['kind']], 409, 'Esta caja solo admite la obligacion y operacion autorizadas.');
 
             return;
         }

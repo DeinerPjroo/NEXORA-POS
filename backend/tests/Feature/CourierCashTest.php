@@ -68,6 +68,31 @@ class CourierCashTest extends TestCase
         return [...['idempotency_key' => (string) Str::uuid(), 'branch_id' => $this->branch, 'kind' => 'advance', 'account_revision' => 0, 'expected_balance' => '0.0000', 'amount' => '100.01', 'cash_session_id' => $this->cash['id'], 'cash_revision' => 1, 'reason' => 'Fondo para cambio', 'confirmed_handover' => true], ...$changes];
     }
 
+    public function test_restricted_return_cash_accepts_only_selected_courier_and_preserves_closed_replay(): void
+    {
+        $this->postJson($this->url(), $this->body())->assertOk();
+        $other = $this->scope(fn () => User::factory()->create(['role_id' => Role::where('name', 'Repartidor')->firstOrFail()->id, 'all_branches' => true]));
+        $this->postJson('/api/v1/deliveries/couriers/'.$other->id.'/cash', $this->body(['cash_revision' => 2]))->assertOk();
+        $register = $this->cash['cash_register_id'];
+        $this->postJson('/api/v1/cash/sessions/'.$this->cash['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'counted_amount' => '799.98'])->assertOk();
+        $context = $this->getJson('/api/v1/cash/completion-custody?branch_id='.$this->branch.'&kind=courier_return&resource_id='.$this->courier->id)->assertOk()->assertJsonPath('data.pending', '100.0100')->json('data');
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP', 'completion_custody_kind' => 'courier_return', 'completion_custody_id' => $this->courier->id, 'completion_custody_revision' => $context['revision'], 'completion_expected_pending' => $context['pending'], 'completion_mode' => 'courier_return', 'completion_reason' => 'Recibir fondo previo', 'completion_confirmed' => true];
+        $path = '/api/v1/cash/registers/'.$register.'/open';
+        $this->postJson($path, [...$opening, 'completion_custody_revision' => 99])->assertConflict();
+        $cash = $this->postJson($path, $opening)->assertCreated()->assertJsonPath('data.completion_custody_id', $this->courier->id)->json('data');
+        $return = $this->body(['kind' => 'return', 'account_revision' => 1, 'expected_balance' => '100.01', 'cash_session_id' => $cash['id']]);
+        $this->postJson('/api/v1/deliveries/couriers/'.$other->id.'/cash', $return)->assertConflict();
+        $this->postJson($this->url(), $this->body(['account_revision' => 1, 'expected_balance' => '100.01', 'cash_session_id' => $cash['id']]))->assertConflict();
+        $this->postJson($this->url(), $return)->assertOk()->assertJsonPath('data.balance_after', '0.0000');
+        $this->postJson($this->url(), $return)->assertOk();
+        $this->postJson('/api/v1/cash/sessions/'.$cash['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '100.01'])->assertOk();
+        $this->postJson($path, $opening)->assertCreated()->assertJsonPath('data.status', 'closed');
+        $this->postJson($path, [...$opening, 'idempotency_key' => (string) Str::uuid(), 'completion_custody_revision' => 2, 'completion_expected_pending' => '0'])->assertConflict();
+        $this->assertDatabaseCount('courier_cash_transfers', 3);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_advance_partial_return_and_replay_conserve_cash_plus_custody_without_sales(): void
     {
         $body = $this->body();

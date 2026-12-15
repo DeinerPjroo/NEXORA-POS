@@ -1849,6 +1849,41 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
     }
 
+    public function test_cloud_custody_completion_returns_prior_funds_without_permitting_new_advances(): void
+    {
+        $work = $this->commercialOperationWork('custody-continuation@example.test');
+        $courier = app(TenantContext::class)->run($work['owner']->tenant_id, fn () => User::factory()->create(['role_id' => Role::where('name', 'Repartidor')->firstOrFail()->id, 'all_branches' => true]));
+        $url = '/api/v1/deliveries/couriers/'.$courier->id.'/cash';
+        $advance = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $work['branch'], 'kind' => 'advance', 'account_revision' => 0, 'expected_balance' => '0', 'amount' => '100', 'cash_session_id' => $work['cash']['id'], 'cash_revision' => 1, 'reason' => 'Fondo previo entregado', 'confirmed_handover' => true];
+        $this->postJson($url, $advance)->assertOk();
+        $this->postJson('/api/v1/cash/sessions/'.$work['cash']['id'].'/close', ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'counted_amount' => '0'])->assertOk();
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan(['modules' => ['inventory']]);
+        $this->sendCloud('POST', 'companies/'.$work['owner']->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->actingAs($work['owner'], 'web');
+        $this->postJson($url, $advance)->assertOk();
+        $this->postJson($url, [...$advance, 'idempotency_key' => (string) Str::uuid(), 'account_revision' => 1, 'expected_balance' => '100'])->assertForbidden();
+        $snapshotUrl = '/api/v1/cash/completion-custody?branch_id='.$work['branch'].'&kind=courier_return&resource_id='.$courier->id;
+        $this->getJson($snapshotUrl)->assertOk()->assertJsonPath('data.pending', '100.0000');
+        $opening = ['idempotency_key' => (string) Str::uuid(), 'opening_amount' => '0', 'currency' => 'COP', 'completion_custody_kind' => 'courier_return', 'completion_custody_id' => $courier->id, 'completion_custody_revision' => 1, 'completion_expected_pending' => '100', 'completion_mode' => 'courier_return', 'completion_reason' => 'Recibir fondo anterior', 'completion_confirmed' => true];
+        $path = '/api/v1/cash/registers/'.$work['register']['id'].'/open';
+        $this->postJson($path, [...$opening, 'completion_payable_id' => 1])->assertUnprocessable();
+        $cash = $this->postJson($path, $opening)->assertCreated()->json('data');
+        $returned = [...$advance, 'idempotency_key' => (string) Str::uuid(), 'kind' => 'return', 'account_revision' => 1, 'expected_balance' => '100', 'cash_session_id' => $cash['id']];
+        $this->postJson($url, $returned)->assertOk()->assertJsonPath('data.balance_after', '0.0000');
+        $this->postJson($url, $returned)->assertOk();
+        $other = $this->restaurant('custody-other-company@example.test', 'Otra empresa');
+        $this->flushSession();
+        $this->actingAs($other);
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('user.id', $other->id);
+        $this->getJson($snapshotUrl)->assertNotFound();
+        $this->postJson($path, $opening)->assertNotFound();
+        $this->assertDatabaseCount('courier_cash_transfers', 2);
+        $this->assertDatabaseCount('cash_movements', 2);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     private function restrictCashWork(string $email, bool $paid = false, bool $nonCash = false): array
     {
         $work = $this->commercialOperationWork($email);

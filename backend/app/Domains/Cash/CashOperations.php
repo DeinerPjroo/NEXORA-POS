@@ -5,6 +5,7 @@ namespace App\Domains\Cash;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Operations\Money;
+use App\Domains\Orders\TransferCourierCash;
 use App\Domains\Purchasing\RecordSupplierPayment;
 use App\Models\Branch;
 use App\Models\CashMovement;
@@ -40,6 +41,9 @@ final class CashOperations
     {
         Gate::authorize('cash.manage');
 
+        if (isset($data['completion_custody_id'])) {
+            TransferCourierCash::authorize();
+        }
         if (isset($data['completion_payable_id'])) {
             RecordSupplierPayment::authorizePay();
             Gate::authorize('cash.movements');

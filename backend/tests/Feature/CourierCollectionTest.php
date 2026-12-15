@@ -79,6 +79,31 @@ class CourierCollectionTest extends TestCase
         return $this->postJson('/api/v1/cash/registers/'.$register.'/open', [...$this->key(), 'opening_amount' => '1000', 'currency' => 'COP'])->assertCreated()->json('data');
     }
 
+    public function test_restricted_settlement_cash_receives_existing_collection_without_another_payment(): void
+    {
+        $this->postJson($this->url(), $this->body())->assertCreated();
+        $collection = $this->scope(fn () => CourierCollection::firstOrFail());
+        $ctx = $this->getJson('/api/v1/cash/completion-custody?branch_id='.$this->branch.'&kind=courier_settle&resource_id='.$collection->id)->assertOk()->assertJsonPath('data.pending', '100.0100')->json('data');
+        $register = $this->getJson('/api/v1/cash/registers')->assertOk()->json('data.0.id');
+        $path = '/api/v1/cash/registers/'.$register.'/open';
+        $opening = [...$this->key(), 'opening_amount' => '0', 'currency' => 'COP', 'completion_custody_kind' => 'courier_settle', 'completion_custody_id' => $collection->id, 'completion_custody_revision' => $ctx['revision'], 'completion_expected_pending' => $ctx['pending'], 'completion_mode' => 'courier_settle', 'completion_reason' => 'Recibir cobro previo', 'completion_confirmed' => true];
+        $this->postJson($path, [...$opening, 'completion_mode' => 'courier_return'])->assertConflict();
+        $cash = $this->postJson($path, $opening)->assertCreated()->json('data');
+        $this->postJson('/api/v1/cash/sessions/'.$cash['id'].'/movements', [...$this->key(), 'revision' => 1, 'type' => 'income', 'amount' => '1', 'reason' => 'No autorizado'])->assertConflict();
+        $url = '/api/v1/deliveries/collections/'.$collection->id.'/settle';
+        $body = [...$this->key(), 'collection_revision' => 1, 'expected_pending' => '100.01', 'amount' => '30', 'cash_session_id' => $cash['id'], 'cash_revision' => 1, 'confirmed_handover' => true, 'reason' => 'Entrega fisica parcial'];
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, $body)->assertOk();
+        $this->postJson($url, [...$body, ...$this->key(), 'collection_revision' => 2, 'expected_pending' => '70.01', 'amount' => '70.01', 'cash_revision' => 2])->assertOk();
+        $this->postJson('/api/v1/cash/sessions/'.$cash['id'].'/close', [...$this->key(), 'revision' => 3, 'counted_amount' => '100.01'])->assertOk();
+        $this->postJson($path, $opening)->assertCreated()->assertJsonPath('data.status', 'closed');
+        $this->postJson($path, [...$opening, ...$this->key(), 'completion_custody_revision' => 3, 'completion_expected_pending' => '0'])->assertConflict();
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('courier_settlements', 2);
+        $this->assertDatabaseCount('cash_movements', 2);
+    }
+
     public function test_customer_cash_creates_one_paid_sale_without_box_and_replays_without_double_collection(): void
     {
         $body = $this->body();

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.37.2 - 2026-12-15
+
+- Caja restringida para retorno de fondos y rendicion de cobros previos de repartidores, con consulta real y seleccion de cajas compatibles. Nuevos anticipos exigen derechos comerciales vigentes; continuidad e idempotencia preservadas.
+- Pruebas dirigidas de dinero, aislamiento, concurrencia e interfaz aprobadas; sin migracion ni escrituras en la base principal.
+
 ## 0.37.1 - 2026-12-15
 
 - Caja restringida para documentos previos de proveedor, con UI integrada y prohibicion de otras operaciones. Sin migracion; pruebas dirigidas de permisos, dinero, concurrencia y navegador aprobadas.

@@ -2,8 +2,10 @@ export type OperationalBranch = { id: number; name: string; is_active: boolean }
 export type OperationContext = { branches: OperationalBranch[]; currency: string }
 export type CashSession = {
   completion_order_id?: number | null
+  completion_custody_id?: number | null
   completion_payable_id?: number | null
-  completion_mode?: 'settle' | 'refund' | 'supplier_pay' | null
+  completion_mode?:
+    'settle' | 'refund' | 'supplier_pay' | 'courier_return' | 'courier_settle' | null
   id: number
   branch_id: number
   cash_register_id: number

@@ -28,8 +28,14 @@ export function CashCommandModal({
 }: Props) {
   const { session: identity } = useSession()
   const can = useCan()
-  const [completionKind, setCompletionKind] = useState<'order' | 'supplier'>(
-    can('sales.collect') || can('sales.refund') ? 'order' : 'supplier',
+  const [completionKind, setCompletionKind] = useState<
+    'order' | 'supplier' | 'courier_return' | 'courier_settle'
+  >(
+    can('sales.collect') || can('sales.refund')
+      ? 'order'
+      : can('payables.pay')
+        ? 'supplier'
+        : 'courier_return',
   )
   const [orderNumber, setOrderNumber] = useState('')
   const [lookup, setLookup] = useState<number | null>(null)
@@ -101,21 +107,47 @@ export function CashCommandModal({
     retry: false,
     refetchOnWindowFocus: false,
   })
+  const isCustody = completionKind === 'courier_return' || completionKind === 'courier_settle'
+  const custody = useQuery({
+    queryKey: ['cash-completion-custody', completionKind, lookup, register?.branch_id],
+    queryFn: ({ signal }) =>
+      api<{
+        data: {
+          resource_id: number
+          revision: number
+          pending: string
+          currency: string
+          label: string
+        }
+      }>(
+        `cash/completion-custody?kind=${completionKind}&resource_id=${lookup}&branch_id=${register!.branch_id}`,
+        { signal },
+      ),
+    enabled: completion && isCustody && lookup !== null && !operation.locked,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
   const ready =
-    completion && completionKind === 'supplier'
-      ? !!payable.data &&
-        !payable.error &&
-        !payable.isFetching &&
-        payable.data.data.payable.branch_id === register?.branch_id &&
-        payable.data.data.payable.currency === currency &&
-        Number(payable.data.data.balance.due) > 0
-      : !completion ||
-        (!!order.data &&
-          !order.error &&
-          !order.isFetching &&
-          order.data.data.branch_id === register?.branch_id &&
-          order.data.data.currency === currency &&
-          (!order.data.data.sale_id || (!!sale.data && !sale.error && !sale.isFetching)))
+    completion && isCustody
+      ? !!custody.data &&
+        !custody.error &&
+        !custody.isFetching &&
+        custody.data.data.currency === currency &&
+        Number(custody.data.data.pending) > 0
+      : completion && completionKind === 'supplier'
+        ? !!payable.data &&
+          !payable.error &&
+          !payable.isFetching &&
+          payable.data.data.payable.branch_id === register?.branch_id &&
+          payable.data.data.payable.currency === currency &&
+          Number(payable.data.data.balance.due) > 0
+        : !completion ||
+          (!!order.data &&
+            !order.error &&
+            !order.isFetching &&
+            order.data.data.branch_id === register?.branch_id &&
+            order.data.data.currency === currency &&
+            (!order.data.data.sale_id || (!!sale.data && !sale.error && !sale.isFetching)))
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const values = Object.fromEntries(new FormData(event.currentTarget))
@@ -155,7 +187,10 @@ export function CashCommandModal({
                 <select
                   value={completionKind}
                   onChange={(event) => {
-                    setCompletionKind(event.target.value as 'order' | 'supplier')
+                    setCompletionKind(
+                      event.target.value as
+                        'order' | 'supplier' | 'courier_return' | 'courier_settle',
+                    )
                     setLookup(null)
                     setOrderNumber('')
                   }}
@@ -166,6 +201,15 @@ export function CashCommandModal({
                   {can('payables.pay') && can('cash.movements') && (
                     <option value="supplier">Documento de proveedor</option>
                   )}
+                  {can('orders.view') &&
+                    can('orders.manage') &&
+                    can('cash.view') &&
+                    can('cash.movements') && (
+                      <>
+                        <option value="courier_return">Devolucion de fondos de repartidor</option>
+                        <option value="courier_settle">Rendicion de cobro de repartidor</option>
+                      </>
+                    )}
                 </select>
               </Field>
               <p className="operation-note">
@@ -174,7 +218,13 @@ export function CashCommandModal({
               </p>
               <Field
                 label={
-                  completionKind === 'supplier' ? 'ID del documento por pagar' : 'Número del pedido'
+                  completionKind === 'courier_return'
+                    ? 'ID del repartidor'
+                    : completionKind === 'courier_settle'
+                      ? 'ID del cobro en reparto'
+                      : completionKind === 'supplier'
+                        ? 'ID del documento por pagar'
+                        : 'Número del pedido'
                 }
               >
                 <input
@@ -196,8 +246,40 @@ export function CashCommandModal({
                 Consultar cuenta
               </button>
               <ErrorNotice
-                error={completionKind === 'supplier' ? payable.error : (order.error ?? sale.error)}
+                error={
+                  isCustody
+                    ? custody.error
+                    : completionKind === 'supplier'
+                      ? payable.error
+                      : (order.error ?? sale.error)
+                }
               />
+              {isCustody && custody.data && (
+                <p>
+                  {custody.data.data.label} · Pendiente{' '}
+                  {formatMoney(custody.data.data.pending, currency)}
+                </p>
+              )}
+              {isCustody && ready && custody.data && (
+                <>
+                  <input
+                    type="hidden"
+                    name="completion_custody_id"
+                    value={custody.data.data.resource_id}
+                  />
+                  <input type="hidden" name="completion_custody_kind" value={completionKind} />
+                  <input
+                    type="hidden"
+                    name="completion_custody_revision"
+                    value={custody.data.data.revision}
+                  />
+                  <input
+                    type="hidden"
+                    name="completion_expected_pending"
+                    value={custody.data.data.pending}
+                  />
+                </>
+              )}
               {completionKind === 'supplier' && payable.data && (
                 <p className="muted">
                   Documento {payable.data.data.payable.document_number} · Saldo{' '}
@@ -255,6 +337,13 @@ export function CashCommandModal({
               )}
               <Field label="Operación autorizada">
                 <select name="completion_mode" key={completionKind}>
+                  {isCustody && (
+                    <option value={completionKind}>
+                      {completionKind === 'courier_return'
+                        ? 'Recibir fondo devuelto'
+                        : 'Recibir cobro rendido'}
+                    </option>
+                  )}
                   {completionKind === 'supplier' && (
                     <option value="supplier_pay">Pagar documento al proveedor</option>
                   )}

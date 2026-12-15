@@ -41,7 +41,7 @@ final class TransferCourierCash
             abort_unless(bccomp($amount, '0', 4) > 0, 422, 'El importe debe ser mayor que cero.');
             abort_if(! $advance && bccomp($amount, $account?->balance ?? '0', 4) > 0, 422, 'La devolución supera el fondo en custodia.');
             $balance = Money::bounded($advance ? bcadd($account?->balance ?? '0', $amount, 4) : bcsub($account?->balance ?? '0', $amount, 4));
-            $movement = app(CashLedger::class)->record($actor, $data, $branch->id, $currency, $amount, $advance ? 'expense' : 'income', mb_substr(($advance ? 'Fondo de cambio a repartidor #' : 'Devolución de fondo de repartidor #').$courier->id.': '.$data['reason'], 0, 300));
+            $movement = app(CashLedger::class)->record($actor, $data, $branch->id, $currency, $amount, $advance ? 'expense' : 'income', mb_substr(($advance ? 'Fondo de cambio a repartidor #' : 'Devolución de fondo de repartidor #').$courier->id.': '.$data['reason'], 0, 300), ['kind' => 'courier_funds', 'resource_id' => $courier->id, 'mode' => $advance ? 'courier_advance' : 'courier_return']);
             $account ??= new CourierCashAccount(['branch_id' => $branch->id, 'courier_id' => $courier->id, 'currency' => $currency, 'revision' => 0]);
             $account->balance = $balance;
             $account->revision++;

@@ -1,3 +1,4 @@
+import { useCanStart } from '../auth/SessionProvider'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
@@ -42,7 +43,7 @@ export function CourierCash({ branchId, onClose }: { branchId: number; onClose: 
         <div className="form-stack">
           {query.data?.data.map((account) => (
             <button key={account.courier_id} onClick={() => setSelected(structuredClone(account))}>
-              <strong>{account.name}</strong> · En custodia:{' '}
+              <strong>{account.name}</strong> · ID {account.courier_id} · En custodia:{' '}
               {formatMoney(account.balance, query.data.currency)}
             </button>
           ))}
@@ -75,7 +76,9 @@ function CashTransfer({
   onClose: () => void
 }) {
   const client = useQueryClient()
-  const [kind, setKind] = useState<'advance' | 'return'>(account.can_receive ? 'advance' : 'return')
+  const canStart = useCanStart()
+  const canAdvance = account.can_receive && canStart('cash') && canStart('deliveries')
+  const [kind, setKind] = useState<'advance' | 'return'>(canAdvance ? 'advance' : 'return')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
@@ -106,6 +109,12 @@ function CashTransfer({
     )
     onClose()
   })
+  const compatible = (row: CashSession) =>
+    row.currency === currency &&
+    (!row.completion_mode ||
+      (row.completion_mode === 'courier_return' &&
+        row.completion_custody_id === account.courier_id &&
+        kind === 'return'))
   return (
     <div className="form-stack">
       <strong>
@@ -120,9 +129,10 @@ function CashTransfer({
             onChange={(event) => {
               setKind(event.target.value as 'advance' | 'return')
               setConfirmed(false)
+              setSession(null)
             }}
           >
-            <option value="advance" disabled={!account.can_receive}>
+            <option value="advance" disabled={!canAdvance}>
               Entregar fondo de cambio
             </option>
             <option value="return" disabled={moneyUnits(account.balance) === 0n}>
@@ -135,20 +145,18 @@ function CashTransfer({
             value={session?.id ?? ''}
             onChange={(event) => {
               const selected = sessions.data?.data.find(
-                (row) => String(row.id) === event.target.value && row.currency === currency,
+                (row) => String(row.id) === event.target.value && compatible(row),
               )
               setSession(selected ? structuredClone(selected) : null)
               setConfirmed(false)
             }}
           >
             <option value="">Selecciona una caja abierta</option>
-            {sessions.data?.data
-              .filter((row) => row.currency === currency)
-              .map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.register_name ?? 'Caja'} · Sesión #{row.id}
-                </option>
-              ))}
+            {sessions.data?.data.filter(compatible).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.register_name ?? 'Caja'} · Sesión #{row.id}
+              </option>
+            ))}
           </select>
         </Field>
         <Field label="Importe del fondo">

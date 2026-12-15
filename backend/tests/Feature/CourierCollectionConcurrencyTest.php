@@ -37,6 +37,16 @@ class CourierCollectionConcurrencyTest extends SqlConcurrencyTestCase
 
     public function test_parallel_collection_and_remittance_do_not_duplicate_sales_payments_or_cash(): void
     {
+        $this->settlementRace(false);
+    }
+
+    public function test_restricted_collection_settlement_concurrency_keeps_existing_payment_once(): void
+    {
+        $this->settlementRace(true);
+    }
+
+    private function settlementRace(bool $restricted): void
+    {
         $this->requireSql();
         PermissionCatalog::seed();
         $actor = app(RegisterCompany::class)->execute(['company_name' => 'Cobro reparto SQL', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Operador', 'email' => 'collection-sql@example.test', 'password' => 'SeguraNexora123']);
@@ -63,7 +73,11 @@ class CourierCollectionConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('cash_movements', 0);
         $collection = app(TenantContext::class)->run($actor->tenant_id, fn () => CourierCollection::firstOrFail());
         $register = $this->getJson('/api/v1/cash/registers')->assertOk()->json('data.0.id');
-        $cash = $this->postJson('/api/v1/cash/registers/'.$register.'/open', [...$key(), 'opening_amount' => '1000', 'currency' => 'COP'])->assertCreated()->json('data');
+        $opening = [...$key(), 'opening_amount' => '1000', 'currency' => 'COP'];
+        if ($restricted) {
+            $opening += ['completion_custody_id' => $collection->id, 'completion_custody_kind' => 'courier_settle', 'completion_custody_revision' => 1, 'completion_expected_pending' => '100.01', 'completion_mode' => 'courier_settle', 'completion_reason' => 'Recibir rendicion previa', 'completion_confirmed' => true];
+        }
+        $cash = $this->postJson('/api/v1/cash/registers/'.$register.'/open', $opening)->assertCreated()->json('data');
         $job = ['operation' => 'courier.settle', 'actor_id' => $actor->id, 'resource_id' => $collection->id, 'data' => [...$key(), 'collection_revision' => 1, 'expected_pending' => '100.01', 'amount' => '60', 'cash_session_id' => $cash['id'], 'cash_revision' => 1, 'confirmed_handover' => true, 'reason' => 'Ingreso físico a caja']];
         $other = $job;
         $other['data']['idempotency_key'] = (string) Str::uuid();
