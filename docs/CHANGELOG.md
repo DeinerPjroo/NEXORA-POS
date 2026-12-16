@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.39.0 - 2026-12-16
+
+- Centro de soporte integrado Admin/Cloud: solicitudes, conversaciones, responsable, estados, resolucion y reapertura auditadas.
+- Permisos y aislamiento por sucursal/empresa, revisiones y reintentos sin duplicacion verificados con SQL3320 e interfaz.
+- Migracion108 aditiva respaldada; adjuntos, avisos y acceso adicional autorizado pendientes.
+
 ## 0.38.4 - 2026-12-16
 
 - Evolucion diaria SaaS por moneda con selector de series, dias negativos y tabla de importes exactos.

@@ -32,12 +32,14 @@ use App\Models\PosTerminal;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
+use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -1963,6 +1965,81 @@ final class CloudIdentityTest extends TestCase
         $body = ['operation_id' => (string) Str::uuid(), 'source_event_id' => $period, 'expected_currency' => 'USD', 'expected_amount' => '100.10', 'concept' => 'Suscripcion mensual Nexora POS', 'due_on' => CarbonImmutable::now('America/Bogota')->addDays(14)->toDateString(), 'observations' => null, 'confirmed' => true];
 
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
+    }
+
+    public function test_support_conversation_is_shared_without_restaurant_impersonation_and_replays_once(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('support@example.test', 'Soporte');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $this->actingAs($owner, 'web');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'subject' => 'Error en impresora', 'category' => 'technical', 'priority' => 'high', 'body' => 'La impresora no responde.'];
+        $id = $this->postJson('/api/v1/support/tickets', $body)->assertCreated()->json('data.ticket_id');
+        $this->postJson('/api/v1/support/tickets', $body)->assertCreated()->assertJsonPath('data.ticket_id', $id);
+        $this->postJson('/api/v1/support/tickets', [...$body, 'subject' => 'Otro asunto'])->assertConflict();
+        $this->getJson('/api/v1/support/tickets/'.$id)->assertOk()->assertJsonPath('ticket.revision', 1)->assertJsonPath('ticket.first_response_at', null)->assertJsonPath('events.total', 1);
+        $this->user('operator');
+        $this->login();
+        $reply = ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'reply', 'body' => 'Revisa la conexion de tu impresora.'];
+        $event = $this->sendCloud('POST', 'support/tickets/'.$id, $reply)->assertCreated()->json('data.event_id');
+        $this->sendCloud('POST', 'support/tickets/'.$id, $reply)->assertCreated()->assertJsonPath('data.event_id', $event);
+        $this->sendCloud('GET', 'support/tickets/'.$id)->assertOk()->assertJsonPath('ticket.revision', 2)->assertJsonPath('events.total', 2)->assertJsonPath('events.data.0.user_id', null);
+        $this->assertNotNull(SupportTicket::findOrFail($id)->first_response_at);
+        $this->sendCloud('POST', 'support/tickets/'.$id, [...$reply, 'idempotency_key' => (string) Str::uuid()])->assertConflict();
+        $state = ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'kind' => 'state', 'status' => 'resolved', 'body' => 'Impresora conectada correctamente.'];
+        $this->sendCloud('POST', 'support/tickets/'.$id, $state)->assertCreated();
+        Auth::forgetGuards();
+        $this->actingAs($owner, 'web');
+        $this->postJson('/api/v1/support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'kind' => 'reply', 'body' => 'Intento sobre caso resuelto'])->assertUnprocessable();
+        $reopen = ['idempotency_key' => (string) Str::uuid(), 'revision' => 3, 'kind' => 'reopen', 'body' => 'La impresora volvio a fallar.'];
+        $this->postJson('/api/v1/support/tickets/'.$id, $reopen)->assertCreated();
+        $this->postJson('/api/v1/support/tickets/'.$id, $reopen)->assertCreated();
+        $this->getJson('/api/v1/support/tickets/'.$id)->assertOk()->assertJsonPath('ticket.status', 'open')->assertJsonPath('ticket.resolved_at', null)->assertJsonPath('events.total', 4);
+        $this->assertDatabaseCount('cloud_billing_documents', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(1, CloudAuditLog::where('action', 'cloud.support.write')->where('context->event_id', $event)->count());
+    }
+
+    public function test_support_respects_tenant_branch_permissions_and_audit_rollback(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('support-a@example.test', 'Empresa A');
+        $other = $this->restaurant('support-b@example.test', 'Empresa B');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $foreign = DB::table('branches')->where('tenant_id', $other->tenant_id)->value('id');
+        $this->actingAs($owner, 'web');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'subject' => 'Ticket de empresa A', 'category' => 'technical', 'priority' => 'normal', 'body' => 'Solicitud privada de la empresa A.'];
+        $this->postJson('/api/v1/support/tickets', [...$body, 'branch_id' => $foreign])->assertNotFound();
+        $fail = true;
+        AuditLog::creating(function ($row) use (&$fail) {
+            if ($fail && $row->action === 'support.opened') {
+                throw new \RuntimeException('Audit unavailable');
+            }
+        });
+        $this->postJson('/api/v1/support/tickets', $body)->assertStatus(500);
+        $this->assertDatabaseCount('support_tickets', 0);
+        $this->assertDatabaseCount('support_events', 0);
+        $fail = false;
+        $id = $this->postJson('/api/v1/support/tickets', $body)->assertCreated()->json('data.ticket_id');
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($other, 'web');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('company.id', $other->tenant_id);
+        $this->getJson('/api/v1/support/tickets')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/v1/support/tickets/'.$id)->assertNotFound();
+        $this->postJson('/api/v1/support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'reply', 'body' => 'Acceso cruzado'])->assertNotFound();
+        DB::table('users')->where('id', $owner->id)->update(['all_branches' => false]);
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($owner->fresh(), 'web');
+        $this->getJson('/api/v1/support/tickets/'.$id)->assertNotFound();
+        $this->getJson('/api/v1/support/branches')->assertOk()->assertJsonCount(0);
+        $this->user('auditor');
+        $this->login();
+        $this->sendCloud('GET', 'support/tickets')->assertForbidden();
+        $this->assertDatabaseCount('support_tickets', 1);
+        $this->assertDatabaseCount('support_events', 1);
     }
 
     public function test_cloud_dashboard_daily_evolution_preserves_negative_reversal_day_and_exact_totals(): void

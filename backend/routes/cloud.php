@@ -11,6 +11,7 @@ use App\Http\Controllers\Cloud\CloudIdentityController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
+use App\Http\Controllers\SupportController;
 use App\Http\Middleware\CloudRequestForgery;
 use App\Http\Middleware\ConfigureCloudSession;
 use App\Http\Middleware\RequireCloudUser;
@@ -24,6 +25,9 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::get('csrf', fn () => response()->noContent());
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
+        Route::get('support/tickets', [SupportController::class, 'cloudIndex'])->middleware(RequireCloudUser::class.':cloud.support.view');
+        Route::get('support/tickets/{ticket}', [SupportController::class, 'cloudShow'])->whereNumber('ticket')->middleware(RequireCloudUser::class.':cloud.support.view');
+        Route::post('support/tickets/{ticket}', [SupportController::class, 'cloudUpdate'])->whereNumber('ticket')->middleware([RequireCloudUser::class.':cloud.support.manage', 'throttle:30,1']);
         Route::get('dashboard/portfolio', CloudDashboardPortfolioController::class)->middleware([RequireCloudUser::class.':cloud.dashboard.view', RequireCloudUser::class.':cloud.companies.activity', RequireCloudUser::class.':cloud.subscriptions.view']);
         Route::get('dashboard/financial', CloudDashboardController::class)->middleware([RequireCloudUser::class.':cloud.dashboard.view', RequireCloudUser::class.':cloud.billing.view']);
         Route::get('plans/modules', [CloudPlanController::class, 'modules'])->middleware(RequireCloudUser::class.':cloud.plans.view');

@@ -78,6 +78,7 @@ use App\Http\Controllers\SupplierCreditController;
 use App\Http\Controllers\SupplierPayableController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierRecoveryController;
+use App\Http\Controllers\SupportController;
 use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
 use App\Http\Controllers\WorkspaceController;
@@ -91,6 +92,11 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/mfa/challenge', [MultiFactorController::class, 'challenge'])->middleware('throttle:mfa-challenge');
     Route::post('auth/mfa/cancel', [MultiFactorController::class, 'cancel']);
     Route::middleware(['auth:sanctum', 'audit.denials', 'mfa.session', 'tenant', 'screen.unlocked'])->group(function () {
+        Route::get('support/tickets', [SupportController::class, 'index']);
+        Route::get('support/branches', [SupportController::class, 'branches']);
+        Route::post('support/tickets', [SupportController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('support/tickets/{ticket}', [SupportController::class, 'show'])->whereNumber('ticket');
+        Route::post('support/tickets/{ticket}', [SupportController::class, 'update'])->whereNumber('ticket')->middleware('throttle:30,1');
         Route::get('payments/realtime', [KitchenRealtimeController::class, 'show'])->name('payments.realtime');
         Route::get('dining/realtime', [KitchenRealtimeController::class, 'show'])->name('dining.realtime');
         Route::get('kitchen/realtime', [KitchenRealtimeController::class, 'show']);

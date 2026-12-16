@@ -1,4 +1,5 @@
 import { PaymentVerificationsPage } from './features/sales/PaymentVerifications'
+import { SupportPage } from './features/support/SupportDesk'
 import { PaymentInstrumentsPage } from './features/sales/PaymentInstrumentsPage'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { CouponsPage } from './features/workspace/CouponsPage'
@@ -668,6 +669,14 @@ export default function App() {
           element={
             <PermissionBoundary permission="team.view">
               <TeamPage />
+            </PermissionBoundary>
+          }
+        />
+        <Route
+          path="/admin/soporte"
+          element={
+            <PermissionBoundary permission="support.view">
+              <SupportPage />
             </PermissionBoundary>
           }
         />

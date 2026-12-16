@@ -121,13 +121,15 @@ try {
     if ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
-    } elseif (in_array($operation, ['cloud.billing.issue', 'cloud.billing.entry', 'cloud.access', 'cloud.branch.create', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create', 'cloud.subscription.renew', 'cloud.subscription.change', 'cloud.subscription.state', 'cloud.subscription.grace', 'cloud.license.exception'], true)) {
+    } elseif (in_array($operation, ['cloud.support.write', 'cloud.billing.issue', 'cloud.billing.entry', 'cloud.access', 'cloud.branch.create', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create', 'cloud.subscription.renew', 'cloud.subscription.change', 'cloud.subscription.state', 'cloud.subscription.grace', 'cloud.license.exception'], true)) {
         $cloud = CloudUser::findOrFail($input['actor_id']);
         Auth::guard('cloud')->setUser($cloud);
         $request = Request::create('/', 'POST', $input['data']);
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
-        if ($operation === 'cloud.billing.issue') {
+        if ($operation === 'cloud.support.write') {
+            app(\App\Http\Controllers\SupportController::class)->cloudUpdate($request, (string) $input['resource_id']);
+        } elseif ($operation === 'cloud.billing.issue') {
             app(\App\Http\Controllers\Cloud\CloudBillingController::class)->issue($request, (string) $input['resource_id'], app(\App\Domains\Cloud\CloudBilling::class));
         } elseif ($operation === 'cloud.billing.entry') {
             app(\App\Http\Controllers\Cloud\CloudBillingController::class)->entry($request, (string) $input['company_id'], (string) $input['resource_id'], app(\App\Domains\Cloud\CloudBilling::class));
