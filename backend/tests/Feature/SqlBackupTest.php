@@ -6,12 +6,68 @@ use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Operations\BackupArchive;
 use App\Domains\Operations\SqlBackup;
+use App\Models\SupportAttachment;
+use App\Models\SupportEvent;
+use App\Models\SupportTicket;
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
 
 class SqlBackupTest extends SqlConcurrencyTestCase
 {
+    public function test_support_backup_verifies_registered_images_and_rejects_corrupt_or_missing_sources(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $owner = app(RegisterCompany::class)->execute(['company_name' => 'Support backup', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Owner', 'email' => 'support-backup@example.test', 'password' => 'SeguraNexora123!']);
+        $ticket = SupportTicket::create(['public_id' => (string) Str::uuid(), 'tenant_id' => $owner->tenant_id, 'branch_id' => DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id'), 'requested_by' => $owner->id, 'subject' => 'Respaldo privado', 'category' => 'technical', 'priority' => 'normal', 'status' => 'open', 'revision' => 1]);
+        $event = SupportEvent::create(['tenant_id' => $owner->tenant_id, 'ticket_id' => $ticket->id, 'revision' => 1, 'kind' => 'opened', 'body' => 'Mensaje privado sintetico.', 'status' => 'open', 'user_id' => $owner->id, 'created_at' => now()]);
+        $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'nexora-support-backup-'.bin2hex(random_bytes(8));
+        mkdir($root.'/media', 0700, true);
+        mkdir($root.'/evidence', 0700);
+        $relative = $owner->tenant_id.'/'.$ticket->id.'/screen.png';
+        $path = $root.'/support/'.$relative;
+        mkdir(dirname($path), 0700, true);
+        $bytes = UploadedFile::fake()->image('screen.png', 32, 32)->getContent();
+        file_put_contents($path, $bytes);
+        SupportAttachment::create(['tenant_id' => $owner->tenant_id, 'ticket_id' => $ticket->id, 'event_id' => $event->id, 'stored_path' => $relative, 'mime' => 'image/png', 'byte_size' => strlen($bytes), 'sha256' => hash('sha256', $bytes), 'created_at' => now()]);
+        config(['filesystems.disks.catalog.root' => $root.'/media', 'filesystems.disks.payment_evidence.root' => $root.'/evidence', 'filesystems.disks.support.root' => $root.'/support']);
+        $source = DB::getDatabaseName();
+        $password = bin2hex(random_bytes(32));
+        $backup = app(SqlBackup::class);
+        $file = $backup->create($root, $password, PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysqldump.exe' : 'mysqldump');
+        $target = app(BackupArchive::class)->workspace($root);
+        $manifest = app(BackupArchive::class)->unpack($file, $target, $password);
+        $this->assertSame(hash('sha256', $bytes), $manifest['files']['support-attachments/'.$relative]);
+        $this->assertSame($bytes, file_get_contents($target.'/support-attachments/'.$relative));
+        $this->assertSame($bytes, file_get_contents($path));
+        $this->assertSame($source, DB::getDatabaseName());
+        $this->assertDatabaseCount('support_attachments', 1);
+        file_put_contents($path, $bytes.'corrupt');
+        try {
+            $backup->create($root, $password, 'must-not-run');
+            $this->fail('Corrupt file accepted');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('adjunto', $error->getMessage());
+        }
+        rename($path, $root.'/preserved-corrupt.png');
+        try {
+            $backup->create($root, $password, 'must-not-run');
+            $this->fail('Missing file accepted');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('adjunto', $error->getMessage());
+        }
+        config(['filesystems.disks.support.root' => $root.'/missing']);
+        try {
+            $backup->create($root, $password, 'must-not-run');
+            $this->fail('Missing directory accepted');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('directorio', $error->getMessage());
+        }
+    }
+
     public function test_sql_backup_copies_private_evidence_into_verified_archive_without_restore_privileges(): void
     {
         $this->requireSql();

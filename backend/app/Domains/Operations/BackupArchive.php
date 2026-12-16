@@ -60,7 +60,7 @@ final class BackupArchive
         return $zip;
     }
 
-    public function pack(string $file, string $dump, string $mediaRoot, #[\SensitiveParameter] array $keys, #[\SensitiveParameter] string $password, ?string $evidenceRoot = null): void
+    public function pack(string $file, string $dump, string $mediaRoot, #[\SensitiveParameter] array $keys, #[\SensitiveParameter] string $password, ?string $evidenceRoot = null, ?string $supportRoot = null): void
     {
         $zip = $this->open($file, $password, ZipArchive::CREATE | ZipArchive::EXCL);
         $manifest = ['format' => 1, 'created_at' => gmdate(DATE_ATOM), 'files' => []];
@@ -70,7 +70,7 @@ final class BackupArchive
             $json = json_encode($keys, JSON_THROW_ON_ERROR);
             $zip->addFromString('keys.json', $json);
             $manifest['files']['keys.json'] = hash('sha256', $json);
-            foreach (['catalog' => $mediaRoot, 'payment-evidence' => $evidenceRoot] as $prefix => $sourceRoot) {
+            foreach (['catalog' => $mediaRoot, 'payment-evidence' => $evidenceRoot, 'support-attachments' => $supportRoot] as $prefix => $sourceRoot) {
                 if ($sourceRoot === null) {
                     continue;
                 }
@@ -153,7 +153,7 @@ final class BackupArchive
 
     private function safeName(string $name): void
     {
-        if (! preg_match('/\A(?:database\.sql|keys\.json|manifest\.json|(?:catalog|payment-evidence)\/[A-Za-z0-9_.\/-]+)\z/', $name)
+        if (! preg_match('/\A(?:database\.sql|keys\.json|manifest\.json|(?:catalog|payment-evidence|support-attachments)\/[A-Za-z0-9_.\/-]+)\z/', $name)
             || preg_match('~(?:^|/)[.]{1,2}(?:/|$)|//~', $name) || str_ends_with($name, '/')) {
             throw new RuntimeException('Nombre de archivo no permitido en el respaldo.');
         }

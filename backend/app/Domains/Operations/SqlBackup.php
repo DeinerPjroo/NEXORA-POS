@@ -3,6 +3,7 @@
 namespace App\Domains\Operations;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -55,6 +56,25 @@ final class SqlBackup
                 throw new RuntimeException('Un comprobante registrado falta o no supera la verificacion de integridad.');
             }
         }
+        $supportRoot = null;
+        // Older schemas and installations without support attachments remain compatible.
+        if (Schema::hasTable('support_attachments') && DB::table('support_attachments')->exists()) {
+            if (config('filesystems.disks.support.driver') !== 'local') {
+                throw new RuntimeException('El respaldo requiere adjuntos de soporte en almacenamiento local privado.');
+            }
+            $supportRoot = config('filesystems.disks.support.root');
+            $rootPath = realpath($supportRoot);
+            if (! $rootPath || ! is_dir($rootPath) || is_link($supportRoot)) {
+                throw new RuntimeException('Falta el directorio privado de adjuntos registrados; respaldo incompleto rechazado.');
+            }
+            $prefix = rtrim(str_replace('\\', '/', $rootPath), '/').'/';
+            foreach (DB::table('support_attachments')->select('stored_path', 'byte_size', 'sha256')->orderBy('id')->cursor() as $attachment) {
+                $path = realpath($rootPath.DIRECTORY_SEPARATOR.$attachment->stored_path);
+                if (! $path || ! str_starts_with(str_replace('\\', '/', $path), $prefix) || ! is_file($path) || filesize($path) !== (int) $attachment->byte_size || ! hash_equals($attachment->sha256, hash_file('sha256', $path))) {
+                    throw new RuntimeException('Un adjunto registrado falta o no supera la verificacion de integridad.');
+                }
+            }
+        }
         // No respaldar silenciosamente tablas no transaccionales ni objetos fuera del contrato.
         $unsupported = DB::select("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND (TABLE_TYPE <> 'BASE TABLE' OR ENGINE <> 'InnoDB')", [$config['database']]);
         if ($unsupported || DB::select('SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ?', [$config['database']])
@@ -72,7 +92,7 @@ final class SqlBackup
             $this->client($dumpBinary, $config, ['--single-transaction', '--quick', '--skip-lock-tables', '--no-tablespaces', '--skip-triggers',
                 '--hex-blob', '--result-file='.$dump, $config['database']]);
             $this->archive->pack($file, $dump, config('filesystems.disks.catalog.root'),
-                ['key' => config('app.key'), 'previous_keys' => config('app.previous_keys', []), 'cipher' => config('app.cipher')], $password, is_dir($evidenceRoot) ? $evidenceRoot : null);
+                ['key' => config('app.key'), 'previous_keys' => config('app.previous_keys', []), 'cipher' => config('app.cipher')], $password, is_dir($evidenceRoot) ? $evidenceRoot : null, $supportRoot);
 
             return $file;
         } finally {

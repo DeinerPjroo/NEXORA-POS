@@ -8,6 +8,29 @@ use ZipArchive;
 
 class BackupArchiveTest extends TestCase
 {
+    public function test_support_attachments_share_encrypted_manifest_and_extract_to_new_workspace(): void
+    {
+        $archive = app(BackupArchive::class);
+        $root = $this->root();
+        mkdir($root.'/media', 0700);
+        mkdir($root.'/support/1/2', 0700, true);
+        file_put_contents($root.'/source.sql', 'SELECT 1;');
+        $bytes = random_bytes(97)."\x00\xff";
+        file_put_contents($root.'/support/1/2/screen.png', $bytes);
+        $password = bin2hex(random_bytes(32));
+        $archive->pack($root.'/backup.zip', $root.'/source.sql', $root.'/media', [], $password, null, $root.'/support');
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($root.'/backup.zip') === true);
+        $this->assertFalse($zip->getFromName('support-attachments/1/2/screen.png'));
+        $this->assertSame(ZipArchive::EM_AES_256, $zip->statName('support-attachments/1/2/screen.png')['encryption_method']);
+        $zip->close();
+        $target = $archive->workspace($root);
+        $manifest = $archive->unpack($root.'/backup.zip', $target, $password);
+        $this->assertSame(hash('sha256', $bytes), $manifest['files']['support-attachments/1/2/screen.png']);
+        $this->assertSame($bytes, file_get_contents($target.'/support-attachments/1/2/screen.png'));
+        $this->assertSame($bytes, file_get_contents($root.'/support/1/2/screen.png'));
+    }
+
     private function root(): string
     {
         $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'nexora-backup-test-'.bin2hex(random_bytes(8));

@@ -33,16 +33,25 @@ try {
     DB::statement('CREATE TABLE backup_tenants (id BIGINT UNSIGNED PRIMARY KEY) ENGINE=InnoDB');
     DB::statement('CREATE TABLE backup_probe (id BIGINT UNSIGNED PRIMARY KEY, tenant_id BIGINT UNSIGNED NOT NULL, amount DECIMAL(19,4) NOT NULL, FOREIGN KEY (tenant_id) REFERENCES backup_tenants(id)) ENGINE=InnoDB');
     DB::statement('CREATE TABLE payment_evidence (id BIGINT UNSIGNED PRIMARY KEY, tenant_id BIGINT UNSIGNED NOT NULL, stored_path VARCHAR(200) NOT NULL, byte_size BIGINT UNSIGNED NOT NULL, sha256 CHAR(64) NOT NULL, FOREIGN KEY (tenant_id) REFERENCES backup_tenants(id)) ENGINE=InnoDB');
+    DB::statement('CREATE TABLE support_tickets (id BIGINT UNSIGNED PRIMARY KEY, tenant_id BIGINT UNSIGNED NOT NULL, UNIQUE(tenant_id,id), FOREIGN KEY (tenant_id) REFERENCES backup_tenants(id)) ENGINE=InnoDB');
+    DB::statement('CREATE TABLE support_events (id BIGINT UNSIGNED PRIMARY KEY, tenant_id BIGINT UNSIGNED NOT NULL, ticket_id BIGINT UNSIGNED NOT NULL, body TEXT NOT NULL, UNIQUE(tenant_id,ticket_id,id), FOREIGN KEY (tenant_id,ticket_id) REFERENCES support_tickets(tenant_id,id)) ENGINE=InnoDB');
+    DB::statement('CREATE TABLE support_attachments (id BIGINT UNSIGNED PRIMARY KEY, tenant_id BIGINT UNSIGNED NOT NULL, ticket_id BIGINT UNSIGNED NOT NULL, event_id BIGINT UNSIGNED NOT NULL UNIQUE, stored_path VARCHAR(200) NOT NULL, byte_size BIGINT UNSIGNED NOT NULL, sha256 CHAR(64) NOT NULL, FOREIGN KEY (tenant_id,ticket_id,event_id) REFERENCES support_events(tenant_id,ticket_id,id)) ENGINE=InnoDB');
     DB::table('backup_tenants')->insert(['id' => 1]);
     DB::table('backup_probe')->insert(['id' => 1, 'tenant_id' => 1, 'amount' => '123456789.0101']);
     $root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'nexora-payment-restore-'.bin2hex(random_bytes(8));
     mkdir($root.'/catalog', 0700, true);
     mkdir($root.'/evidence', 0700);
+    mkdir($root.'/support/1/1', 0700, true);
     file_put_contents($root.'/catalog/item.jpg', 'synthetic-catalog');
     $proof = 'synthetic-private-proof-'.bin2hex(random_bytes(32));
     file_put_contents($root.'/evidence/proof.jpg', $proof);
     DB::table('payment_evidence')->insert(['id' => 1, 'tenant_id' => 1, 'stored_path' => 'proof.jpg', 'byte_size' => strlen($proof), 'sha256' => hash('sha256', $proof)]);
-    config(['filesystems.disks.catalog.root' => $root.'/catalog', 'filesystems.disks.catalog.driver' => 'local', 'filesystems.disks.payment_evidence.root' => $root.'/evidence', 'filesystems.disks.payment_evidence.driver' => 'local']);
+    $supportBytes = 'synthetic-support-image-'.random_bytes(128);
+    file_put_contents($root.'/support/1/1/screen.png', $supportBytes);
+    DB::table('support_tickets')->insert(['id' => 1, 'tenant_id' => 1]);
+    DB::table('support_events')->insert(['id' => 1, 'tenant_id' => 1, 'ticket_id' => 1, 'body' => 'Synthetic private support conversation']);
+    DB::table('support_attachments')->insert(['id' => 1, 'tenant_id' => 1, 'ticket_id' => 1, 'event_id' => 1, 'stored_path' => '1/1/screen.png', 'byte_size' => strlen($supportBytes), 'sha256' => hash('sha256', $supportBytes)]);
+    config(['filesystems.disks.catalog.root' => $root.'/catalog', 'filesystems.disks.catalog.driver' => 'local', 'filesystems.disks.payment_evidence.root' => $root.'/evidence', 'filesystems.disks.payment_evidence.driver' => 'local', 'filesystems.disks.support.root' => $root.'/support', 'filesystems.disks.support.driver' => 'local']);
     $temporaryAccountsBefore = DB::table('mysql.user')->where('User', 'like', 'nxr\_%')->count();
     $password = bin2hex(random_bytes(32));
     $binary = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/' : '';
@@ -59,6 +68,11 @@ try {
         'private_bytes' => file_get_contents($result['directory'].'/payment-evidence/proof.jpg') === $proof,
         'private_hash' => hash_file('sha256', $result['directory'].'/payment-evidence/proof.jpg') === $copy->query('SELECT sha256 FROM payment_evidence')->fetchColumn(),
         'catalog_bytes' => file_get_contents($result['directory'].'/catalog/item.jpg') === 'synthetic-catalog',
+        'support_rows' => (int) $copy->query('SELECT COUNT(*) FROM support_attachments')->fetchColumn() === 1,
+        'support_bytes' => file_get_contents($result['directory'].'/support-attachments/1/1/screen.png') === $supportBytes,
+        'support_hash' => hash_file('sha256', $result['directory'].'/support-attachments/1/1/screen.png') === $copy->query('SELECT sha256 FROM support_attachments')->fetchColumn(),
+        'support_conversation' => $copy->query('SELECT body FROM support_events')->fetchColumn() === 'Synthetic private support conversation',
+        'support_source_preserved' => file_get_contents($root.'/support/1/1/screen.png') === $supportBytes && (int) DB::table('support_attachments')->count() === 1,
         'source_unchanged' => DB::getDatabaseName() === $source && DB::table('backup_probe')->value('amount') === '123456789.0101',
         'accounts_restored' => DB::table('mysql.user')->where('User', 'like', 'nxr\_%')->count() === $temporaryAccountsBefore,
     ];
@@ -69,6 +83,12 @@ try {
         $checks['tenant_fk'] = $error->getCode() === '23000';
     }
     $keys = json_decode(file_get_contents($result['directory'].'/keys.json'), true, 512, JSON_THROW_ON_ERROR);
+    try {
+        $copy->exec("INSERT INTO support_attachments VALUES (2,1,1,999,'bad.png',1,REPEAT('0',64))");
+        $checks['support_scope_fk'] = false;
+    } catch (PDOException $error) {
+        $checks['support_scope_fk'] = $error->getCode() === '23000';
+    }
     $checks['synthetic_key_preserved'] = $keys['key'] === config('app.key');
     if (in_array(false, $checks, true)) {
         throw new RuntimeException('A restore check failed.');
