@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## En desarrollo - avisos de soporte (rama WIP, no version estable)
+
+- Contadores y avisos individuales con marcadores monotonos, permisos y compatibilidad con migracion pendiente. UI y compilacion aprobadas.
+- SQL3320 bloqueado por fallo Aria/mysql.plugin; pruebas nativas y migracion110 pendientes. Principal3318 sana, sin migracion nueva.
+
 ## 0.39.1 - 2026-12-16
 
 - Imagenes privadas de soporte en Admin/Cloud: saneado, integridad, limites y descargas auditadas con permisos empresariales.

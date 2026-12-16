@@ -1,4 +1,5 @@
 import { CommercialRightsNotice } from '../features/auth/CommercialRightsNotice'
+import { AdminSupportBadge } from '../features/support/SupportNotices'
 import { canAccessAnalytics } from '../features/analytics/report-catalog'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -288,6 +289,7 @@ export function AppShell() {
                 >
                   <Icon size={19} />
                   {!collapsed && <span>{label}</span>}
+                  {to === '/admin/soporte' && <AdminSupportBadge />}
                   {to === '/studio' && !collapsed && <span className="nav-new">NUEVO</span>}
                 </NavLink>
               ))}

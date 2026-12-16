@@ -5,6 +5,7 @@ import { api, ApiError } from '../../lib/api'
 import { randomUuid } from '../../lib/uuid'
 import { cloudApi } from '../cloud/cloud-api'
 import { useCan, useSession } from '../auth/SessionProvider'
+import { SupportNotices } from './SupportNotices'
 
 const states: Record<string, string> = {
   open: 'Abierto',
@@ -106,6 +107,15 @@ export function SupportDesk({
       aria-label={cloud ? 'Soporte de plataforma' : 'Soporte del restaurante'}
     >
       <h1>Centro de soporte</h1>
+      <SupportNotices
+        cloud={cloud}
+        scope={scope}
+        paused={!!command}
+        onOpen={(id) => {
+          setSelected(id)
+          setHistoryPage(1)
+        }}
+      />
       <p>
         Comparte solo informacion necesaria para atender tu solicitud. El soporte no inicia sesion
         como empleado ni obtiene acceso a pedidos, pagos o credenciales.

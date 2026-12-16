@@ -1968,6 +1968,88 @@ final class CloudIdentityTest extends TestCase
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
     }
 
+    public function test_support_notices_are_individual_monotonic_and_do_not_hide_new_replies(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('support-notices@example.test', 'Avisos');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $this->actingAs($owner, 'web');
+        $id = $this->postJson('/api/v1/support/tickets', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'subject' => 'Avisos individuales', 'category' => 'technical', 'priority' => 'normal', 'body' => 'Mensaje privado inicial.'])->assertCreated()->json('data.ticket_id');
+        $this->getJson('/api/v1/support/notices')->assertOk()->assertJsonPath('total', 0);
+        $cloud = $this->user('operator');
+        $this->login();
+        $first = $this->sendCloud('GET', 'support/notices')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.ticket_id', $id)->assertJsonMissingPath('data.0.body')->assertJsonMissingPath('data.0.attachments')->assertJsonMissingPath('data.0.subject')->json('data.0.event_id');
+        $this->sendCloud('POST', 'support/tickets/'.$id.'/read', ['event_id' => $first])->assertOk();
+        $this->sendCloud('GET', 'support/notices')->assertOk()->assertJsonPath('total', 0);
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($owner, 'web');
+        $second = $this->postJson('/api/v1/support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'reply', 'body' => 'Mensaje adicional del restaurante.'])->assertCreated()->json('data.event_id');
+        $this->sendCloud('POST', 'support/tickets/'.$id.'/read', ['event_id' => $first])->assertOk()->assertJsonPath('data.last_event_id', $first);
+        $this->sendCloud('GET', 'support/notices')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.event_id', $second);
+        $this->sendCloud('POST', 'support/tickets/'.$id.'/read', ['event_id' => $second])->assertOk();
+        $this->sendCloud('POST', 'support/tickets/'.$id.'/read', ['event_id' => $first])->assertOk()->assertJsonPath('data.last_event_id', $second);
+        $this->assertSame(2, CloudAuditLog::where('action', 'cloud.support.notice.read')->where('cloud_user_id', $cloud->id)->count());
+        $other = CloudUser::create(['name' => 'Otro soporte', 'email' => 'other-notices@example.test', 'password' => 'CloudSegura123!', 'role' => 'operator', 'is_active' => true]);
+        $this->sendCloud('POST', 'login', ['email' => $other->email, 'password' => 'CloudSegura123!'])->assertOk();
+        $this->sendCloud('GET', 'support/notices')->assertOk()->assertJsonPath('total', 1);
+        $this->sendCloud('POST', 'support/tickets/'.$id.'/read', ['event_id' => $second])->assertOk();
+        $reply = $this->sendCloud('POST', 'support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => 2, 'kind' => 'reply', 'body' => 'Respuesta de soporte.'])->assertCreated()->json('data.event_id');
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($owner, 'web');
+        $this->getJson('/api/v1/support/notices')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.event_id', $reply);
+        $this->postJson('/api/v1/support/tickets/'.$id.'/read', ['event_id' => $reply])->assertOk();
+        $this->postJson('/api/v1/support/tickets/'.$id.'/read', ['event_id' => $reply])->assertOk();
+        $this->getJson('/api/v1/support/notices')->assertOk()->assertJsonPath('total', 0);
+        $this->assertDatabaseCount('support_reads', 3);
+        $this->assertDatabaseCount('support_events', 3);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_support_notice_acknowledgement_respects_scope_permissions_and_audit_rollback(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('support-notice-scope@example.test', 'Avisos A');
+        $other = $this->restaurant('support-notice-other@example.test', 'Avisos B');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $this->actingAs($owner, 'web');
+        $id = $this->postJson('/api/v1/support/tickets', ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'subject' => 'Aviso por sucursal', 'category' => 'technical', 'priority' => 'normal', 'body' => 'Descripcion privada.'])->assertCreated()->json('data.ticket_id');
+        $this->user('operator');
+        $this->login();
+        $event = $this->sendCloud('POST', 'support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'reply', 'body' => 'Respuesta privada.'])->assertCreated()->json('data.event_id');
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($other, 'web');
+        $this->getJson('/api/v1/support/notices')->assertOk()->assertJsonPath('total', 0);
+        $this->postJson('/api/v1/support/tickets/'.$id.'/read', ['event_id' => $event])->assertNotFound();
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($owner, 'web');
+        $this->postJson('/api/v1/support/tickets/'.$id.'/read', ['event_id' => $event, 'user_id' => $other->id])->assertUnprocessable();
+        $fail = true;
+        AuditLog::creating(function ($row) use (&$fail) {
+            if ($fail && $row->action === 'support.notice.read') {
+                throw new \RuntimeException('Audit failed');
+            }
+        });
+        $this->postJson('/api/v1/support/tickets/'.$id.'/read', ['event_id' => $event])->assertStatus(500);
+        $this->assertDatabaseCount('support_reads', 0);
+        $fail = false;
+        DB::table('users')->where('id', $owner->id)->update(['all_branches' => false]);
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($owner->fresh(), 'web');
+        $this->getJson('/api/v1/support/notices')->assertOk()->assertJsonPath('total', 0);
+        $this->postJson('/api/v1/support/tickets/'.$id.'/read', ['event_id' => $event])->assertNotFound();
+        $cloud = CloudUser::where('email', 'cloud@example.test')->firstOrFail();
+        $cloud->role = 'auditor';
+        $cloud->save();
+        $this->sendCloud('GET', 'support/notices')->assertForbidden();
+        $this->sendCloud('POST', 'support/tickets/'.$id.'/read', ['event_id' => $event])->assertForbidden();
+        $this->assertDatabaseCount('support_reads', 0);
+    }
+
     public function test_support_attachments_are_private_sanitized_scoped_and_replayed_once(): void
     {
         $root = base_path('../.runtime/support-test-'.bin2hex(random_bytes(8)));

@@ -93,6 +93,8 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/mfa/cancel', [MultiFactorController::class, 'cancel']);
     Route::middleware(['auth:sanctum', 'audit.denials', 'mfa.session', 'tenant', 'screen.unlocked'])->group(function () {
         Route::get('support/tickets', [SupportController::class, 'index']);
+        Route::get('support/notices', [SupportController::class, 'notices']);
+        Route::post('support/tickets/{ticket}/read', [SupportController::class, 'read'])->whereNumber('ticket')->middleware('throttle:60,1');
         Route::get('support/tickets/{ticket}/attachments/{attachment}', [SupportController::class, 'attachment'])->whereNumber(['ticket', 'attachment'])->middleware('throttle:30,1');
         Route::get('support/branches', [SupportController::class, 'branches']);
         Route::post('support/tickets', [SupportController::class, 'store'])->middleware('throttle:30,1');

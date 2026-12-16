@@ -2,6 +2,29 @@ import { test, expect } from '@playwright/test'
 import { fixtureWorkspace, readApi } from './helpers'
 import { fixtureCloud } from './cloud-helpers'
 
+test('unavailable support notices keep ticket lists usable', async ({ page }) => {
+  const user = await fixtureCloud()
+  await page.goto('/cloud')
+  await page.getByLabel('Correo de plataforma', { exact: true }).fill(user.email)
+  await page.getByLabel('Contrasena de plataforma', { exact: true }).fill(user.password)
+  await page.getByRole('button', { name: 'Entrar a Nexora Cloud', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Bienvenido a Nexora Cloud', exact: true }),
+  ).toBeVisible()
+  await page.route('**/api/v1/cloud/support/notices*', (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Avisos pendientes de activacion.' }),
+    }),
+  )
+  await page.goto('/cloud/soporte')
+  await expect(page.getByRole('region', { name: 'Avisos de soporte' })).toContainText(
+    'Puedes seguir trabajando con las solicitudes.',
+  )
+  await expect(page.getByRole('table', { name: 'Solicitudes de soporte' })).toBeVisible()
+})
+
 test('Admin and Cloud share an audited support conversation, recover an uncertain create and reopen', async ({
   page,
 }) => {
@@ -21,7 +44,17 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
   const image = {
     name: 'support.png',
     mimeType: 'image/png',
-    buffer: Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#1673c9';ctx.fillRect(0,0,64,64);return canvas.toDataURL('image/png').split(',')[1]}),'base64'),
+    buffer: Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 64
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = '#1673c9'
+        ctx.fillRect(0, 0, 64, 64)
+        return canvas.toDataURL('image/png').split(',')[1]
+      }),
+      'base64',
+    ),
   }
   await dialog.getByLabel('Imagen de soporte opcional').setInputFiles(image)
   await page.route(
@@ -50,11 +83,24 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
     page.getByRole('heading', { name: 'Bienvenido a Nexora Cloud', exact: true }),
   ).toBeVisible()
   await page.goto('/cloud/soporte')
+  const notices = page.getByRole('region', { name: 'Avisos de soporte' })
+  await expect(
+    notices.getByRole('button', { name: `Ver aviso NX-S${id}`, exact: true }),
+  ).toBeVisible()
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Navegacion de plataforma' })
+      .getByLabel('Avisos de soporte pendientes'),
+  ).toBeVisible()
   await page.getByLabel('Buscar solicitud').fill(subject)
   await page.getByRole('button', { name: 'Consultar soporte', exact: true }).click()
   await page.getByRole('button', { name: `Abrir NX-S${id}`, exact: true }).click()
   detail = page.getByRole('article', { name: 'Detalle de soporte' })
   await expect(detail).toContainText('La impresora de cocina no responde.')
+  await notices.getByRole('button', { name: `Marcar visto NX-S${id}`, exact: true }).click()
+  await expect(
+    notices.getByRole('button', { name: `Marcar visto NX-S${id}`, exact: true }),
+  ).toHaveCount(0)
   const firstDownload = page.waitForEvent('download')
   await detail.getByRole('link', { name: /Descargar imagen/ }).click()
   expect((await firstDownload).suggestedFilename()).toMatch(/\.png$/)
@@ -73,6 +119,13 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
   await action('Responder solicitud', 'Revisa el cable de la impresora y confirma.')
   await action('Cambiar estado', 'Conexion revisada y confirmada.', 'resolved')
   await page.goto('/admin/soporte')
+  await expect(
+    notices.getByRole('button', { name: `Ver aviso NX-S${id}`, exact: true }),
+  ).toBeVisible()
+  await notices.getByRole('button', { name: `Marcar visto NX-S${id}`, exact: true }).click()
+  await expect(
+    notices.getByRole('button', { name: `Marcar visto NX-S${id}`, exact: true }),
+  ).toHaveCount(0)
   await page.getByLabel('Buscar solicitud').fill(subject)
   await page.getByRole('button', { name: 'Consultar soporte', exact: true }).click()
   await page.getByRole('button', { name: `Abrir NX-S${id}`, exact: true }).click()
@@ -95,6 +148,14 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
   )
   expect(final.ticket.status).toBe('open')
   expect(final.events.total).toBe(5)
+  await page.goto('/cloud/soporte')
+  await expect(
+    notices.getByRole('button', { name: `Ver aviso NX-S${id}`, exact: true }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    notices.getByRole('button', { name: `Ver aviso NX-S${id}`, exact: true }),
+  ).toBeVisible()
   await page.screenshot({ path: 'test-results/support-conversation.png', fullPage: true })
   expect(errors).toEqual([])
 })

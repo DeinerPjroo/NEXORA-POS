@@ -1,6 +1,7 @@
 import { CloudPlans } from './CloudPlans'
 import { CloudCompanies } from './CloudCompanies'
 import { SupportDesk } from '../support/SupportDesk'
+import { SupportNoticeBadge } from '../support/SupportNotices'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -306,6 +307,7 @@ export function CloudApplication() {
           {can('cloud.support.view') && (
             <Link to="/cloud/soporte" aria-current={tab === 'support' ? 'page' : undefined}>
               Soporte
+              <SupportNoticeBadge cloud scope={String(user.id)} />
             </Link>
           )}
           {can('cloud.companies.view') && (

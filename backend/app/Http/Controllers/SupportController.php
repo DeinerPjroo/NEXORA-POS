@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 final class SupportController extends Controller
@@ -31,6 +32,92 @@ final class SupportController extends Controller
     public function cloudIndex(Request $r)
     {
         return $this->listing($r, true);
+    }
+
+    public function notices(Request $r)
+    {
+        return $this->feed($r, false);
+    }
+
+    public function cloudNotices(Request $r)
+    {
+        return $this->feed($r, true);
+    }
+
+    public function read(Request $r, string $ticket)
+    {
+        return $this->acknowledge($r, (int) $ticket, false);
+    }
+
+    public function cloudRead(Request $r, string $ticket)
+    {
+        return $this->acknowledge($r, (int) $ticket, true);
+    }
+
+    private function feed(Request $r, bool $cloud)
+    {
+        $actor = $this->authorize($cloud);
+        abort_unless(Schema::hasTable('support_reads'), 503, 'Los avisos de soporte estan pendientes de activacion.');
+        $r->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+
+        return DB::transaction(function () use ($actor, $cloud) {
+            $actorColumn = $cloud ? 'cloud_user_id' : 'user_id';
+            $incomingColumn = $cloud ? 'user_id' : 'cloud_user_id';
+            $heads = DB::table('support_events')->whereNotNull($incomingColumn)->selectRaw('tenant_id, ticket_id, MAX(id) as event_id')->groupBy('tenant_id', 'ticket_id');
+            $q = $this->scope($actor, $cloud)->joinSub($heads, 'head', fn ($j) => $j->on('head.tenant_id', '=', 'support_tickets.tenant_id')->on('head.ticket_id', '=', 'support_tickets.id'))
+                ->join('support_events as notice', 'notice.id', '=', 'head.event_id')
+                ->leftJoin('support_reads as seen', fn ($j) => $j->on('seen.tenant_id', '=', 'support_tickets.tenant_id')->on('seen.ticket_id', '=', 'support_tickets.id')->where('seen.'.$actorColumn, $actor->id))
+                ->where(fn ($q) => $q->whereNull('seen.last_event_id')->orWhereColumn('notice.id', '>', 'seen.last_event_id'))
+                ->select(['support_tickets.id as ticket_id', 'notice.id as event_id', 'notice.kind', 'notice.status as event_status', 'support_tickets.status as current_status', 'notice.created_at'])
+                ->orderByDesc('notice.id');
+
+            return response()->json($q->paginate(20))->header('Cache-Control', 'private, no-store');
+        });
+    }
+
+    private function acknowledge(Request $r, int $id, bool $cloud)
+    {
+        $actor = $this->authorize($cloud);
+        abort_unless(Schema::hasTable('support_reads'), 503, 'Los avisos de soporte estan pendientes de activacion.');
+        $data = $r->validate(['event_id' => ['required', 'integer', 'min:1'], 'tenant_id' => ['prohibited'], 'user_id' => ['prohibited'], 'cloud_user_id' => ['prohibited']]);
+
+        return DB::transaction(function () use ($actor, $data, $id, $cloud) {
+            if ($cloud) {
+                $actor = CloudUser::whereKey($actor->id)->lockForUpdate()->firstOrFail();
+                abort_unless($actor->is_active && $actor->auth_version === Auth::guard('cloud')->user()->auth_version && $actor->canAccess('cloud.support.view'), 403);
+                $tenant = SupportTicket::findOrFail($id)->tenant_id;
+            } else {
+                $tenant = $actor->tenant_id;
+            }
+            Tenant::whereKey($tenant)->lockForUpdate()->firstOrFail();
+            if (! $cloud) {
+                $fresh = User::where('tenant_id', $tenant)->findOrFail($actor->id);
+                abort_unless($fresh->is_active && $fresh->mfa_version === $actor->mfa_version && $fresh->hasPermission('support.view'), 403);
+                $actor = $fresh;
+            }
+            $ticket = $this->scope($actor, $cloud)->findOrFail($id);
+            $event = SupportEvent::where('tenant_id', $ticket->tenant_id)->where('ticket_id', $id)->whereNotNull($cloud ? 'user_id' : 'cloud_user_id')->findOrFail($data['event_id']);
+            $column = $cloud ? 'cloud_user_id' : 'user_id';
+            $q = DB::table('support_reads')->where('tenant_id', $ticket->tenant_id)->where('ticket_id', $id)->where($column, $actor->id);
+            $seen = (clone $q)->lockForUpdate()->first();
+            $last = (int) ($seen->last_event_id ?? 0);
+            if ($event->id > $last) {
+                if ($seen) {
+                    $q->update(['last_event_id' => $event->id, 'updated_at' => now()]);
+                } else {
+                    DB::table('support_reads')->insert(['tenant_id' => $ticket->tenant_id, 'ticket_id' => $id, 'user_id' => $cloud ? null : $actor->id, 'cloud_user_id' => $cloud ? $actor->id : null, 'last_event_id' => $event->id, 'created_at' => now(), 'updated_at' => now()]);
+                }
+                $context = ['tenant_id' => $ticket->tenant_id, 'ticket_id' => $id, 'event_id' => $event->id];
+                if ($cloud) {
+                    CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.support.notice.read', 'context' => $context, 'created_at' => now()]);
+                } else {
+                    Audit::record('support.notice.read', 'Se marco un aviso de soporte como visto.', $actor, $context);
+                }
+                $last = $event->id;
+            }
+
+            return response()->json(['data' => ['ticket_id' => $id, 'last_event_id' => $last]])->header('Cache-Control', 'private, no-store');
+        });
     }
 
     public function show(Request $r, string $ticket)
@@ -113,9 +200,9 @@ final class SupportController extends Controller
     {
         $query = SupportTicket::query();
         if (! $cloud) {
-            $query->where('tenant_id', $actor->tenant_id);
+            $query->where('support_tickets.tenant_id', $actor->tenant_id);
             if (! $actor->all_branches) {
-                $query->whereIn('branch_id', DB::table('employee_branches')->where('tenant_id', $actor->tenant_id)->where('user_id', $actor->id)->select('branch_id'));
+                $query->whereIn('support_tickets.branch_id', DB::table('employee_branches')->where('tenant_id', $actor->tenant_id)->where('user_id', $actor->id)->select('branch_id'));
             }
         }
 
