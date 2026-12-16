@@ -269,3 +269,45 @@ dialog.cloud-plan-modal {
     grid-template-columns: 1fr;
   }
 }
+
+.commercial-editor details {
+  margin: 20px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 15px;
+}
+.commercial-editor summary {
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 40px;
+}
+.commercial-editor .form-grid {
+  margin: 20px 0;
+}
+.commercial-section-controls {
+  display: grid;
+  gap: 8px;
+  margin: 15px 0;
+}
+.commercial-section-controls > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px;
+  background: var(--canvas);
+  border-radius: 6px;
+}
+.commercial-section-controls > div > span {
+  flex: 1;
+}
+.commercial-editor h2 {
+  margin-top: 28px;
+}
+.commercial-editor > nav {
+  flex-wrap: wrap;
+}
+.commercial-editor > nav button[aria-pressed='true'] {
+  color: #1769cb;
+  background: #eaf3ff;
+  border-color: #1769cb;
+}

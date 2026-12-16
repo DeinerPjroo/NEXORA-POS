@@ -62,6 +62,7 @@ use App\Http\Controllers\ProductionCostReportController;
 use App\Http\Controllers\ProductModifierController;
 use App\Http\Controllers\ProductPromotionController;
 use App\Http\Controllers\ProductSoldReportController;
+use App\Http\Controllers\PublicWebsiteController;
 use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\RecipeController;
 use App\Http\Controllers\RecipeCostController;
@@ -83,9 +84,13 @@ use App\Http\Controllers\SupportController;
 use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
 use App\Http\Controllers\WorkspaceController;
+use App\Http\Middleware\CommercialPublicSafety;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::get('public/website', [PublicWebsiteController::class, 'show'])->middleware([CommercialPublicSafety::class, 'throttle:commercial-read']);
+    Route::get('public/inquiry-challenge', [PublicWebsiteController::class, 'challenge'])->middleware([CommercialPublicSafety::class, 'throttle:commercial-challenge']);
+    Route::post('public/inquiries', [PublicWebsiteController::class, 'inquire'])->middleware([CommercialPublicSafety::class, 'throttle:commercial-inquiry']);
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:registration');
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('auth/forgot-password', [AuthController::class, 'forgot'])->middleware('throttle:recovery');

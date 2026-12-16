@@ -1,3 +1,7 @@
+## 0.40.0 - Sitio comercial y prospectos
+
+5-H/5-LEADS y 5-CONFIG comercial completados: sitio publico independiente, CMS versionado, catalogo autorizado y solicitudes cifradas con conversion manual. Identidad #1769CB de Terminal conservada. Documentacion operativa: [COMMERCIAL_WEBSITE.md](COMMERCIAL_WEBSITE.md). Siguiente5-STAB: estabilizacion dirigida general de Cloud, sin iniciar Desktop/Mobile/offline. Publicacion externa requiere dominio/canales/legales aprobados; no se inventaron.
+
 # Roadmap de Nexora POS
 
 No hay fechas comerciales comprometidas. Cada etapa depende de pruebas e integridad de la anterior.

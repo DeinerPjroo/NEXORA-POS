@@ -81,6 +81,14 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     proxy: {
+      '/robots.txt': {
+        target: process.env.NEXORA_API_URL ?? 'http://127.0.0.1:8001',
+        changeOrigin: false,
+      },
+      '/sitemap.xml': {
+        target: process.env.NEXORA_API_URL ?? 'http://127.0.0.1:8001',
+        changeOrigin: false,
+      },
       '/api': {
         target: process.env.NEXORA_API_URL ?? 'http://127.0.0.1:8001',
         changeOrigin: false,

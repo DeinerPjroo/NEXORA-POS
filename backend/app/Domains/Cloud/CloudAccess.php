@@ -14,7 +14,7 @@ final class CloudAccess
         }
 
         return match ($role) {
-            'owner' => [...$own, 'cloud.billing.view', 'cloud.billing.issue', 'cloud.billing.payments', 'cloud.billing.adjust', 'cloud.billing.export', 'cloud.audit.view', 'cloud.companies.view', 'cloud.companies.manage', 'cloud.companies.access', 'cloud.branches.manage', 'cloud.companies.activity', 'cloud.plans.view', 'cloud.plans.manage', 'cloud.plans.publish', 'cloud.subscriptions.view', 'cloud.subscriptions.manage'],
+            'owner' => [...$own, 'cloud.website.view', 'cloud.website.edit', 'cloud.website.publish', 'cloud.leads.view', 'cloud.leads.manage', 'cloud.billing.view', 'cloud.billing.issue', 'cloud.billing.payments', 'cloud.billing.adjust', 'cloud.billing.export', 'cloud.audit.view', 'cloud.companies.view', 'cloud.companies.manage', 'cloud.companies.access', 'cloud.branches.manage', 'cloud.companies.activity', 'cloud.plans.view', 'cloud.plans.manage', 'cloud.plans.publish', 'cloud.subscriptions.view', 'cloud.subscriptions.manage'],
             'auditor' => [...$own, 'cloud.audit.view'],
             'operator' => $own,
             default => [],

@@ -2,6 +2,7 @@
 
 use App\Domains\Cash\CashOperations;
 use App\Domains\Cloud\CloudBilling;
+use App\Domains\Cloud\CommercialWebsite;
 use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveCoupon;
 use App\Domains\Customers\SaveLoyaltyPolicy;
@@ -51,6 +52,9 @@ use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
+use App\Http\Controllers\Cloud\CommercialLeadController;
+use App\Http\Controllers\Cloud\CommercialWebsiteController;
+use App\Http\Controllers\PublicWebsiteController;
 use App\Http\Controllers\SupportAuthorizationController;
 use App\Http\Controllers\SupportController;
 use App\Models\CashRegister;
@@ -128,16 +132,23 @@ try {
     }
     $input = json_decode(stream_get_contents(STDIN, 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if ($operation === 'mfa.challenge') {
+    if ($operation === 'commercial.inquiry') {
+        app(PublicWebsiteController::class)->inquire(Request::create('/', 'POST', $input['data']), app(CommercialWebsite::class));
+        $result = ['accepted' => true, 'status' => 202];
+    } elseif ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
-    } elseif (in_array($operation, ['cloud.support.write', 'cloud.billing.issue', 'cloud.billing.entry', 'cloud.access', 'cloud.branch.create', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create', 'cloud.subscription.renew', 'cloud.subscription.change', 'cloud.subscription.state', 'cloud.subscription.grace', 'cloud.license.exception'], true)) {
+    } elseif (in_array($operation, ['cloud.commercial.website', 'cloud.commercial.lead', 'cloud.support.write', 'cloud.billing.issue', 'cloud.billing.entry', 'cloud.access', 'cloud.branch.create', 'cloud.branch.state', 'cloud.plan.save', 'cloud.plan.state', 'cloud.subscription.create', 'cloud.subscription.renew', 'cloud.subscription.change', 'cloud.subscription.state', 'cloud.subscription.grace', 'cloud.license.exception'], true)) {
         $cloud = CloudUser::findOrFail($input['actor_id']);
         Auth::guard('cloud')->setUser($cloud);
         $request = Request::create('/', 'POST', $input['data']);
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
-        if ($operation === 'cloud.support.write') {
+        if ($operation === 'cloud.commercial.website') {
+            app(CommercialWebsiteController::class)->save($request, app(CommercialWebsite::class));
+        } elseif ($operation === 'cloud.commercial.lead') {
+            app(CommercialLeadController::class)->update($request, (string) $input['resource_id']);
+        } elseif ($operation === 'cloud.support.write') {
             app(SupportController::class)->cloudUpdate($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.billing.issue') {
             app(CloudBillingController::class)->issue($request, (string) $input['resource_id'], app(CloudBilling::class));

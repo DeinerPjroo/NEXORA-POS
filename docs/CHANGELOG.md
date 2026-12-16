@@ -1,3 +1,10 @@
+## 0.40.0 - 2026-12-16
+
+- Sitio comercial publico con identidad oceanica, demostraciones ficticias, soluciones, planes dinamicos y SEO con HTML inicial.
+- Sitio web comercial en Cloud: borrador/publicacion, historial, preview y configuracion cerrada auditada.
+- Prospectos cifrados con consentimiento, controles antispam y conversion manual reutilizando registro empresarial.
+- SQL3321 y navegadores dirigidos aprobados; migracion112 respaldada/aplicada3318 sin modificar operaciones existentes.
+
 ## 0.39.4 ? 2026-12-16
 
 - Soporte: consentimiento temporal para diagnostico tecnico acotado, con vencimiento, revocacion, permisos independientes y auditoria. Identidades Cloud/restaurante separadas.

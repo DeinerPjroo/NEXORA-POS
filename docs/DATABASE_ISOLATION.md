@@ -1,3 +1,5 @@
+16dic2026 /0.40.0: pruebas nuevas SOLO3321 oficial. Migracion112 aditiva aplicada SOLO3318 tras respaldoSQL/SHA256 comprobado .runtime/backups/nexora_pos-20261216-183408-35e2d0ee.sql.152tablas/417FK/115migraciones/recovery0;150conteos anteriores conservados salvo migrations+1; cloud_websites/cloud_leads vacias y CHECK OK. Sin restauracion afirmada de ese backup, sin pruebas principales ni datos sinteticos/legales publicados en3318. XAMPP3308/3306 y todos los datadirs/esquemas/respaldos conservados.
+
 16dic2026: migracion111 aditiva validada SOLO pruebas3321 y aplicada3318 tras backupSQL/SHA256 comprobado.150tablas/416FK/114migraciones/recovery0; conteos previos conservados salvo migracion/permisos/grant propietario; support_authorizations vacia/CHECK OK. No pruebas3318 ni restauracion afirmada del backup144507. XAMPP/instancias/respaldos intactos.
 
 ## Motor privado de pruebas vigente: 3321 (16 diciembre 2026)

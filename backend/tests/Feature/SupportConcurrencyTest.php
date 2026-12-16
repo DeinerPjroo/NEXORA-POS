@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Cloud\CommercialWebsite;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Models\CloudAuditLog;
+use App\Models\CloudLead;
 use App\Models\CloudUser;
+use App\Models\CloudWebsite;
 use App\Models\SupportEvent;
 use App\Models\SupportTicket;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
@@ -58,5 +62,54 @@ final class SupportConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertDatabaseCount('support_events', 1);
         $this->assertSame(2, $ticket->fresh()->revision);
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_commercial_inquiry_race_preserves_one_encrypted_prospect(): void
+    {
+        $this->requireSql();
+        $config = app(CommercialWebsite::class)->defaults();
+        $config['legal']['privacy'] = 'PRUEBA SINTETICA DE PRIVACIDAD';
+        $config['legal']['data_policy'] = 'PRUEBA SINTETICA DE CONSENTIMIENTO';
+        CloudWebsite::create(['id' => 1, 'revision' => 1, 'draft' => $config, 'published' => $config]);
+        $token = Crypt::encryptString(json_encode(['purpose' => 'commercial_inquiry', 'at' => time() - 3, 'nonce' => bin2hex(random_bytes(24)), 'policy' => app(CommercialWebsite::class)->policy($config)]));
+        $input = ['operation' => 'commercial.inquiry', 'data' => ['request_key' => (string) Str::uuid(), 'token' => $token, 'policy_hash' => app(CommercialWebsite::class)->policy($config), 'name' => 'Cliente de prueba', 'establishment' => 'Restaurante sintetico', 'business_type' => 'restaurant', 'city' => 'Riohacha', 'department' => 'La Guajira', 'email' => 'lead-race@example.test', 'phone' => '3001234567', 'branches' => 1, 'consent' => true]];
+        $this->assertSame([true, true], array_column($this->race([$input, $input]), 'accepted'));
+        $this->assertDatabaseCount('cloud_leads', 1);
+        $this->assertStringNotContainsString('lead-race@example.test', DB::table('cloud_leads')->value('contact'));
+        $this->assertDatabaseCount('tenants', 0);
+    }
+
+    public function test_commercial_conversion_race_reuses_registration_once(): void
+    {
+        $this->requireSql();
+        PermissionCatalog::seed();
+        $actor = CloudUser::create(['name' => 'Cloud owner', 'email' => 'lead-owner-race@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $lead = CloudLead::create(['request_key' => (string) Str::uuid(), 'request_hash' => str_repeat('a', 64), 'fingerprint' => str_repeat('b', 64), 'challenge_hash' => str_repeat('c', 64), 'contact' => ['name' => 'Cliente de prueba', 'establishment' => 'Empresa convertida', 'city' => 'Riohacha', 'department' => 'La Guajira', 'email' => 'lead-contact@example.test', 'phone' => '3001234567', 'message' => 'Prueba'], 'business_type' => 'restaurant', 'branches' => 1, 'policy_hash' => str_repeat('d', 64), 'consented_at' => now(), 'status' => 'qualified']);
+        $input = ['operation' => 'cloud.commercial.lead', 'actor_id' => $actor->id, 'resource_id' => $lead->id, 'data' => ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'convert', 'owner_email' => 'converted-race@example.test', 'password' => 'SeguraTemporal123!', 'confirmed' => true, 'reason' => 'Alta explicita confirmada']];
+        $this->assertSame([true, true], array_column($this->race([$input, $input]), 'accepted'));
+        $this->assertDatabaseCount('tenants', 1);
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
+        $this->assertNotNull($lead->fresh()->converted_tenant_id);
+        $this->assertSame(1, CloudAuditLog::where('action', 'cloud.leads.command')->count());
+    }
+
+    public function test_commercial_publication_race_preserves_one_revision_and_exact_receipts(): void
+    {
+        $this->requireSql();
+        $config = app(CommercialWebsite::class)->defaults();
+        CloudWebsite::create(['id' => 1, 'revision' => 1, 'draft' => $config]);
+        $a = CloudUser::create(['name' => 'Publisher A', 'email' => 'publisher-a@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $b = CloudUser::create(['name' => 'Publisher B', 'email' => 'publisher-b@example.test', 'password' => 'SeguraNexora123!', 'role' => 'owner', 'is_active' => true]);
+        $one = ['operation' => 'cloud.commercial.website', 'actor_id' => $a->id, 'data' => ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'publish', 'reason' => 'Publicacion concurrente', 'confirmed' => true]];
+        $two = [...$one, 'actor_id' => $b->id, 'data' => [...$one['data'], 'operation_id' => (string) Str::uuid()]];
+        $results = $this->race([$one, $two]);
+        $accepted = array_column($results, 'accepted');
+        sort($accepted);
+        $this->assertSame([false, true], $accepted);
+        $winner = $results[0]['accepted'] ? $one : $two;
+        $this->assertSame([true, true], array_column($this->race([$winner, $winner]), 'accepted'));
+        $this->assertSame(2, CloudWebsite::findOrFail(1)->revision);
+        $this->assertSame(1, CloudAuditLog::where('action', 'cloud.website.command')->count());
+        $this->assertDatabaseCount('tenants', 0);
     }
 }

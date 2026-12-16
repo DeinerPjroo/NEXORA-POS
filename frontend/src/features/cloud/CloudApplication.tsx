@@ -1,3 +1,5 @@
+import { CommercialWebsiteEditor } from './CommercialWebsiteEditor'
+import { CommercialLeads } from './CommercialLeads'
 import { CloudPlans } from './CloudPlans'
 import { CloudCompanies } from './CloudCompanies'
 import { SupportDesk } from '../support/SupportDesk'
@@ -280,19 +282,23 @@ export function CloudApplication() {
   const can = (p: string) => user.permissions.includes(p)
   const companyMatch = pathname.match(/^\/cloud\/empresas\/(\d+)$/)
   const tab =
-    pathname === '/cloud/soporte'
-      ? 'support'
-      : pathname === '/cloud/empresas' || companyMatch
-        ? 'companies'
-        : pathname === '/cloud/planes'
-          ? 'plans'
-          : pathname === '/cloud/sesiones'
-            ? 'sessions'
-            : pathname === '/cloud/auditoria'
-              ? 'audit'
-              : pathname === '/cloud' || pathname === '/cloud/ingresar'
-                ? 'dashboard'
-                : 'unknown'
+    pathname === '/cloud/sitio-web'
+      ? 'website'
+      : pathname === '/cloud/prospectos'
+        ? 'leads'
+        : pathname === '/cloud/soporte'
+          ? 'support'
+          : pathname === '/cloud/empresas' || companyMatch
+            ? 'companies'
+            : pathname === '/cloud/planes'
+              ? 'plans'
+              : pathname === '/cloud/sesiones'
+                ? 'sessions'
+                : pathname === '/cloud/auditoria'
+                  ? 'audit'
+                  : pathname === '/cloud' || pathname === '/cloud/ingresar'
+                    ? 'dashboard'
+                    : 'unknown'
   return (
     <div className="cloud-environment">
       <header className="cloud-header">
@@ -314,6 +320,16 @@ export function CloudApplication() {
             <Link to="/cloud/empresas" aria-current={tab === 'companies' ? 'page' : undefined}>
               <Building2 size={17} />
               Empresas
+            </Link>
+          )}
+          {can('cloud.website.view') && (
+            <Link to="/cloud/sitio-web" aria-current={tab === 'website' ? 'page' : undefined}>
+              Sitio web comercial
+            </Link>
+          )}
+          {can('cloud.leads.view') && (
+            <Link to="/cloud/prospectos" aria-current={tab === 'leads' ? 'page' : undefined}>
+              Prospectos
             </Link>
           )}
           {can('cloud.plans.view') && (
@@ -358,7 +374,20 @@ export function CloudApplication() {
       </header>
       <main className="cloud-content">
         <ErrorNotice error={error} />
-        {tab === 'support' && can('cloud.support.view') ? (
+        {tab === 'website' && can('cloud.website.view') ? (
+          <CommercialWebsiteEditor
+            key={user.id}
+            canEdit={can('cloud.website.edit')}
+            canPublish={can('cloud.website.publish')}
+          />
+        ) : tab === 'leads' && can('cloud.leads.view') ? (
+          <CommercialLeads
+            key={user.id}
+            scope={user.id}
+            canManage={can('cloud.leads.manage')}
+            canConvert={can('cloud.leads.manage') && can('cloud.companies.manage')}
+          />
+        ) : tab === 'support' && can('cloud.support.view') ? (
           <SupportDesk
             cloud
             cloudUserId={user.id}

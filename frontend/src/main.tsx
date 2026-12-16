@@ -4,12 +4,10 @@ import {
 } from './features/sales/CaptureDeviceMobilePage'
 import { CaptureMobilePage } from './features/sales/CaptureMobilePage'
 import './features/sales/capture.css'
-import { CloudApplication } from './features/cloud/CloudApplication'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import App from './App'
 import { ApiError } from './lib/api'
 import { ToastProvider } from './components/ui'
 import { SessionProvider } from './features/auth/SessionProvider'
@@ -24,16 +22,47 @@ const client = new QueryClient({
     },
   },
 })
+const App = React.lazy(() => import('./App'))
+const CloudApplication = React.lazy(() =>
+  import('./features/cloud/CloudApplication').then((m) => ({ default: m.CloudApplication })),
+)
+const PublicSite = React.lazy(() => import('./features/public/PublicSite'))
 function ApplicationRoot() {
   const { pathname } = useLocation()
+  if (
+    [
+      '/',
+      '/sitio',
+      '/comercial',
+      '/planes',
+      '/explorar',
+      '/demostracion',
+      '/sitio/vista-previa',
+      '/legal/privacidad',
+      '/legal/terminos',
+      '/legal/tratamiento',
+    ].includes(pathname)
+  )
+    return (
+      <React.Suspense fallback={<main>Cargando NEXORA POS...</main>}>
+        <PublicSite />
+      </React.Suspense>
+    )
   if (pathname === '/capture/device') return <Navigate to="/captura-vinculada" replace />
   if (pathname.startsWith('/vincular-captura/')) return <CaptureDevicePairPage />
   if (pathname === '/captura-vinculada') return <CaptureDeviceMobilePage />
   if (pathname.startsWith('/capturar/')) return <CaptureMobilePage />
-  if (pathname === '/cloud' || pathname.startsWith('/cloud/')) return <CloudApplication />
+  if (pathname === '/cloud' || pathname.startsWith('/cloud/'))
+    return (
+      <React.Suspense fallback={<main>Cargando Nexora Cloud...</main>}>
+        <CloudApplication />
+      </React.Suspense>
+    )
   return (
     <SessionProvider>
-      <App />
+      <React.Suspense fallback={<main>Cargando NEXORA POS...</main>}>
+        <App />
+      </React.Suspense>
     </SessionProvider>
   )
 }

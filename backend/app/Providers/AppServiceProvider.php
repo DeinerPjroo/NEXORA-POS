@@ -107,6 +107,9 @@ class AppServiceProvider extends ServiceProvider
             });
         }
 
+        RateLimiter::for('commercial-read', fn (Request $request) => Limit::perMinute(120)->by('commercial-read:'.$request->ip()));
+        RateLimiter::for('commercial-challenge', fn (Request $request) => Limit::perMinute(20)->by('commercial-challenge:'.$request->ip()));
+        RateLimiter::for('commercial-inquiry', fn (Request $request) => [Limit::perMinute(5)->by('commercial-submit:'.$request->ip()), Limit::perHour(20)->by('commercial-hour:'.$request->ip())]);
         RateLimiter::for('cloud-login', fn (Request $request) => [Limit::perMinute(5)->by('identity:'.hash('sha256', mb_strtolower((string) $request->input('email')).'|'.$request->ip())), Limit::perMinute(20)->by('ip:'.$request->ip())]);
 
         foreach ([PaymentVerificationRequest::class, PaymentCapture::class, PaymentCaptureDevice::class, Payment::class, CashSession::class] as $model) {

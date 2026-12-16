@@ -6,6 +6,7 @@ use App\Domains\Cash\DefaultRegister;
 use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudPaymentCapabilities;
+use App\Domains\Cloud\CommercialWebsite;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
@@ -13,6 +14,7 @@ use App\Domains\Sales\PaymentMethodPolicy;
 use App\Domains\Studio\PosLayoutSchema;
 use App\Domains\Tenancy\TenantContext;
 use App\Http\Controllers\Cloud\CloudBranchController;
+use App\Http\Controllers\CommercialPageController;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CashRegister;
@@ -26,6 +28,7 @@ use App\Models\CloudSubscription;
 use App\Models\CloudSubscriptionEvent;
 use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
+use App\Models\CloudWebsite;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\PosTerminal;
@@ -2742,5 +2745,122 @@ final class CloudIdentityTest extends TestCase
         $this->assertSame(2, $ticket->fresh()->revision);
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_commercial_website_only_exposes_authorized_public_plans_and_no_operational_data(): void
+    {
+        $owner = $this->user();
+        $config = app(CommercialWebsite::class)->defaults();
+        foreach (['public', 'private', 'inactive', 'DEMO'] as $kind) {
+            $root = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $owner->id]);
+            CloudPlanVersion::create(['cloud_plan_id' => $root->id, 'revision' => 1, 'schema_version' => 1, 'created_by' => $owner->id, 'reason' => 'Fixture', 'created_at' => now(), 'conditions' => [...$this->planData(), 'name' => $kind, 'state' => $kind === 'inactive' ? 'inactive' : 'active', 'visible' => $kind !== 'private', 'private_secret' => 'NEVER-PUBLISH', 'monthly_price' => '125000.01', 'branch_unlimited' => true]]);
+            $config['plan_ids'][] = $root->public_id;
+        }
+        CloudWebsite::create(['id' => 1, 'revision' => 1, 'draft' => $config, 'published' => $config]);
+        $response = $this->getJson('/api/v1/public/website')->assertOk()->assertJsonCount(1, 'plans')->assertJsonPath('plans.0.name', 'public')->assertJsonPath('plans.0.monthly_price', '125000.01')->assertJsonPath('config.brand.primary', '#1769cb')->assertJsonMissingPath('config.plan_ids')->assertJsonMissingPath('config.featured_plan')->assertJsonMissingPath('plans.0.created_by')->assertJsonMissingPath('plans.0.private_secret');
+        $this->assertStringNotContainsString('NEVER-PUBLISH', $response->getContent());
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
+    }
+
+    public function test_commercial_website_drafts_publish_preview_and_permissions_are_independent(): void
+    {
+        $this->user();
+        $this->login();
+        $config = app(CommercialWebsite::class)->defaults();
+        $original = $config['hero']['title'];
+        $config['hero']['title'] = 'Una operacion conectada';
+        $dto = ['operation_id' => (string) Str::uuid(), 'revision' => 0, 'kind' => 'save', 'reason' => 'Configurar sitio comercial', 'confirmed' => true, 'config' => $config];
+        $this->sendCloud('POST', 'website', [...$dto, 'config' => [...$config, 'unexpected' => 'secret']])->assertUnprocessable();
+        $this->sendCloud('POST', 'website', [...$dto, 'config' => [...$config, 'hero' => [...$config['hero'], 'title' => '<script>alert(1)</script>']]])->assertUnprocessable();
+        $this->sendCloud('POST', 'website', $dto)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->sendCloud('POST', 'website', $dto)->assertOk()->assertJsonPath('data.revision', 1);
+        $this->getJson('/api/v1/public/website')->assertOk()->assertJsonPath('config.hero.title', $original);
+        $this->sendCloud('GET', 'website/preview')->assertOk()->assertJsonPath('config.hero.title', 'Una operacion conectada');
+        $publish = ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'publish', 'reason' => 'Contenido aprobado para publicar', 'confirmed' => true];
+        $this->sendCloud('POST', 'website', $publish)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->sendCloud('POST', 'website', $publish)->assertOk()->assertJsonPath('data.revision', 2);
+        $this->getJson('/api/v1/public/website')->assertOk()->assertJsonPath('config.hero.title', 'Una operacion conectada');
+        $this->assertSame(2, CloudAuditLog::where('action', 'cloud.website.command')->count());
+        $this->sendCloud('GET', 'website/history')->assertOk()->assertJsonPath('data.0.kind', 'publish');
+        $this->sendCloud('GET', 'website/preview?revision=1')->assertOk()->assertJsonPath('config.hero.title', 'Una operacion conectada');
+        $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /', false);
+        $this->get('/sitemap.xml')->assertOk()->assertDontSee('localhost');
+    }
+
+    public function test_commercial_lead_consent_spam_dedup_encryption_and_explicit_conversion(): void
+    {
+        $site = app(CommercialWebsite::class);
+        $this->getJson('/api/v1/public/inquiry-challenge')->assertStatus(503);
+        $config = $site->defaults();
+        $config['legal']['privacy'] = 'PRUEBA AUTOMATIZADA. Politica sintetica, no documento de produccion.';
+        $config['legal']['data_policy'] = 'PRUEBA AUTOMATIZADA. Tratamiento sintetico, no documento de produccion.';
+        CloudWebsite::create(['id' => 1, 'revision' => 1, 'draft' => $config, 'published' => $config]);
+        $token = $this->getJson('/api/v1/public/inquiry-challenge')->assertOk()->json('token');
+        sleep(2);
+        $dto = ['request_key' => (string) Str::uuid(), 'token' => $token, 'policy_hash' => $site->policy($config), 'name' => 'Cliente Prueba', 'establishment' => 'Restaurante de prueba', 'business_type' => 'pizzeria', 'city' => 'Riohacha', 'department' => 'La Guajira', 'email' => 'lead-private@example.test', 'phone' => '+573001234567', 'branches' => 2, 'message' => 'Solicito informacion', 'consent' => true];
+        $this->postJson('/api/v1/public/inquiries', [...$dto, 'website' => 'spam'])->assertUnprocessable();
+        $this->postJson('/api/v1/public/inquiries', [...$dto, 'policy_hash' => str_repeat('0', 64)])->assertUnprocessable();
+        $this->postJson('/api/v1/public/inquiries', $dto)->assertStatus(202)->assertJsonMissingPath('contact');
+        $this->postJson('/api/v1/public/inquiries', $dto)->assertStatus(202);
+        $this->assertDatabaseCount('cloud_leads', 1);
+        $this->assertStringNotContainsString('lead-private@example.test', DB::table('cloud_leads')->value('contact'));
+        $this->assertDatabaseCount('tenants', 0);
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
+        $this->user();
+        $this->login();
+        $lead = $this->sendCloud('GET', 'leads')->assertOk()->json('data.0');
+        $command = ['operation_id' => (string) Str::uuid(), 'revision' => 1, 'kind' => 'state', 'status' => 'qualified', 'reason' => 'Contacto comercial verificado', 'confirmed' => true];
+        $this->sendCloud('POST', 'leads/'.$lead['id'], $command)->assertOk();
+        $convert = ['operation_id' => (string) Str::uuid(), 'revision' => 2, 'kind' => 'convert', 'reason' => 'Alta empresarial confirmada', 'confirmed' => true, 'owner_email' => 'new-lead-owner@example.test', 'password' => 'NuevaClaveSegura123!'];
+        $this->sendCloud('POST', 'leads/'.$lead['id'], $convert)->assertOk();
+        $this->sendCloud('POST', 'leads/'.$lead['id'], $convert)->assertOk();
+        $this->assertDatabaseCount('tenants', 1);
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertStringNotContainsString('NuevaClaveSegura123!', CloudAuditLog::where('action', 'cloud.leads.command')->get()->toJson());
+    }
+
+    public function test_commercial_public_limits_are_separate_and_operator_cannot_access_private_configuration(): void
+    {
+        $this->user('operator');
+        $this->login();
+        $this->sendCloud('GET', 'website')->assertForbidden();
+        $this->sendCloud('GET', 'website/preview')->assertForbidden();
+        $this->sendCloud('GET', 'leads')->assertForbidden();
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/public/inquiries', [])->assertUnprocessable();
+        }
+        $this->getJson('/api/v1/public/website')->assertOk();
+        $this->postJson('/api/v1/public/inquiries', [])->assertStatus(429);
+        $this->assertDatabaseCount('cloud_leads', 0);
+        $this->assertDatabaseCount('tenants', 0);
+    }
+
+    public function test_commercial_public_errors_never_reveal_internal_details_even_with_debug_enabled(): void
+    {
+        $config = app(CommercialWebsite::class)->defaults();
+        CloudWebsite::create(['id' => 1, 'revision' => 1, 'draft' => $config, 'published' => $config]);
+        config(['app.debug' => true]);
+        CloudWebsite::retrieved(fn () => throw new \RuntimeException('PRIVATE-CREDENTIAL-PATH-NEVER-PUBLISH'));
+        $response = $this->getJson('/api/v1/public/website')->assertStatus(503)->assertJsonMissingPath('trace');
+        $this->assertStringNotContainsString('PRIVATE-CREDENTIAL-PATH-NEVER-PUBLISH', $response->getContent());
+        CloudWebsite::flushEventListeners();
+    }
+
+    public function test_commercial_html_contains_approved_seo_and_keeps_private_pages_non_indexable(): void
+    {
+        $config = app(CommercialWebsite::class)->defaults();
+        $config['seo']['indexable'] = true;
+        $config['seo']['site_url'] = 'https://commercial-example.test';
+        $html = app(CommercialPageController::class)->html('<html><head><title>Old</title><meta name="robots" content="noindex"></head><body><div id="root"></div></body></html>', $config, '/');
+        $this->assertStringContainsString('content="index,follow"', $html);
+        $this->assertStringContainsString('SoftwareApplication', $html);
+        $this->assertStringContainsString('https://commercial-example.test/', $html);
+        $this->assertStringContainsString($config['hero']['title'], $html);
+        $private = app(CommercialPageController::class)->html('<head></head><div id="root"></div>', $config, '/admin', false);
+        $this->assertStringContainsString('noindex,nofollow', $private);
+        $this->assertStringNotContainsString('SoftwareApplication', $private);
+        $this->get('/assets/.env')->assertNotFound();
     }
 }

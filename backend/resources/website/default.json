@@ -1,0 +1,404 @@
+{
+  "brand": {
+    "slogan": "El futuro de tu restaurante.",
+    "primary": "#1769cb",
+    "navy": "#0b1d36",
+    "logo": "/nexora.svg",
+    "favicon": "/nexora.svg",
+    "share_image": ""
+  },
+  "hero": {
+    "eyebrow": "SOFTWARE PARA RESTAURANTES EN COLOMBIA",
+    "title": "Tu restaurante. Todo bajo control.",
+    "description": "Gestiona tus ventas, mesas, cocina, inventario, pagos y equipo desde una sola plataforma diseñada para transformar la operación de tu restaurante.",
+    "primary_cta": "Solicitar demostración",
+    "secondary_cta": "Explorar planes"
+  },
+  "sections": [
+    "benefits",
+    "showcase",
+    "features",
+    "solutions",
+    "studio",
+    "plans",
+    "faq",
+    "contact"
+  ],
+  "benefits": [
+    {
+      "title": "Una operación conectada",
+      "text": "Centraliza ventas, mesas, cocina, inventario y pagos en el mismo contexto de trabajo."
+    },
+    {
+      "title": "Pedidos que siguen su curso",
+      "text": "Agiliza la toma de pedidos y comunica instrucciones a cocina para ayudar a reducir errores operativos."
+    },
+    {
+      "title": "Control del dinero",
+      "text": "Consulta ventas, abonos y métodos de pago junto con las aperturas y cierres de caja."
+    },
+    {
+      "title": "Inventario con contexto",
+      "text": "Organiza insumos, existencias y recetas. Conoce los costos de preparación y márgenes estimados."
+    },
+    {
+      "title": "Un equipo bien organizado",
+      "text": "Define roles, permisos y responsables por operación. Consulta informes detallados y sucursales autorizadas."
+    },
+    {
+      "title": "Un espacio a tu medida",
+      "text": "Personaliza las superficies disponibles con Nexora Studio, según las necesidades de tu restaurante."
+    }
+  ],
+  "features": [
+    {
+      "id": "pos",
+      "title": "Terminal POS",
+      "text": "Cada pedido, en su lugar.",
+      "bullets": [
+        "Productos y categorías",
+        "Variantes y modificadores",
+        "Descuentos, promociones y combos",
+        "Mesa, recogida y domicilio"
+      ]
+    },
+    {
+      "id": "tables",
+      "title": "Mesas y salones",
+      "text": "Una mirada para entender tu salon.",
+      "bullets": [
+        "Estados operativos y responsables",
+        "Cuentas y reservas",
+        "Traslados y división de cuentas",
+        "Tarjetas y vistas configurables"
+      ]
+    },
+    {
+      "id": "kitchen",
+      "title": "Cocina KDS",
+      "text": "Del pedido a la preparación.",
+      "bullets": [
+        "Comandas digitales por estacion",
+        "Estados y tiempos de preparación",
+        "Actualizaciones entre terminales autorizadas",
+        "Instrucciones para servir o empacar"
+      ]
+    },
+    {
+      "id": "payments",
+      "title": "Nexora Payments",
+      "text": "Una cuenta. Diferentes formas de pagar.",
+      "bullets": [
+        "Efectivo, transferencia y datáfono",
+        "Pagos mixtos, abonos y propinas",
+        "Devoluciones e historial",
+        "Verificación y conciliación manual"
+      ]
+    },
+    {
+      "id": "capture",
+      "title": "Nexora Capture",
+      "text": "El comprobante llega a caja.",
+      "bullets": [
+        "QR temporal y fotografías",
+        "Teléfonos vinculados durante la jornada",
+        "Recepción en caja y almacenamiento privado",
+        "Validado fisicamente en Samsung S25 Ultra con Chrome"
+      ]
+    },
+    {
+      "id": "cash",
+      "title": "Caja",
+      "text": "Cada movimiento tiene un responsable.",
+      "bullets": [
+        "Aperturas, arqueos y cierres",
+        "Bases, ingresos y egresos",
+        "Diferencias y métodos de pago",
+        "Trazabilidad de operaciones"
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Inventario",
+      "text": "Conoce lo que tienes y lo que consumes.",
+      "bullets": [
+        "Ingredientes, insumos y existencias",
+        "Kardex, entradas y salidas",
+        "Lotes y vencimientos",
+        "Desperdicios, conteos y consumo"
+      ]
+    },
+    {
+      "id": "recipes",
+      "title": "Recetas y costos",
+      "text": "Tu preparación, con numeros claros.",
+      "bullets": [
+        "Recetas, subrecetas y porciones",
+        "Variantes y costos de preparación",
+        "Consumo automático configurable",
+        "Food Cost y rentabilidad estimada"
+      ]
+    },
+    {
+      "id": "purchasing",
+      "title": "Compras y proveedores",
+      "text": "Del proveedor a tu inventario.",
+      "bullets": [
+        "Directorio y ordenes de compra",
+        "Recepciones y costos históricos",
+        "Cuentas por pagar",
+        "Abonos y pagos a proveedores"
+      ]
+    },
+    {
+      "id": "team",
+      "title": "Empleados",
+      "text": "Un equipo organizado y accesos definidos.",
+      "bullets": [
+        "Roles y permisos",
+        "Turnos y asistencias",
+        "Responsables por operación",
+        "Comisiones estimadas"
+      ]
+    },
+    {
+      "id": "customers",
+      "title": "Clientes y fidelización",
+      "text": "Construye relaciones, pedido a pedido.",
+      "bullets": [
+        "Clientes e historial de compras",
+        "Direcciones",
+        "Puntos y membresías",
+        "Cupones"
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Domicilios propios",
+      "text": "El pedido sigue contigo fuera del salon.",
+      "bullets": [
+        "Asignación a domiciliarios propios",
+        "Estados de entrega",
+        "Recaudos y rendición de dinero",
+        "Separado de pedidos de recogida"
+      ]
+    },
+    {
+      "id": "analytics",
+      "title": "Nexora Analytics",
+      "text": "Información para decidir con contexto.",
+      "bullets": [
+        "Ventas por producto, categoria y empleado",
+        "Métodos de pago, caja y clientes",
+        "Inventario y compras",
+        "Margenes estimados, Excel y PDF disponibles"
+      ]
+    },
+    {
+      "id": "studio",
+      "title": "Nexora Studio",
+      "text": "Tu operación. Tu espacio de trabajo.",
+      "bullets": [
+        "Paneles, colores, tamanos y tarjetas",
+        "Terminal, mesas, cocina y pedidos",
+        "Superficies y formatos configurables disponibles",
+        "Plantillas, versiones y vista previa antes de publicar"
+      ]
+    }
+  ],
+  "solutions": [
+    {
+      "id": "0",
+      "title": "Restaurantes",
+      "text": "Coordina mesas, responsables, cocina y caja con una sola cuenta por atención.",
+      "modules": [
+        "pos",
+        "tables",
+        "kitchen",
+        "cash"
+      ]
+    },
+    {
+      "id": "1",
+      "title": "Pizzerías",
+      "text": "Organiza sabores, tamaños, modificadores y recetas. Separa las instrucciones de servir y empacar.",
+      "modules": [
+        "pos",
+        "recipes",
+        "kitchen",
+        "delivery"
+      ]
+    },
+    {
+      "id": "2",
+      "title": "Hamburgueserías",
+      "text": "Configura hamburguesas, adicionales y combos. Envía instrucciones claras a las estaciones de preparación.",
+      "modules": [
+        "pos",
+        "kitchen",
+        "recipes",
+        "inventory"
+      ]
+    },
+    {
+      "id": "3",
+      "title": "Cafeterías",
+      "text": "Atiende pedidos de mostrador y mesa, organiza la preparación de bebidas y consulta inventario.",
+      "modules": [
+        "pos",
+        "kitchen",
+        "inventory",
+        "cash"
+      ]
+    },
+    {
+      "id": "4",
+      "title": "Bares",
+      "text": "Controla cuentas de mesas, pedidos de bebidas, responsables y movimientos de caja.",
+      "modules": [
+        "tables",
+        "pos",
+        "cash",
+        "team"
+      ]
+    },
+    {
+      "id": "5",
+      "title": "Gastrobares",
+      "text": "Conecta salón, cocina y bebidas. Consulta costos de preparación e información de ventas.",
+      "modules": [
+        "tables",
+        "kitchen",
+        "recipes",
+        "analytics"
+      ]
+    },
+    {
+      "id": "6",
+      "title": "Comidas rápidas",
+      "text": "Agiliza la selección de productos y combos, con recogidas y domicilios propios en canales separados.",
+      "modules": [
+        "pos",
+        "kitchen",
+        "delivery",
+        "cash"
+      ]
+    },
+    {
+      "id": "7",
+      "title": "Panaderías",
+      "text": "Gestiona ingredientes, recetas, lotes y vencimientos, con información de existencias y ventas.",
+      "modules": [
+        "inventory",
+        "recipes",
+        "pos",
+        "purchasing"
+      ]
+    },
+    {
+      "id": "8",
+      "title": "Heladerías",
+      "text": "Organiza presentaciones, modificadores e insumos, con seguimiento de pedidos e inventario.",
+      "modules": [
+        "pos",
+        "inventory",
+        "recipes",
+        "customers"
+      ]
+    },
+    {
+      "id": "9",
+      "title": "Comida para llevar",
+      "text": "Identifica cada recogida por cliente, comunica instrucciones de empaque y sigue sus estados.",
+      "modules": [
+        "pos",
+        "kitchen",
+        "customers",
+        "cash"
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Cadenas de restaurantes",
+      "text": "Consulta sucursales autorizadas, permisos del equipo e informes. Los cupos dependen del plan contratado.",
+      "modules": [
+        "pos",
+        "inventory",
+        "team",
+        "analytics",
+        "studio"
+      ]
+    }
+  ],
+  "faq": [
+    {
+      "title": "¿Qué es Nexora POS?",
+      "text": "Una plataforma web de gestión y operación para restaurantes: conecta pedidos, mesas, cocina, caja, inventario y administracion."
+    },
+    {
+      "title": "¿Para qué tipos de negocios funciona?",
+      "text": "Se adapta a restaurantes, pizzerías, comidas rápidas, cafeterías y otros establecimientos gastronomicos, utilizando los mismos módulos configurables."
+    },
+    {
+      "title": "¿Puedo personalizar el sistema?",
+      "text": "Nexora Studio permite adaptar las superficies disponibles, distribuir componentes, ajustar colores y tamanos y revisar una vista previa antes de publicar."
+    },
+    {
+      "title": "¿Puedo administrar varias sucursales?",
+      "text": "Sí. Las sucursales autorizadas y sus límites dependen del plan contratado y de los permisos del empleado."
+    },
+    {
+      "title": "¿Cómo funcionan los planes?",
+      "text": "Se muestran solamente condiciones comerciales publicadas. La solicitud comercial no crea un contrato ni realiza un cobro."
+    },
+    {
+      "title": "¿Puedo adquirir una licencia permanente?",
+      "text": "Consulta su disponibilidad comercial. El catálogo actual contempla precios mensuales y anuales; no se ofrece una licencia permanente automáticamente."
+    },
+    {
+      "title": "¿Cómo solicito una demostración?",
+      "text": "Completa la solicitud comercial cuando esten publicadas las condiciones de tratamiento de datos. El equipo puede gestionar tu solicitud desde Nexora Cloud."
+    },
+    {
+      "title": "¿Cómo funciona el soporte?",
+      "text": "El centro de soporte permite solicitudes, conversacion, imágenes privadas y seguimiento. El diagnóstico adicional requiere autorizacion temporal y acotada del restaurante."
+    },
+    {
+      "title": "¿Qué equipos necesito?",
+      "text": "Un navegador web compatible y conectividad al servicio. La impresión y otros perifericos requieren comprobar el equipo concreto. No anunciamos aplicaciones nativas ni funcionamiento offline."
+    },
+    {
+      "title": "¿Qué métodos de pago puedo registrar?",
+      "text": "Efectivo, transferencias y datáfono segun configuración. Tambien abonos y pagos mixtos. El registro y la verificación no equivalen a procesamiento o confirmacion bancaria automática."
+    },
+    {
+      "title": "¿Puedo controlar inventario y recetas?",
+      "text": "Si: ingredientes, movimientos, lotes, recetas y subrecetas, con consumo configurable y costos y margenes estimados segun los datos registrados."
+    },
+    {
+      "title": "¿Cómo se protege mi información?",
+      "text": "Se aplican permisos en backend, separación entre empresas y sucursales, auditoria y almacenamiento privado de comprobantes. La demostración publica utiliza exclusivamente datos ficticios."
+    }
+  ],
+  "contact": {
+    "email": "",
+    "phone": "",
+    "whatsapp": "",
+    "hours": "",
+    "socials": []
+  },
+  "seo": {
+    "title": "NEXORA POS | Software para restaurantes en Colombia",
+    "description": "Sistema POS para restaurantes y pizzerías. Pedidos, mesas, comandas digitales, cocina, inventario, recetas y pagos en una plataforma personalizable.",
+    "site_url": "",
+    "indexable": false
+  },
+  "legal": {
+    "privacy": "",
+    "terms": "",
+    "data_policy": ""
+  },
+  "plan_ids": [],
+  "featured_plan": null,
+  "plan_note": "Los módulos, límites y condiciones corresponden al plan publicado. Solicitar información no genera una suscripción ni un cobro."
+}

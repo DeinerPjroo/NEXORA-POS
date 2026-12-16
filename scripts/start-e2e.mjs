@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { closeSync, existsSync, openSync, mkdirSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
@@ -14,8 +14,12 @@ mkdirSync(uploadTemp, { recursive: true })
 mkdirSync(iniDirectory, { recursive: true })
 writeFileSync(resolve(iniDirectory, 'nexora-e2e.ini'), `upload_tmp_dir="${uploadTemp.replaceAll('\\', '/')}"\n`)
 if (!existsSync(database)) closeSync(openSync(database, 'wx'))
+const keyFile = resolve(root, '.runtime/e2e-application-key.private.json')
+if (!existsSync(keyFile)) writeFileSync(keyFile, JSON.stringify({key: `base64:${randomBytes(32).toString('base64')}`}), {flag:'wx',mode:0o600})
+const e2eKey = JSON.parse(readFileSync(keyFile,'utf8')).key
+if (!/^base64:[A-Za-z0-9+/]{43}=$/.test(e2eKey)) throw new Error('Clave E2E invalida; preservar el archivo, no rotar automaticamente.')
 const env = {
-  ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
+  ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_KEY: e2eKey,
   PHP_INI_SCAN_DIR: [process.env.PHP_INI_SCAN_DIR ?? '', iniDirectory].join(delimiter),
   APP_URL: 'http://127.0.0.1:8011', FRONTEND_URL: 'http://127.0.0.1:5199',
   DB_CONNECTION: 'sqlite', DB_DATABASE: database, DB_URL: '', SESSION_DRIVER: 'database', CACHE_STORE: 'database',
