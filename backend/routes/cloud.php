@@ -26,6 +26,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
         Route::get('support/tickets', [SupportController::class, 'cloudIndex'])->middleware(RequireCloudUser::class.':cloud.support.view');
+        Route::get('support/tickets/{ticket}/attachments/{attachment}', [SupportController::class, 'cloudAttachment'])->whereNumber(['ticket', 'attachment'])->middleware([RequireCloudUser::class.':cloud.support.view', 'throttle:30,1']);
         Route::get('support/tickets/{ticket}', [SupportController::class, 'cloudShow'])->whereNumber('ticket')->middleware(RequireCloudUser::class.':cloud.support.view');
         Route::post('support/tickets/{ticket}', [SupportController::class, 'cloudUpdate'])->whereNumber('ticket')->middleware([RequireCloudUser::class.':cloud.support.manage', 'throttle:30,1']);
         Route::get('dashboard/portfolio', CloudDashboardPortfolioController::class)->middleware([RequireCloudUser::class.':cloud.dashboard.view', RequireCloudUser::class.':cloud.companies.activity', RequireCloudUser::class.':cloud.subscriptions.view']);

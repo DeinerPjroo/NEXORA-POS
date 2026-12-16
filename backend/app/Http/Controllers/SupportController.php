@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Domains\Cloud\SupportAttachments;
 use App\Domains\Identity\Audit;
 use App\Domains\Operations\IdempotentOperation;
 use App\Models\Branch;
 use App\Models\CloudAuditLog;
 use App\Models\CloudUser;
+use App\Models\SupportAttachment;
 use App\Models\SupportEvent;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
@@ -54,6 +56,34 @@ final class SupportController extends Controller
     public function cloudUpdate(Request $r, string $ticket)
     {
         return $this->write($r, (int) $ticket, true);
+    }
+
+    public function attachment(Request $r, string $ticket, string $attachment)
+    {
+        return $this->download((int) $ticket, (int) $attachment, false);
+    }
+
+    public function cloudAttachment(Request $r, string $ticket, string $attachment)
+    {
+        return $this->download((int) $ticket, (int) $attachment, true);
+    }
+
+    private function download(int $id, int $attachmentId, bool $cloud)
+    {
+        $actor = $this->authorize($cloud);
+        $ticket = $this->scope($actor, $cloud)->findOrFail($id);
+        $attachment = SupportAttachment::where('tenant_id', $ticket->tenant_id)->where('ticket_id', $id)->findOrFail($attachmentId);
+        $bytes = app(SupportAttachments::class)->bytes($attachment);
+        if ($cloud) {
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.support.attachment.download', 'context' => ['tenant_id' => $ticket->tenant_id, 'ticket_id' => $id, 'attachment_id' => $attachmentId], 'created_at' => now()]);
+        } else {
+            Audit::record('support.attachment.download', 'Descarga de imagen de soporte.', $actor, ['ticket_id' => $id, 'attachment_id' => $attachmentId]);
+        }
+        $extension = match ($attachment->mime) {
+            'image/jpeg' => 'jpg','image/png' => 'png',default => 'webp'
+        };
+
+        return response($bytes)->header('Content-Type', $attachment->mime)->header('Content-Disposition', 'attachment; filename="NX-S'.$id.'-'.$attachmentId.'.'.$extension.'"')->header('Cache-Control', 'private, no-store')->header('X-Content-Type-Options', 'nosniff')->header('Content-Security-Policy', "default-src 'none'; sandbox");
     }
 
     public function branches()
@@ -118,16 +148,23 @@ final class SupportController extends Controller
             $ticket->setAttribute('requester_name', User::where('tenant_id', $ticket->tenant_id)->whereKey($ticket->requested_by)->value('name'));
             $ticket->setAttribute('assigned_name', $ticket->assigned_to ? CloudUser::whereKey($ticket->assigned_to)->value('name') : null);
 
-            return response()->json(['ticket' => $ticket, 'events' => SupportEvent::where('tenant_id', $ticket->tenant_id)->where('ticket_id', $id)->latest('revision')->paginate(20)])->header('Cache-Control', 'no-store, private');
+            $events = SupportEvent::where('tenant_id', $ticket->tenant_id)->where('ticket_id', $id)->latest('revision')->paginate(20);
+            $attachments = SupportAttachment::where('tenant_id', $ticket->tenant_id)->where('ticket_id', $id)->whereIn('event_id', $events->getCollection()->modelKeys())->get()->groupBy('event_id');
+            $events->through(fn ($event) => [...$event->toArray(), 'attachments' => $attachments->get($event->id, collect())->values()]);
+
+            return response()->json(['ticket' => $ticket, 'events' => $events])->header('Cache-Control', 'no-store, private');
         });
     }
 
     private function write(Request $r, ?int $id, bool $cloud)
     {
         $actor = $this->authorize($cloud, true);
-        $rules = ['idempotency_key' => ['required', 'uuid'], 'tenant_id' => ['prohibited']];
+        $rules = ['idempotency_key' => ['required', 'uuid'], 'tenant_id' => ['prohibited'], 'image' => ['sometimes', 'file', 'max:5120', 'mimetypes:image/jpeg,image/png,image/webp']];
         $rules += $id === null ? ['branch_id' => ['required', 'integer', 'min:1'], 'subject' => ['required', 'string', 'min:3', 'max:160'], 'category' => ['required', 'in:technical,payments,account,suggestion,other'], 'priority' => ['required', 'in:low,normal,high,urgent'], 'body' => ['required', 'string', 'min:3', 'max:5000']] : ['revision' => ['required', 'integer', 'min:1'], 'kind' => ['required', $cloud ? 'in:reply,state,assign' : 'in:reply,reopen'], 'body' => ['required', 'string', 'min:3', 'max:5000'], 'status' => ['sometimes', 'in:'.implode(',', self::STATES)]];
         $data = $r->validate($rules);
+        if ($id !== null) {
+            $data['revision'] = (int) $data['revision'];
+        }
         if ($id === null) {
             $branch = Branch::where('tenant_id', $actor->tenant_id)->findOrFail($data['branch_id']);
             abort_unless($branch->is_active && $actor->canAccessBranch($branch->id), 403);
@@ -135,8 +172,15 @@ final class SupportController extends Controller
         if ($id !== null) {
             $this->scope($actor, $cloud)->findOrFail($id);
         }
+        $image = null;
+        unset($data['image']);
+        if ($r->hasFile('image')) {
+            abort_unless($id === null || ($data['kind'] ?? null) === 'reply', 422, 'Adjunta imagenes al crear o responder una solicitud.');
+            $data['image_sha256'] = hash_file('sha256', $r->file('image')->getRealPath());
+            $image = app(SupportAttachments::class)->prepare($r->file('image'));
+        }
         if ($cloud) {
-            $event = DB::transaction(function () use ($actor, $id, $data) {
+            $event = DB::transaction(function () use ($actor, $id, $data, $image) {
                 $fresh = CloudUser::whereKey($actor->id)->lockForUpdate()->firstOrFail();
                 abort_unless($fresh->is_active && $fresh->auth_version === $actor->auth_version && $fresh->canAccess('cloud.support.manage'), 403);
                 $ticket = SupportTicket::findOrFail($id);
@@ -148,16 +192,16 @@ final class SupportController extends Controller
 
                     return SupportEvent::where('tenant_id', $ticket->tenant_id)->findOrFail($receipt->context['event_id']);
                 }
-                $event = $this->apply($fresh, $id, $data, true);
+                $event = $this->apply($fresh, $id, $data, true, $image);
                 CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.support.write', 'context' => ['tenant_id' => $event->tenant_id, 'ticket_id' => $id, 'event_id' => $event->id, 'operation_id' => $data['idempotency_key'], 'fingerprint' => $hash], 'created_at' => now()]);
 
                 return $event;
             });
         } else {
-            $event = app(IdempotentOperation::class)->run($actor, 'support.'.($id === null ? 'create' : 'write'), [...$data, 'ticket_id' => $id], SupportEvent::class, function () use ($actor, $id, $data) {
+            $event = app(IdempotentOperation::class)->run($actor, 'support.'.($id === null ? 'create' : 'write'), [...$data, 'ticket_id' => $id], SupportEvent::class, function () use ($actor, $id, $data, $image) {
                 $fresh = User::where('tenant_id', $actor->tenant_id)->findOrFail($actor->id);
                 abort_unless($fresh->hasPermission('support.view') && $fresh->hasPermission('support.manage'), 403);
-                $event = $this->apply($fresh, $id, $data, false);
+                $event = $this->apply($fresh, $id, $data, false, $image);
                 Audit::record('support.'.$event->kind, 'Operacion en solicitud de soporte.', $fresh, ['ticket_id' => $event->ticket_id, 'revision' => $event->revision]);
 
                 return $event;
@@ -167,7 +211,7 @@ final class SupportController extends Controller
         return response()->json(['data' => ['ticket_id' => $event->ticket_id, 'event_id' => $event->id]], 201);
     }
 
-    private function apply(User|CloudUser $actor, ?int $id, array $data, bool $cloud): SupportEvent
+    private function apply(User|CloudUser $actor, ?int $id, array $data, bool $cloud, ?array $image = null): SupportEvent
     {
         if ($id === null) {
             $branch = Branch::where('tenant_id', $actor->tenant_id)->findOrFail($data['branch_id']);
@@ -199,6 +243,11 @@ final class SupportController extends Controller
             $ticket->save();
         }
 
-        return SupportEvent::create(['tenant_id' => $ticket->tenant_id, 'ticket_id' => $ticket->id, 'revision' => $ticket->revision, 'kind' => $kind, 'body' => $data['body'], 'status' => $ticket->status, 'user_id' => $cloud ? null : $actor->id, 'cloud_user_id' => $cloud ? $actor->id : null, 'created_at' => now()]);
+        $event = SupportEvent::create(['tenant_id' => $ticket->tenant_id, 'ticket_id' => $ticket->id, 'revision' => $ticket->revision, 'kind' => $kind, 'body' => $data['body'], 'status' => $ticket->status, 'user_id' => $cloud ? null : $actor->id, 'cloud_user_id' => $cloud ? $actor->id : null, 'created_at' => now()]);
+        if ($image !== null) {
+            app(SupportAttachments::class)->store($event, $image);
+        }
+
+        return $event;
     }
 }

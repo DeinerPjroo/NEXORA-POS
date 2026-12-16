@@ -34,6 +34,7 @@ type Ticket = {
   created_at: string
 }
 type Event = {
+  attachments?: { id: number; mime: string; byte_size: number }[]
   id: number
   revision: number
   kind: string
@@ -282,6 +283,16 @@ export function SupportDesk({
                   · Revision {event.revision} · {states[event.status]}
                 </small>
                 <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{event.body}</p>
+                {event.attachments?.map((file) => (
+                  <a
+                    key={file.id}
+                    className="button"
+                    download
+                    href={`/api/v1/${cloud ? 'cloud/' : ''}support/tickets/${ticket.id}/attachments/${file.id}`}
+                  >
+                    Descargar imagen #{file.id} · {Math.ceil(file.byte_size / 1024)} KiB
+                  </a>
+                ))}
               </li>
             ))}
           </ol>
@@ -336,7 +347,7 @@ function SupportEditor({
   const request = cloud ? cloudApi : api
   const creating = command.kind === 'create'
   const [pending, setPending] = useState(false)
-  const [payload, setPayload] = useState<Record<string, unknown> | null>(null)
+  const [payload, setPayload] = useState<Record<string, unknown> | FormData | null>(null)
   const [error, setError] = useState<unknown>(null)
   const branches = useQuery({
     queryKey: ['support', 'admin', scope, 'branches'],
@@ -346,7 +357,7 @@ function SupportEditor({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const data = payload ?? {
+    let data: Record<string, unknown> | FormData = payload ?? {
       idempotency_key: randomUuid(),
       body: String(f.get('body') ?? ''),
       ...(creating
@@ -361,6 +372,15 @@ function SupportEditor({
             kind: command.kind,
             ...(command.kind === 'state' ? { status: String(f.get('status')) } : {}),
           }),
+    }
+    if (!payload) {
+      const image = f.get('image')
+      if (image instanceof File && image.size > 0) {
+        const upload = new FormData()
+        for (const [key, value] of Object.entries(data)) upload.append(key, String(value))
+        upload.append('image', image)
+        data = upload
+      }
     }
     setPayload(data)
     setPending(true)
@@ -388,6 +408,16 @@ function SupportEditor({
       <form onSubmit={submit}>
         {error != null && <ErrorNotice error={error} />}
         <fieldset disabled={pending || !!payload}>
+          {(creating || command.kind === 'reply') && (
+            <Field label="Imagen de soporte opcional">
+              <input type="file" name="image" accept="image/jpeg,image/png,image/webp" />
+              <small>
+                JPG, PNG o WebP · hasta 5 MiB y 12 megapixeles. Una imagen por mensaje, 20 por
+                ticket y 100 MiB por empresa. Se elimina metadata y puede reducirse la resolucion.
+                Sin borrado automatico.
+              </small>
+            </Field>
+          )}
           {creating && (
             <>
               {branches.error && <ErrorNotice error={branches.error} />}

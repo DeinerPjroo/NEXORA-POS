@@ -18,6 +18,12 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
   await dialog.getByLabel('Sucursal de la solicitud').selectOption({ index: 1 })
   await dialog.getByLabel('Asunto de soporte').fill(subject)
   await dialog.getByLabel('Descripcion de soporte').fill('La impresora de cocina no responde.')
+  const image = {
+    name: 'support.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d')!;ctx.fillStyle='#1673c9';ctx.fillRect(0,0,64,64);return canvas.toDataURL('image/png').split(',')[1]}),'base64'),
+  }
+  await dialog.getByLabel('Imagen de soporte opcional').setInputFiles(image)
   await page.route(
     '**/api/v1/support/tickets',
     async (route) => {
@@ -49,9 +55,14 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
   await page.getByRole('button', { name: `Abrir NX-S${id}`, exact: true }).click()
   detail = page.getByRole('article', { name: 'Detalle de soporte' })
   await expect(detail).toContainText('La impresora de cocina no responde.')
+  const firstDownload = page.waitForEvent('download')
+  await detail.getByRole('link', { name: /Descargar imagen/ }).click()
+  expect((await firstDownload).suggestedFilename()).toMatch(/\.png$/)
   async function action(button: string, body: string, status?: string) {
     await detail.getByRole('button', { name: button, exact: true }).click()
     await dialog.getByLabel('Mensaje o motivo de soporte').fill(body)
+    if (button === 'Responder solicitud')
+      await dialog.getByLabel('Imagen de soporte opcional').setInputFiles(image)
     if (status) await dialog.getByLabel('Nuevo estado de soporte').selectOption(status)
     await dialog.getByRole('button', { name: 'Enviar a soporte', exact: true }).click()
     await expect(dialog).toBeHidden()
@@ -67,6 +78,13 @@ test('Admin and Cloud share an audited support conversation, recover an uncertai
   await page.getByRole('button', { name: `Abrir NX-S${id}`, exact: true }).click()
   detail = page.getByRole('article', { name: 'Detalle de soporte' })
   await expect(detail).toContainText('Revisa el cable de la impresora y confirma.')
+  await expect(detail.getByRole('link', { name: /Descargar imagen/ })).toHaveCount(2)
+  const adminDownload = page.waitForEvent('download')
+  await detail
+    .getByRole('link', { name: /Descargar imagen/ })
+    .first()
+    .click()
+  expect((await adminDownload).suggestedFilename()).toMatch(/\.png$/)
   await action('Reabrir solicitud', 'La falla reaparecio despues de reiniciar.')
   await expect(
     detail.getByRole('button', { name: 'Responder solicitud', exact: true }),

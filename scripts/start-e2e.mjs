@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { closeSync, existsSync, openSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { closeSync, existsSync, openSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve, delimiter } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync } from 'node:child_process'
 
@@ -8,15 +8,22 @@ import { spawn, spawnSync } from 'node:child_process'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const cwd = resolve(root, 'backend')
 const database = resolve(cwd, 'database/e2e.sqlite')
+const uploadTemp = resolve(root, '.runtime/e2e-upload-temp')
+const iniDirectory = resolve(root, '.runtime/e2e-php-ini')
+mkdirSync(uploadTemp, { recursive: true })
+mkdirSync(iniDirectory, { recursive: true })
+writeFileSync(resolve(iniDirectory, 'nexora-e2e.ini'), `upload_tmp_dir="${uploadTemp.replaceAll('\\', '/')}"\n`)
 if (!existsSync(database)) closeSync(openSync(database, 'wx'))
 const env = {
   ...process.env, APP_ENV: 'local', APP_DEBUG: 'false', APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
+  PHP_INI_SCAN_DIR: [process.env.PHP_INI_SCAN_DIR ?? '', iniDirectory].join(delimiter),
   APP_URL: 'http://127.0.0.1:8011', FRONTEND_URL: 'http://127.0.0.1:5199',
   DB_CONNECTION: 'sqlite', DB_DATABASE: database, DB_URL: '', SESSION_DRIVER: 'database', CACHE_STORE: 'database',
   SANCTUM_STATEFUL_DOMAINS: '127.0.0.1:5199,127.0.0.1:8011,192.168.1.4:5197', SESSION_SECURE_COOKIE: 'false',
   SESSION_DOMAIN: 'null', MAIL_MAILER: 'log', QUEUE_CONNECTION: 'sync', BCRYPT_ROUNDS: '4',
   NEXORA_CAPTURE_URL: 'http://192.168.1.4:5198',
   PAYMENT_EVIDENCE_ROOT: resolve(root, '.runtime/e2e-payment-evidence'),
+  SUPPORT_ATTACHMENT_ROOT: resolve(root, '.runtime/e2e-support-attachments'),
   CATALOG_MEDIA_ROOT: resolve(root, '.runtime/e2e-catalog'),
   CACHE_PREFIX: `nexora-e2e-${randomBytes(8).toString('hex')}-`,
   ...(process.env.NEXORA_E2E_REVERB === '1' ? {

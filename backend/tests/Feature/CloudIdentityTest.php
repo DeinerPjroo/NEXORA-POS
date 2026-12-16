@@ -32,6 +32,7 @@ use App\Models\PosTerminal;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
+use App\Models\SupportAttachment;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
@@ -1965,6 +1966,78 @@ final class CloudIdentityTest extends TestCase
         $body = ['operation_id' => (string) Str::uuid(), 'source_event_id' => $period, 'expected_currency' => 'USD', 'expected_amount' => '100.10', 'concept' => 'Suscripcion mensual Nexora POS', 'due_on' => CarbonImmutable::now('America/Bogota')->addDays(14)->toDateString(), 'observations' => null, 'confirmed' => true];
 
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
+    }
+
+    public function test_support_attachments_are_private_sanitized_scoped_and_replayed_once(): void
+    {
+        $root = base_path('../.runtime/support-test-'.bin2hex(random_bytes(8)));
+        config(['filesystems.disks.support.root' => $root]);
+        Storage::forgetDisk('support');
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('support-image@example.test', 'Imagenes');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $this->actingAs($owner, 'web');
+        $png = UploadedFile::fake()->image('screen.png', 100, 80)->getContent().'PRIVATE-METADATA';
+        $file = fn () => UploadedFile::fake()->createWithContent('screen.png', $png);
+        $body = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'subject' => 'Captura de pantalla', 'category' => 'technical', 'priority' => 'normal', 'body' => 'Imagen del error reportado.', 'image' => $file()];
+        $id = $this->post('/api/v1/support/tickets', $body, ['Accept' => 'application/json'])->assertCreated()->json('data.ticket_id');
+        $this->post('/api/v1/support/tickets', [...$body, 'image' => $file()], ['Accept' => 'application/json'])->assertCreated();
+        $this->post('/api/v1/support/tickets', [...$body, 'image' => UploadedFile::fake()->image('other.png', 10, 10)], ['Accept' => 'application/json'])->assertConflict();
+        $attachment = SupportAttachment::firstOrFail();
+        $this->assertDatabaseCount('support_attachments', 1);
+        $this->assertDatabaseCount('support_events', 1);
+        $url = 'support/tickets/'.$id.'/attachments/'.$attachment->id;
+        $content = $this->get('/api/v1/'.$url)->assertOk()->assertHeader('Content-Type', 'image/png')->assertHeader('X-Content-Type-Options', 'nosniff')->getContent();
+        $this->assertStringNotContainsString('PRIVATE-METADATA', $content);
+        $this->assertSame($attachment->sha256, hash('sha256', $content));
+        $this->getJson('/api/v1/support/tickets/'.$id)->assertOk()->assertJsonPath('events.data.0.attachments.0.id', $attachment->id)->assertJsonMissingPath('events.data.0.attachments.0.stored_path')->assertJsonMissingPath('events.data.0.attachments.0.sha256');
+        $this->user('operator');
+        $this->login();
+        $this->sendCloud('GET', $url)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->sendCloud('POST', 'support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => '1', 'kind' => 'reply', 'body' => 'Imagen recibida y revisada.', 'image' => $file()])->assertCreated();
+        $this->assertDatabaseCount('support_attachments', 2);
+        Storage::disk('support')->put($attachment->stored_path, $content.'corrupt');
+        $this->sendCloud('GET', $url)->assertConflict();
+        $other = $this->restaurant('support-image-other@example.test', 'Otra');
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($other, 'web');
+        $this->getJson('/api/v1/'.$url)->assertNotFound();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_support_attachments_reject_unsafe_images_and_clean_only_rolled_back_files(): void
+    {
+        $root = base_path('../.runtime/support-test-'.bin2hex(random_bytes(8)));
+        config(['filesystems.disks.support.root' => $root]);
+        Storage::forgetDisk('support');
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('support-file-limits@example.test', 'Limites');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $this->actingAs($owner, 'web');
+        $body = ['idempotency_key' => (string) Str::uuid(), 'branch_id' => $branch, 'subject' => 'Limites de imagen', 'category' => 'technical', 'priority' => 'normal', 'body' => 'Comprobacion de imagen privada.'];
+        foreach ([UploadedFile::fake()->createWithContent('evil.svg', '<svg onload="alert(1)"/>'), UploadedFile::fake()->createWithContent('fake.png', 'not an image'), UploadedFile::fake()->image('large.png', 10, 10)->size(5121)] as $file) {
+            $this->post('/api/v1/support/tickets', [...$body, 'image' => $file], ['Accept' => 'application/json'])->assertUnprocessable();
+        }
+        $fail = true;
+        AuditLog::creating(function ($row) use (&$fail) {
+            if ($fail && $row->action === 'support.opened') {
+                throw new \RuntimeException('Audit failed');
+            }
+        });
+        $this->post('/api/v1/support/tickets', [...$body, 'image' => UploadedFile::fake()->image('screen.png', 20, 20)], ['Accept' => 'application/json'])->assertStatus(500);
+        $this->assertDatabaseCount('support_attachments', 0);
+        $this->assertSame([], Storage::disk('support')->allFiles());
+        $fail = false;
+        $id = $this->post('/api/v1/support/tickets', [...$body, 'image' => UploadedFile::fake()->image('screen.png', 20, 20)], ['Accept' => 'application/json'])->assertCreated()->json('data.ticket_id');
+        for ($revision = 1; $revision < 20; $revision++) {
+            $this->post('/api/v1/support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => (string) $revision, 'kind' => 'reply', 'body' => 'Imagen adicional autorizada.', 'image' => UploadedFile::fake()->image('screen.png', 20, 20)], ['Accept' => 'application/json'])->assertCreated();
+        }
+        $this->post('/api/v1/support/tickets/'.$id, ['idempotency_key' => (string) Str::uuid(), 'revision' => '20', 'kind' => 'reply', 'body' => 'Imagen que excede el limite.', 'image' => UploadedFile::fake()->image('screen.png', 20, 20)], ['Accept' => 'application/json'])->assertUnprocessable();
+        $this->assertDatabaseCount('support_attachments', 20);
+        $this->assertDatabaseCount('support_events', 20);
+        $this->assertSame(20, SupportTicket::findOrFail($id)->revision);
+        $this->assertCount(20, Storage::disk('support')->allFiles());
     }
 
     public function test_support_conversation_is_shared_without_restaurant_impersonation_and_replays_once(): void

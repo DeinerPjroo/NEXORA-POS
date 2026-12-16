@@ -465,7 +465,8 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 | 5-F-D | COMPLETED | Evolucion financiera diaria exacta por moneda y consolidacion dirigida del dashboard | 5-F-C |
 | 5-G | IN_PROGRESS | Soporte con tickets, conversaciones, archivos privados y autorizaciones acotadas | 5-F |
 | 5-G-A | COMPLETED | Tickets y conversacion Admin/Cloud, estados, autoasignacion, trazabilidad/replay/aislamiento | 5-F |
-| 5-G-B | PENDING | Adjuntos privados de soporte, avisos internos y autorizaciones limitadas | 5-G-A |
+| 5-G-B | COMPLETED | Adjuntos privados JPG/PNG/WebP, integridad, limites y descargas autorizadas | 5-G-A |
+| 5-G-C | PENDING | Avisos internos de soporte, autorizaciones limitadas y respaldo de adjuntos antes de estabilizar | 5-G-B |
 
 | 5-E4B | COMPLETED | Altas administrativas comerciales y continuidad de obligaciones existentes | 5-E4A |
 

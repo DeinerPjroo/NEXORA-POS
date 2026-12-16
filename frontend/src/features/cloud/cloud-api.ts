@@ -4,6 +4,7 @@ export async function cloudApi<T>(
   options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   const method = options.method ?? 'GET'
+  const multipart = options.body instanceof FormData
   if (method !== 'GET') {
     const csrf = await fetch('/api/v1/cloud/csrf', {
       credentials: 'include',
@@ -23,10 +24,15 @@ export async function cloudApi<T>(
     headers: {
       Accept: 'application/json',
       ...(method !== 'GET'
-        ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token ?? '') }
+        ? {
+            ...(!multipart ? { 'Content-Type': 'application/json' } : {}),
+            'X-XSRF-TOKEN': decodeURIComponent(token ?? ''),
+          }
         : {}),
     },
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(options.body !== undefined
+      ? { body: multipart ? (options.body as FormData) : JSON.stringify(options.body) }
+      : {}),
   })
   if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => ({}))

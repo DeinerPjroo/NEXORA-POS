@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.39.1 - 2026-12-16
+
+- Imagenes privadas de soporte en Admin/Cloud: saneado, integridad, limites y descargas auditadas con permisos empresariales.
+- Reintentos multipart sin duplicar y limpieza transaccional verificados con SQL3320 e interfaz; migracion109 aditiva respaldada.
+- Carpetas de archivos y temporales PHP propias del E2E, sin modificar XAMPP. Avisos y autorizaciones temporales pendientes.
+
 ## 0.39.0 - 2026-12-16
 
 - Centro de soporte integrado Admin/Cloud: solicitudes, conversaciones, responsable, estados, resolucion y reapertura auditadas.
