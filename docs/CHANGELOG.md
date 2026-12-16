@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.38.3 - 2026-12-16
+
+- Dashboard empresarial con estados, vencimientos, renovaciones, cancelaciones, distribucion por planes/modulos y registros operativos.
+- Evolucion diaria de altas, filtros por periodo y permisos Cloud verificados. Sin migraciones ni cambios en operaciones empresariales.
+
 ## 0.38.2 - 2026-12-16
 
 - MRR/ARR contractuales actuales por moneda y ciclo, independientes de facturacion/cobros y filtros historicos.

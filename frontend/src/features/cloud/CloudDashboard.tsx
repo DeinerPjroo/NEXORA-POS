@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorNotice, Field, Loading } from '../../components/ui'
 import { formatMoney } from '../../lib/money'
 import { cloudApi } from './cloud-api'
+import { CloudDashboardPortfolio } from './CloudDashboardPortfolio'
 
 type Metrics = {
   currency: string
@@ -15,7 +16,8 @@ type Metrics = {
   documents: number
 }
 
-export function CloudDashboard() {
+export function CloudDashboard({ portfolio = false }: { portfolio?: boolean }) {
+  const queryClient = useQueryClient()
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
   const [from, setFrom] = useState(today.slice(0, 8) + '01')
   const [to, setTo] = useState(today)
@@ -37,8 +39,13 @@ export function CloudDashboard() {
         className="operation-toolbar"
         onSubmit={(e) => {
           e.preventDefault()
-          if (from === period.from && to === period.to) void report.refetch()
-          else setPeriod({ from, to })
+          if (from === period.from && to === period.to) {
+            void report.refetch()
+            if (portfolio)
+              void queryClient.invalidateQueries({
+                queryKey: ['cloud', 'portfolio-dashboard', from, to],
+              })
+          } else setPeriod({ from, to })
         }}
       >
         <Field label="Dashboard desde">
@@ -57,6 +64,7 @@ export function CloudDashboard() {
           Consultar actividad SaaS
         </button>
       </form>
+      {portfolio && <CloudDashboardPortfolio from={period.from} to={period.to} />}
       <p>
         Documentado por fecha de emision. Cobros y reversiones por fecha declarada; registro manual,
         sin confirmacion bancaria. Saldos pendientes y vencidos actuales de todos los documentos,

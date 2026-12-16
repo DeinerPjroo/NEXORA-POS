@@ -1965,6 +1965,28 @@ final class CloudIdentityTest extends TestCase
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
     }
 
+    public function test_cloud_dashboard_portfolio_counts_real_companies_coverage_and_period_events(): void
+    {
+        [$owner, $id] = $this->billingWork();
+        $source = CloudSubscriptionEvent::findOrFail($id);
+        $other = $this->restaurant('portfolio-other@example.test', 'Otra empresa');
+        $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/access', ['operation_id' => (string) Str::uuid(), 'revision' => 0, 'state' => 'suspended', 'reason' => 'Suspension de prueba', 'confirmed' => true])->assertOk();
+        $future = $source->replicate();
+        $future->forceFill(['revision' => 2, 'kind' => 'renewed', 'starts_at' => $source->ends_at, 'ends_at' => $source->ends_at->addMonth()])->save();
+        CloudSubscriptionTransition::create(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $source->cloud_subscription_id, 'revision' => 3, 'from_state' => 'enabled', 'to_state' => 'cancelled', 'timezone' => 'America/Bogota', 'reason' => 'No renovar', 'created_by' => $source->created_by, 'created_at' => now()]);
+        $date = now()->toDateString();
+        $url = 'dashboard/portfolio?from='.$date.'&to='.$date;
+        $this->sendCloud('GET', $url)->assertOk()->assertJsonPath('counts.companies', 2)->assertJsonPath('counts.active_companies', 1)->assertJsonPath('counts.suspended_companies', 1)->assertJsonPath('counts.new_companies', 2)->assertJsonPath('counts.active_subscriptions', 1)->assertJsonPath('counts.expired_subscriptions', 0)->assertJsonPath('counts.renewals', 1)->assertJsonPath('counts.cancellations', 1)->assertJsonPath('counts.branches', 2)->assertJsonPath('counts.employees', 0)->assertJsonPath('counts.terminals', 0)->assertJsonPath('plans.0.plan_id', $source->cloud_plan_id)->assertJsonPath('plans.0.companies', 1)->assertJsonPath('new_companies_by_day.0.companies', 2);
+        $this->sendCloud('GET', 'dashboard/portfolio?from=2000-01-01&to=2000-01-01')->assertOk()->assertJsonPath('counts.new_companies', 0)->assertJsonPath('counts.renewals', 0)->assertJsonPath('counts.cancellations', 0)->assertJsonPath('counts.active_subscriptions', 1)->assertJsonCount(0, 'new_companies_by_day');
+        $this->sendCloud('GET', 'dashboard/portfolio?from=2000-01-01&to=2002-01-01')->assertUnprocessable();
+        $cloud = CloudUser::where('email', 'cloud@example.test')->firstOrFail();
+        $cloud->role = 'auditor';
+        $cloud->save();
+        $this->sendCloud('GET', $url)->assertForbidden();
+        $this->assertDatabaseCount('cloud_billing_documents', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_cloud_dashboard_normalizes_current_contracts_without_counting_future_periods_or_cash(): void
     {
         [$owner, $id] = $this->billingWork();

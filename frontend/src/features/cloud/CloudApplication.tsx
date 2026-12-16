@@ -379,7 +379,11 @@ export function CloudApplication() {
               <h1>Bienvenido a Nexora Cloud</h1>
               <p>Identidad y sesiones independientes de los restaurantes.</p>
             </div>
-            {can('cloud.billing.view') && <CloudDashboard />}
+            {can('cloud.billing.view') && (
+              <CloudDashboard
+                portfolio={can('cloud.companies.activity') && can('cloud.subscriptions.view')}
+              />
+            )}
             <div className="cloud-account-grid">
               <article className="panel">
                 <h2>Tu cuenta de plataforma</h2>
