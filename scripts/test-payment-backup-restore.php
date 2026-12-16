@@ -1,6 +1,6 @@
 <?php
 
-// Privileged provisioning test ONLY on the existing isolated 3320 engine.
+// Privileged provisioning test ONLY on the existing isolated 3321 engine.
 // The ordinary test runner and its restricted accounts remain unchanged.
 use App\Domains\Operations\SqlBackup;
 use Illuminate\Contracts\Console\Kernel;
@@ -19,7 +19,7 @@ try {
         throw new LogicException('SQL driver required.');
     }
     $credentials = json_decode(file_get_contents(NexoraTestDatabaseIdentity::ROOT.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
-    config(['database.connections.'.$driver.'.host' => '127.0.0.1', 'database.connections.'.$driver.'.port' => 3320,
+    config(['database.connections.'.$driver.'.host' => '127.0.0.1', 'database.connections.'.$driver.'.port' => NexoraTestDatabaseIdentity::PORT,
         'database.connections.'.$driver.'.database' => 'mysql', 'database.connections.'.$driver.'.url' => null,
         'database.connections.'.$driver.'.username' => $credentials['username'], 'database.connections.'.$driver.'.password' => $credentials['password'],
         'app.key' => 'base64:'.base64_encode(random_bytes(32)), 'app.previous_keys' => [], 'app.cipher' => 'AES-256-CBC']);
@@ -54,14 +54,14 @@ try {
     config(['filesystems.disks.catalog.root' => $root.'/catalog', 'filesystems.disks.catalog.driver' => 'local', 'filesystems.disks.payment_evidence.root' => $root.'/evidence', 'filesystems.disks.payment_evidence.driver' => 'local', 'filesystems.disks.support.root' => $root.'/support', 'filesystems.disks.support.driver' => 'local']);
     $temporaryAccountsBefore = DB::table('mysql.user')->where('User', 'like', 'nxr\_%')->count();
     $password = bin2hex(random_bytes(32));
-    $binary = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/' : '';
+    $binary = PHP_OS_FAMILY === 'Windows' ? NexoraTestDatabaseIdentity::BIN.'/' : '';
     $suffix = PHP_OS_FAMILY === 'Windows' ? '.exe' : '';
     $archive = app(SqlBackup::class)->create($root, $password, $binary.'mysqldump'.$suffix);
     $result = app(SqlBackup::class)->restore($archive, $root, $password, $binary.'mysql'.$suffix);
     if (! preg_match('/\Anexora_restore_[a-f0-9]{16}\z/', $result['database'])) {
         throw new LogicException('Unexpected restore destination.');
     }
-    $copy = new PDO('mysql:host=127.0.0.1;port=3320;dbname='.$result['database'].';charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $copy = new PDO('mysql:host=127.0.0.1;port=3321;dbname='.$result['database'].';charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $checks = [
         'money_exact' => $copy->query('SELECT amount FROM backup_probe')->fetchColumn() === '123456789.0101',
         'evidence_rows' => (int) $copy->query('SELECT COUNT(*) FROM payment_evidence')->fetchColumn() === 1,
@@ -93,7 +93,7 @@ try {
     if (in_array(false, $checks, true)) {
         throw new RuntimeException('A restore check failed.');
     }
-    echo json_encode(['status' => 'passed', 'port' => 3320, 'source_preserved' => $source, 'restore_preserved' => $result['database'], 'checks' => $checks], JSON_PRETTY_PRINT).PHP_EOL;
+    echo json_encode(['status' => 'passed', 'port' => NexoraTestDatabaseIdentity::PORT, 'source_preserved' => $source, 'restore_preserved' => $result['database'], 'checks' => $checks], JSON_PRETTY_PRINT).PHP_EOL;
 } catch (Throwable $error) {
     fwrite(STDERR, 'Payment backup restore failed: '.get_class($error).'. Destinations preserved; no database deleted.'.PHP_EOL);
     exit(1);

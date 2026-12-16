@@ -26,7 +26,7 @@ if (app()->configurationIsCached()) {
 }
 require_once __DIR__.'/lib/NexoraTestDatabaseIdentity.php';
 $secrets = json_decode(file_get_contents(NexoraTestDatabaseIdentity::ROOT.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
-config(['database.connections.'.$driver.'.host' => '127.0.0.1', 'database.connections.'.$driver.'.port' => 3320,
+config(['database.connections.'.$driver.'.host' => '127.0.0.1', 'database.connections.'.$driver.'.port' => NexoraTestDatabaseIdentity::PORT,
     'database.connections.'.$driver.'.database' => 'mysql', 'database.connections.'.$driver.'.url' => null,
     'database.connections.'.$driver.'.username' => $secrets['username'], 'database.connections.'.$driver.'.password' => $secrets['password']]);
 DB::purge($driver);
@@ -51,7 +51,7 @@ try {
     $connection->statement('CREATE USER '.$quotedUser.' IDENTIFIED BY '.$connection->getPdo()->quote($testPassword));
     $userCreated = true;
     $connection->statement('GRANT ALL PRIVILEGES ON `'.$database.'`.* TO '.$quotedUser);
-    echo 'Pruebas en motor3320/datadir propio, base '.$database.PHP_EOL;
+    echo 'Pruebas en motor3321/datadir propio, base '.$database.PHP_EOL;
     $process = new Process([PHP_BINARY, 'vendor/bin/phpunit', '--testdox', ...$testArguments], __DIR__.'/../backend', [
         'APP_ENV' => 'testing', 'DB_CONNECTION' => $driver, 'DB_URL' => '',
         'DB_HOST' => (string) $config['host'], 'DB_PORT' => (string) $config['port'],
@@ -73,7 +73,7 @@ try {
             NexoraTestDatabaseIdentity::inspect($connection, true);
             $connection->statement('DROP USER '.$quotedUser);
         } catch (Throwable) {
-            fwrite(STDERR, "No se confirmo la revocacion de la cuenta temporal del motor3320.\n");
+            fwrite(STDERR, "No se confirmo la revocacion de la cuenta temporal del motor3321.\n");
             $status = 1;
         }
     }

@@ -43,7 +43,7 @@ class RestaurantSimulationPreflightTest extends TestCase
     public function test_dry_run_blocks_uncovered_history_without_writes_and_refuses_production(): void
     {
         // Fresh schema provisioned by test-mysql.php; migrate ONLY, never fresh/reset/wipe/truncate.
-        $this->assertSame('3320', (string) config('database.connections.'.config('database.default').'.port'));
+        $this->assertSame((string) \NexoraTestDatabaseIdentity::PORT, (string) config('database.connections.'.config('database.default').'.port'));
         Artisan::call('migrate', ['--force' => true, '--no-interaction' => true]);
         PermissionCatalog::seed();
         $owner = app(RegisterCompany::class)->execute(['company_name' => 'Louis Pizza', 'business_type' => 'restaurant', 'branch_name' => 'Principal', 'name' => 'Sim Owner', 'email' => 'simulation-pilot@example.test', 'password' => bin2hex(random_bytes(24))]);

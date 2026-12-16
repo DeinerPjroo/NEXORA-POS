@@ -37,7 +37,7 @@ class SqlBackupTest extends SqlConcurrencyTestCase
         $source = DB::getDatabaseName();
         $password = bin2hex(random_bytes(32));
         $backup = app(SqlBackup::class);
-        $file = $backup->create($root, $password, PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysqldump.exe' : 'mysqldump');
+        $file = $backup->create($root, $password, PHP_OS_FAMILY === 'Windows' ? \NexoraTestDatabaseIdentity::BIN.'/mysqldump.exe' : 'mysqldump');
         $target = app(BackupArchive::class)->workspace($root);
         $manifest = app(BackupArchive::class)->unpack($file, $target, $password);
         $this->assertSame(hash('sha256', $bytes), $manifest['files']['support-attachments/'.$relative]);
@@ -77,7 +77,7 @@ class SqlBackupTest extends SqlConcurrencyTestCase
         file_put_contents($root.'/evidence/proof.jpg', 'synthetic-private-proof');
         config(['filesystems.disks.catalog.root' => $root.'/media', 'filesystems.disks.payment_evidence.root' => $root.'/evidence']);
         $password = bin2hex(random_bytes(32));
-        $binary = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysqldump.exe' : 'mysqldump';
+        $binary = PHP_OS_FAMILY === 'Windows' ? \NexoraTestDatabaseIdentity::BIN.'/mysqldump.exe' : 'mysqldump';
         $source = DB::getDatabaseName();
         $file = app(SqlBackup::class)->create($root, $password, $binary);
         $target = app(BackupArchive::class)->workspace($root);
@@ -100,7 +100,7 @@ class SqlBackupTest extends SqlConcurrencyTestCase
         file_put_contents($root.'/source.sql', 'CREATE TABLE `'.$source.'`.forbidden_restore_write (id INT);');
         $password = bin2hex(random_bytes(32));
         app(BackupArchive::class)->pack($root.'/backup.zip', $root.'/source.sql', $root.'/media', ['key' => config('app.key'), 'cipher' => config('app.cipher')], $password);
-        $binary = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/mysql.exe' : 'mysql';
+        $binary = PHP_OS_FAMILY === 'Windows' ? \NexoraTestDatabaseIdentity::BIN.'/mysql.exe' : 'mysql';
         try {
             app(SqlBackup::class)->restore($root.'/backup.zip', $root, $password, $binary);
             $this->fail('El importador no puede escribir en el origen.');
@@ -129,7 +129,7 @@ class SqlBackupTest extends SqlConcurrencyTestCase
         $key = config('app.key');
         $envHash = is_file(base_path('.env')) ? hash_file('sha256', base_path('.env')) : null;
         $password = bin2hex(random_bytes(32));
-        $binaryRoot = PHP_OS_FAMILY === 'Windows' ? 'C:/xampp/mysql/bin/' : '';
+        $binaryRoot = PHP_OS_FAMILY === 'Windows' ? \NexoraTestDatabaseIdentity::BIN.'/' : '';
         mkdir($root.'/evidence', 0700);
         file_put_contents($root.'/evidence/proof.jpg', 'private-payment-proof');
         config(['filesystems.disks.payment_evidence.root' => $root.'/evidence']);

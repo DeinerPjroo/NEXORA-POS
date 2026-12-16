@@ -1,3 +1,9 @@
+## 0.39.3 ? 2026-12-16
+
+- Motor privado de pruebas MariaDB oficial10.4.34 en3321; originales3320/3318/XAMPP conservados, sin servicios globales.
+- Respaldo cifrado de soporte incluye adjuntos privados y valida integridad; restauracion SQL sintetica15controles y Laravel3/110 aprobados.
+- Autorizaciones temporales de soporte siguen pendientes; ver DATABASE_ISOLATION.md para limites y recuperacion.
+
 # Historial de cambios
 
 ## 0.39.2 - 2026-12-16
