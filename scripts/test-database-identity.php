@@ -37,6 +37,8 @@ foreach ([3306, 3308, 3318, 3319] as $port) {
     $reject(array_replace($testConfig, ['port' => $port]), $testRow, true);
 }
 $reject($testConfig, array_replace($testRow, ['datadir' => NexoraDatabaseIdentity::DATA]), true);
+$reject($testConfig, array_replace($testRow, ['datadir' => 'C:/xampp/htdocs/NEXORA POS/.runtime/sql-test3320/data']), true);
+$reject($testConfig, array_replace($testRow, ['datadir' => 'C:/xampp/htdocs/NEXORA POS/.runtime/sql-test3320-recovery-20261216-9f3fb7b0/data']), true);
 $reject($testConfig, array_replace($testRow, ['database_name' => 'nexora_pos']), true);
 $reject($testConfig, array_replace($testRow, ['recovery' => 1]), true);
 $reject($testConfig, $testRow);

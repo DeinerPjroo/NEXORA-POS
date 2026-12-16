@@ -4,7 +4,7 @@ require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraTestDatabaseIdentity.php';
 use Symfony\Component\Process\Process;
 
-$root = dirname(__DIR__).'/.runtime/sql-test3320';
+$root = NexoraTestDatabaseIdentity::ROOT;
 if (is_file($root.'/admin.private.json') && is_file($root.'/my.ini')) {
     echo "Entorno de pruebas ya preparado; no se modifico.\n";
     exit;

@@ -18,7 +18,7 @@ try {
     if (! in_array($driver, ['mysql', 'mariadb'], true)) {
         throw new LogicException('SQL driver required.');
     }
-    $credentials = json_decode(file_get_contents(__DIR__.'/../.runtime/sql-test3320/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
+    $credentials = json_decode(file_get_contents(NexoraTestDatabaseIdentity::ROOT.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
     config(['database.connections.'.$driver.'.host' => '127.0.0.1', 'database.connections.'.$driver.'.port' => 3320,
         'database.connections.'.$driver.'.database' => 'mysql', 'database.connections.'.$driver.'.url' => null,
         'database.connections.'.$driver.'.username' => $credentials['username'], 'database.connections.'.$driver.'.password' => $credentials['password'],

@@ -2,7 +2,9 @@
 
 final class NexoraTestDatabaseIdentity
 {
-    public const DATA = 'C:/xampp/htdocs/NEXORA POS/.runtime/sql-test3320/data';
+    public const ROOT = 'C:/xampp/htdocs/NEXORA POS/.runtime/sql-test3320-isolated-20261216';
+
+    public const DATA = self::ROOT.'/data';
 
     public static function configuration(array $config): void
     {

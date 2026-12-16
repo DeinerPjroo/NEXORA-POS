@@ -1,9 +1,10 @@
 # Historial de cambios
 
-## En desarrollo - avisos de soporte (rama WIP, no version estable)
+## 0.39.2 - 2026-12-16
 
-- Contadores y avisos individuales con marcadores monotonos, permisos y compatibilidad con migracion pendiente. UI y compilacion aprobadas.
-- SQL3320 bloqueado por fallo Aria/mysql.plugin; pruebas nativas y migracion110 pendientes. Principal3318 sana, sin migracion nueva.
+- Avisos de soporte individuales, contadores y lectura auditada que no oculta respuestas posteriores; SQL3320 e interfaz aprobados, migracion110 respaldada.
+- Instancia de pruebas3320 nueva y aislada; original con98esquemas y copia diagnostica conservados. No se promovio la copia con discrepancia de registros Aria.
+- Guardas, credenciales e iniciadores fijados al nuevo directorio; principal3318 y XAMPP preservados.
 
 ## 0.39.1 - 2026-12-16
 

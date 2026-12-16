@@ -2,7 +2,7 @@
 
 require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraTestDatabaseIdentity.php';
-$root = dirname(__DIR__).'/.runtime/sql-test3320';
+$root = NexoraTestDatabaseIdentity::ROOT;
 $secret = json_decode(file_get_contents($root.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
 $config = ['host' => '127.0.0.1', 'port' => 3320];
 NexoraTestDatabaseIdentity::configuration($config);
