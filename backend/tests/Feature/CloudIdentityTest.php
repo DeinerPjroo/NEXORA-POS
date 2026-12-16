@@ -33,6 +33,7 @@ use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
 use App\Models\SupportAttachment;
+use App\Models\SupportAuthorization;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
 use App\Models\User;
@@ -2644,6 +2645,102 @@ final class CloudIdentityTest extends TestCase
         DB::table('cash_sessions')->where('id', $work['cash']['id'])->update(['status' => 'closed']);
         $this->sendCloud('GET', $path.'/license')->assertOk()->assertJsonPath('data.payment_usage.payment_capture_device', 0);
         $this->assertDatabaseCount('payment_capture_devices', 2);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_support_authorization_is_scoped_temporary_revocable_and_not_impersonation(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('grant-owner@example.test', 'Autorizacion');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $id = $this->actingAs($owner, 'web')->postJson('/api/v1/support/tickets', ['branch_id' => $branch, 'subject' => 'Diagnostico limitado', 'category' => 'technical', 'priority' => 'normal', 'body' => 'Revisar configuracion', 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data.ticket_id');
+        $technician = $this->user('operator');
+        $this->login();
+        $this->sendCloud('POST', 'support/tickets/'.$id, ['kind' => 'assign', 'revision' => 1, 'body' => 'Tomo el caso', 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $dto = ['kind' => 'grant', 'revision' => 2, 'minutes' => 15, 'reason' => 'Revisar configuracion de cocina', 'idempotency_key' => (string) Str::uuid()];
+        $url = '/api/v1/support/tickets/'.$id.'/authorizations';
+        $grant = $this->actingAs($owner, 'web')->postJson($url, $dto)->assertCreated()->json('data.id');
+        $this->actingAs($owner, 'web')->postJson($url, $dto)->assertCreated()->assertJsonPath('data.id', $grant);
+        $this->assertDatabaseCount('support_authorizations', 1);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.effective', true);
+        $diagnostics = 'support/tickets/'.$id.'/authorizations/'.$grant.'/diagnostics';
+        $this->sendCloud('GET', $diagnostics)->assertOk()->assertJsonPath('data.branch_id', $branch)->assertJsonPath('data.scope', 'technical_summary')->assertJsonMissingPath('data.orders')->assertJsonMissingPath('data.users')->assertJsonMissingPath('data.payments');
+        $this->assertNull(auth('web')->user());
+        $this->sendCloud('GET', 'me')->assertOk()->assertJsonPath('data.id', $technician->id);
+        $this->assertSame(1, CloudAuditLog::where('action', 'cloud.support.diagnostics.read')->count());
+        $this->travel(16)->minutes();
+        $this->sendCloud('GET', $diagnostics)->assertForbidden();
+        $this->travelBack();
+        $revoke = ['kind' => 'revoke', 'revision' => 3, 'grant_id' => $grant, 'reason' => 'Diagnostico finalizado', 'idempotency_key' => (string) Str::uuid()];
+        $this->actingAs($owner, 'web')->postJson($url, $revoke)->assertCreated();
+        $this->actingAs($owner, 'web')->postJson($url, $revoke)->assertCreated();
+        $this->sendCloud('GET', $diagnostics)->assertForbidden();
+        $this->assertDatabaseCount('support_events', 4);
+        $second = $this->actingAs($owner, 'web')->postJson($url, ['kind' => 'grant', 'revision' => 4, 'minutes' => 15, 'reason' => 'Segunda revision tecnica', 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->sendCloud('POST', 'support/tickets/'.$id, ['kind' => 'state', 'status' => 'resolved', 'revision' => 5, 'body' => 'Revision terminada', 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $this->assertNotNull(SupportAuthorization::findOrFail($second)->revoked_at);
+        $this->actingAs($owner, 'web')->postJson('/api/v1/support/tickets/'.$id, ['kind' => 'reopen', 'revision' => 6, 'body' => 'Nueva incidencia', 'idempotency_key' => (string) Str::uuid()])->assertCreated();
+        $this->sendCloud('GET', 'support/tickets/'.$id.'/authorizations/'.$second.'/diagnostics')->assertForbidden();
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_support_authorization_revalidates_grantor_permissions_branch_and_technician(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('grant-scope@example.test', 'Scopes');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $tech = $this->user('operator');
+        $ticket = SupportTicket::create(['tenant_id' => $owner->tenant_id, 'branch_id' => $branch, 'requested_by' => $owner->id, 'public_id' => (string) Str::uuid(), 'subject' => 'Caso', 'category' => 'technical', 'priority' => 'normal', 'status' => 'open', 'revision' => 1, 'assigned_to' => $tech->id]);
+        $dto = ['kind' => 'grant', 'revision' => 1, 'minutes' => 30, 'reason' => 'Revision tecnica autorizada', 'idempotency_key' => (string) Str::uuid()];
+        $url = '/api/v1/support/tickets/'.$ticket->id.'/authorizations';
+        $grant = $this->actingAs($owner, 'web')->postJson($url, $dto)->assertCreated()->json('data.id');
+        $this->login();
+        $diagnostics = 'support/tickets/'.$ticket->id.'/authorizations/'.$grant.'/diagnostics';
+        $this->sendCloud('GET', $diagnostics)->assertOk();
+        $permission = DB::table('permissions')->where('key', 'support.authorize')->value('id');
+        DB::table('role_permission')->where('role_id', $owner->role_id)->where('permission_id', $permission)->delete();
+        $this->sendCloud('GET', $diagnostics)->assertForbidden();
+        DB::table('role_permission')->insert(['tenant_id' => $owner->tenant_id, 'role_id' => $owner->role_id, 'permission_id' => $permission]);
+        DB::table('users')->where('id', $owner->id)->update(['all_branches' => false]);
+        DB::table('employee_branches')->where('user_id', $owner->id)->delete();
+        $this->sendCloud('GET', $diagnostics)->assertForbidden();
+        DB::table('users')->where('id', $owner->id)->update(['all_branches' => true]);
+        $ticket->update(['assigned_to' => null]);
+        $this->sendCloud('GET', $diagnostics)->assertForbidden();
+        $ticket->update(['assigned_to' => $tech->id, 'status' => 'closed']);
+        $this->sendCloud('GET', $diagnostics)->assertForbidden();
+        $this->assertDatabaseCount('payments', 0);
+    }
+
+    public function test_support_authorization_rejects_cross_tenant_scope_injection_and_privilege_replays(): void
+    {
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('grant-isolation@example.test', 'Isolation');
+        $other = $this->restaurant('grant-other@example.test', 'Other');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $tech = $this->user('operator');
+        $ticket = SupportTicket::create(['tenant_id' => $owner->tenant_id, 'branch_id' => $branch, 'requested_by' => $owner->id, 'public_id' => (string) Str::uuid(), 'subject' => 'Caso', 'category' => 'technical', 'priority' => 'normal', 'status' => 'open', 'revision' => 1, 'assigned_to' => $tech->id]);
+        $url = '/api/v1/support/tickets/'.$ticket->id.'/authorizations';
+        $dto = ['kind' => 'grant', 'revision' => 1, 'minutes' => 15, 'reason' => 'Diagnostico autorizado', 'idempotency_key' => (string) Str::uuid()];
+        $this->actingAs($owner, 'web')->postJson($url, [...$dto, 'minutes' => 120])->assertUnprocessable();
+        $this->postJson($url, [...$dto, 'scope' => 'payments.write'])->assertUnprocessable();
+        $this->postJson($url, [...$dto, 'cloud_user_id' => $tech->id])->assertUnprocessable();
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($other, 'web');
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('company.id', $other->tenant_id);
+        $this->postJson($url, $dto)->assertNotFound();
+        $this->flushSession();
+        Auth::forgetGuards();
+        $this->actingAs($owner, 'web')->postJson($url, $dto)->assertCreated();
+        $this->postJson($url, [...$dto, 'minutes' => 30])->assertConflict();
+        $permission = DB::table('permissions')->where('key', 'support.authorize')->value('id');
+        DB::table('role_permission')->where('role_id', $owner->role_id)->where('permission_id', $permission)->delete();
+        $this->postJson($url, $dto)->assertForbidden();
+        $this->assertDatabaseCount('support_authorizations', 1);
+        $this->assertSame(2, $ticket->fresh()->revision);
+        $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('payments', 0);
     }
 }

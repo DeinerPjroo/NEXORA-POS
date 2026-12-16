@@ -1,3 +1,5 @@
+16dic2026: migracion111 aditiva validada SOLO pruebas3321 y aplicada3318 tras backupSQL/SHA256 comprobado.150tablas/416FK/114migraciones/recovery0; conteos previos conservados salvo migracion/permisos/grant propietario; support_authorizations vacia/CHECK OK. No pruebas3318 ni restauracion afirmada del backup144507. XAMPP/instancias/respaldos intactos.
+
 ## Motor privado de pruebas vigente: 3321 (16 diciembre 2026)
 
 MariaDB oficial **10.4.34**, frente a **10.4.32** de desarrollo3318: misma serie, parche diferente. Serie fuera de mantenimiento; validacion acotada de compatibilidad, no garantia de estabilidad indefinida ni actualizacion de produccion. No fue necesario evaluar MySQL.

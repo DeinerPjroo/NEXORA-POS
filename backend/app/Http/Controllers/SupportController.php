@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\CloudAuditLog;
 use App\Models\CloudUser;
 use App\Models\SupportAttachment;
+use App\Models\SupportAuthorization;
 use App\Models\SupportEvent;
 use App\Models\SupportTicket;
 use App\Models\Tenant;
@@ -252,6 +253,7 @@ final class SupportController extends Controller
         if ($id !== null) {
             $data['revision'] = (int) $data['revision'];
         }
+        $invalidateAuthorizations = false;
         if ($id === null) {
             $branch = Branch::where('tenant_id', $actor->tenant_id)->findOrFail($data['branch_id']);
             abort_unless($branch->is_active && $actor->canAccessBranch($branch->id), 403);
@@ -300,6 +302,7 @@ final class SupportController extends Controller
 
     private function apply(User|CloudUser $actor, ?int $id, array $data, bool $cloud, ?array $image = null): SupportEvent
     {
+        $invalidateAuthorizations = false;
         if ($id === null) {
             $branch = Branch::where('tenant_id', $actor->tenant_id)->findOrFail($data['branch_id']);
             abort_unless($branch->is_active && $actor->canAccessBranch($branch->id), 403);
@@ -315,6 +318,7 @@ final class SupportController extends Controller
                     $ticket->first_response_at = now();
                 }
             } elseif ($kind === 'assign') {
+                $invalidateAuthorizations = (int) $ticket->assigned_to !== $actor->id;
                 $ticket->assigned_to = $actor->id;
             } else {
                 $next = $kind === 'reopen' ? 'open' : ($data['status'] ?? null);
@@ -322,12 +326,20 @@ final class SupportController extends Controller
                 if ($kind === 'reopen' || in_array($ticket->status, ['resolved', 'closed'], true)) {
                     abort_unless(in_array($ticket->status, ['resolved', 'closed'], true) && in_array($next, ['open', 'closed'], true), 422, 'Reabre antes de cambiar el estado.');
                 }
+                $invalidateAuthorizations = in_array($next, ['resolved', 'closed'], true);
                 $ticket->status = $next;
                 $ticket->resolved_at = $next === 'resolved' ? now() : ($next === 'closed' ? $ticket->resolved_at : null);
                 $ticket->closed_at = $next === 'closed' ? now() : null;
             }
             $ticket->revision++;
             $ticket->save();
+        }
+
+        if ($invalidateAuthorizations && Schema::hasTable('support_authorizations')) {
+            $revoked = SupportAuthorization::where('tenant_id', $ticket->tenant_id)->where('ticket_id', $ticket->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+            if ($revoked) {
+                $data['body'] .= ' Las autorizaciones tecnicas anteriores quedaron revocadas.';
+            }
         }
 
         $event = SupportEvent::create(['tenant_id' => $ticket->tenant_id, 'ticket_id' => $ticket->id, 'revision' => $ticket->revision, 'kind' => $kind, 'body' => $data['body'], 'status' => $ticket->status, 'user_id' => $cloud ? null : $actor->id, 'cloud_user_id' => $cloud ? $actor->id : null, 'created_at' => now()]);

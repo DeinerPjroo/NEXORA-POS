@@ -6,6 +6,7 @@ import { randomUuid } from '../../lib/uuid'
 import { cloudApi } from '../cloud/cloud-api'
 import { useCan, useSession } from '../auth/SessionProvider'
 import { SupportNotices } from './SupportNotices'
+import { SupportAuthorizations } from './SupportAuthorizations'
 
 const states: Record<string, string> = {
   open: 'Abierto',
@@ -55,6 +56,7 @@ export function SupportPage() {
       key={`${session.company.id}:${session.user.id}`}
       cloud={false}
       canManage={can('support.manage')}
+      canAuthorize={can('support.authorize')}
       scope={`${session.company.id}:${session.user.id}`}
     />
   )
@@ -63,14 +65,19 @@ export function SupportDesk({
   cloud,
   canManage,
   scope,
+  canAuthorize = false,
+  cloudUserId,
 }: {
   cloud: boolean
   canManage: boolean
   scope: string
+  canAuthorize?: boolean
+  cloudUserId?: number
 }) {
   const client = useQueryClient()
   const request = cloud ? cloudApi : api
   const prefix = ['support', cloud ? 'cloud' : 'admin', scope]
+  const [authorizationBusy, setAuthorizationBusy] = useState(false)
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [term, setTerm] = useState('')
@@ -85,7 +92,7 @@ export function SupportDesk({
         `support/tickets?page=${page}${status ? `&status=${status}` : ''}${term ? `&q=${encodeURIComponent(term)}` : ''}`,
         { signal },
       ),
-    refetchInterval: command ? false : 5000,
+    refetchInterval: command || authorizationBusy ? false : 5000,
   })
   const detail = useQuery({
     queryKey: [...prefix, 'ticket', selected, historyPage],
@@ -95,7 +102,7 @@ export function SupportDesk({
         { signal },
       ),
     enabled: selected !== null,
-    refetchInterval: command ? false : 5000,
+    refetchInterval: command || authorizationBusy ? false : 5000,
   })
   const ticket = detail.data?.ticket
   function refresh() {
@@ -110,7 +117,7 @@ export function SupportDesk({
       <SupportNotices
         cloud={cloud}
         scope={scope}
-        paused={!!command}
+        paused={!!command || authorizationBusy}
         onOpen={(id) => {
           setSelected(id)
           setHistoryPage(1)
@@ -244,6 +251,17 @@ export function SupportDesk({
               ` · Cerrado: ${new Date(ticket.closed_at).toLocaleString('es-CO')}`}
           </small>
           <p>Identificador completo: {ticket.public_id}</p>
+          <SupportAuthorizations
+            key={ticket.id}
+            ticket={ticket}
+            cloud={cloud}
+            cloudUserId={cloudUserId}
+            canAuthorize={canAuthorize}
+            canManage={canManage}
+            scope={scope}
+            onBusy={setAuthorizationBusy}
+            onDone={refresh}
+          />
           {canManage && (
             <div className="operation-toolbar">
               {!['resolved', 'closed'].includes(ticket.status) && (

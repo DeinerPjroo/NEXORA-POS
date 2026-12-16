@@ -7,6 +7,7 @@ use App\Models\Permission;
 final class PermissionCatalog
 {
     public const ALL = [
+        'support.authorize' => ['Autorizar diagnostico tecnico temporal', 'Soporte'],
         'support.view' => ['Consultar soporte tecnico', 'Soporte'],
         'support.manage' => ['Crear solicitudes y responder soporte', 'Soporte'],
         'coupons.redeem' => ['Aplicar cupones al cobro', 'Clientes y cupones'],

@@ -359,7 +359,12 @@ export function CloudApplication() {
       <main className="cloud-content">
         <ErrorNotice error={error} />
         {tab === 'support' && can('cloud.support.view') ? (
-          <SupportDesk cloud canManage={can('cloud.support.manage')} scope={String(user.id)} />
+          <SupportDesk
+            cloud
+            cloudUserId={user.id}
+            canManage={can('cloud.support.manage')}
+            scope={String(user.id)}
+          />
         ) : tab === 'companies' && can('cloud.companies.view') ? (
           <CloudCompanies
             billingPermissions={user.permissions}

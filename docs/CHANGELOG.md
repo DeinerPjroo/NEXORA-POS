@@ -1,3 +1,9 @@
+## 0.39.4 ? 2026-12-16
+
+- Soporte: consentimiento temporal para diagnostico tecnico acotado, con vencimiento, revocacion, permisos independientes y auditoria. Identidades Cloud/restaurante separadas.
+- Admin autoriza al tecnico asignado; Cloud consulta cantidades de salones, mesas y estaciones de la sucursal. No concede operaciones ni acceso financiero.
+- SQL3321 dirigido, concurrencia y Chromium aprobados. Migracion111 aplicada3318 con respaldo verificado; datos operativos conservados. Sigue pagina publica5-H.
+
 ## 0.39.3 ? 2026-12-16
 
 - Motor privado de pruebas MariaDB oficial10.4.34 en3321; originales3320/3318/XAMPP conservados, sin servicios globales.

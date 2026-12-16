@@ -1,9 +1,13 @@
 <?php
 
 use App\Domains\Cash\CashOperations;
+use App\Domains\Cloud\CloudBilling;
 use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveCoupon;
 use App\Domains\Customers\SaveLoyaltyPolicy;
+use App\Domains\Development\HistoricalSimulation;
+use App\Domains\Development\RestaurantSimulationPlan;
+use App\Domains\Development\SimulationJournal;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
 use App\Domains\Employees\SaveCommissionPolicy;
@@ -36,15 +40,19 @@ use App\Domains\Sales\CollectCash;
 use App\Domains\Sales\PartialRefund;
 use App\Domains\Sales\PaymentVerificationService;
 use App\Domains\Sales\RefundCash;
+use App\Domains\Sales\ReviewPaymentBatch;
 use App\Domains\Sales\SavePaymentMethod;
 use App\Domains\Studio\ChangeStudioVersion;
 use App\Domains\Studio\SavePosLayout;
 use App\Domains\Tenancy\TenantContext;
+use App\Http\Controllers\Cloud\CloudBillingController;
 use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
+use App\Http\Controllers\SupportAuthorizationController;
+use App\Http\Controllers\SupportController;
 use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\CloudUser;
@@ -69,7 +77,9 @@ use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\SupplierPayable;
 use App\Models\SupplierPayment;
+use App\Models\SupportAuthorization;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -128,11 +138,11 @@ try {
         $request->setLaravelSession(app('session')->driver());
         $request->session()->put('cloud.auth_version', $cloud->auth_version);
         if ($operation === 'cloud.support.write') {
-            app(\App\Http\Controllers\SupportController::class)->cloudUpdate($request, (string) $input['resource_id']);
+            app(SupportController::class)->cloudUpdate($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.billing.issue') {
-            app(\App\Http\Controllers\Cloud\CloudBillingController::class)->issue($request, (string) $input['resource_id'], app(\App\Domains\Cloud\CloudBilling::class));
+            app(CloudBillingController::class)->issue($request, (string) $input['resource_id'], app(CloudBilling::class));
         } elseif ($operation === 'cloud.billing.entry') {
-            app(\App\Http\Controllers\Cloud\CloudBillingController::class)->entry($request, (string) $input['company_id'], (string) $input['resource_id'], app(\App\Domains\Cloud\CloudBilling::class));
+            app(CloudBillingController::class)->entry($request, (string) $input['company_id'], (string) $input['resource_id'], app(CloudBilling::class));
         } elseif ($operation === 'cloud.branch.create') {
             app(CloudBranchController::class)->store($request, (string) $input['resource_id']);
         } elseif ($operation === 'cloud.license.exception') {
@@ -164,15 +174,21 @@ try {
             $resource = $input['resource_id'];
             $data = $input['data'];
             $model = match ($operation) {
+                'support.authorization' => (function () use ($resource, $data) {
+                    Auth::shouldUse('web');
+                    $response = app(SupportAuthorizationController::class)->store(Request::create('/', 'POST', $data), (string) $resource);
+
+                    return SupportAuthorization::findOrFail($response->getData()->data->id);
+                })(),
                 'simulation.journal' => (function () use ($actor, $data) {
                     $configuration = $data['configuration'];
-                    $plan = app(\App\Domains\Development\RestaurantSimulationPlan::class)->build([
+                    $plan = app(RestaurantSimulationPlan::class)->build([
                         'tenant' => $configuration['tenant_id'], 'branch' => $configuration['branch_id'], 'from' => $configuration['from'], 'to' => $configuration['to'],
                         'seed' => $configuration['seed'], 'batch' => $configuration['batch'], 'daily_orders' => $configuration['daily_orders'],
-                    ], $configuration['timezone'], \App\Domains\Development\HistoricalSimulation::realNow());
+                    ], $configuration['timezone'], HistoricalSimulation::realNow());
 
-                    return app(\App\Domains\Development\HistoricalSimulation::class)->run($actor, $plan, \Carbon\CarbonImmutable::parse($data['historical_at']), function () use ($actor, $configuration) {
-                        return app(\App\Domains\Development\SimulationJournal::class)->step('race.register', ['branch' => $configuration['branch_id']], function ($key) use ($actor, $configuration) {
+                    return app(HistoricalSimulation::class)->run($actor, $plan, CarbonImmutable::parse($data['historical_at']), function () use ($actor, $configuration) {
+                        return app(SimulationJournal::class)->step('race.register', ['branch' => $configuration['branch_id']], function ($key) use ($actor, $configuration) {
                             usleep(200000);
 
                             return app(CashOperations::class)->createRegister($actor, ['branch_id' => $configuration['branch_id'], 'name' => 'SIMULADO race', 'code' => 'SIM-RACE', 'idempotency_key' => $key]);
@@ -183,7 +199,7 @@ try {
                 'terminal.save' => app(ManagePosTerminal::class)->execute($actor, $data, $resource ? PosTerminal::findOrFail($resource) : null),
                 'employee.save' => app(ManageEmployee::class)->execute($actor, $data, $resource ? User::findOrFail($resource) : null),
                 'payment.verification.create' => app(PaymentVerificationService::class)->create($actor, Order::findOrFail($resource), $data),
-                'payment.review.batch' => app(\App\Domains\Sales\ReviewPaymentBatch::class)->execute($actor, $data)->first(),
+                'payment.review.batch' => app(ReviewPaymentBatch::class)->execute($actor, $data)->first(),
                 'payment.verification.add' => (function () use ($actor, $resource, $data) {
                     $sale = Sale::findOrFail($resource);
 

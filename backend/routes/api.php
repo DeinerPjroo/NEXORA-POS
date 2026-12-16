@@ -78,6 +78,7 @@ use App\Http\Controllers\SupplierCreditController;
 use App\Http\Controllers\SupplierPayableController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierRecoveryController;
+use App\Http\Controllers\SupportAuthorizationController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
@@ -97,6 +98,8 @@ Route::prefix('v1')->group(function () {
         Route::post('support/tickets/{ticket}/read', [SupportController::class, 'read'])->whereNumber('ticket')->middleware('throttle:60,1');
         Route::get('support/tickets/{ticket}/attachments/{attachment}', [SupportController::class, 'attachment'])->whereNumber(['ticket', 'attachment'])->middleware('throttle:30,1');
         Route::get('support/branches', [SupportController::class, 'branches']);
+        Route::get('support/tickets/{ticket}/authorizations', [SupportAuthorizationController::class, 'index'])->whereNumber('ticket');
+        Route::post('support/tickets/{ticket}/authorizations', [SupportAuthorizationController::class, 'store'])->whereNumber('ticket')->middleware('throttle:15,1');
         Route::post('support/tickets', [SupportController::class, 'store'])->middleware('throttle:30,1');
         Route::get('support/tickets/{ticket}', [SupportController::class, 'show'])->whereNumber('ticket');
         Route::post('support/tickets/{ticket}', [SupportController::class, 'update'])->whereNumber('ticket')->middleware('throttle:30,1');

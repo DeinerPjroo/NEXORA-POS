@@ -11,6 +11,7 @@ use App\Http\Controllers\Cloud\CloudIdentityController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
+use App\Http\Controllers\SupportAuthorizationController;
 use App\Http\Controllers\SupportController;
 use App\Http\Middleware\CloudRequestForgery;
 use App\Http\Middleware\ConfigureCloudSession;
@@ -26,6 +27,8 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
         Route::get('support/tickets', [SupportController::class, 'cloudIndex'])->middleware(RequireCloudUser::class.':cloud.support.view');
+        Route::get('support/tickets/{ticket}/authorizations', [SupportAuthorizationController::class, 'cloudIndex'])->whereNumber('ticket')->middleware(RequireCloudUser::class.':cloud.support.view');
+        Route::get('support/tickets/{ticket}/authorizations/{authorization}/diagnostics', [SupportAuthorizationController::class, 'diagnostics'])->whereNumber(['ticket', 'authorization'])->middleware([RequireCloudUser::class.':cloud.support.manage', 'throttle:15,1']);
         Route::get('support/notices', [SupportController::class, 'cloudNotices'])->middleware(RequireCloudUser::class.':cloud.support.view');
         Route::post('support/tickets/{ticket}/read', [SupportController::class, 'cloudRead'])->whereNumber('ticket')->middleware([RequireCloudUser::class.':cloud.support.view', 'throttle:60,1']);
         Route::get('support/tickets/{ticket}/attachments/{attachment}', [SupportController::class, 'cloudAttachment'])->whereNumber(['ticket', 'attachment'])->middleware([RequireCloudUser::class.':cloud.support.view', 'throttle:30,1']);
