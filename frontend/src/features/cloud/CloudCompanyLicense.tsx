@@ -29,6 +29,11 @@ type LicenseTerms = {
   limits: Record<string, { configured: boolean; unlimited: boolean; limit: number | null }>
 }
 type License = {
+  operational_usage: Record<string, number>
+  effective_access: {
+    modules: Record<string, { label: string; can_start: boolean }>
+    existing_operations_preserved: boolean
+  }
   payment_capability_catalog?: Record<string, string>
   payment_usage?: Record<string, number>
   base_terms: LicenseTerms | null
@@ -162,6 +167,64 @@ export function CloudCompanyLicense({
                 <p>
                   Consulta: {date(license.evaluated_at)} {license.source?.timezone ?? 'UTC'}.
                 </p>
+                {license.operational_usage && license.effective_access && (
+                  <section aria-label="Derechos y consumo comercial">
+                    <h4>Derechos y consumo actual</h4>
+                    <p>
+                      Estas condiciones comerciales se consultan aparte de los permisos del empleado
+                      y sus sucursales autorizadas. Las obligaciones anteriores conservan sus
+                      controles de continuidad.
+                    </p>
+                    <div className="table-scroll">
+                      <table aria-label="Uso operativo actual">
+                        <thead>
+                          <tr>
+                            <th>Recurso</th>
+                            <th>Activos registrados</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Object.entries(license.operational_usage).map(([kind, count]) => (
+                            <tr key={kind}>
+                              <td>{limitNames[kind] ?? kind}</td>
+                              <td>{count}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <small>
+                      Empleados: cuentas activas de roles no propietarios. Terminales: equipos
+                      registrados activos, no sesiones conectadas.
+                    </small>
+                    <div className="table-scroll">
+                      <table aria-label="Derechos efectivos de licencia">
+                        <thead>
+                          <tr>
+                            <th>Modulo</th>
+                            <th>Nuevas operaciones segun licencia</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {Object.entries(license.effective_access.modules).map(
+                            ([code, module]) => (
+                              <tr key={code}>
+                                <td>{module.label}</td>
+                                <td>
+                                  {license.mode === 'legacy'
+                                    ? 'Compatibilidad sin contrato'
+                                    : module.can_start
+                                      ? 'Incluido y vigente'
+                                      : 'Sin autorizacion vigente'}
+                                </td>
+                              </tr>
+                            ),
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                )}
                 {license.mode === 'legacy' ? (
                   <p>
                     Sin contrato comercial: se conservan los accesos existentes. No se infieren
@@ -216,6 +279,7 @@ export function CloudCompanyLicense({
                               <tr>
                                 <th>Recurso</th>
                                 <th>Condicion efectiva</th>
+                                <th>Uso actual</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -228,6 +292,11 @@ export function CloudCompanyLicense({
                                       : limit.unlimited
                                         ? 'Sin limite (explicito)'
                                         : limit.limit}
+                                  </td>
+                                  <td>
+                                    {license.operational_usage[kind] ??
+                                      license.payment_usage?.[kind] ??
+                                      'No disponible'}
                                   </td>
                                 </tr>
                               ))}
@@ -244,8 +313,8 @@ export function CloudCompanyLicense({
                   <section aria-label="Excepciones vigentes">
                     <h4>Condiciones especiales de esta vigencia</h4>
                     <p>
-                      El plan original se conserva. Las excepciones siguientes solo afectan esta
-                      consulta comercial; no cambian precios, permisos ni operaciones actuales.
+                      El plan original se conserva. Las excepciones modifican las condiciones
+                      efectivas durante esta vigencia; no cambian precios ni permisos del empleado.
                     </p>
                     {license.exceptions.length === 0 && <p>Sin excepciones vigentes.</p>}
                     {license.exceptions.map((row) => (
@@ -294,8 +363,8 @@ export function CloudCompanyLicense({
                   />
                 )}
                 <p>
-                  Esta consulta no acredita pagos ni modifica permisos. No aplica bloqueos
-                  operativos automaticos.
+                  Consultar no modifica el acceso ni acredita pagos. Las nuevas operaciones validan
+                  la licencia en el servidor; las obligaciones previas conservan su continuidad.
                 </p>
               </article>
             )

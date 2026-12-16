@@ -37,7 +37,11 @@ final class CloudEntitlements
 
     public static function summary(int $tenantId): array
     {
-        $license = CloudLicense::forCompany($tenantId);
+        return self::fromLicense(CloudLicense::forCompany($tenantId));
+    }
+
+    public static function fromLicense(array $license): array
+    {
         $legacy = $license['mode'] === 'legacy';
         $covered = in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'];
         $enabled = $covered ? array_column($license['terms']['modules'], 'code') : [];

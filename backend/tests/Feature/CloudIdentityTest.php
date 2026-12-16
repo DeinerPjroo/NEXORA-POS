@@ -27,6 +27,7 @@ use App\Models\CloudSubscriptionTransition;
 use App\Models\CloudUser;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\PosTerminal;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sale;
@@ -1921,6 +1922,34 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('supplier_recoveries', 2);
         $this->assertDatabaseCount('cash_movements', 4);
         $this->assertDatabaseCount('sales', 0);
+    }
+
+    public function test_cloud_license_consolidates_canonical_usage_and_rights_without_creating_a_contract(): void
+    {
+        $owner = $this->restaurant('license-usage@example.test', 'Consumo');
+        $other = $this->restaurant('license-usage-other@example.test', 'Otra');
+        app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            Branch::create(['code' => 'INACTIVE', 'name' => 'Inactiva', 'is_active' => false]);
+            $role = Role::where('name', 'Mesero')->firstOrFail();
+            User::factory()->create(['role_id' => $role->id, 'is_active' => true]);
+            User::factory()->create(['role_id' => $role->id, 'is_active' => false]);
+            PosTerminal::create(['public_id' => (string) Str::uuid(), 'created_by' => $owner->id, 'branch_id' => Branch::where('is_active', true)->firstOrFail()->id, 'name' => 'Equipo activo', 'is_active' => true, 'revision' => 1]);
+            PosTerminal::create(['public_id' => (string) Str::uuid(), 'created_by' => $owner->id, 'branch_id' => Branch::where('is_active', true)->firstOrFail()->id, 'name' => 'Equipo inactivo', 'is_active' => false, 'revision' => 1]);
+        });
+        $this->user();
+        $this->login();
+        $path = 'companies/'.$owner->tenant_id.'/license';
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.mode', 'legacy')->assertJsonPath('data.terms', null)->assertJsonPath('data.contract_id', null)->assertJsonPath('data.operational_usage.branch', 1)->assertJsonPath('data.operational_usage.employee', 1)->assertJsonPath('data.operational_usage.terminal', 1)->assertJsonPath('data.effective_access.modules.pos.can_start', true)->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
+        $plan = $this->subscriptionPlan(['modules' => ['inventory']]);
+        $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.effective_access.modules.pos.can_start', false)->assertJsonPath('data.effective_access.modules.inventory.can_start', true)->assertJsonPath('data.operational_usage.employee', 1);
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/license')->assertOk()->assertJsonPath('data.operational_usage.employee', 0)->assertJsonPath('data.operational_usage.terminal', 0)->assertJsonPath('data.terms', null);
+        $this->travel(2)->months();
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.coverage_state', 'expired')->assertJsonPath('data.effective_access.modules.inventory.can_start', false)->assertJsonPath('data.operational_usage.branch', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
     }
 
     private function restrictCashWork(string $email, bool $paid = false, bool $nonCash = false): array

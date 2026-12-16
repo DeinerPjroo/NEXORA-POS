@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Cloud;
 
+use App\Domains\Cloud\CloudCapacity;
+use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Cloud\CloudLicense;
 use App\Domains\Cloud\CloudPlanTerms;
 use App\Domains\Cloud\CloudSubscriptionState;
@@ -36,7 +38,11 @@ final class CloudSubscriptionController extends Controller
 
     public function license(string $company)
     {
-        return ['data' => CloudLicense::forCompany((int) $company)];
+        return DB::transaction(function () use ($company) {
+            $license = CloudLicense::forCompany((int) $company);
+
+            return response()->json(['data' => [...$license, 'operational_usage' => CloudCapacity::usage((int) $company), 'effective_access' => CloudEntitlements::fromLicense($license)]])->header('Cache-Control', 'no-store, private');
+        });
     }
 
     public function show(string $company)

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.37.4 - 2026-12-15
+
+- Consulta Cloud de licencia consolida derechos efectivos y uso operativo real, reutilizando las mismas reglas y contadores del backend.
+- Legado sin contrato, cobertura, permisos y continuidad diferenciados; pruebas dirigidas de aislamiento/cupos/licencias e interfaz aprobadas. Sin migracion ni cambios en datos empresariales.
+
 ## 0.37.3 - 2026-12-15
 
 - Recuperacion de efectivo de pagos previos a proveedores mediante caja exclusiva, con seleccion real, remanentes/revisiones y permisos vigentes. Conserva pago original y deuda cerrada.
