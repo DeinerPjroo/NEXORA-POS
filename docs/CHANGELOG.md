@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.38.4 - 2026-12-16
+
+- Evolucion diaria SaaS por moneda con selector de series, dias negativos y tabla de importes exactos.
+- Dashboard comercial 5-F completado y verificado con pruebas SQL3320 e interfaz dirigidas. Sin cambios en datos principales.
+
 ## 0.38.3 - 2026-12-16
 
 - Dashboard empresarial con estados, vencimientos, renovaciones, cancelaciones, distribucion por planes/modulos y registros operativos.

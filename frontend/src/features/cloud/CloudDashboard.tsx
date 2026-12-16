@@ -4,6 +4,7 @@ import { ErrorNotice, Field, Loading } from '../../components/ui'
 import { formatMoney } from '../../lib/money'
 import { cloudApi } from './cloud-api'
 import { CloudDashboardPortfolio } from './CloudDashboardPortfolio'
+import { CloudFinancialEvolution, type FinancialDay } from './CloudFinancialEvolution'
 
 type Metrics = {
   currency: string
@@ -30,6 +31,7 @@ export function CloudDashboard({ portfolio = false }: { portfolio?: boolean }) {
         currencies: Metrics[]
         contractual: { currency: string; mrr: string; arr: string; contracts: number }[]
         excluded_current_periods: number
+        evolution: { currency: string; days: FinancialDay[] }[]
       }>(`dashboard/financial?from=${period.from}&to=${period.to}`, { signal }),
   })
   return (
@@ -77,6 +79,9 @@ export function CloudDashboard({ portfolio = false }: { portfolio?: boolean }) {
       ) : (
         <>
           <small>Consultado: {new Date(report.data.generated_at).toLocaleString('es-CO')}</small>
+          {report.data.evolution.map((row) => (
+            <CloudFinancialEvolution key={row.currency} currency={row.currency} days={row.days} />
+          ))}
           <article className="panel" aria-label="Ingresos recurrentes contractuales">
             <h3>MRR / ARR contractuales actuales</h3>
             <p>

@@ -1965,6 +1965,28 @@ final class CloudIdentityTest extends TestCase
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
     }
 
+    public function test_cloud_dashboard_daily_evolution_preserves_negative_reversal_day_and_exact_totals(): void
+    {
+        [$owner, $period, $body, $path] = $this->billingWork();
+        $id = $this->sendCloud('POST', $path, $body)->assertCreated()->json('data.id');
+        $day = CarbonImmutable::now('America/Bogota')->toDateString();
+        $pay = ['operation_id' => (string) Str::uuid(), 'kind' => 'payment', 'revision' => 1, 'expected_due' => '100.10', 'currency' => 'USD', 'amount' => '60.01', 'method' => 'cash', 'reason' => 'Cobro declarado', 'observations' => null, 'confirmed' => true];
+        $entry = $this->sendCloud('POST', $path.'/'.$id.'/entries', $pay)->assertCreated()->json('data.entry_id');
+        $this->travelTo(CarbonImmutable::now('America/Bogota')->addDay());
+        $this->login();
+        $next = CarbonImmutable::now('America/Bogota')->toDateString();
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', ['operation_id' => (string) Str::uuid(), 'kind' => 'payment_reversal', 'revision' => 2, 'expected_due' => '40.09', 'currency' => 'USD', 'amount' => '20.00', 'target_entry_id' => $entry, 'reason' => 'Reversion posterior', 'observations' => null, 'confirmed' => true])->assertCreated();
+        $result = $this->sendCloud('GET', 'dashboard/financial?from='.$day.'&to='.$next)->assertOk()->assertJsonPath('evolution.0.currency', 'USD')->assertJsonCount(2, 'evolution.0.days')->assertJsonPath('evolution.0.days.0.day', $day)->assertJsonPath('evolution.0.days.0.billed', '100.10')->assertJsonPath('evolution.0.days.0.received', '60.01')->assertJsonPath('evolution.0.days.0.net_received', '60.01')->assertJsonPath('evolution.0.days.1.day', $next)->assertJsonPath('evolution.0.days.1.billed', '0.00')->assertJsonPath('evolution.0.days.1.reversed', '20.00')->assertJsonPath('evolution.0.days.1.net_received', '-20.00')->assertJsonPath('currencies.0.net_received', '40.01')->json();
+        $sum = '0.00';
+        foreach ($result['evolution'][0]['days'] as $row) {
+            $sum = bcadd($sum, $row['net_received'], 2);
+        }
+        $this->assertSame($result['currencies'][0]['net_received'], $sum);
+        $this->sendCloud('GET', 'dashboard/financial?from=2000-01-01&to=2000-01-03')->assertOk()->assertJsonCount(3, 'evolution.0.days')->assertJsonPath('evolution.0.days.1.billed', '0.00')->assertJsonPath('evolution.0.days.2.net_received', '0.00');
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_cloud_dashboard_portfolio_counts_real_companies_coverage_and_period_events(): void
     {
         [$owner, $id] = $this->billingWork();

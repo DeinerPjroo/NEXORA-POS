@@ -458,10 +458,11 @@ Seguimiento vigente del adjunto de finalizacion Cloud:
 
 | Tarea | Estado | Alcance | Dependencia |
 | --- | --- | --- | --- |
-| 5-F | IN_PROGRESS | Dashboard SaaS con metricas contractuales/facturadas/recibidas separadas por moneda | 5-SAAS-BILL |
+| 5-F | COMPLETED | Dashboard SaaS con metricas contractuales/facturadas/recibidas separadas por moneda | 5-SAAS-BILL |
 | 5-F-A | COMPLETED | Dashboard financiero SaaS real por moneda y periodo; deuda actual separada | 5-SAAS-BILL |
 | 5-F-B | COMPLETED | MRR/ARR contractuales vigentes por moneda, separados de cobros y filtros historicos | 5-F-A |
 | 5-F-C | COMPLETED | Indicadores empresariales, distribucion por planes/modulos y evolucion de altas | 5-F-B |
+| 5-F-D | COMPLETED | Evolucion financiera diaria exacta por moneda y consolidacion dirigida del dashboard | 5-F-C |
 | 5-G | PENDING | Soporte con tickets, conversaciones, archivos privados y autorizaciones acotadas | 5-F |
 
 | 5-E4B | COMPLETED | Altas administrativas comerciales y continuidad de obligaciones existentes | 5-E4A |

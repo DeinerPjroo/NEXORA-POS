@@ -25,6 +25,11 @@ final class CloudDashboardController extends Controller
             abort_if($entries->count() > 50000, 422, 'El volumen requiere una consulta acotada por empresa.');
             $groups = $entries->groupBy('document_id');
             $rows = [];
+            $daily = [];
+            $addDay = function (string $currency, string $date, string $key, string $amount) use (&$daily) {
+                $daily[$currency][$date] ??= ['day' => $date, 'billed' => '0.00', 'received' => '0.00', 'reversed' => '0.00', 'net_received' => '0.00'];
+                $daily[$currency][$date][$key] = bcadd($daily[$currency][$date][$key], $amount, 2);
+            };
             foreach ($docs as $doc) {
                 $currency = $doc->currency;
                 $rows[$currency] ??= ['currency' => $currency, 'billed' => '0.00', 'received' => '0.00', 'reversed' => '0.00', 'net_received' => '0.00', 'outstanding' => '0.00', 'overdue' => '0.00', 'documents' => 0];
@@ -37,6 +42,7 @@ final class CloudDashboardController extends Controller
                 if ($doc->issued_on >= $f['from'] && $doc->issued_on <= $f['to']) {
                     $row['billed'] = bcadd($row['billed'], $doc->amount, 2);
                     $row['documents']++;
+                    $addDay($currency, $doc->issued_on, 'billed', $doc->amount);
                 }
                 foreach ($groups->get($doc->id, collect()) as $entry) {
                     if ($entry->tenant_id !== $doc->tenant_id) {
@@ -47,15 +53,28 @@ final class CloudDashboardController extends Controller
                     }
                     if ($entry->kind === 'payment') {
                         $row['received'] = bcadd($row['received'], $entry->amount, 2);
+                        $addDay($currency, $entry->occurred_on, 'received', $entry->amount);
                     }
                     if ($entry->kind === 'payment_reversal') {
                         $row['reversed'] = bcadd($row['reversed'], $entry->amount, 2);
+                        $addDay($currency, $entry->occurred_on, 'reversed', $entry->amount);
                     }
                 }
                 $row['net_received'] = bcsub($row['received'], $row['reversed'], 2);
                 unset($row);
             }
             ksort($rows);
+            $evolution = [];
+            foreach (array_keys($rows) as $currency) {
+                $days = [];
+                for ($date = CarbonImmutable::parse($f['from']); $date->toDateString() <= $f['to']; $date = $date->addDay()) {
+                    $day = $date->toDateString();
+                    $value = $daily[$currency][$day] ?? ['day' => $day, 'billed' => '0.00', 'received' => '0.00', 'reversed' => '0.00', 'net_received' => '0.00'];
+                    $value['net_received'] = bcsub($value['received'], $value['reversed'], 2);
+                    $days[] = $value;
+                }
+                $evolution[] = ['currency' => $currency, 'days' => $days];
+            }
 
             // Current contractual coverage survives a stopped renewal or restricted access.
             // It is a contractual run rate, never a forecast of renewals or cash received.
@@ -83,7 +102,7 @@ final class CloudDashboardController extends Controller
             }
             unset($contract);
 
-            return response()->json(['from' => $f['from'], 'to' => $f['to'], 'generated_at' => now()->toISOString(), 'currencies' => array_values($rows), 'contractual' => array_values($contracts), 'excluded_current_periods' => $excluded])->header('Cache-Control', 'no-store, private');
+            return response()->json(['from' => $f['from'], 'to' => $f['to'], 'generated_at' => now()->toISOString(), 'currencies' => array_values($rows), 'contractual' => array_values($contracts), 'excluded_current_periods' => $excluded, 'evolution' => $evolution])->header('Cache-Control', 'no-store, private');
         });
     }
 }
