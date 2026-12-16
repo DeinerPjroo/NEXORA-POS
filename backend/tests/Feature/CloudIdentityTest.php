@@ -1965,6 +1965,25 @@ final class CloudIdentityTest extends TestCase
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
     }
 
+    public function test_cloud_dashboard_uses_real_ledger_and_keeps_current_balance_separate_from_period(): void
+    {
+        [$owner, $period, $body, $path] = $this->billingWork();
+        $id = $this->sendCloud('POST', $path, $body)->assertCreated()->json('data.id');
+        $pay = ['operation_id' => (string) Str::uuid(), 'kind' => 'payment', 'revision' => 1, 'expected_due' => '100.10', 'currency' => 'USD', 'amount' => '60.01', 'method' => 'cash', 'reason' => 'Cobro declarado', 'observations' => null, 'confirmed' => true];
+        $entry = $this->sendCloud('POST', $path.'/'.$id.'/entries', $pay)->assertCreated()->json('data.entry_id');
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', ['operation_id' => (string) Str::uuid(), 'kind' => 'payment_reversal', 'revision' => 2, 'expected_due' => '40.09', 'currency' => 'USD', 'amount' => '20.00', 'target_entry_id' => $entry, 'reason' => 'Reversion justificada', 'observations' => null, 'confirmed' => true])->assertCreated();
+        $date = CarbonImmutable::now('America/Bogota')->toDateString();
+        $this->sendCloud('GET', 'dashboard/financial?from='.$date.'&to='.$date)->assertOk()->assertJsonPath('currencies.0.currency', 'USD')->assertJsonPath('currencies.0.billed', '100.10')->assertJsonPath('currencies.0.received', '60.01')->assertJsonPath('currencies.0.reversed', '20.00')->assertJsonPath('currencies.0.net_received', '40.01')->assertJsonPath('currencies.0.outstanding', '60.09')->assertJsonPath('currencies.0.documents', 1);
+        $this->sendCloud('GET', 'dashboard/financial?from=2000-01-01&to=2000-01-01')->assertOk()->assertJsonPath('currencies.0.billed', '0.00')->assertJsonPath('currencies.0.net_received', '0.00')->assertJsonPath('currencies.0.outstanding', '60.09');
+        $this->sendCloud('GET', 'dashboard/financial?from=2000-01-01&to=2002-01-01')->assertUnprocessable();
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('payments', 0);
+        $user = CloudUser::where('email', 'cloud@example.test')->firstOrFail();
+        $user->role = 'auditor';
+        $user->save();
+        $this->sendCloud('GET', 'dashboard/financial?from='.$date.'&to='.$date)->assertForbidden();
+    }
+
     public function test_cloud_billing_issues_one_frozen_internal_document_and_never_changes_restaurant_finances(): void
     {
         [$owner,$period,$body,$path] = $this->billingWork();

@@ -5,6 +5,7 @@ use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudCompanyOverviewController;
 use App\Http\Controllers\Cloud\CloudCompanyProfileController;
+use App\Http\Controllers\Cloud\CloudDashboardController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudPlanController;
@@ -22,6 +23,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::get('csrf', fn () => response()->noContent());
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
+        Route::get('dashboard/financial', CloudDashboardController::class)->middleware([RequireCloudUser::class.':cloud.dashboard.view', RequireCloudUser::class.':cloud.billing.view']);
         Route::get('plans/modules', [CloudPlanController::class, 'modules'])->middleware(RequireCloudUser::class.':cloud.plans.view');
         Route::get('plans', [CloudPlanController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.plans.view');
         Route::get('plans/{plan}/versions', [CloudPlanController::class, 'versions'])->whereNumber('plan')->middleware(RequireCloudUser::class.':cloud.plans.view');

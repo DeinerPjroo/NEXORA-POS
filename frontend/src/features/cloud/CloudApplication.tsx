@@ -3,6 +3,7 @@ import { CloudCompanies } from './CloudCompanies'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { CloudDashboard } from './CloudDashboard'
 import {
   Building2,
   ShieldCheck,
@@ -378,6 +379,7 @@ export function CloudApplication() {
               <h1>Bienvenido a Nexora Cloud</h1>
               <p>Identidad y sesiones independientes de los restaurantes.</p>
             </div>
+            {can('cloud.billing.view') && <CloudDashboard />}
             <div className="cloud-account-grid">
               <article className="panel">
                 <h2>Tu cuenta de plataforma</h2>

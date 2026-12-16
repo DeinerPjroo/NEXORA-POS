@@ -1,0 +1,98 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ErrorNotice, Field, Loading } from '../../components/ui'
+import { formatMoney } from '../../lib/money'
+import { cloudApi } from './cloud-api'
+
+type Metrics = {
+  currency: string
+  billed: string
+  received: string
+  reversed: string
+  net_received: string
+  outstanding: string
+  overdue: string
+  documents: number
+}
+
+export function CloudDashboard() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date())
+  const [from, setFrom] = useState(today.slice(0, 8) + '01')
+  const [to, setTo] = useState(today)
+  const [period, setPeriod] = useState({ from, to })
+  const report = useQuery({
+    queryKey: ['cloud', 'financial-dashboard', period],
+    queryFn: ({ signal }) =>
+      cloudApi<{ generated_at: string; currencies: Metrics[] }>(
+        `dashboard/financial?from=${period.from}&to=${period.to}`,
+        { signal },
+      ),
+  })
+  return (
+    <section className="panel" aria-label="Resumen financiero SaaS">
+      <h2>Actividad comercial SaaS</h2>
+      <form
+        className="operation-toolbar"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (from === period.from && to === period.to) void report.refetch()
+          else setPeriod({ from, to })
+        }}
+      >
+        <Field label="Dashboard desde">
+          <input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field label="Dashboard hasta">
+          <input
+            type="date"
+            required
+            min={from}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </Field>
+        <button type="submit" disabled={report.isFetching}>
+          Consultar actividad SaaS
+        </button>
+      </form>
+      <p>
+        Documentado por fecha de emision. Cobros y reversiones por fecha declarada; registro manual,
+        sin confirmacion bancaria. Saldos pendientes y vencidos actuales de todos los documentos,
+        independientes del periodo.
+      </p>
+      {report.isPending ? (
+        <Loading />
+      ) : report.error ? (
+        <ErrorNotice error={report.error} />
+      ) : (
+        <>
+          <small>Consultado: {new Date(report.data.generated_at).toLocaleString('es-CO')}</small>
+          {!report.data.currencies.length && <p>Sin documentos comerciales registrados.</p>}
+          {report.data.currencies.map((row) => (
+            <article className="panel" key={row.currency} aria-label={`Metricas ${row.currency}`}>
+              <h3>{row.currency}</h3>
+              <div className="cloud-account-grid">
+                {(
+                  [
+                    ['billed', 'Documentado en el periodo'],
+                    ['received', 'Recibido en el periodo'],
+                    ['reversed', 'Revertido en el periodo'],
+                    ['net_received', 'Recibido neto en el periodo'],
+                    ['outstanding', 'Saldo pendiente actual'],
+                    ['overdue', 'Saldo vencido actual'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key}>
+                    <span>{label}</span>
+                    <h3>{formatMoney(row[key], row.currency)}</h3>
+                  </div>
+                ))}
+              </div>
+              <small>{row.documents} documentos emitidos en el periodo</small>
+            </article>
+          ))}
+        </>
+      )}
+    </section>
+  )
+}

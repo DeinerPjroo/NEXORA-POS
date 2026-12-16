@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.38.1 - 2026-12-16
+
+- Dashboard comercial: documentos, cobros, reversiones y neto por periodo/moneda; deuda pendiente y vencida actuales separadas del filtro.
+- Lectura autorizada sin cambios financieros, verificada mediante SQL3320 e interfaz. Metricas MRR/ARR pendientes.
+
 ## 0.38.0 - 2026-12-16
 
 - Facturacion interna SaaS: documentos contractuales, abonos manuales, ajustes y reversiones auditadas; filtros e informes Excel/PDF con monedas separadas.
