@@ -6,6 +6,7 @@ use App\Domains\Cloud\CloudBilling;
 use App\Http\Controllers\Controller;
 use App\Models\CloudBillingDocument;
 use App\Models\CloudBillingEntry;
+use App\Models\CloudSubscriptionEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,7 +57,33 @@ final class CloudDashboardController extends Controller
             }
             ksort($rows);
 
-            return response()->json(['from' => $f['from'], 'to' => $f['to'], 'generated_at' => now()->toISOString(), 'currencies' => array_values($rows)])->header('Cache-Control', 'no-store, private');
+            // Current contractual coverage survives a stopped renewal or restricted access.
+            // It is a contractual run rate, never a forecast of renewals or cash received.
+            $periods = CloudSubscriptionEvent::where('starts_at', '<=', now())->where('ends_at', '>', now())->orderByDesc('revision')->orderByDesc('id')->limit(50001)->get();
+            abort_if($periods->count() > 50000, 422, 'El volumen contractual requiere una consulta acotada.');
+            $contracts = [];
+            $excluded = 0;
+            foreach ($periods->unique('cloud_subscription_id') as $period) {
+                if ($period->schema_version !== 1 || ! in_array($period->cycle, ['monthly', 'annual'], true)) {
+                    $excluded++;
+
+                    continue;
+                }
+                $currency = $period->currency;
+                $contracts[$currency] ??= ['currency' => $currency, 'monthly' => '0.00', 'annual' => '0.00', 'contracts' => 0];
+                $contracts[$currency][$period->cycle] = bcadd($contracts[$currency][$period->cycle], $period->amount, 2);
+                $contracts[$currency]['contracts']++;
+            }
+            ksort($contracts);
+            foreach ($contracts as &$contract) {
+                $monthly = bcadd($contract['monthly'], bcdiv($contract['annual'], '12', 8), 8);
+                $contract['mrr'] = bcadd($monthly, '0.005', 2);
+                $contract['arr'] = bcadd(bcmul($contract['monthly'], '12', 2), $contract['annual'], 2);
+                unset($contract['monthly'], $contract['annual']);
+            }
+            unset($contract);
+
+            return response()->json(['from' => $f['from'], 'to' => $f['to'], 'generated_at' => now()->toISOString(), 'currencies' => array_values($rows), 'contractual' => array_values($contracts), 'excluded_current_periods' => $excluded])->header('Cache-Control', 'no-store, private');
         });
     }
 }

@@ -1965,6 +1965,30 @@ final class CloudIdentityTest extends TestCase
         return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
     }
 
+    public function test_cloud_dashboard_normalizes_current_contracts_without_counting_future_periods_or_cash(): void
+    {
+        [$owner, $id] = $this->billingWork();
+        $source = CloudSubscriptionEvent::findOrFail($id);
+        $original = $source->getRawOriginal();
+        $other = $this->restaurant('annual-dashboard@example.test', 'Contrato anual');
+        $root = CloudSubscription::create(['tenant_id' => $other->tenant_id, 'public_id' => (string) Str::uuid(), 'created_by' => $source->created_by, 'created_at' => now()]);
+        $annual = $source->replicate();
+        $annual->forceFill(['tenant_id' => $other->tenant_id, 'cloud_subscription_id' => $root->id, 'currency' => 'EUR', 'cycle' => 'annual', 'amount' => '100.00', 'ends_at' => now()->addYear()])->save();
+        $future = $source->replicate();
+        $future->forceFill(['revision' => 2, 'starts_at' => $source->ends_at, 'ends_at' => $source->ends_at->addMonth(), 'amount' => '500.00'])->save();
+        $date = CarbonImmutable::now('America/Bogota')->toDateString();
+        $response = $this->sendCloud('GET', 'dashboard/financial?from='.$date.'&to='.$date)->assertOk();
+        $response->assertJsonPath('contractual.0.currency', 'EUR')->assertJsonPath('contractual.0.mrr', '8.33')->assertJsonPath('contractual.0.arr', '100.00')->assertJsonPath('contractual.0.contracts', 1);
+        $response->assertJsonPath('contractual.1.currency', 'USD')->assertJsonPath('contractual.1.mrr', '100.10')->assertJsonPath('contractual.1.arr', '1201.20')->assertJsonPath('contractual.1.contracts', 1)->assertJsonCount(0, 'currencies');
+        $futureDate = $source->ends_at->addDay();
+        $this->travelTo($futureDate);
+        $this->login();
+        $this->sendCloud('GET', 'dashboard/financial?from='.$date.'&to='.$date)->assertOk()->assertJsonPath('contractual.1.mrr', '500.00')->assertJsonPath('contractual.1.arr', '6000.00')->assertJsonPath('contractual.1.contracts', 1);
+        $this->assertSame($original, CloudSubscriptionEvent::findOrFail($id)->getRawOriginal());
+        $this->assertDatabaseCount('cloud_billing_documents', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_cloud_dashboard_uses_real_ledger_and_keeps_current_balance_separate_from_period(): void
     {
         [$owner, $period, $body, $path] = $this->billingWork();

@@ -23,10 +23,12 @@ export function CloudDashboard() {
   const report = useQuery({
     queryKey: ['cloud', 'financial-dashboard', period],
     queryFn: ({ signal }) =>
-      cloudApi<{ generated_at: string; currencies: Metrics[] }>(
-        `dashboard/financial?from=${period.from}&to=${period.to}`,
-        { signal },
-      ),
+      cloudApi<{
+        generated_at: string
+        currencies: Metrics[]
+        contractual: { currency: string; mrr: string; arr: string; contracts: number }[]
+        excluded_current_periods: number
+      }>(`dashboard/financial?from=${period.from}&to=${period.to}`, { signal }),
   })
   return (
     <section className="panel" aria-label="Resumen financiero SaaS">
@@ -67,6 +69,34 @@ export function CloudDashboard() {
       ) : (
         <>
           <small>Consultado: {new Date(report.data.generated_at).toLocaleString('es-CO')}</small>
+          <article className="panel" aria-label="Ingresos recurrentes contractuales">
+            <h3>MRR / ARR contractuales actuales</h3>
+            <p>
+              Periodos mensuales y anuales con cobertura vigente. MRR normaliza el importe anual
+              entre 12; ARR anualiza el mensual. No son cobros ni una promesa de renovacion. Una
+              continuidad detenida o acceso restringido no elimina el periodo contratado vigente.
+              Pruebas, periodos futuros, vencidos y gracia no generan ingreso recurrente.
+            </p>
+            {!report.data.contractual.length && <p>Sin periodos recurrentes vigentes.</p>}
+            {report.data.contractual.map((row) => (
+              <div className="cloud-account-grid" key={row.currency}>
+                <strong>
+                  {row.currency} · {row.contracts} contratos vigentes
+                </strong>
+                <div>
+                  MRR <h3>{formatMoney(row.mrr, row.currency)}</h3>
+                </div>
+                <div>
+                  ARR <h3>{formatMoney(row.arr, row.currency)}</h3>
+                </div>
+              </div>
+            ))}
+            <small>
+              {report.data.excluded_current_periods} periodos actuales excluidos por prueba o
+              formato no compatible. Metricas actuales independientes del filtro; redondeo final por
+              moneda.
+            </small>
+          </article>
           {!report.data.currencies.length && <p>Sin documentos comerciales registrados.</p>}
           {report.data.currencies.map((row) => (
             <article className="panel" key={row.currency} aria-label={`Metricas ${row.currency}`}>

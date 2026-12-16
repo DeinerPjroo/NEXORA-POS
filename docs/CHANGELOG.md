@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.38.2 - 2026-12-16
+
+- MRR/ARR contractuales actuales por moneda y ciclo, independientes de facturacion/cobros y filtros historicos.
+- Renovaciones futuras excluidas hasta su vigencia; normalizacion decimal y permisos verificados con SQL3320 e interfaz. Sin migraciones.
+
 ## 0.38.1 - 2026-12-16
 
 - Dashboard comercial: documentos, cobros, reversiones y neto por periodo/moneda; deuda pendiente y vencida actuales separadas del filtro.
