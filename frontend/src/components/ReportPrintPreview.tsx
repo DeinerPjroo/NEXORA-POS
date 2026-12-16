@@ -13,8 +13,18 @@ export function ReportPrintPreview({
   onClose: () => void
 }) {
   const { session, screenBlocked } = useSession()
-  const [error, setError] = useState('')
   if (!session || screenBlocked) return null
+  return <ReportPrintSurface onClose={onClose}>{children}</ReportPrintSurface>
+}
+
+export function ReportPrintSurface({
+  children,
+  onClose,
+}: {
+  children: ReactNode
+  onClose: () => void
+}) {
+  const [error, setError] = useState('')
   return (
     <>
       <Modal

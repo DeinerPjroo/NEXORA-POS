@@ -349,6 +349,7 @@ export function CloudApplication() {
         <ErrorNotice error={error} />
         {tab === 'companies' && can('cloud.companies.view') ? (
           <CloudCompanies
+            billingPermissions={user.permissions}
             canSubscriptions={can('cloud.subscriptions.view')}
             canManageSubscriptions={can('cloud.subscriptions.manage')}
             canActivity={can('cloud.companies.activity')}

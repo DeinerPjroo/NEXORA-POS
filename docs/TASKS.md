@@ -346,7 +346,7 @@ F2 añadirá declaraciones de revisión humana de no efectivos, nunca aprobació
 | 5-B2B2A | COMPLETED | Historial de modificaciones empresarial real y paginado, DTO cerrado/permisos, SQL1/17 y Chromium aprobados | 5-B2B1 |
 | 5-B2B2B | COMPLETED | Control comercial de acceso separado, suspension/reactivacion manual segura, compatibilidad legado e historiales | 5-B2B2A |
 | 5-B3 | PENDING | Contacto/datos comerciales e identificacion tributaria declarada, administrador principal explicito, sucursales/configuracion inicial y resumen autorizado | 5-B2B2B |
-| 5-SAAS-BILL | PENDING | Documentos/pagos/ajustes SaaS independientes de ventas/caja, monedas exactas y exportaciones | 5-E |
+| 5-SAAS-BILL | COMPLETED | Documentos/pagos/ajustes SaaS independientes de ventas/caja, monedas exactas y exportaciones | 5-E |
 | 5-LEADS | PENDING | Prospectos y conversion mediante registro empresarial existente, sin suscripcion automatica | 5-H |
 | 5-CONFIG | PENDING | Configuracion plataforma y whitelist publica sin secretos | 5-LEADS |
 | 5-STAB | PENDING | Estabilizacion dirigida integral Cloud y compatibilidad nucleo | 5-CONFIG |

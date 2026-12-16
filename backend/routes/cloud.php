@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Cloud\CloudBillingController;
 use App\Http\Controllers\Cloud\CloudBranchController;
 use App\Http\Controllers\Cloud\CloudCompanyController;
 use App\Http\Controllers\Cloud\CloudCompanyOverviewController;
@@ -41,6 +42,11 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::get('companies/{company}/subscription/graces', [CloudSubscriptionController::class, 'graces'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
         Route::post('companies/{company}/subscription/state', [CloudSubscriptionController::class, 'state'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::get('companies/{company}/subscription/transitions', [CloudSubscriptionController::class, 'transitions'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
+        Route::get('companies/{company}/billing', [CloudBillingController::class, 'index'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.billing.view');
+        Route::get('companies/{company}/billing/report', [CloudBillingController::class, 'report'])->whereNumber('company')->middleware([RequireCloudUser::class.':cloud.billing.view', RequireCloudUser::class.':cloud.billing.export']);
+        Route::post('companies/{company}/billing', [CloudBillingController::class, 'issue'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.billing.issue');
+        Route::get('companies/{company}/billing/{document}', [CloudBillingController::class, 'show'])->whereNumber('company')->whereNumber('document')->middleware(RequireCloudUser::class.':cloud.billing.view');
+        Route::post('companies/{company}/billing/{document}/entries', [CloudBillingController::class, 'entry'])->whereNumber('company')->whereNumber('document')->middleware(RequireCloudUser::class.':cloud.billing.view');
         Route::get('companies/{company}/license/exceptions', [CloudLicenseExceptionController::class, 'index'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');
         Route::post('companies/{company}/license/exceptions', [CloudLicenseExceptionController::class, 'store'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::get('companies/{company}/license', [CloudSubscriptionController::class, 'license'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.view');

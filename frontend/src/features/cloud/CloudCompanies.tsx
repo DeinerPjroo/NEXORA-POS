@@ -1,3 +1,4 @@
+import { CloudCompanyBilling } from './CloudCompanyBilling'
 import { CloudCompanyLicense } from './CloudCompanyLicense'
 import { CloudCompanySubscription } from './CloudCompanySubscription'
 import { CloudCompanyOverview } from './CloudCompanyOverview'
@@ -44,6 +45,7 @@ export function CloudCompanies({
   canActivity,
   canSubscriptions,
   canManageSubscriptions,
+  billingPermissions,
 }: {
   userId: number
   companyId?: string
@@ -54,6 +56,7 @@ export function CloudCompanies({
   canActivity: boolean
   canSubscriptions: boolean
   canManageSubscriptions: boolean
+  billingPermissions: string[]
 }) {
   const navigate = useNavigate()
   const [accessing, setAccessing] = useState(false)
@@ -233,6 +236,13 @@ export function CloudCompanies({
                   canManage={canManageSubscriptions}
                   companyId={company.id}
                   userId={userId}
+                />
+              )}
+              {billingPermissions.includes('cloud.billing.view') && (
+                <CloudCompanyBilling
+                  companyId={company.id}
+                  userId={userId}
+                  permissions={billingPermissions}
                 />
               )}
               <h2>Sucursales registradas</h2>

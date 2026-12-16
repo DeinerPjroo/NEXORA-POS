@@ -19,6 +19,7 @@ use App\Models\CashRegister;
 use App\Models\CashSession;
 use App\Models\Category;
 use App\Models\CloudAuditLog;
+use App\Models\CloudBillingDocument;
 use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscription;
@@ -1950,6 +1951,104 @@ final class CloudIdentityTest extends TestCase
         $this->sendCloud('GET', $path)->assertOk()->assertJsonPath('data.coverage_state', 'expired')->assertJsonPath('data.effective_access.modules.inventory.can_start', false)->assertJsonPath('data.operational_usage.branch', 1);
         $this->assertDatabaseCount('sales', 0);
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    private function billingWork(string $email = 'billing@example.test'): array
+    {
+        $owner = $this->restaurant($email, 'Empresa facturada');
+        $this->user();
+        $this->login();
+        $plan = $this->subscriptionPlan();
+        $period = $this->sendCloud('POST', 'companies/'.$owner->tenant_id.'/subscription', $this->subscriptionData($plan))->assertCreated()->json('data.event_id');
+        $body = ['operation_id' => (string) Str::uuid(), 'source_event_id' => $period, 'expected_currency' => 'USD', 'expected_amount' => '100.10', 'concept' => 'Suscripcion mensual Nexora POS', 'due_on' => CarbonImmutable::now('America/Bogota')->addDays(14)->toDateString(), 'observations' => null, 'confirmed' => true];
+
+        return [$owner, $period, $body, 'companies/'.$owner->tenant_id.'/billing'];
+    }
+
+    public function test_cloud_billing_issues_one_frozen_internal_document_and_never_changes_restaurant_finances(): void
+    {
+        [$owner,$period,$body,$path] = $this->billingWork();
+        $original = CloudSubscriptionEvent::findOrFail($period)->getRawOriginal();
+        $result = $this->sendCloud('POST', $path, $body)->assertCreated()->json('data');
+        $this->sendCloud('POST', $path, $body)->assertCreated()->assertJsonPath('data.id', $result['id']);
+        $this->sendCloud('POST', $path, [...$body, 'concept' => 'Otro concepto'])->assertConflict();
+        $this->sendCloud('POST', $path, [...$body, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $this->sendCloud('GET', $path.'/'.$result['id'])->assertOk()->assertJsonPath('data.currency', 'USD')->assertJsonPath('data.amount', '100.10')->assertJsonPath('data.balance.due', '100.10')->assertJsonPath('data.balance.revision', 1)->assertJsonPath('data.contract_snapshot.revision', 1);
+        $other = $this->restaurant('billing-other@example.test', 'Otra');
+        $this->sendCloud('GET', 'companies/'.$other->tenant_id.'/billing/'.$result['id'])->assertNotFound();
+        $this->sendCloud('POST', 'companies/'.$other->tenant_id.'/billing', [...$body, 'operation_id' => (string) Str::uuid()])->assertNotFound();
+        $this->assertSame($original, CloudSubscriptionEvent::findOrFail($period)->getRawOriginal());
+        $this->assertDatabaseCount('cloud_billing_documents', 1);
+        foreach (['sales', 'payments', 'cash_movements', 'cloud_billing_entries'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+    }
+
+    public function test_cloud_billing_partial_payments_credits_and_reversals_keep_exact_balances_and_reports(): void
+    {
+        [$owner,$period,$body,$path] = $this->billingWork();
+        $id = $this->sendCloud('POST', $path, $body)->assertCreated()->json('data.id');
+        $pay = ['operation_id' => (string) Str::uuid(), 'kind' => 'payment', 'revision' => 1, 'expected_due' => '100.10', 'currency' => 'USD', 'amount' => '60.01', 'method' => 'transfer', 'reference' => 'Declaracion manual, no banco', 'reason' => 'Pago recibido manualmente', 'observations' => null, 'confirmed' => true];
+        $entry = $this->sendCloud('POST', $path.'/'.$id.'/entries', $pay)->assertCreated()->json('data.entry_id');
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', $pay)->assertCreated()->assertJsonPath('data.entry_id', $entry);
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$pay, 'operation_id' => (string) Str::uuid(), 'revision' => 2, 'expected_due' => '40.09', 'amount' => '40.10'])->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$pay, 'operation_id' => (string) Str::uuid(), 'currency' => 'COP'])->assertConflict();
+        $base = ['operation_id' => (string) Str::uuid(), 'kind' => 'credit', 'revision' => 2, 'expected_due' => '40.09', 'currency' => 'USD', 'amount' => '10.00', 'reason' => 'Ajuste comercial autorizado', 'observations' => null, 'confirmed' => true];
+        $credit = $this->sendCloud('POST', $path.'/'.$id.'/entries', $base)->assertCreated()->json('data.entry_id');
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$base, 'operation_id' => (string) Str::uuid(), 'kind' => 'payment_reversal', 'revision' => 3, 'expected_due' => '30.09', 'amount' => '20.00', 'target_entry_id' => $entry])->assertCreated();
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$base, 'operation_id' => (string) Str::uuid(), 'kind' => 'credit_reversal', 'revision' => 4, 'expected_due' => '50.09', 'amount' => '5.00', 'target_entry_id' => $credit])->assertCreated();
+        $this->sendCloud('GET', $path.'/'.$id)->assertOk()->assertJsonPath('data.balance.paid', '40.01')->assertJsonPath('data.balance.credited', '5.00')->assertJsonPath('data.balance.due', '55.09')->assertJsonPath('data.balance.revision', 5);
+        $date = CarbonImmutable::now('America/Bogota')->toDateString();
+        $report = $this->sendCloud('GET', $path.'/report?from='.$date.'&to='.$date.'&basis=documents')->assertOk()->assertJsonPath('summary.0.billed', '100.10')->assertJsonPath('summary.0.paid', '40.01')->assertJsonPath('summary.0.due', '55.09')->json();
+        $zip = new \ZipArchive;
+        $file = tempnam(sys_get_temp_dir(), 'nx-bill-');
+        file_put_contents($file, base64_decode($report['spreadsheet_base64'], true));
+        $this->assertTrue($zip->open($file));
+        $this->assertStringContainsString('55.09', $zip->getFromName('xl/worksheets/sheet1.xml'));
+        $zip->close();
+        unlink($file);
+        $this->sendCloud('GET', $path.'/report?from='.$date.'&to='.$date.'&basis=payments')->assertOk()->assertJsonPath('summary.0.paid', '40.01')->assertJsonMissingPath('summary.0.billed');
+        $this->assertDatabaseCount('cloud_billing_entries', 4);
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertDatabaseCount('cash_movements', 0);
+    }
+
+    public function test_cloud_billing_rejects_stale_over_reversal_and_rolls_back_audit_failure(): void
+    {
+        [$owner,$period,$body,$path] = $this->billingWork();
+        $id = $this->sendCloud('POST', $path, $body)->assertCreated()->json('data.id');
+        $pay = ['operation_id' => (string) Str::uuid(), 'kind' => 'payment', 'revision' => 1, 'expected_due' => '100.10', 'currency' => 'USD', 'amount' => '100.10', 'method' => 'cash', 'reason' => 'Dinero recibido', 'observations' => null, 'confirmed' => true];
+        $fail = true;
+        CloudAuditLog::creating(function ($log) use (&$fail) {
+            if ($fail && $log->action === 'cloud.billing.payment') {
+                throw new \RuntimeException('Fallo de auditoria');
+            }
+        });
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', $pay)->assertServerError();
+        $this->assertDatabaseCount('cloud_billing_entries', 0);
+        $fail = false;
+        $entry = $this->sendCloud('POST', $path.'/'.$id.'/entries', $pay)->assertCreated()->json('data.entry_id');
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$pay, 'operation_id' => (string) Str::uuid()])->assertConflict();
+        $reverse = ['operation_id' => (string) Str::uuid(), 'kind' => 'payment_reversal', 'revision' => 2, 'expected_due' => '0', 'currency' => 'USD', 'amount' => '100.11', 'target_entry_id' => $entry, 'reason' => 'Corregir pago original', 'observations' => null, 'confirmed' => true];
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', $reverse)->assertUnprocessable();
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$reverse, 'amount' => '100.10'])->assertCreated();
+        $this->sendCloud('POST', $path.'/'.$id.'/entries', [...$reverse, 'operation_id' => (string) Str::uuid(), 'revision' => 3, 'expected_due' => '100.10', 'amount' => '0.01'])->assertUnprocessable();
+        $this->sendCloud('GET', $path.'/'.$id)->assertOk()->assertJsonPath('data.balance.due', '100.10');
+        $this->assertDatabaseCount('cloud_billing_entries', 2);
+        $this->expectException(\LogicException::class);
+        CloudBillingDocument::findOrFail($id)->update(['amount' => '1']);
+    }
+
+    public function test_cloud_billing_platform_permissions_exclude_restaurant_and_readonly_roles(): void
+    {
+        [$owner,$period,$body,$path] = $this->billingWork();
+        $cloud = CloudUser::where('email', 'cloud@example.test')->firstOrFail();
+        $cloud->role = 'auditor';
+        $cloud->save();
+        $this->sendCloud('GET', $path)->assertForbidden();
+        $this->sendCloud('POST', $path, $body)->assertForbidden();
+        $this->sendCloud('GET', $path.'/report?from=2026-01-01&to=2026-01-31&basis=documents')->assertForbidden();
+        $this->assertDatabaseCount('cloud_billing_documents', 0);
     }
 
     private function restrictCashWork(string $email, bool $paid = false, bool $nonCash = false): array

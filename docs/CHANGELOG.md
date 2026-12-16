@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.38.0 - 2026-12-16
+
+- Facturacion interna SaaS: documentos contractuales, abonos manuales, ajustes y reversiones auditadas; filtros e informes Excel/PDF con monedas separadas.
+- Permisos de plataforma, idempotencia y concurrencia verificadas en3320; migracion107 aditiva respaldada en3318, sin alterar operaciones empresariales.
+
 ## 0.37.4 - 2026-12-15
 
 - Consulta Cloud de licencia consolida derechos efectivos y uso operativo real, reutilizando las mismas reglas y contadores del backend.
