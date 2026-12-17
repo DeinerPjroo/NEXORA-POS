@@ -1,3 +1,10 @@
+## 0.40.1 - 2026-12-16
+
+- Corregida recuperacion CSRF de sesion Cloud caducada cuando actua limpieza de sesiones; sesiones autenticadas conservadas.
+- Historial privado de prospectos sobre auditoria existente, sin nueva tabla.
+- Verificacion integrada de Cloud/continuidad, concurrencia y seguridad; padres consolidados y5-STAB cerrado funcionalmente.
+- Inicio exclusivo de diseno de arquitectura fase6, sin implementar nuevas plataformas.
+
 ## 0.40.0 - 2026-12-16
 
 - Sitio comercial publico con identidad oceanica, demostraciones ficticias, soluciones, planes dinamicos y SEO con HTML inicial.

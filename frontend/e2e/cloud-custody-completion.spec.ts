@@ -19,6 +19,16 @@ async function restrictedCash(page: Page, kind: string, id: number, label: strin
   return Number(new URL(page.url()).pathname.split('/').at(-1))
 }
 
+async function openDeliveryTerminal(page: Page) {
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/v1/deliveries' && response.status() === 200,
+    ),
+    page.goto('/terminal/domicilios'),
+  ])
+}
+
 test('expired commercial access can receive only prior courier funds and collection', async ({
   page,
 }) => {
@@ -153,7 +163,7 @@ test('expired commercial access can receive only prior courier funds and collect
   ).data[0]
   await fixtureCloud((await readApi<{ company: { id: number } }>(page, 'auth/me')).company.id)
   const fundsCash = await restrictedCash(page, 'courier_return', courier.id, 'ID del repartidor')
-  await page.goto('/terminal/domicilios')
+  await openDeliveryTerminal(page)
   await expect(
     page.getByRole('button', {
       name: `Ver domicilio de Cliente previo, pedido #${order.id}`,
@@ -182,7 +192,7 @@ test('expired commercial access can receive only prior courier funds and collect
     collection.id,
     'ID del cobro en reparto',
   )
-  await page.goto('/terminal/domicilios')
+  await openDeliveryTerminal(page)
   await expect(
     page.getByRole('button', {
       name: `Ver domicilio de Cliente previo, pedido #${order.id}`,

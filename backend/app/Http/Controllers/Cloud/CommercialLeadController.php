@@ -14,6 +14,18 @@ use Illuminate\Support\Facades\DB;
 
 final class CommercialLeadController extends Controller
 {
+    public function history(Request $r, string $lead)
+    {
+        $r->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        $row = CloudLead::findOrFail((int) $lead);
+        $events = CloudAuditLog::where('action', 'cloud.leads.command')->where('context->lead_id', $row->id)->latest('id')->paginate(20);
+        $actors = CloudUser::whereIn('id', $events->pluck('cloud_user_id'))->pluck('name', 'id');
+        $events->through(fn ($event) => ['id' => $event->id, 'before' => $event->context['before'], 'after' => $event->context['after'], 'reason' => $event->context['reason'], 'created_at' => $event->created_at, 'actor' => ['id' => $event->cloud_user_id, 'name' => $actors[$event->cloud_user_id] ?? null]]);
+        CloudAuditLog::create(['cloud_user_id' => Auth::guard('cloud')->id(), 'action' => 'cloud.leads.history.view', 'context' => ['lead_id' => $row->id, 'page' => $events->currentPage()], 'created_at' => now()]);
+
+        return response()->json($events)->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $r)
     {
         $f = $r->validate(['page' => ['sometimes', 'integer', 'min:1'], 'status' => ['nullable', 'in:new,contacted,qualified,closed,lost,converted']]);

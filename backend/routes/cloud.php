@@ -20,12 +20,23 @@ use App\Http\Middleware\ConfigureCloudSession;
 use App\Http\Middleware\RequireCloudUser;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful::class])->middleware([ConfigureCloudSession::class, EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, CloudRequestForgery::class])->group(function () {
-    Route::get('csrf', fn () => response()->noContent());
+    Route::get('csrf', function (Request $request) {
+        // Expired anonymous sessions may be collected between read and save.
+        // Use a fresh ID so the database handler inserts the CSRF session reliably.
+        if (! Auth::guard('cloud')->check()) {
+            $request->session()->migrate(true);
+            $request->session()->regenerateToken();
+        }
+
+        return response()->noContent();
+    });
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::middleware(RequireCloudUser::class)->group(function () {
         Route::get('support/tickets', [SupportController::class, 'cloudIndex'])->middleware(RequireCloudUser::class.':cloud.support.view');
@@ -43,6 +54,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::get('website/preview', [CommercialWebsiteController::class, 'preview'])->middleware(RequireCloudUser::class.':cloud.website.view');
         Route::post('website', [CommercialWebsiteController::class, 'save'])->middleware([RequireCloudUser::class.':cloud.website.edit', 'throttle:30,1']);
         Route::get('leads', [CommercialLeadController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.leads.view');
+        Route::get('leads/{lead}/history', [CommercialLeadController::class, 'history'])->whereNumber('lead')->middleware(RequireCloudUser::class.':cloud.leads.view');
         Route::post('leads/{lead}', [CommercialLeadController::class, 'update'])->whereNumber('lead')->middleware(RequireCloudUser::class.':cloud.leads.manage');
         Route::get('plans/modules', [CloudPlanController::class, 'modules'])->middleware(RequireCloudUser::class.':cloud.plans.view');
         Route::get('plans', [CloudPlanController::class, 'index'])->middleware(RequireCloudUser::class.':cloud.plans.view');

@@ -246,6 +246,13 @@ test('commercial draft preview publishing and consented prospect follow-up work 
   await page.getByRole('dialog').getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Confirmar seguimiento', exact: true }).click()
   await expect(row).toContainText('Calificado')
+  await row.getByRole('button', { name: 'Historial del prospecto', exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('Contacto de prueba calificado')
+  await expect(page.getByRole('dialog')).toContainText('Nuevo → Calificado')
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Cerrar/ })
+    .click()
   await expect(
     row.getByRole('button', { name: 'Crear empresa desde prospecto', exact: true }),
   ).toBeVisible()

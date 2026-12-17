@@ -22,6 +22,7 @@ use App\Models\CashSession;
 use App\Models\Category;
 use App\Models\CloudAuditLog;
 use App\Models\CloudBillingDocument;
+use App\Models\CloudLead;
 use App\Models\CloudPlan;
 use App\Models\CloudPlanVersion;
 use App\Models\CloudSubscription;
@@ -1100,6 +1101,22 @@ final class CloudIdentityTest extends TestCase
     private function graceData(int $revision, int $period, int $days = 3): array
     {
         return ['operation_id' => (string) Str::uuid(), 'revision' => $revision, 'source_event_id' => $period, 'days' => $days, 'expected_timezone' => 'America/Bogota', 'reason' => 'Gracia autorizada', 'confirmed' => true];
+    }
+
+    public function test_cloud_expired_session_can_obtain_fresh_csrf_even_when_garbage_collection_runs(): void
+    {
+        config(['session.lottery' => [100, 100]]);
+        $this->user();
+        $this->login();
+        $previous = DB::table('cloud_sessions')->pluck('id')->all();
+        $this->sendCloud('GET', 'csrf')->assertNoContent();
+        $this->assertSame($previous, DB::table('cloud_sessions')->pluck('id')->all());
+        $this->travel(31)->minutes();
+        $this->login();
+        $this->sendCloud('GET', 'me')->assertOk();
+        $this->assertDatabaseCount('cloud_sessions', 1);
+        $this->assertNotSame($previous, DB::table('cloud_sessions')->pluck('id')->all());
+        $this->assertDatabaseCount('users', 0);
     }
 
     public function test_cloud_grace_is_non_monetary_expires_and_is_superseded_by_renewal(): void
@@ -2651,6 +2668,33 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
     }
 
+    public static function supportDurations(): array
+    {
+        return [[15], [30], [60]];
+    }
+
+    #[DataProvider('supportDurations')]
+    public function test_support_authorization_duration_ends_at_the_exact_server_boundary(int $minutes): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2028-01-01T12:00:00Z'));
+        $this->withHeader('Origin', 'http://127.0.0.1:5173');
+        $owner = $this->restaurant('duration-owner@example.test', 'Duracion soporte');
+        $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $tech = $this->user('operator');
+        $ticket = SupportTicket::create(['tenant_id' => $owner->tenant_id, 'branch_id' => $branch, 'requested_by' => $owner->id, 'public_id' => (string) Str::uuid(), 'subject' => 'Caso temporal', 'category' => 'technical', 'priority' => 'normal', 'status' => 'open', 'revision' => 1, 'assigned_to' => $tech->id]);
+        $start = now()->toImmutable();
+        $grant = $this->actingAs($owner, 'web')->postJson('/api/v1/support/tickets/'.$ticket->id.'/authorizations', ['kind' => 'grant', 'revision' => 1, 'minutes' => $minutes, 'reason' => 'Comprobar vencimiento exacto', 'idempotency_key' => (string) Str::uuid()])->assertCreated()->json('data.id');
+        $this->assertTrue(SupportAuthorization::findOrFail($grant)->expires_at->equalTo($start->addMinutes($minutes)));
+        $path = 'support/tickets/'.$ticket->id.'/authorizations/'.$grant.'/diagnostics';
+        $this->travelTo($start->addMinutes($minutes)->subSecond());
+        $this->login();
+        $this->sendCloud('GET', $path)->assertOk();
+        $this->travelTo($start->addMinutes($minutes));
+        $this->sendCloud('GET', $path)->assertForbidden();
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('payments', 0);
+    }
+
     public function test_support_authorization_is_scoped_temporary_revocable_and_not_impersonation(): void
     {
         $this->withHeader('Origin', 'http://127.0.0.1:5173');
@@ -2819,6 +2863,31 @@ final class CloudIdentityTest extends TestCase
         $this->assertDatabaseCount('cloud_subscriptions', 0);
         $this->assertDatabaseCount('orders', 0);
         $this->assertStringNotContainsString('NuevaClaveSegura123!', CloudAuditLog::where('action', 'cloud.leads.command')->get()->toJson());
+    }
+
+    public function test_commercial_lead_history_is_authorized_scoped_paginated_and_excludes_private_receipts(): void
+    {
+        $this->sendCloud('GET', 'leads/1/history')->assertUnauthorized();
+        $actor = $this->user();
+        $this->login();
+        $lead = CloudLead::create(['request_key' => (string) Str::uuid(), 'request_hash' => str_repeat('a', 64), 'fingerprint' => str_repeat('b', 64), 'challenge_hash' => str_repeat('c', 64), 'contact' => ['name' => 'Contacto privado', 'email' => 'history-private@example.test'], 'business_type' => 'restaurant', 'branches' => 1, 'policy_hash' => str_repeat('d', 64), 'consented_at' => now()]);
+        for ($i = 0; $i < 21; $i++) {
+            CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.leads.command', 'context' => ['lead_id' => $lead->id, 'before' => 'new', 'after' => 'contacted', 'reason' => 'Seguimiento '.$i, 'hash' => 'PRIVATE_RECEIPT_SENTINEL', 'operation_id' => (string) Str::uuid()], 'created_at' => now()]);
+        }
+        CloudAuditLog::create(['cloud_user_id' => $actor->id, 'action' => 'cloud.leads.command', 'context' => ['lead_id' => $lead->id + 99, 'before' => 'new', 'after' => 'lost', 'reason' => 'OTHER_LEAD_SENTINEL'], 'created_at' => now()]);
+        $result = $this->sendCloud('GET', 'leads/'.$lead->id.'/history')->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('total', 21)->assertJsonPath('data.0.reason', 'Seguimiento 20')->assertJsonPath('data.0.actor.id', $actor->id)->assertJsonMissingPath('data.0.context')->assertJsonMissingPath('data.0.hash');
+        $result->assertDontSee('PRIVATE_RECEIPT_SENTINEL')->assertDontSee('OTHER_LEAD_SENTINEL')->assertDontSee('history-private@example.test');
+        $this->assertStringContainsString('no-store', $result->headers->get('Cache-Control'));
+        $this->sendCloud('GET', 'leads/'.$lead->id.'/history?page=2')->assertOk()->assertJsonCount(1, 'data');
+        $this->sendCloud('GET', 'leads/'.$lead->id.'/history?page=0')->assertUnprocessable();
+        $this->sendCloud('GET', 'leads/999999/history')->assertNotFound();
+        $this->assertSame(22, CloudAuditLog::where('action', 'cloud.leads.command')->count());
+        $this->assertSame(2, CloudAuditLog::where('action', 'cloud.leads.history.view')->count());
+        $actor->update(['role' => 'operator']);
+        Auth::forgetGuards();
+        $this->sendCloud('GET', 'leads/'.$lead->id.'/history')->assertForbidden();
+        $this->assertDatabaseCount('tenants', 0);
+        $this->assertDatabaseCount('cloud_subscriptions', 0);
     }
 
     public function test_commercial_public_limits_are_separate_and_operator_cannot_access_private_configuration(): void

@@ -1,3 +1,7 @@
+## 0.40.1 - Cierre funcional Cloud / arquitectura fase6
+
+5-STAB COMPLETED con verificacion integrada y reintentos afectados: ver [CLOUD_STABILIZATION.md](CLOUD_STABILIZATION.md). Consolidados padres5-B/B3/D/D2E/E y5-E4C3C2 con evidencia de hijos, sin reconstruccion. No certifica produccion ni MFA Cloud. Activo6-DESIGN, exclusivamente arquitectura/documentacion y aprobacion posterior; Desktop/Mobile/Sync siguen sin implementar.
+
 ## 0.40.0 - Sitio comercial y prospectos
 
 5-H/5-LEADS y 5-CONFIG comercial completados: sitio publico independiente, CMS versionado, catalogo autorizado y solicitudes cifradas con conversion manual. Identidad #1769CB de Terminal conservada. Documentacion operativa: [COMMERCIAL_WEBSITE.md](COMMERCIAL_WEBSITE.md). Siguiente5-STAB: estabilizacion dirigida general de Cloud, sin iniciar Desktop/Mobile/offline. Publicacion externa requiere dominio/canales/legales aprobados; no se inventaron.

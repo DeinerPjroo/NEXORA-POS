@@ -44,6 +44,7 @@ export function CommercialLeads({
 }) {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
+  const [history, setHistory] = useState<Lead | null>(null)
   const [command, setCommand] = useState<{ row: Lead; kind: 'state' | 'convert' } | null>(null)
   const query = useQuery({
     queryKey: ['cloud', 'commercial-leads', scope, status, page],
@@ -133,6 +134,7 @@ export function CommercialLeads({
                       )}
                     </td>
                     <td>
+                      <button onClick={() => setHistory(row)}>Historial del prospecto</button>
                       {canManage && !row.converted_tenant_id && (
                         <button onClick={() => setCommand({ row, kind: 'state' })}>
                           Gestionar prospecto
@@ -178,7 +180,78 @@ export function CommercialLeads({
           }}
         />
       )}
+      {history && (
+        <LeadHistory
+          key={history.id}
+          scope={scope}
+          row={history}
+          onClose={() => setHistory(null)}
+        />
+      )}
     </section>
+  )
+}
+function LeadHistory({ scope, row, onClose }: { scope: number; row: Lead; onClose: () => void }) {
+  const [page, setPage] = useState(1)
+  const query = useQuery({
+    queryKey: ['cloud', 'lead-history', scope, row.id, page],
+    queryFn: ({ signal }) =>
+      cloudApi<{
+        data: {
+          id: number
+          before: string
+          after: string
+          reason: string
+          created_at: string
+          actor: { id: number; name: string | null }
+        }[]
+        last_page: number
+      }>(`leads/${row.id}/history?page=${page}`, { signal }),
+  })
+  return (
+    <Modal title="Historial del prospecto" onClose={onClose}>
+      <p>
+        <strong>{row.contact.establishment}</strong>
+      </p>
+      <p>
+        Solicitud recibida: {new Date(row.created_at).toLocaleString('es-CO')}. Consentimiento:{' '}
+        {new Date(row.consented_at).toLocaleString('es-CO')}.
+      </p>
+      {query.isPending ? (
+        <Loading />
+      ) : query.error ? (
+        <ErrorNotice error={query.error} />
+      ) : (
+        <>
+          {!query.data.data.length && <p>Sin cambios comerciales registrados.</p>}
+          <ol>
+            {query.data.data.map((event) => (
+              <li key={event.id}>
+                <strong>
+                  {labels[event.before]} → {labels[event.after]}
+                </strong>
+                <p>{event.reason}</p>
+                <small>
+                  {new Date(event.created_at).toLocaleString('es-CO')} ·{' '}
+                  {event.actor.name ?? `Usuario #${event.actor.id}`} (nombre actual)
+                </small>
+              </li>
+            ))}
+          </ol>
+          <div className="operation-toolbar">
+            <button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+              Anteriores
+            </button>
+            <span>
+              Página {page} de {query.data.last_page}
+            </span>
+            <button disabled={page >= query.data.last_page} onClick={() => setPage((p) => p + 1)}>
+              Siguientes
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
   )
 }
 function LeadCommand({
