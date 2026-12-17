@@ -1,3 +1,9 @@
+## 0.42.0 - 2026-12-17
+
+- Evaluacion privada MariaDB11.4.14/3322, guardas y runner por esquema nuevo;3321 sigue como entorno SQL ordinario.
+- 115 migraciones,71 pruebas SQL dirigidas y37 aserciones de guardas; respaldo restaurado y reinicio con persistencia comprobados.
+- Entorno web recuperado, datos Louis preservados; limitaciones de autenticacion/rendimiento y propuesta6-A3 documentadas.
+
 ## 0.41.0 - 2026-12-17
 
 - 6-A1: modalidadesWeb/Local+Cloud/Localpermanente futura, autoridad por recurso, contratos versionados, invariantes ypoliticas offline propuestas sin defaults comerciales.

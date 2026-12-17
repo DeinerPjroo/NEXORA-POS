@@ -9,7 +9,22 @@ use Symfony\Component\Process\Process;
 
 abstract class SqlConcurrencyTestCase extends TestCase
 {
-    use DatabaseTruncation;
+    use DatabaseTruncation { truncateDatabaseTables as private normalTruncateDatabaseTables; }
+
+    protected function truncateDatabaseTables(): void
+    {
+        require_once base_path('../scripts/lib/NexoraEvaluationDatabaseIdentity.php');
+        if (\NexoraEvaluationDatabaseIdentity::enabled()) {
+            $manifest = \NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
+            if (($manifest['single_case'] ?? '') !== static::class.'::'.$this->name()) {
+                throw new \LogicException('Concurrencia de evaluacion requiere un esquema nuevo por caso.');
+            }
+            \NexoraEvaluationDatabaseIdentity::inspect(DB::connection());
+
+            return;
+        }
+        $this->normalTruncateDatabaseTables();
+    }
 
     protected function beforeTruncatingDatabase(): void
     {

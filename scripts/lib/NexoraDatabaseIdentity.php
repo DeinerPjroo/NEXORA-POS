@@ -16,6 +16,12 @@ final class NexoraDatabaseIdentity
     public static function verify(array $config, array $identity, bool $testing = false): void
     {
         if ($testing) {
+            require_once __DIR__.'/NexoraEvaluationDatabaseIdentity.php';
+            if (NexoraEvaluationDatabaseIdentity::enabled()) {
+                NexoraEvaluationDatabaseIdentity::verify($config, $identity);
+
+                return;
+            }
             require_once __DIR__.'/NexoraTestDatabaseIdentity.php';
             NexoraTestDatabaseIdentity::verify($config, $identity);
 
@@ -34,6 +40,10 @@ final class NexoraDatabaseIdentity
     public static function inspect($connection, bool $testing = false): array
     {
         if ($testing) {
+            require_once __DIR__.'/NexoraEvaluationDatabaseIdentity.php';
+            if (NexoraEvaluationDatabaseIdentity::enabled()) {
+                return NexoraEvaluationDatabaseIdentity::inspect($connection);
+            }
             require_once __DIR__.'/NexoraTestDatabaseIdentity.php';
 
             return NexoraTestDatabaseIdentity::inspect($connection);

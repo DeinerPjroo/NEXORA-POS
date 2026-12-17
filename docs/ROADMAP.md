@@ -1,3 +1,7 @@
+## 0.42.0 - 6-A2 completado; detener antes de6-A3
+
+Evaluacion MariaDB11.4.14 aislada3322 aprobada en alcance dirigido;3321 habitual y3318 intactos. [Resultados, limitaciones y propuestaA3](PHASE6_A2_EVALUATION.md). No se autoriza migracion principal ni aplicaciones/Sync. Registros siguientes son historicos.
+
 ## 0.41.0 - 6-A1 especificado, A2 pendiente
 
 Orientacion general aprobada. [Fundamentos](PHASE6_A1_FOUNDATIONS.md) y [contratos](PHASE6_A1_PROTOCOL.md): modalidadesA/B/C, autoridad26recursos, invariantes, leases propuestos sin duracion definitiva, amenazas ypresupuestos de laboratorio.42checks aislados aprobados; sinSQL/builds/instalaciones/runtime. Propuesta6-A2: MariaDB11.4LTS oficialWindowsx64 en instancia nueva,3322 solo silibre, identidad/espacio/checksum/compatibilidad/restore propios; requiere autorizacion aparte. No cambiar3318/3321/XAMPP. MFACloud pendiente previoaproduccion.

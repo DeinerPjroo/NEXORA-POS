@@ -1,0 +1,104 @@
+<?php
+
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Symfony\Component\Process\Process;
+
+require __DIR__.'/../backend/vendor/autoload.php';
+require __DIR__.'/lib/NexoraEvaluationDatabaseIdentity.php';
+if (PHP_SAPI !== 'cli') {
+    throw new LogicException('Solo consola.');
+}
+
+if (($argv[1] ?? '') === '--migrate-stage') {
+    if (! NexoraEvaluationDatabaseIdentity::enabled() || getenv('NEXORA_EVAL_STAGE') !== 'migrate') {
+        throw new LogicException('Etapa privada no autorizada.');
+    }
+    $app = require __DIR__.'/../backend/bootstrap/app.php';
+    $app->make(Kernel::class)->bootstrap();
+    NexoraEvaluationDatabaseIdentity::inspect(DB::connection());
+    Event::listen(CommandStarting::class, function ($event) {
+        if (! in_array($event->command, ['migrate', 'migrate:install'], true)) {
+            throw new LogicException('Solo migrate normal e instalacion de su tabla en esquema recien creado.');
+        }
+    });
+    $code = Artisan::call('migrate', ['--force' => true]);
+    echo Artisan::output();
+    exit($code);
+}
+
+$option = $argv[1] ?? '';
+if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || count($argv) !== 2) {
+    throw new LogicException('Usa --filter=casos dirigidos.');
+}
+$filter = $matches[1];
+$root = NexoraEvaluationDatabaseIdentity::ROOT;
+$credentials = json_decode(file_get_contents($root.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
+$admin = new PDO('mysql:host=127.0.0.1;port=3322;dbname=mysql;charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$identity = fn () => NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $admin->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC), true);
+$identity();
+if (disk_free_space($root) < 2 * 1024 ** 3) {
+    throw new LogicException('Conservar reserva de2GiB sin borrar historicos.');
+}
+$database = 'nexora_test_'.bin2hex(random_bytes(8));
+$user = 'nx_eval_'.bin2hex(random_bytes(8));
+$password = bin2hex(random_bytes(24));
+$quotedUser = $admin->quote($user)."@'127.0.0.1'";
+$token = bin2hex(random_bytes(32));
+$file = $root.'/runs/'.$database.'.private.json';
+$single = '';
+if (preg_match('/\A([A-Za-z]+ConcurrencyTest)::(test_[a-z0-9_]+)\z/', $filter, $match)) {
+    $single = 'Tests\\Feature\\'.$match[1].'::'.$match[2];
+}
+$manifest = ['database' => $database, 'token' => $token, 'phase' => 'migrating', 'single_case' => $single, 'filter' => $filter, 'created_at' => gmdate(DATE_ATOM)];
+if (file_exists($file)) {
+    throw new LogicException('No reutilizar esquema/manifiesto.');
+}
+file_put_contents($file, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+$environment = ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_URL' => '', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3322', 'DB_DATABASE' => $database,
+    'DB_USERNAME' => $user, 'DB_PASSWORD' => $password, 'NEXORA_ISOLATED_DATABASE' => $database, 'NEXORA_SQL_EVALUATION' => '6-A2', 'NEXORA_EVAL_RUN_TOKEN' => $token,
+    'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'BROADCAST_CONNECTION' => 'null', 'MAIL_MAILER' => 'array', 'BCRYPT_ROUNDS' => '4', 'TMP' => $root.'/tmp', 'TEMP' => $root.'/tmp'];
+$createdUser = false;
+$status = 1;
+try {
+    $admin->exec('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    $admin->exec('CREATE USER '.$quotedUser.' IDENTIFIED BY '.$admin->quote($password));
+    $createdUser = true;
+    $admin->exec('GRANT ALL PRIVILEGES ON `'.$database.'`.* TO '.$quotedUser);
+    $base = [PHP_BINARY, '-d', 'sys_temp_dir='.$root.'/tmp', '-d', 'upload_tmp_dir='.$root.'/tmp'];
+    $migration = new Process([...$base, __FILE__, '--migrate-stage'], dirname(__DIR__).'/backend', [...$environment, 'NEXORA_EVAL_STAGE' => 'migrate']);
+    $start = microtime(true);
+    $migration->setTimeout(240)->run();
+    file_put_contents($root.'/runs/'.$database.'.migration.log', $migration->getOutput().$migration->getErrorOutput());
+    if (! $migration->isSuccessful()) {
+        throw new RuntimeException('Migracion normal fallo; conservar diagnostico '.$database);
+    }
+    $manifest['migration_seconds'] = round(microtime(true) - $start, 3);
+    $run = new PDO('mysql:host=127.0.0.1;port=3322;dbname='.$database.';charset=utf8mb4', $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $row = $run->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC);
+    NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $row);
+    $manifest['migrations'] = (int) $run->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
+    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php'))) {
+        throw new RuntimeException('Migraciones incompletas.');
+    }
+    $manifest['phase'] = 'ready';
+    file_put_contents($file, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+    echo 'Laboratorio11.4.14 SOLO3322: '.$database.PHP_EOL;
+    $process = new Process([...$base, 'vendor/bin/phpunit', '--testdox', $option], dirname(__DIR__).'/backend', [...$environment, 'NEXORA_EVAL_STAGE' => 'test']);
+    $start = microtime(true);
+    $status = $process->setTimeout(480)->run(fn ($type, $output) => print ($output));
+    $manifest['test_seconds'] = round(microtime(true) - $start, 3);
+    $manifest['exit_code'] = $status;
+} finally {
+    if ($createdUser) {
+        $identity();
+        $admin->exec('DROP USER '.$quotedUser);
+    }
+    $manifest['account_revoked'] = $createdUser;
+    file_put_contents($file, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+    echo 'Esquema/diagnostico conservados sin DROP DATABASE, fresh, wipe ni TRUNCATE: '.$database.PHP_EOL;
+}
+exit($status);
