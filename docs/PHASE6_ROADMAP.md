@@ -1,0 +1,71 @@
+# Fase 6 · plan de implementación propuesto
+
+Estado de todas las tareas siguientes: **NO INICIADAS / REQUIEREN APROBACIÓN**. Solo `6-DESIGN` está autorizado y completado documentalmente. Fuente: [PHASE6_ARCHITECTURE.md](PHASE6_ARCHITECTURE.md). No se han agregado paquetes Electron, Tauri, Expo, colas Sync, servidores locales ni motores nuevos.
+
+## Orden y dependencias
+
+| ID | Dependencias | Incremento futuro | Evidencia requerida para cerrarlo |
+| --- | --- | --- | --- |
+| 6-A1 | Aprobación de arquitectura | Congelar amenazas, contratos de comando/evento, autoridad, límites offline y presupuesto de recursos | Esquemas versionados, casos de abuso y decisiones comerciales offline aprobadas; cero permisos concedidos por derechos |
+| 6-A2 | A1 | Compatibilidad SQL en instancia nueva oficialmente aprobada | FK/transacciones/DECIMAL/JSON/CHECK/migraciones/locks, crash/reinicio/restore; no modificar3318/3321/XAMPP |
+| 6-A3 | A2 | UUID de recursos y mapa de origen aditivo en sandbox | Backfill/replay, IDs internos conservados, FK y versiones compatibles; sin renumerar operaciones |
+| 6-A4 | A1 | PoC comparativo Electron/Tauri sobre la misma UI | RAM, arranque, CPU, render táctil, impresión de prueba y superficie IPC en el mismo equipo/dataset; selección justificada |
+| 6-B1 | A1,A2 | Distribución propia de Laravel/SQL/worker | Instalación, parada/reinicio limpios, cuenta de servicio, puertos libres, logs/secretos privados; cerrar Desktop no detiene caja |
+| 6-B2 | B1 | LAN, TLS, descubrimiento y emparejamiento | Identidad verificada, móvil real confía en certificado, navegador no requiere desactivar TLS, otro tenant/sucursal rechazado |
+| 6-B3 | B2,A1 | Identidad local y delegación de permisos | Login autorizado sin Internet, PIN/hash/rate limit/MFA y bloqueo; no usuario Cloud local ni escalamiento |
+| 6-B4 | B3 | Manifiesto comercial firmado y presupuestos de capacidad | Firma/versiones/reloj alterado/revocación/agotamiento; reducción conserva historia y obligaciones legítimas |
+| 6-B5 | A3,B4 | Protocolo de propiedad y fencing simulado | Handoff/rollback, pérdida de conectividad y restauración clonada nunca producen dos escritores financieros |
+| 6-C1 | A3,B5 | Outbox transaccional junto al comando existente | Kill antes/después del commit/recibo: cero negocio sin mensaje durable y cero mensaje de negocio revertido |
+| 6-C2 | C1 | Inbox/recibos Cloud y proyecciones por origen | Replay, ACK perdido, payload alterado, eventos fuera de orden y huecos; no reejecutar pagos/stock |
+| 6-C3 | C2 | Descarga local de políticas y propuestas | Catálogo/Studio/versiones, conflicto visible y snapshots históricos intactos; no cambiar precio de venta registrada |
+| 6-C4 | C2 | Adjuntos privados reanudables | Corte en cada fragmento, hash/tamaño, auth, enlaces y ACK durable; sin URL pública ni borrar fuente prematuramente |
+| 6-C5 | C2,C3,C4 | Supervisión de Sync y cuarentena | Secuencias, desfase, error/reintento/resolución autorizada auditados; ningún descarte silencioso |
+| 6-D1 | B1..B5,C1..C5 | Núcleo en LAN, Internet desconectado | Mesas/pedidos/recogidas/domicilios/caja/pagos manuales/stock/cierre con servicios actuales, varias terminales y saldos exactos |
+| 6-D2 | D1 | KDS y notificaciones LAN | Actualización incremental/reconexión/estaciones, sin reenviar líneas anteriores; fallback seguro y estado desconectado |
+| 6-D3 | D1 | Print: contrato/cola persistente y spooler | Solo después de commit, routing por estación, snapshot Studio, incertidumbre/reimpresión autorizada, sin apertura accidental de cajón |
+| 6-D4 | D3 | ESC/POS, 58/80mm y hardware real | Matriz física USB/Ethernet/WiFi/papel/corte/cajón por modelo, fallos de energía/red y límites documentados |
+| 6-D5 | A4,B2,D3 | Empaquetado Desktop firmado | Renderer aislado, IPC mínimo, sin shell/archivos arbitrarios, actualización/rollback y logs saneados |
+| 6-E1 | B2,B3,C5 | Mobile meseros: React Native/Expo | Android/iPhone reales, pairing, login, mesas/modificadores/pedido; borrador sin LAN no aparece confirmado |
+| 6-E2 | E1,C4 | Capture en Mobile mediante contratos existentes | Foto/envío/recepción/aprobación separados; prueba física por plataforma y sin duplicar Capture |
+| 6-E3 | E1,C5 | Propietario/administrador/repartidor | Scopes y desfase en informes, asignaciones/notas; recepción/recaudo/rendición solo confirmados por la autoridad |
+| 6-F1 | B1,C5,D1 | Backup/restore y pérdida total | Claves recuperables en equipo distinto, secuencias/archivos/cuentas exactas, RPO/RTO medidos y protección contra clon activo |
+| 6-F2 | D4,D5,E2,E3,F1 | Piloto aislado en restaurante autorizado | WAN caída/LAN caída/servidor caído diferenciados, varias jornadas y cierres conciliados; producción requiere autorización nueva |
+| 6-F3 | F2 | Preparación de entrega soportada | Versiones soportadas, firma, hardware aprobado, runbooks, carga, monitoreo, soporte y rollback; sin promesas no verificadas |
+| 6-X1 | A1, autorización específica | Diseño/prototipos de integraciones externas | DIAN/proveedor/pasarela/banco/WhatsApp/QR con sandbox y credenciales aprobadas; nunca conexiones reales simuladas |
+
+Ramas B y C se validan antes de permitir un piloto operativo offline. El PoC de escritorio A4 puede comparar shell/impresión aislada sin crear otra lógica de negocio. Mobile llega después de existir una autoridad local y un protocolo estable; implementar primero clientes desconectados sin esas garantías multiplicaría los conflictos financieros. El piloto F2 es una tarea futura, no autorización de despliegue productivo.
+
+## Matriz de aceptación y pruebas futuras
+
+| Riesgo | Prueba propuesta | Invariante de aceptación |
+| --- | --- | --- |
+| Respuesta/ACK perdidos | Interrumpir cada frontera terminal/commit/worker/Inbox/ACK y reenviar UUID | Una operación, un recibo, una aplicación de stock/caja; rechazo si cambia hash |
+| Concurrencia | 1/5/10 terminales en mismo pedido, saldo, lote y último cupo | Revisiones/locks, sin sobrepago ni doble consumo; el perdedor conserva borrador |
+| Causalidad | Entregar devolución antes del pago y comanda antes del pedido | Esperar dependencia o rechazar con motivo, sin fabricar recursos o totales |
+| Desconexión WAN | Ejecutar jornada local, reconectar con backlog y ACK duplicados | Cierre local exacto, Cloud converge en secuencia/importes y muestra desfase mientras espera |
+| Desconexión LAN | Teléfono pierde acceso durante enviar pedido/pago | Resultado incierto consultable por UUID; ningún mensaje de éxito sin recibo durable |
+| Autoridad duplicada | Clonar/restaurar nodo, aislar Cloud, intentar activar reemplazo | Sin dos escritores; recuperación bloqueada sin fencing demostrable |
+| Corrupción | Alterar evento, fragmento o manifiesto, suprimir un mensaje | Rechazo/cuarentena y auditoría, preservación del original, sin saltar huecos |
+| Dinero | Abonos/mixtos/propinas/reembolsos, moneda/escala y números límite | BCMath/DECIMAL, distribución de centavos vigente, ninguna suma con float |
+| Roles/licencia | Revocar, vencer/reducir, agotar cupo, cambiar reloj o replay de firma vieja | Sin nuevas facultades; límites offline explícitos y obligaciones previas protegidas |
+| Seguridad LAN | Servidor/dispositivo falso, tenant/sucursal distinta, token robado y CSRF | Pairing/audiencia/rotación, bloqueo y validación backend; sin desactivar seguridad para pasar |
+| Impresión | Caer tras enviar bytes, ACK ambiguo, papel agotado, driver desconectado | Trabajo incierto visible, sin reimpresión automática insegura ni dinero registrado de nuevo |
+| Actualización | Paquete alterado, firma errónea, corte en instalación/migración | No ejecutar paquete; código anterior utilizable con datos preservados o modo seguro documentado |
+| Restore | Pérdida del host, restauración en otro equipo y recuperación de pendientes | SQL/FK/hash/archivos/Inbox/Outbox verificados; claves recuperadas sin duplicar autoridad |
+| Hardware/móvil | S25 y otros Android/iPhone, cada impresora y conexión que se anuncie | Resultado físico registrado, permisos/cámara/TLS reales; emulación no cuenta como certificación |
+
+Antes del PoC fijar presupuesto de RAM/CPU/arranque y tiempos LAN en hardware objetivo; medir P50/P95 y saturación con el mismo conjunto de datos. No elegir framework por un benchmark ajeno ni anunciar mínimos sin medición. Los volúmenes anteriores son escenarios de prueba futuros, no resultados alcanzados.
+
+## Protocolo de ejecución futuro
+
+Cada incremento conserva los tests previos y ejecuta solo los afectados. SQL en instancia privada específicamente validada; principal y otros proyectos fuera del alcance de pruebas. Antes de una migración real: revisión, identidad, espacio, respaldo verificado y restauración aislada cuando corresponda. No migraciones destructivas, reset de datos, limpieza de esquemas anteriores ni cambios de motor implícitos.
+
+Un recibo operativo, una proyección Cloud y una impresión representan garantías distintas. No aceptar un piloto solamente porque la UI se abre o una cola desaparece: comparar ledger, conteos, saldos, claves foráneas, secuencias, hashes y operaciones originales, conservando evidencias de fallos.
+
+## Decisiones pendientes de aprobación
+
+1. Aprobar o modificar la arquitectura de servidor por sucursal y escritor único, la preferencia Electron para PoC y React Native/Expo para Mobile.
+2. Definir duración/política comercial offline, presupuesto de cupos, revocación y continuidad después de su ventana. No cambiar el contrato DEMO ni otros contratos para experimentar.
+3. Autorizar el entorno futuro de compatibilidad SQL/instaladores y los equipos de laboratorio. Ninguna prueba de motor autoriza reemplazar 3318.
+4. Definir dominio/TLS LAN, custodia/recuperación de claves, RPO/RTO y presupuesto de hardware antes de publicar garantías.
+5. Autorizar el primer incremento de implementación concreto. Hasta entonces, **detenerse en 6-DESIGN** según el apartado23 de la solicitud del usuario.

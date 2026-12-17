@@ -3,7 +3,7 @@
 - Corregida recuperacion CSRF de sesion Cloud caducada cuando actua limpieza de sesiones; sesiones autenticadas conservadas.
 - Historial privado de prospectos sobre auditoria existente, sin nueva tabla.
 - Verificacion integrada de Cloud/continuidad, concurrencia y seguridad; padres consolidados y5-STAB cerrado funcionalmente.
-- Inicio exclusivo de diseno de arquitectura fase6, sin implementar nuevas plataformas.
+- Arquitectura fase6 documentada con comparacion Electron/Tauri, servidor local, Sync, Print, Mobile, seguridad, recuperacion y roadmap; implementacion pendiente de aprobacion.
 
 ## 0.40.0 - 2026-12-16
 

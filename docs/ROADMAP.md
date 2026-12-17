@@ -1,3 +1,7 @@
+## 6-DESIGN completado - pendiente aprobacion
+
+Propuesta: [PHASE6_ARCHITECTURE.md](PHASE6_ARCHITECTURE.md). Incrementos/aceptacion: [PHASE6_ROADMAP.md](PHASE6_ROADMAP.md). Servidor por sucursal con nucleo compartido y escritor unico; clientes Desktop/Mobile sin logica financiera duplicada; Sync y Print durables. Ninguna de esas capacidades esta implementada. Detener y esperar aprobacion segun apartado23 del usuario, sin cambiar motores/infraestructura ni iniciar aplicaciones nativas.
+
 ## 0.40.1 - Cierre funcional Cloud / arquitectura fase6
 
 5-STAB COMPLETED con verificacion integrada y reintentos afectados: ver [CLOUD_STABILIZATION.md](CLOUD_STABILIZATION.md). Consolidados padres5-B/B3/D/D2E/E y5-E4C3C2 con evidencia de hijos, sin reconstruccion. No certifica produccion ni MFA Cloud. Activo6-DESIGN, exclusivamente arquitectura/documentacion y aprobacion posterior; Desktop/Mobile/Sync siguen sin implementar.
