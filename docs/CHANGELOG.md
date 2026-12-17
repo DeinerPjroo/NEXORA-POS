@@ -1,3 +1,10 @@
+## 0.43.0 - 2026-12-17
+
+- Registro UUIDv4 y mapas por empresa/instalacion/tipo/ID local, aditivos y exclusivos de sandbox3322; cuatro tablas nuevas sin modificar APIs ni IDs existentes.
+- Backfill acotado/reanudable, scopes, propietario vigente, replay, concurrencia y restauracion con mapas:8casos/319aserciones dirigidos.
+- Copia historica482identidades y156tablas restauradas con hashes/FK comprobados;3318 conserva operacion real posterior y simulacion intactas.
+- Propuesta6-A4 Electron/Tauri pendiente de autorizacion; no cliente ni Sync implementado.
+
 ## 0.42.0 - 2026-12-17
 
 - Evaluacion privada MariaDB11.4.14/3322, guardas y runner por esquema nuevo;3321 sigue como entorno SQL ordinario.

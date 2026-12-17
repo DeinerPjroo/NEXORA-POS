@@ -1,3 +1,5 @@
+6-A3/0.43.0: identidad global implementada EXCLUSIVAMENTE en sandbox3322, sin modificar IDs/APIs principales. [Registro, pruebas y limites](PHASE6_A3_IDENTITIES.md). El resto de la arquitectura siguiente sigue siendo diseno: no Sync/Desktop/Mobile/produccion.6-A4 requiere aprobacion.
+
 # Fase 6 · arquitectura propuesta
 
 Estado: **ORIENTACIÓN APROBADA / 6-A1 ESPECIFICADO, NO IMPLEMENTADO**. Referencia0.41.0 / 17diciembre2026. El propietario aprobó la orientación y exclusivamente6-A1; no autorizó instalaciones, motores ni aplicaciones. Cloud quedó cerrado funcionalmente mediante [CLOUD_STABILIZATION.md](CLOUD_STABILIZATION.md); sus requisitos de producción siguen pendientes. Especificación detallada: [fundamentos6-A1](PHASE6_A1_FOUNDATIONS.md) y [contratos6-A1](PHASE6_A1_PROTOCOL.md).
@@ -133,7 +135,7 @@ La matriz normativa de A/B/C, incluida escritura/lectura/dirección/dependencias
 
 ## Sync: protocolo propuesto
 
-Los IDs numéricos actuales permanecen internos. Una migración futura aditiva introduce UUID de recurso y un mapa origen/ID local por tenant; no se copian auto-incrementos como identidades globales. Se necesitan backfill acotado, FK, índices únicos y pruebas de compatibilidad antes de operar. No se ha aplicado esa migración.
+Los IDs numericos actuales permanecen internos.6-A3 implementa en sandbox un registro separado de UUIDv4 y mapa tenant/instalacion/tipo/ID local, reutilizando UUID previos. Backfill acotado, replay, scopes, indices/FK y restauracion comprobados; no se copian auto-incrementos como identidad global. La migracion113 esta fuera de la ruta ordinaria y NO aplicada3318. El mapa no es transporte, autenticacion, licencia ni activacion de autoridad; ver PHASE6_A3_IDENTITIES.md.
 
 Sobre los servicios `IdempotentOperation`, `CloudLicense`, `CloudEntitlements`, `CashLedger` y auditoría existentes:
 

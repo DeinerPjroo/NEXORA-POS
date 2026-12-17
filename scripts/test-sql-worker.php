@@ -7,6 +7,7 @@ use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveCoupon;
 use App\Domains\Customers\SaveLoyaltyPolicy;
 use App\Domains\Development\HistoricalSimulation;
+use App\Domains\Development\IdentitySandbox\ResourceIdentities;
 use App\Domains\Development\RestaurantSimulationPlan;
 use App\Domains\Development\SimulationJournal;
 use App\Domains\Employees\PlanEmployeeShift;
@@ -132,7 +133,15 @@ try {
     }
     $input = json_decode(stream_get_contents(STDIN, 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if ($operation === 'commercial.inquiry') {
+    if ($operation === 'sandbox.identity.assign') {
+        $identities = app(ResourceIdentities::class);
+        $uuid = $identities->assign((int) $input['tenant_id'], (int) $input['installation_id'], (int) $input['actor_id'], $input['resource_type'], (string) $input['resource_id'], $input['batch_uuid']);
+        $generated = [];
+        for ($n = 0; $n < 128; $n++) {
+            $generated[] = $identities::uuid();
+        }
+        $result = ['accepted' => true, 'status' => 200, 'uuid' => $uuid, 'generated' => $generated];
+    } elseif ($operation === 'commercial.inquiry') {
         app(PublicWebsiteController::class)->inquire(Request::create('/', 'POST', $input['data']), app(CommercialWebsite::class));
         $result = ['accepted' => true, 'status' => 202];
     } elseif ($operation === 'mfa.challenge') {

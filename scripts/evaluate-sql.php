@@ -27,14 +27,19 @@ if (($argv[1] ?? '') === '--migrate-stage') {
     });
     $code = Artisan::call('migrate', ['--force' => true]);
     echo Artisan::output();
+    if ($code === 0 && getenv('NEXORA_IDENTITY_SANDBOX') === '6-A3') {
+        $code = Artisan::call('migrate', ['--force' => true, '--path' => 'database/sandbox/phase6']);
+        echo Artisan::output();
+    }
     exit($code);
 }
 
 $option = $argv[1] ?? '';
-if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || count($argv) !== 2) {
+if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && $argv[2] === '--identity-sandbox'))) {
     throw new LogicException('Usa --filter=casos dirigidos.');
 }
 $filter = $matches[1];
+$identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
 $root = NexoraEvaluationDatabaseIdentity::ROOT;
 $credentials = json_decode(file_get_contents($root.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
 $admin = new PDO('mysql:host=127.0.0.1;port=3322;dbname=mysql;charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -61,6 +66,8 @@ file_put_contents($file, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_O
 $environment = ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_URL' => '', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3322', 'DB_DATABASE' => $database,
     'DB_USERNAME' => $user, 'DB_PASSWORD' => $password, 'NEXORA_ISOLATED_DATABASE' => $database, 'NEXORA_SQL_EVALUATION' => '6-A2', 'NEXORA_EVAL_RUN_TOKEN' => $token,
     'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'BROADCAST_CONNECTION' => 'null', 'MAIL_MAILER' => 'array', 'BCRYPT_ROUNDS' => '4', 'TMP' => $root.'/tmp', 'TEMP' => $root.'/tmp'];
+$environment['NEXORA_IDENTITY_SANDBOX'] = $identitySandbox ? '6-A3' : '';
+$manifest['identity_sandbox'] = $identitySandbox;
 $createdUser = false;
 $status = 1;
 try {
@@ -81,7 +88,7 @@ try {
     $row = $run->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC);
     NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $row);
     $manifest['migrations'] = (int) $run->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
-    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php'))) {
+    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0)) {
         throw new RuntimeException('Migraciones incompletas.');
     }
     $manifest['phase'] = 'ready';

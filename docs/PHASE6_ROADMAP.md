@@ -1,6 +1,6 @@
 # Fase 6 · plan de implementación propuesto
 
-Orientacion general y6-A1 aprobados;6-A2 completado en0.42.0 como evaluacion privada3322. [Evidencia y limites](PHASE6_A2_EVALUATION.md). **Detener antes de6-A3**, pendiente de autorizacion.3321 habitual/3318 conservados; sin Desktop/Mobile/Sync/produccion.
+6-A1/A2/A3 completados en sus alcances autorizados;6-A3/0.43.0 exclusivamente sandbox3322. [UUID y mapas, evidencia/limites](PHASE6_A3_IDENTITIES.md). **Detener antes6-A4**, PoC Electron/Tauri pendiente de aprobacion.3318/3321 conservados; no Sync/Desktop/Mobile/produccion.
 
 ## Orden y dependencias
 
@@ -8,8 +8,8 @@ Orientacion general y6-A1 aprobados;6-A2 completado en0.42.0 como evaluacion pri
 | --- | --- | --- | --- |
 | 6-A1 | Orientación y6-A1 aprobados | COMPLETED: fundamentos/especificación; no runtime | Matriz, perfiles cerrados/vectores verificados, amenazas/invariantes, presupuestos y opciones comerciales explícitas sin aplicar; elegir duración definitiva no era requisito de este alcance |
 | 6-A2 | A1 y autorizacion especifica | COMPLETED: MariaDB11.4.14 oficial3322 aislado | 115 migraciones,71SQL/1062 aserciones,37 guardas,restore/CHECK/FK/reinicio/persistencia; sin crash forzado ni promocion |
-| 6-A3 | A2 y autorizacion pendiente | AWAITING_APPROVAL: UUID y mapa de origen aditivo en sandbox | Backfill/replay/unicidad/FK/versiones, IDs internos conservados; sin migracion3318 ni Sync |
-| 6-A4 | A1 | PoC comparativo Electron/Tauri sobre la misma UI | RAM, arranque, CPU, render táctil, impresión de prueba y superficie IPC en el mismo equipo/dataset; selección justificada |
+| 6-A3 | A2 y autorizacion especifica | COMPLETED: UUIDv4/mapas aditivos SOLOsandbox3322 | 47tipos,4tablas,backfill/replay/8casos319aserciones/carrera/restore; PK/FK/API y principal intactos |
+| 6-A4 | A1,A3 y aprobacion pendiente | AWAITING_APPROVAL: PoC Electron/Tauri misma UI | Dependencias oficiales aisladas, memoria/arranque/CPU/tactil/IPC/impresion de prueba; sin motor financiero ni instalacion global |
 | 6-B1 | A1,A2 | Distribución propia de Laravel/SQL/worker | Instalación, parada/reinicio limpios, cuenta de servicio, puertos libres, logs/secretos privados; cerrar Desktop no detiene caja |
 | 6-B2 | B1 | LAN, TLS, descubrimiento y emparejamiento | Identidad verificada, móvil real confía en certificado, navegador no requiere desactivar TLS, otro tenant/sucursal rechazado |
 | 6-B3 | B2,A1 | Identidad local y delegación de permisos | Login autorizado sin Internet, PIN/hash/rate limit/MFA y bloqueo; no usuario Cloud local ni escalamiento |
@@ -68,7 +68,7 @@ Un recibo operativo, una proyección Cloud y una impresión representan garantí
 2. Definir duración/política comercial offline, presupuesto de cupos, revocación y continuidad después de su ventana. No cambiar el contrato DEMO ni otros contratos para experimentar.
 3. Evaluacion SQL6-A2 autorizada y completada SOLO3322; futuros instaladores y promocion requieren alcance propio. No reemplazar3318/3321.
 4. Definir dominio/TLS LAN, custodia/recuperación de claves, RPO/RTO y presupuesto de hardware antes de publicar garantías.
-5. Autorizar **6-A3** si se aprueba la propuesta acotada de UUID/mapas en sandbox descrita en PHASE6_A2_EVALUATION.md. Detener trasA2, conforme al apartado11 del usuario. No implementar aplicaciones, Sync ni migracion principal.
+5. Autorizar **6-A4** si se aprueba el PoC comparativo Electron/Tauri de PHASE6_A3_IDENTITIES.md. Detener trasA3 por apartado14; no instalar toolchains ni aplicaciones ahora.
 
 ### Endurecimiento de Cloud previo a producción
 

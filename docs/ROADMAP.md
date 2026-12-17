@@ -1,3 +1,7 @@
+## 0.43.0 - 6-A3 completado en sandbox;6-A4 pendiente
+
+[UUID y mapas de origen](PHASE6_A3_IDENTITIES.md):47 tipos cerrados,4tablas nuevas fuera de migraciones ordinarias,8casos/319aserciones,backfill/restore/integridad comprobados SOLO3322. No migracion3318 ni Sync/Desktop/Mobile. Detener antes del PoC Electron/Tauri autorizado aparte. Registros siguientes historicos.
+
 ## 0.42.0 - 6-A2 completado; detener antes de6-A3
 
 Evaluacion MariaDB11.4.14 aislada3322 aprobada en alcance dirigido;3321 habitual y3318 intactos. [Resultados, limitaciones y propuestaA3](PHASE6_A2_EVALUATION.md). No se autoriza migracion principal ni aplicaciones/Sync. Registros siguientes son historicos.
