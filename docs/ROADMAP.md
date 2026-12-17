@@ -1,6 +1,10 @@
-## 6-DESIGN completado - pendiente aprobacion
+## 0.41.0 - 6-A1 especificado, A2 pendiente
 
-Propuesta: [PHASE6_ARCHITECTURE.md](PHASE6_ARCHITECTURE.md). Incrementos/aceptacion: [PHASE6_ROADMAP.md](PHASE6_ROADMAP.md). Servidor por sucursal con nucleo compartido y escritor unico; clientes Desktop/Mobile sin logica financiera duplicada; Sync y Print durables. Ninguna de esas capacidades esta implementada. Detener y esperar aprobacion segun apartado23 del usuario, sin cambiar motores/infraestructura ni iniciar aplicaciones nativas.
+Orientacion general aprobada. [Fundamentos](PHASE6_A1_FOUNDATIONS.md) y [contratos](PHASE6_A1_PROTOCOL.md): modalidadesA/B/C, autoridad26recursos, invariantes, leases propuestos sin duracion definitiva, amenazas ypresupuestos de laboratorio.42checks aislados aprobados; sinSQL/builds/instalaciones/runtime. Propuesta6-A2: MariaDB11.4LTS oficialWindowsx64 en instancia nueva,3322 solo silibre, identidad/espacio/checksum/compatibilidad/restore propios; requiere autorizacion aparte. No cambiar3318/3321/XAMPP. MFACloud pendiente previoaproduccion.
+
+## 6-DESIGN completado - orientacion aprobada posteriormente en6-A1
+
+Propuesta: [PHASE6_ARCHITECTURE.md](PHASE6_ARCHITECTURE.md). Incrementos/aceptacion: [PHASE6_ROADMAP.md](PHASE6_ROADMAP.md). Servidor por sucursal con nucleo compartido y escritor unico; clientes Desktop/Mobile sin logica financiera duplicada; Sync y Print durables. Ninguna de esas capacidades esta implementada. Registro historico: la orientacion y6-A1 se aprobaron posteriormente; la restriccion vigente es detener antesde6-A2 ydeaplicaciones/motores no autorizados.
 
 ## 0.40.1 - Cierre funcional Cloud / arquitectura fase6
 

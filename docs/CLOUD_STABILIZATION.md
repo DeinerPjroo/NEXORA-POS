@@ -21,7 +21,7 @@ Las pruebas funcionales integradas cubren Terminal, mesas, KDS, recogidas, domic
 ## Seguridad y límites comprobables
 
 - La identidad Cloud no es un usuario de restaurante, no tiene TenantContext implícito y no hereda sus permisos. Contratos, capacidades y configuración no conceden roles.
-- El MFA TOTP, códigos de recuperación y bloqueo de pantalla existentes corresponden a cuentas empresariales. Cloud utiliza su identidad independiente con contraseña, sesión corta y revocación; **no se afirma MFA de plataforma implementado**. Su endurecimiento es un requisito previo recomendado para un despliegue público con privilegios elevados, no una capacidad disponible.
+- El MFA TOTP, códigos de recuperación y bloqueo de pantalla existentes corresponden a cuentas empresariales. Cloud utiliza su identidad independiente con contraseña, sesión corta y revocación; **no se afirma MFA de plataforma implementado**. La autorización6-A1 establece su implementación como requisito previo a producción; plan pendiente `6-SEC-CLOUD-MFA` en [los fundamentos](PHASE6_A1_FOUNDATIONS.md), sin implementar ni alterar guards en este incremento.
 - Las autorizaciones de soporte no suplantan al usuario empresarial; solamente habilitan el diagnóstico técnico limitado ya documentado. Adjuntos y comprobantes no tienen URLs públicas.
 - La configuración pública tiene esquema cerrado y publicación explícita. Nunca concede derechos, modifica contratos ni admite código ejecutable arbitrario.
 - El formulario principal está deshabilitado sin privacidad/tratamiento aprobados. Los legales sintéticos pertenecen exclusivamente a fixtures aislados. No existen precios, contactos o dominios inventados.

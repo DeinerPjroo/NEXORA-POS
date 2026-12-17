@@ -1,7 +1,7 @@
 {
   "name": "nexora-pos-web",
   "private": true,
-  "version": "0.40.1",
+  "version": "0.41.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"

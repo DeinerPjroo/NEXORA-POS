@@ -1,11 +1,11 @@
 # Fase 6 · arquitectura propuesta
 
-Estado: **DISEÑO, NO IMPLEMENTADO**. Referencia 0.40.1 / 16 diciembre 2026. Cloud quedó cerrado funcionalmente mediante [CLOUD_STABILIZATION.md](CLOUD_STABILIZATION.md); sus requisitos de producción siguen pendientes. Este documento requiere aprobación del propietario antes de instalar paquetes, crear aplicaciones, implementar Sync o cambiar motores.
+Estado: **ORIENTACIÓN APROBADA / 6-A1 ESPECIFICADO, NO IMPLEMENTADO**. Referencia0.41.0 / 17diciembre2026. El propietario aprobó la orientación y exclusivamente6-A1; no autorizó instalaciones, motores ni aplicaciones. Cloud quedó cerrado funcionalmente mediante [CLOUD_STABILIZATION.md](CLOUD_STABILIZATION.md); sus requisitos de producción siguen pendientes. Especificación detallada: [fundamentos6-A1](PHASE6_A1_FOUNDATIONS.md) y [contratos6-A1](PHASE6_A1_PROTOCOL.md).
 
 ## Decisiones propuestas
 
 1. Conservar un único núcleo Laravel para pedidos, caja, pagos, inventario y permisos. React/TypeScript se reutiliza en escritorio y web. Ningún renderer, teléfono ni proceso Node calcula o registra dinero por su cuenta.
-2. Instalar un **servidor local por sucursal** con Laravel, SQL InnoDB y almacenamiento privado. Mantiene la operación por LAN durante cortes de Internet. Desktop es cliente de ese servidor, no su proceso padre ni la base de datos de cada cajero.
+2. Prever un **servidor local por sucursal para B/C**, con Laravel, SQL InnoDB y almacenamiento privado. Mantendría la operación por LAN durante cortes de Internet. **A/Web conserva autoridad en Cloud sin servidor local obligatorio.** Desktop sería cliente del escritor asignado, no su proceso padre ni la base de cada cajero.
 3. Probar primero **Electron para Windows**, con Tauri como alternativa comparada. La decisión definitiva requiere medidas y hardware real, no una instalación autorizada por este documento.
 4. Evaluar **MariaDB LTS con soporte vigente** para la nueva distribución local, por afinidad con el dominio SQL actual. MySQL LTS es alternativa. No elegir MariaDB10.4 para producción ni reemplazar 3318/3321 en este trabajo.
 5. Una única autoridad financiera activa por sucursal. Sync transmite hechos ya comprometidos y propuestas versionadas; no vuelve a cobrar ni reproduce indiscriminadamente comandos financieros en ambos extremos.
@@ -13,7 +13,13 @@ Estado: **DISEÑO, NO IMPLEMENTADO**. Referencia 0.40.1 / 16 diciembre 2026. Clo
 
 Estas son decisiones de ingeniería propuestas. No son mediciones, garantías de compatibilidad ni capacidades comerciales ya disponibles.
 
+## Modalidades consolidadas en6-A1
+
+A/Web opera en Internet con escritor Cloud. B/Local+Cloud opera con escritor local y sincronización posterior. C/Local permanente es una modalidad futura de derechos adquiridos sin mensualidad obligatoria para esas funciones, con Cloud/actualizaciones/soporte separados. No existe todavía motor perpetuo. Las tres usan el mismo núcleo; no se permite elegir Cloud como escritor alternativo ante una caída del local. Ventanas24h/72h/7d/15d/30d son opciones por evaluar, ninguna predeterminada/aplicada. La matriz completa por recurso, políticas, amenazas y presupuestos está en [6-A1](PHASE6_A1_FOUNDATIONS.md).
+
 ## Componentes y límites
+
+Estos diagramas muestran la topología B y, con Cloud opcional, C. En A los clientes empresariales se conectan a Laravel Cloud como escritor, sin la topología local. Las cuentas de plataforma permanecen separadas en todos los casos.
 
 ```mermaid
 flowchart TB
@@ -109,7 +115,9 @@ SQLite documenta la [diferencia entre uso embebido y servidor multiusuario](http
 
 No se requiere que cada PC disponga de Internet si llega al servidor local. Sin LAN, el móvil puede preparar información, pero no resolver saldos/cupos concurrentes. La primera instalación, aprovisionamiento comercial, emparejamiento inicial y actualización de revocaciones requieren una conexión segura autorizada. Nunca copiar credenciales Cloud al servidor local.
 
-## Autoridad de los datos
+## Autoridad de los datos (resumen B)
+
+La matriz normativa de A/B/C, incluida escritura/lectura/dirección/dependencias/versiones/recuperación/offline para cada recurso solicitado, está en [PHASE6_A1_FOUNDATIONS.md](PHASE6_A1_FOUNDATIONS.md). El resumen siguiente no exige directorio Cloud ni réplica operativa obligatoria para C.
 
 | Información | Autoridad | Regla de recepción/conflicto |
 | --- | --- | --- |
@@ -234,3 +242,5 @@ La DIAN distingue [habilitación como facturador y modalidades de software](http
 Riesgos principales: split brain, claves perdidas, reloj/revocación offline, falta de espacio/energía, ACK perdido, impresión incierta, diferencia entre motores, dependencias nativas y soporte Windows, certificados LAN móviles y catálogo multi-sucursal. La mitigación no es desactivar FK, permisos, MFA, CSRF, licencias o auditoría.
 
 Criterios/roadmap detallados: [PHASE6_ROADMAP.md](PHASE6_ROADMAP.md). Las comparaciones se basan en fuentes primarias enlazadas y en el código existente; no se ejecutaron benchmarks ni un prototipo Desktop/Sync/Mobile. Diagramas Mermaid revisados como fuente; no constituyen simulación de resiliencia ni certificación de infraestructura.
+
+6-A1 añadió perfiles de contrato y vectores unsigned con comprobaciones aisladas; no un motor Sync, firma de licencias, parser de red o cliente operativo. Se completa6-A1 y se detiene antes de6-A2, según el apartado15 de la nueva autorización del propietario.

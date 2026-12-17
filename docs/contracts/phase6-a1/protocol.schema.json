@@ -1,0 +1,816 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nexora:design:phase6-a1:1",
+  "title": "Design-only contract profile, cash payment vector, not a runtime API or license engine",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/command"
+    },
+    {
+      "$ref": "#/$defs/event"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    },
+    {
+      "$ref": "#/$defs/ack"
+    },
+    {
+      "$ref": "#/$defs/file_ack"
+    },
+    {
+      "$ref": "#/$defs/error"
+    },
+    {
+      "$ref": "#/$defs/offline_claims"
+    },
+    {
+      "$ref": "#/$defs/rejection_receipt"
+    }
+  ],
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$(?![\\s\\S])"
+    },
+    "u64": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,19})$(?![\\s\\S])",
+      "description": "Lexical unsigned decimal; semantic validation also requires value <= 18446744073709551615."
+    },
+    "money4": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,14})\\.[0-9]{4}$(?![\\s\\S])"
+    },
+    "utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$(?![\\s\\S])"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$(?![\\s\\S])"
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": ["sale", "payment", "cash_session", "sales_settings"]
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "revision": {
+          "$ref": "#/$defs/u64"
+        }
+      },
+      "required": ["type", "id", "revision"],
+      "additionalProperties": false
+    },
+    "payment_request": {
+      "type": "object",
+      "properties": {
+        "sale_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "cash_session_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "payment_method_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "method_kind": {
+          "const": "cash"
+        },
+        "currency": {
+          "const": "COP"
+        },
+        "expected_balance": {
+          "$ref": "#/$defs/money4"
+        },
+        "amount": {
+          "$ref": "#/$defs/money4"
+        },
+        "received_amount": {
+          "$ref": "#/$defs/money4"
+        },
+        "tip_allocation_amount": {
+          "$ref": "#/$defs/money4"
+        }
+      },
+      "required": [
+        "sale_id",
+        "cash_session_id",
+        "payment_method_id",
+        "method_kind",
+        "currency",
+        "expected_balance",
+        "amount",
+        "received_amount",
+        "tip_allocation_amount"
+      ],
+      "additionalProperties": false
+    },
+    "command": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "command"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "owner": {
+          "enum": ["cloud", "local"]
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "actor_security_version": {
+          "$ref": "#/$defs/u64"
+        },
+        "device_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "created_at": {
+          "$ref": "#/$defs/utc"
+        },
+        "operation": {
+          "const": "sale.payment.record.v1"
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/target"
+          },
+          "minItems": 2,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "body": {
+          "$ref": "#/$defs/payment_request"
+        },
+        "request_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "owner",
+        "authority_epoch",
+        "actor_id",
+        "actor_security_version",
+        "device_id",
+        "created_at",
+        "operation",
+        "expected",
+        "dependencies",
+        "body",
+        "request_hash"
+      ],
+      "additionalProperties": false
+    },
+    "payment_fact": {
+      "type": "object",
+      "properties": {
+        "payment_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "sale_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "cash_session_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "cash_movement_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "currency": {
+          "const": "COP"
+        },
+        "amount": {
+          "$ref": "#/$defs/money4"
+        },
+        "received_amount": {
+          "$ref": "#/$defs/money4"
+        },
+        "change_amount": {
+          "$ref": "#/$defs/money4"
+        },
+        "tip_allocation_amount": {
+          "$ref": "#/$defs/money4"
+        },
+        "balance_before": {
+          "$ref": "#/$defs/money4"
+        },
+        "balance_after": {
+          "$ref": "#/$defs/money4"
+        },
+        "cash_before": {
+          "$ref": "#/$defs/money4"
+        },
+        "cash_after": {
+          "$ref": "#/$defs/money4"
+        }
+      },
+      "required": [
+        "payment_id",
+        "sale_id",
+        "cash_session_id",
+        "cash_movement_id",
+        "currency",
+        "amount",
+        "received_amount",
+        "change_amount",
+        "tip_allocation_amount",
+        "balance_before",
+        "balance_after",
+        "cash_before",
+        "cash_after"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "event"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "owner": {
+          "enum": ["cloud", "local"]
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "command_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "command_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "sequence": {
+          "$ref": "#/$defs/u64"
+        },
+        "previous_event_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/utc"
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/utc"
+        },
+        "event_type": {
+          "const": "sale.payment.recorded.v1"
+        },
+        "subject": {
+          "$ref": "#/$defs/target"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "minItems": 0,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "body": {
+          "$ref": "#/$defs/payment_fact"
+        },
+        "event_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "owner",
+        "authority_epoch",
+        "command_id",
+        "command_hash",
+        "sequence",
+        "previous_event_hash",
+        "occurred_at",
+        "recorded_at",
+        "event_type",
+        "subject",
+        "dependencies",
+        "body",
+        "event_hash"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "receipt"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "owner": {
+          "enum": ["cloud", "local"]
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "command_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "command_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "outcome": {
+          "const": "committed"
+        },
+        "committed_at": {
+          "$ref": "#/$defs/utc"
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/target"
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "event_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "result_hash": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "owner",
+        "authority_epoch",
+        "command_id",
+        "command_hash",
+        "outcome",
+        "committed_at",
+        "resources",
+        "event_ids",
+        "result_hash"
+      ],
+      "additionalProperties": false
+    },
+    "ack": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "ack"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "owner": {
+          "enum": ["cloud", "local"]
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "last_contiguous_sequence": {
+          "$ref": "#/$defs/u64"
+        },
+        "last_event_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "event_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true
+        },
+        "persisted_at": {
+          "$ref": "#/$defs/utc"
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "owner",
+        "authority_epoch",
+        "last_contiguous_sequence",
+        "last_event_hash",
+        "event_ids",
+        "persisted_at"
+      ],
+      "additionalProperties": false
+    },
+    "file_ack": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "file_ack"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "owner": {
+          "enum": ["cloud", "local"]
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "file_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "parent_event_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "bytes": {
+          "$ref": "#/$defs/u64"
+        },
+        "persisted_at": {
+          "$ref": "#/$defs/utc"
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "owner",
+        "authority_epoch",
+        "file_id",
+        "parent_event_id",
+        "sha256",
+        "bytes",
+        "persisted_at"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "error"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "command_id": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "const": null
+            }
+          ]
+        },
+        "code": {
+          "enum": [
+            "AUTH_REQUIRED",
+            "FORBIDDEN",
+            "SCHEMA_UNSUPPORTED",
+            "WRONG_AUTHORITY",
+            "REVISION_CONFLICT",
+            "IDEMPOTENCY_CONFLICT",
+            "DEPENDENCY_MISSING",
+            "OFFLINE_WINDOW_EXPIRED",
+            "CLOCK_UNTRUSTED",
+            "CAPACITY_EXCEEDED",
+            "FILE_HASH_MISMATCH",
+            "TEMPORARY_UNAVAILABLE",
+            "INTERVENTION_REQUIRED"
+          ]
+        },
+        "retry": {
+          "enum": [
+            "same_command",
+            "new_command",
+            "after_dependency",
+            "manual",
+            "none"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "command_id",
+        "code",
+        "retry",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "offline_claims": {
+      "type": "object",
+      "properties": {
+        "purpose": {
+          "const": "offline_authority_lease"
+        },
+        "policy_version": {
+          "const": 1
+        },
+        "manifest_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "license_mode": {
+          "const": "local_cloud"
+        },
+        "license_revision": {
+          "$ref": "#/$defs/u64"
+        },
+        "policy_revision": {
+          "$ref": "#/$defs/u64"
+        },
+        "issued_at": {
+          "$ref": "#/$defs/utc"
+        },
+        "not_before": {
+          "$ref": "#/$defs/utc"
+        },
+        "not_after": {
+          "$ref": "#/$defs/utc"
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "enum": ["pos", "cash", "kitchen"]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "device_slots": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "permission_snapshot_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "issuer_key_id": {
+          "$ref": "#/$defs/uuid"
+        }
+      },
+      "required": [
+        "purpose",
+        "policy_version",
+        "manifest_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "authority_epoch",
+        "license_mode",
+        "license_revision",
+        "policy_revision",
+        "issued_at",
+        "not_before",
+        "not_after",
+        "modules",
+        "device_slots",
+        "permission_snapshot_hash",
+        "issuer_key_id"
+      ],
+      "additionalProperties": false
+    },
+    "rejection_receipt": {
+      "type": "object",
+      "properties": {
+        "protocol_major": {
+          "const": 1
+        },
+        "protocol_minor": {
+          "const": 0
+        },
+        "kind": {
+          "const": "rejection_receipt"
+        },
+        "message_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tenant_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "branch_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "installation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "owner": {
+          "enum": ["cloud", "local"]
+        },
+        "authority_epoch": {
+          "$ref": "#/$defs/u64"
+        },
+        "command_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "command_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "outcome": {
+          "const": "rejected"
+        },
+        "result_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "rejected_at": {
+          "$ref": "#/$defs/utc"
+        },
+        "code": {
+          "enum": [
+            "AUTH_REQUIRED",
+            "FORBIDDEN",
+            "SCHEMA_UNSUPPORTED",
+            "WRONG_AUTHORITY",
+            "REVISION_CONFLICT",
+            "IDEMPOTENCY_CONFLICT",
+            "DEPENDENCY_MISSING",
+            "OFFLINE_WINDOW_EXPIRED",
+            "CLOCK_UNTRUSTED",
+            "CAPACITY_EXCEEDED",
+            "FILE_HASH_MISMATCH",
+            "TEMPORARY_UNAVAILABLE",
+            "INTERVENTION_REQUIRED"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "protocol_major",
+        "protocol_minor",
+        "kind",
+        "message_id",
+        "tenant_id",
+        "branch_id",
+        "installation_id",
+        "owner",
+        "authority_epoch",
+        "command_id",
+        "command_hash",
+        "outcome",
+        "result_hash",
+        "rejected_at",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

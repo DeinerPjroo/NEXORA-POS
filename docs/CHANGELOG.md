@@ -1,3 +1,9 @@
+## 0.41.0 - 2026-12-17
+
+- 6-A1: modalidadesWeb/Local+Cloud/Localpermanente futura, autoridad por recurso, contratos versionados, invariantes ypoliticas offline propuestas sin defaults comerciales.
+- Esquemas y8vectores sinteticos unsigned, verificadoraislado39/39; noSync/firmas/licencias ni validacionSQL implementados.
+- Amenazas/MFACloud pendiente, presupuestos nomedidos yplan concreto6-A2; detener antesdemotores/aplicaciones/infraestructura no autorizados.
+
 ## 0.40.1 - 2026-12-16
 
 - Corregida recuperacion CSRF de sesion Cloud caducada cuando actua limpieza de sesiones; sesiones autenticadas conservadas.

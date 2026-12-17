@@ -1,12 +1,12 @@
 # Fase 6 · plan de implementación propuesto
 
-Estado de todas las tareas siguientes: **NO INICIADAS / REQUIEREN APROBACIÓN**. Solo `6-DESIGN` está autorizado y completado documentalmente. Fuente: [PHASE6_ARCHITECTURE.md](PHASE6_ARCHITECTURE.md). No se han agregado paquetes Electron, Tauri, Expo, colas Sync, servidores locales ni motores nuevos.
+Orientación general aprobada; **6-A1 completado como especificación en0.41.0**. El resto de tareas está NO INICIADO y requiere autorización específica. No se agregaron paquetes Electron/Tauri/Expo, motores, servicios ni Sync. [Fundamentos](PHASE6_A1_FOUNDATIONS.md) y [contratos](PHASE6_A1_PROTOCOL.md) consolidan A/Web, B/Local+Cloud y C/permanente futura, sin alterar contratos. Fuente general: [PHASE6_ARCHITECTURE.md](PHASE6_ARCHITECTURE.md).
 
 ## Orden y dependencias
 
-| ID | Dependencias | Incremento futuro | Evidencia requerida para cerrarlo |
+| ID | Dependencias | Incremento / estado | Evidencia requerida para cerrarlo |
 | --- | --- | --- | --- |
-| 6-A1 | Aprobación de arquitectura | Congelar amenazas, contratos de comando/evento, autoridad, límites offline y presupuesto de recursos | Esquemas versionados, casos de abuso y decisiones comerciales offline aprobadas; cero permisos concedidos por derechos |
+| 6-A1 | Orientación y6-A1 aprobados | COMPLETED: fundamentos/especificación; no runtime | Matriz, perfiles cerrados/vectores verificados, amenazas/invariantes, presupuestos y opciones comerciales explícitas sin aplicar; elegir duración definitiva no era requisito de este alcance |
 | 6-A2 | A1 | Compatibilidad SQL en instancia nueva oficialmente aprobada | FK/transacciones/DECIMAL/JSON/CHECK/migraciones/locks, crash/reinicio/restore; no modificar3318/3321/XAMPP |
 | 6-A3 | A2 | UUID de recursos y mapa de origen aditivo en sandbox | Backfill/replay, IDs internos conservados, FK y versiones compatibles; sin renumerar operaciones |
 | 6-A4 | A1 | PoC comparativo Electron/Tauri sobre la misma UI | RAM, arranque, CPU, render táctil, impresión de prueba y superficie IPC en el mismo equipo/dataset; selección justificada |
@@ -62,10 +62,14 @@ Cada incremento conserva los tests previos y ejecuta solo los afectados. SQL en 
 
 Un recibo operativo, una proyección Cloud y una impresión representan garantías distintas. No aceptar un piloto solamente porque la UI se abre o una cola desaparece: comparar ledger, conteos, saldos, claves foráneas, secuencias, hashes y operaciones originales, conservando evidencias de fallos.
 
-## Decisiones pendientes de aprobación
+## Decisiones y autorizaciones siguientes
 
-1. Aprobar o modificar la arquitectura de servidor por sucursal y escritor único, la preferencia Electron para PoC y React Native/Expo para Mobile.
+1. Orientación general y6-A1 aprobados por el propietario; A/Web sin instalación local obligatoria y escritor único por sucursal consolidados. No repetir esa solicitud de aprobación.
 2. Definir duración/política comercial offline, presupuesto de cupos, revocación y continuidad después de su ventana. No cambiar el contrato DEMO ni otros contratos para experimentar.
 3. Autorizar el entorno futuro de compatibilidad SQL/instaladores y los equipos de laboratorio. Ninguna prueba de motor autoriza reemplazar 3318.
 4. Definir dominio/TLS LAN, custodia/recuperación de claves, RPO/RTO y presupuesto de hardware antes de publicar garantías.
-5. Autorizar el primer incremento de implementación concreto. Hasta entonces, **detenerse en 6-DESIGN** según el apartado23 de la solicitud del usuario.
+5. Autorizar **6-A2**: evaluación aislada propuesta de MariaDB11.4 LTS, nuevo datadir/binario/credenciales y3322 solo si está libre, con compatibilidad/backup/restore/arranque evaluados sin sustituir3318/3321. El parche, checksum y espacio se verifican entonces. Plan detallado en [fundamentos6-A1](PHASE6_A1_FOUNDATIONS.md). **Detener tras6-A1**, conforme al apartado15 de la nueva autorización; no instalar ahora.
+
+### Endurecimiento de Cloud previo a producción
+
+`6-SEC-CLOUD-MFA` PENDING: MFA de cuentas Cloud, challenge/recuperación/cifrado/versiones/auditoría propios, reutilizando primitivas empresariales sin mezclar guards ni elevar usuarios. Es requisito de despliegue productivo; no implementado ni condición para ejecutar un laboratorio SQL aislado autorizado. Esta planificación no reabre ni reconstruye los módulos ya cerrados.

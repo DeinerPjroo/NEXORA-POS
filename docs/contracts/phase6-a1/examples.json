@@ -1,0 +1,198 @@
+{
+  "purpose": "SYNTHETIC_DESIGN_VECTORS_NOT_SIGNED_NOT_LICENSES",
+  "messages": {
+    "command": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "owner": "local",
+      "authority_epoch": "1",
+      "kind": "command",
+      "message_id": "00000004-0000-4000-8000-000000000004",
+      "actor_id": "00000005-0000-4000-8000-000000000005",
+      "actor_security_version": "1",
+      "device_id": "00000006-0000-4000-8000-000000000006",
+      "created_at": "2026-12-16T18:00:00.000Z",
+      "operation": "sale.payment.record.v1",
+      "expected": [
+        {
+          "type": "sale",
+          "id": "00000007-0000-4000-8000-000000000007",
+          "revision": "3"
+        },
+        {
+          "type": "cash_session",
+          "id": "00000008-0000-4000-8000-000000000008",
+          "revision": "5"
+        }
+      ],
+      "dependencies": [],
+      "body": {
+        "sale_id": "00000007-0000-4000-8000-000000000007",
+        "cash_session_id": "00000008-0000-4000-8000-000000000008",
+        "payment_method_id": "00000009-0000-4000-8000-000000000009",
+        "method_kind": "cash",
+        "currency": "COP",
+        "expected_balance": "100.0100",
+        "amount": "100.0100",
+        "received_amount": "200.0000",
+        "tip_allocation_amount": "1.0000"
+      },
+      "request_hash": "05e14765b8c0b477b580b64bb049faf363ce3f087e8ee2614d026c08aea20cac"
+    },
+    "event": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "owner": "local",
+      "authority_epoch": "1",
+      "kind": "event",
+      "message_id": "0000000a-0000-4000-8000-00000000000a",
+      "command_id": "00000004-0000-4000-8000-000000000004",
+      "command_hash": "05e14765b8c0b477b580b64bb049faf363ce3f087e8ee2614d026c08aea20cac",
+      "sequence": "1",
+      "previous_event_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "occurred_at": "2026-12-16T18:00:00.000Z",
+      "recorded_at": "2026-12-16T18:00:01.000Z",
+      "event_type": "sale.payment.recorded.v1",
+      "subject": {
+        "type": "payment",
+        "id": "0000000b-0000-4000-8000-00000000000b",
+        "revision": "1"
+      },
+      "dependencies": [],
+      "body": {
+        "payment_id": "0000000b-0000-4000-8000-00000000000b",
+        "sale_id": "00000007-0000-4000-8000-000000000007",
+        "cash_session_id": "00000008-0000-4000-8000-000000000008",
+        "cash_movement_id": "0000000c-0000-4000-8000-00000000000c",
+        "currency": "COP",
+        "amount": "100.0100",
+        "received_amount": "200.0000",
+        "change_amount": "99.9900",
+        "tip_allocation_amount": "1.0000",
+        "balance_before": "100.0100",
+        "balance_after": "0.0000",
+        "cash_before": "50.0000",
+        "cash_after": "150.0100"
+      },
+      "event_hash": "3c2ec8cf387da95c9b2c0786b8192ccdb0687b447d3261c3934e1eeb3723322c"
+    },
+    "receipt": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "owner": "local",
+      "authority_epoch": "1",
+      "kind": "receipt",
+      "message_id": "0000000d-0000-4000-8000-00000000000d",
+      "command_id": "00000004-0000-4000-8000-000000000004",
+      "command_hash": "05e14765b8c0b477b580b64bb049faf363ce3f087e8ee2614d026c08aea20cac",
+      "outcome": "committed",
+      "committed_at": "2026-12-16T18:00:01.000Z",
+      "resources": [
+        {
+          "type": "sale",
+          "id": "00000007-0000-4000-8000-000000000007",
+          "revision": "4"
+        },
+        {
+          "type": "cash_session",
+          "id": "00000008-0000-4000-8000-000000000008",
+          "revision": "6"
+        },
+        {
+          "type": "payment",
+          "id": "0000000b-0000-4000-8000-00000000000b",
+          "revision": "1"
+        }
+      ],
+      "event_ids": ["0000000a-0000-4000-8000-00000000000a"],
+      "result_hash": "4a718291e8a54c923cecb3be46e1951165e8c524c9b20caa934d15986d8bf8a7"
+    },
+    "ack": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "owner": "local",
+      "authority_epoch": "1",
+      "kind": "ack",
+      "message_id": "0000000e-0000-4000-8000-00000000000e",
+      "last_contiguous_sequence": "1",
+      "last_event_hash": "3c2ec8cf387da95c9b2c0786b8192ccdb0687b447d3261c3934e1eeb3723322c",
+      "event_ids": ["0000000a-0000-4000-8000-00000000000a"],
+      "persisted_at": "2026-12-16T18:00:02.000Z"
+    },
+    "file_ack": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "owner": "local",
+      "authority_epoch": "1",
+      "kind": "file_ack",
+      "message_id": "0000000f-0000-4000-8000-00000000000f",
+      "file_id": "00000010-0000-4000-8000-000000000010",
+      "parent_event_id": "0000000a-0000-4000-8000-00000000000a",
+      "sha256": "34b8540c8890a16b304eceebe5d6cfb649982e01d26b2f38bb027ca21927f65d",
+      "bytes": "28",
+      "persisted_at": "2026-12-16T18:00:03.000Z"
+    },
+    "error": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "kind": "error",
+      "message_id": "00000013-0000-4000-8000-000000000013",
+      "command_id": "00000021-0000-4000-8000-000000000021",
+      "code": "REVISION_CONFLICT",
+      "retry": "new_command",
+      "message": "La revision cambio. Consulta el pedido y conserva el borrador."
+    },
+    "offline_claims": {
+      "purpose": "offline_authority_lease",
+      "policy_version": 1,
+      "manifest_id": "00000011-0000-4000-8000-000000000011",
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "authority_epoch": "1",
+      "license_mode": "local_cloud",
+      "license_revision": "3",
+      "policy_revision": "1",
+      "issued_at": "2026-12-16T18:00:00.000Z",
+      "not_before": "2026-12-16T18:00:00.000Z",
+      "not_after": "2026-12-17T18:00:00.000Z",
+      "modules": ["pos", "cash"],
+      "device_slots": 2,
+      "permission_snapshot_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "issuer_key_id": "00000012-0000-4000-8000-000000000012"
+    },
+    "rejection_receipt": {
+      "protocol_major": 1,
+      "protocol_minor": 0,
+      "tenant_id": "00000001-0000-4000-8000-000000000001",
+      "branch_id": "00000002-0000-4000-8000-000000000002",
+      "installation_id": "00000003-0000-4000-8000-000000000003",
+      "owner": "local",
+      "authority_epoch": "1",
+      "kind": "rejection_receipt",
+      "message_id": "00000020-0000-4000-8000-000000000020",
+      "command_id": "00000021-0000-4000-8000-000000000021",
+      "command_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "outcome": "rejected",
+      "rejected_at": "2026-12-16T18:00:01.000Z",
+      "code": "REVISION_CONFLICT",
+      "message": "La revision cambio; no se registro un pago.",
+      "result_hash": "4ae0608813fcdb157fef0929c46ac3aaba5dc97a3142ba4a5de6215fe0f40119"
+    }
+  }
+}
