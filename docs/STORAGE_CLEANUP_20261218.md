@@ -1,3 +1,5 @@
+Actualizacion18dic2026: [segunda depuracion](STORAGE_STAGE2_20261218.md) verifica tambien el hook real3322 con1caso/5aserciones y eliminacion automatica, sin ventas. El resto es el registro de la primera limpieza.
+
 # Limpieza controlada y retencion - 18 diciembre 2026
 
 Version 0.44.0-alpha.3, rama WIP existente; sin fusion, promocion ni 6-B1. Autorizacion152af20f posterior a auditoria ba53a72. Se reutilizaron los inventarios y solo se revalidaron candidatos, procesos y archivos protegidos.

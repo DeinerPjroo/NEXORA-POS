@@ -1,3 +1,8 @@
+# 0.44.0-alpha.4 - 18 diciembre2026 (WIP)
+
+- Segunda depuracion acotada y retencion integrada3322 verificada1/5, sin ventas.
+- Promocion11.4 autorizada condicionalmente; espacio bajo8GiB y retirada especifica pendiente, sin6-B1.
+
 # 0.44.0-alpha.3 - 18 diciembre2026 (WIP)
 
 - Limpieza controlada verificada, sin perdida de recuperacion ni cambios de infraestructura compartida.
