@@ -1,0 +1,11 @@
+{
+  "name": "nexora-desktop-a4-laboratory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Isolated Electron/Tauri evaluation, not Nexora Desktop production",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "electron": "45.8.1",
+    "ws": "8.23.3"
+  }
+}

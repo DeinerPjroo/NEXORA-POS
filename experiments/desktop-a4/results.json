@@ -1,0 +1,228 @@
+{
+  "date": "2026-12-18",
+  "scope": "synthetic lab; instrumented; no physical printer or SQL-main validation",
+  "measurements": {
+    "electron": [
+      {
+        "engine": "electron",
+        "index": 0,
+        "distribution": "portable-package",
+        "coldDefinition": "first recorded launch; existing profiles and OS caches retained; not a true OS-cold test",
+        "documentMs": 1063.4093,
+        "terminalReadyMs": 14010.286499999998,
+        "modalMs": 1995.6467000000048,
+        "idle": {
+          "processes": 4,
+          "rssMiB": 434.06640625,
+          "privateCommitMiB": 289.609375,
+          "cpuSeconds": 6.046875
+        },
+        "idleWallSeconds": 4.253527700000002,
+        "idleSingleCoreCpuPercent": 2.204052885326219,
+        "active": {
+          "processes": 4,
+          "rssMiB": 441.546875,
+          "privateCommitMiB": 306.5,
+          "cpuSeconds": 7.78125
+        },
+        "security": {
+          "node": "undefined",
+          "process": "undefined",
+          "bridge": ["info", "printers"],
+          "origin": "http://127.0.0.1:5204",
+          "metaCsp": false,
+          "cspResponseHeader": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:5204; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        "errors": []
+      },
+      {
+        "engine": "electron",
+        "index": 1,
+        "distribution": "portable-package",
+        "coldDefinition": "subsequent launch; caches/profile retained",
+        "documentMs": 703.4789000000019,
+        "terminalReadyMs": 12979.841800000002,
+        "modalMs": 1423.5488999999943,
+        "idle": {
+          "processes": 4,
+          "rssMiB": 433.546875,
+          "privateCommitMiB": 290.77734375,
+          "cpuSeconds": 5.25
+        },
+        "idleWallSeconds": 4.201498800000001,
+        "idleSingleCoreCpuPercent": 4.090802072822202,
+        "active": {
+          "processes": 4,
+          "rssMiB": 443.421875,
+          "privateCommitMiB": 298.7734375,
+          "cpuSeconds": 6.84375
+        },
+        "security": {
+          "node": "undefined",
+          "process": "undefined",
+          "bridge": ["info", "printers"],
+          "origin": "http://127.0.0.1:5204",
+          "metaCsp": false,
+          "cspResponseHeader": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:5204; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        "errors": []
+      },
+      {
+        "engine": "electron",
+        "index": 2,
+        "distribution": "portable-package",
+        "coldDefinition": "subsequent launch; caches/profile retained",
+        "documentMs": 790.8588000000018,
+        "terminalReadyMs": 12863.694500000012,
+        "modalMs": 1434.3157999999967,
+        "idle": {
+          "processes": 4,
+          "rssMiB": 433.015625,
+          "privateCommitMiB": 289.62890625,
+          "cpuSeconds": 6.015625
+        },
+        "idleWallSeconds": 4.291428700000004,
+        "idleSingleCoreCpuPercent": 3.2768807273903877,
+        "active": {
+          "processes": 4,
+          "rssMiB": 443.93359375,
+          "privateCommitMiB": 300.0390625,
+          "cpuSeconds": 7.71875
+        },
+        "security": {
+          "node": "undefined",
+          "process": "undefined",
+          "bridge": ["info", "printers"],
+          "origin": "http://127.0.0.1:5204",
+          "metaCsp": false,
+          "cspResponseHeader": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:5204; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        "errors": []
+      }
+    ],
+    "tauri": [
+      {
+        "engine": "tauri",
+        "index": 0,
+        "distribution": "portable-package",
+        "coldDefinition": "first recorded launch; existing profiles and OS caches retained; not a true OS-cold test",
+        "documentMs": 2032.4518,
+        "terminalReadyMs": 15401.789,
+        "modalMs": 1441.1277999999984,
+        "idle": {
+          "processes": 7,
+          "rssMiB": 490.3125,
+          "privateCommitMiB": 401.7890625,
+          "cpuSeconds": 12.453125
+        },
+        "idleWallSeconds": 4.381976200000001,
+        "idleSingleCoreCpuPercent": 8.914356951550761,
+        "active": {
+          "processes": 7,
+          "rssMiB": 479.5234375,
+          "privateCommitMiB": 438.4375,
+          "cpuSeconds": 14.046875
+        },
+        "security": {
+          "node": "undefined",
+          "process": "undefined",
+          "bridge": [],
+          "origin": "http://127.0.0.1:5204",
+          "metaCsp": false,
+          "cspResponseHeader": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:5204; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        "errors": [],
+        "browser": "159.0.4402.55"
+      },
+      {
+        "engine": "tauri",
+        "index": 1,
+        "distribution": "portable-package",
+        "coldDefinition": "subsequent launch; caches/profile retained",
+        "documentMs": 988.6415000000052,
+        "terminalReadyMs": 15380.9493,
+        "modalMs": 1450.9012000000002,
+        "idle": {
+          "processes": 7,
+          "rssMiB": 489.45703125,
+          "privateCommitMiB": 402.046875,
+          "cpuSeconds": 12.5
+        },
+        "idleWallSeconds": 4.380735100000005,
+        "idleSingleCoreCpuPercent": 8.56020716705741,
+        "active": {
+          "processes": 7,
+          "rssMiB": 517.69140625,
+          "privateCommitMiB": 471.57421875,
+          "cpuSeconds": 14.03125
+        },
+        "security": {
+          "node": "undefined",
+          "process": "undefined",
+          "bridge": [],
+          "origin": "http://127.0.0.1:5204",
+          "metaCsp": false,
+          "cspResponseHeader": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:5204; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        "errors": [],
+        "browser": "159.0.4402.55"
+      },
+      {
+        "engine": "tauri",
+        "index": 2,
+        "distribution": "portable-package",
+        "coldDefinition": "subsequent launch; caches/profile retained",
+        "documentMs": 993.1718000000037,
+        "terminalReadyMs": 15818.589699999997,
+        "modalMs": 1401.3151999999973,
+        "idle": {
+          "processes": 7,
+          "rssMiB": 484.8828125,
+          "privateCommitMiB": 365.14453125,
+          "cpuSeconds": 12.296875
+        },
+        "idleWallSeconds": 4.359665200000003,
+        "idleSingleCoreCpuPercent": 7.167981614734998,
+        "active": {
+          "processes": 7,
+          "rssMiB": 535.3359375,
+          "privateCommitMiB": 457.09375,
+          "cpuSeconds": 13.8125
+        },
+        "security": {
+          "node": "undefined",
+          "process": "undefined",
+          "bridge": [],
+          "origin": "http://127.0.0.1:5204",
+          "metaCsp": false,
+          "cspResponseHeader": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://127.0.0.1:5204; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        },
+        "errors": [],
+        "browser": "159.0.4402.55"
+      }
+    ]
+  },
+  "packages": {
+    "electron": {
+      "directory": ".runtime\\a4\\electron-unpacked-p2",
+      "files": 150,
+      "unpackedBytes": 377004641,
+      "installerPath": ".runtime\\a4\\artifacts-1797573947590\\Nexora-A4-electron-experimental-retry.exe",
+      "installerBytes": 158675953,
+      "installerSha256": "aa75362c6a9db42ccc827b191fd95516f62fb9cc2b4d8e732eb5155881497e2c",
+      "installerExecuted": false,
+      "signed": false,
+      "compilerExitVerified": true
+    },
+    "tauri": {
+      "files": 75,
+      "unpackedBytes": 10359920,
+      "installerPath": ".runtime\\a4\\artifacts-1797529964658\\Nexora-A4-tauri-experimental.exe",
+      "installerBytes": 3044085,
+      "installerSha256": "398d427fa92770e0609383b6f767cb221a60614c146bffa3c8ec28b77057b90b",
+      "installerExecuted": false,
+      "signed": false,
+      "directory": ".runtime\\a4\\tauri-unpacked"
+    }
+  }
+}

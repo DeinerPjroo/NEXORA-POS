@@ -1,3 +1,5 @@
+6-A4 / 0.44.0-alpha.1 (18dic2026): evaluacion experimental Electron/Tauri ejecutada con React/Laravel reales y SQLite ficticia exclusiva. Medianas terminal Electron12,98s/RSS433,55MiB, Tauri15,40s/489,46MiB; EXE158675953/3044085bytes, no firmados/instalados. Seguridad y transporte dirigidos, PDF58/80 y ESC/POS simulado; no impresion fisica/Sync/TLS/MFA certificados. Integridad fixture OK/0FK,4pedidos/2ventas/2pagos. Recomendacion provisional Electron. BLOQUEADO cierre estable:3318 no ready tras unico arranque normal/APPCRASH0x80000003 PID7636;3321 guarda proceso ambiguo. Sin reinicios repetidos/reparacion, SQL existente ni cambios XAMPP. Preservar todos los originales/runtime. 6-A3 sigue ultimo completado; NO iniciar6-B1 hasta disponibilidad principal y aprobacion. Detalles: [evaluacion](PHASE6_A4_DESKTOP_EVALUATION.md).
+
 6-A3/0.43.0: identidad global implementada EXCLUSIVAMENTE en sandbox3322, sin modificar IDs/APIs principales. [Registro, pruebas y limites](PHASE6_A3_IDENTITIES.md). El resto de la arquitectura siguiente sigue siendo diseno: no Sync/Desktop/Mobile/produccion.6-A4 requiere aprobacion.
 
 # Fase 6 · arquitectura propuesta

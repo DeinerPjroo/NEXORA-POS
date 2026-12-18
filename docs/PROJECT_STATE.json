@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "project": "Nexora POS",
-  "reference_date": "2026-12-17",
+  "reference_date": "2026-12-18",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.43.0",
+  "version": "0.44.0-alpha.1",
   "phase": 6,
-  "module": "Fase 6 - UUID y mapas aditivos en sandbox",
-  "status": "AWAITING_APPROVAL",
+  "module": "6-A4 - evaluacion Desktop experimental",
+  "status": "BLOCKED_INFRASTRUCTURE",
   "active_task": "6-A4",
   "last_completed_task": "6-A3",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
@@ -19,10 +19,10 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "Esperar autorizacion6-A4: PoC aislado Electron/Tauri, misma UI/dataset sintetico; no Sync/Mobile/instalaciones globales ni migracion3318.",
+  "next_task": "Recuperacion segura 3318 en alcance separado; aprobacion tecnologia y 6-B1 antes de implementacion",
   "baseline_commit": "a487f235649d2a7cf769b317a66229e8beabdd6a",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
-  "branch": "main",
+  "branch": "wip/desktop-a4-evaluation-0440",
   "baseline_worktree": "clean; local HEAD equals origin/main",
   "dependencies": [
     "Catálogo/POS2.2/2.3 completados",
@@ -275,10 +275,17 @@
   "payments_next_scope": "PAY01..15 funcionales en alcance documentado; PAY05B conserva indefinidamente sin borrado automatico, exportacion privada y respaldo verificados en3320. PAY16 abierto por pruebas fisicas; no afirmar envio/recepcion ni iPhone probados. Luego retomar Cloud5-E4 segun roadmap.",
   "louis_payments_configuration": {
     "tenant_id": 1,
-    "methods": ["cash", "transfer", "card"],
+    "methods": [
+      "cash",
+      "transfer",
+      "card"
+    ],
     "advanced_capture_verification_pending": false,
     "no_month_simulation_generated": false,
-    "demo_instruments": ["LOUIS_DEMO_BANK", "LOUIS_DEMO_CARD"],
+    "demo_instruments": [
+      "LOUIS_DEMO_BANK",
+      "LOUIS_DEMO_CARD"
+    ],
     "instrument_selection": "optional",
     "evidence_requirement": "optional",
     "verification_requirement": "optional",
@@ -388,14 +395,19 @@
       "administrative_approval",
       "administrative_rejection"
     ],
-    "not_tested": ["physical_iphone"],
+    "not_tested": [
+      "physical_iphone"
+    ],
     "limitations": "Compatibilidad fisica iPhone pendiente externa; sin version de Chrome/Android proporcionada. PAY16 cerrado solo en alcance Samsung/Chrome confirmado por usuario.",
     "latest_feedback": {
       "reported_at": "2026-12-15",
       "general_working_report": true,
       "per_flow_results_not_itemized": true,
       "issue": "Intermittent reload after accepting camera photo",
-      "issue_modes": ["temporary_qr", "linked_phone"],
+      "issue_modes": [
+        "temporary_qr",
+        "linked_phone"
+      ],
       "fix_applied": "stable_capture_preview_without_hmr",
       "physical_retest_after_fix": "passed_user_report"
     }
@@ -440,7 +452,10 @@
     "sql_engine_port": 3320,
     "sql_tests": 1,
     "sql_assertions": 14,
-    "phone_ui_approve_and_reject": ["chromium", "webkit"],
+    "phone_ui_approve_and_reject": [
+      "chromium",
+      "webkit"
+    ],
     "real_camera_tested": false,
     "optical_qr_scan_tested": false,
     "production_logic_changed": false,
@@ -616,10 +631,10 @@
   "cloud_stabilization_status": "COMPLETED_FUNCTIONAL_NOT_PRODUCTION_CERTIFIED",
   "cloud_stabilization_verification": "5-STAB COMPLETED funcional (0.40.1,16dic2026), no certificacion productiva. Consolidacion5-B/B3B/B3,D/D2E,E4C3C2 y padresE con evidencia hijos y verificacion integrada. BaseSQL3321:105/106 aprobados, fallo419 de gracia reproducido por sesion caducada/GC y corregido renovando SOLO sesion anonima al emitir CSRF; lote final4/83 aprobado, sin omitirCSRF ni rotar sesion autenticada. MFA empresarial/historial y consentimiento15/215 aprobados (primer escenario caducidad ocultaba carrera, luego corregido/reproducido); soporte15/30/60 en frontera exacta3/27, carreras17/219. UI integrada6/7 iniciales, fallo custodia por listaAPI aun pendiente corregido esperando respuesta real; final dirigido3/4.3min aprobado (custodia, identidad, CMS/prospectos/historial). Historial de prospectos paginado sobre CloudAuditLog, DTO sin recibos/PII ajena y lectura auditada. Build/TS/Pint/Prettier aprobados; sin migracion ni pruebas3318.152tablas/115migraciones/recovery0 y conteos principales intactos; instancias/runtime/respaldos/XAMPP conservados. Cloud usa password/sesion propia, NO afirmar MFA de plataforma: pendiente endurecimiento productivo. Publicacion real sigue pendiente de dominio/TLS/legales/canales/precios aprobados, motorSQL soportado/respaldos externos/carga/hardware. Evidencia docs/CLOUD_STABILIZATION.md. Siguiente6-DESIGN autorizado SOLO arquitectura/documentacion, detener tras propuesta para aprobacion; no implementar Desktop/Mobile/Sync ni cambiar DB.",
   "cloud_phase_status": "COMPLETED_FUNCTIONAL",
-  "phase6_authorization": "6_A3_AUTHORIZED_AND_COMPLETED_SANDBOX_ONLY; STOP_AFTER_A3; A4_REQUIRES_APPROVAL",
+  "phase6_authorization": "6_A4_AUTHORIZED_EXPERIMENTAL; EVALUATION_RECORDED; STABLE_CLOSE_BLOCKED_3318; STOP_BEFORE_B1",
   "phase6_design_verification": "6-DESIGN COMPLETED documental (0.40.1,16dic2026): propuesta de servidor Laravel/SQL independiente por sucursal, escritor financiero unico, Electron primero en PoC comparado con Tauri, React Native/Expo evaluados y Sync Outbox/Inbox sin repetir cobros. Autoridad/UUID/causalidad/fencing, licencias/permisos offline, TLS/pairing, Print/ESC-POS/impresion incierta, Mobile/Capture, claves/backup/restore e integraciones futuras documentados. Comparacion y riesgos sustentados en fuentes oficiales consultadas; sin benchmarks ni promesas de compatibilidad. docs/PHASE6_ARCHITECTURE.md y docs/PHASE6_ROADMAP.md contienen diagramas, protocolos,26 incrementos futuros/dependencias/aceptacion y plan de pruebas. No paquetes instalados, cambios de motor/infra ni Desktop/Mobile/Sync implementados. Cloud5-STAB cerrado funcionalmente en9998d8c, con limitaciones de produccion explicitas (incluido MFACloud aun no disponible). DETENER aqui segun apartado23 del prompt del usuario; esperar aprobacion antes de implementar fase6.",
   "phase6_design_status": "COMPLETED_DESIGN_ONLY",
-  "phase6_implementation_status": "UUID_ORIGIN_REGISTRY_SANDBOX_ONLY; NO_MAIN_MIGRATION_OR_SYNC_CLIENT",
+  "phase6_implementation_status": "6-A1/A2/A3 cerrados en alcance;6-A4 experimental bloqueado infraestructura;6-B1 no iniciado ni autorizado",
   "phase6_documents": [
     "docs/PHASE6_ARCHITECTURE.md",
     "docs/PHASE6_ROADMAP.md",
@@ -663,5 +678,11 @@
     "backend/app/Domains/Development/IdentitySandbox",
     "backend/database/sandbox/phase6/2026_12_17_000113_create_sandbox_resource_identities.php",
     "scripts/identity-sandbox.php"
+  ],
+  "phase6_a4_verification": "Electron45.8.1 y Tauri2.13.1 compilados, mismos React/Laravel sobre SQLite sintetica exclusiva8024/5204. 3mediciones empaquetadas por motor, seguridad/CSRF/CSP/WS echo/offline-GET/2min interaccion y recibosPDF58/80. 4pedidos/2ventas/2pagos/40productos/12mesas, integrity OK/0FK. EXE sin firma generados/no instalados; no hardware/TLS/MFA/Sync certificados. Recomendacion provisional Electron; cierre estable bloqueado:3318 un arranque normal APPCRASH antes ready,3321 guarda proceso ambiguo. Sin reparacion ni SQL sobre instancias existentes.",
+  "phase6_a4_artifacts": [
+    "docs/PHASE6_A4_DESKTOP_EVALUATION.md",
+    "experiments/desktop-a4",
+    "docs/screenshots/phase6-a4"
   ]
 }

@@ -1,0 +1,38 @@
+{
+  "microsoft.windows.sdk.cpp": {
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/10.0.26100.9457/microsoft.windows.sdk.cpp.10.0.26100.9457.nupkg",
+    "version": "10.0.26100.9457",
+    "sha512_downloaded": "/a5F/u7SsHhxxUrEhLG+9FTnT/CC7JpkCAGWDfi2LTppKktfBxdW85coVnwoxYyLZ1H0xq+RYWhMsOBBC6/4Ww==",
+    "bytes": 160635998,
+    "official_catalog_sha512_verified": true
+  },
+  "microsoft.windows.sdk.cpp.x64": {
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.9457/microsoft.windows.sdk.cpp.x64.10.0.26100.9457.nupkg",
+    "version": "10.0.26100.9457",
+    "sha512_downloaded": "/jGLVgSrtNwzFgT555FP3YuISYkr+sMoj5KkOwwTk+VlSc9TloEoosYnCxPC3j7GcfSyVF3WDOGTRJc3Vz6QGg==",
+    "bytes": 52996057,
+    "official_catalog_sha512_verified": true
+  },
+  "nsis": {
+    "url": "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip",
+    "official_sha1": "DB14F8AF2EA346B786C6AE19343F61AAF5E09B8E",
+    "sha256_recorded": "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8"
+  },
+  "rust": {
+    "rustc": {
+      "url": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+      "sha256": "89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c",
+      "version": "1.100.1 (20ddd0171 2026-11-25)"
+    },
+    "cargo": {
+      "url": "https://static.rust-lang.org/dist/2026-11-27/cargo-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+      "sha256": "2b11b1e1838b7a4725d3a1c9a8ada9224725a288a7aefaa2f63a172f2428fc1c",
+      "version": "0.101.0 (3acc79c0c 2026-11-05)"
+    },
+    "rust-std": {
+      "url": "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+      "sha256": "d0c5ef973943cc926f5d57716ffbaec82f94f30557da4607a668ba9b09b922a6",
+      "version": "1.100.1 (20ddd0171 2026-11-25)"
+    }
+  }
+}

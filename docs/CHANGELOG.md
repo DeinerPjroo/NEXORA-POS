@@ -1,3 +1,8 @@
+# 0.44.0-alpha.1 - 18 diciembre 2026 (WIP, no entrega estable)
+
+- Laboratorio comparativo aislado Electron/Tauri y evidencia medible, capturas sinteticas y fuentes reproducibles.
+- No cambio de UI operativa ni DB principal. Cierre bloqueado por disponibilidad3318; no iniciar6-B1.
+
 ## 0.43.0 - 2026-12-17
 
 - Registro UUIDv4 y mapas por empresa/instalacion/tipo/ID local, aditivos y exclusivos de sandbox3322; cuatro tablas nuevas sin modificar APIs ni IDs existentes.

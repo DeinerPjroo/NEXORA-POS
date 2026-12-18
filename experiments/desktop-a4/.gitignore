@@ -1,0 +1,4 @@
+tauri/gen/
+tauri/target/
+node_modules/
+*.private.*
