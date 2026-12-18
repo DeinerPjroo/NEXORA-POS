@@ -1,3 +1,8 @@
+# 0.44.0-alpha.3 - 18 diciembre2026 (WIP)
+
+- Limpieza controlada verificada, sin perdida de recuperacion ni cambios de infraestructura compartida.
+- Retencion por registro/lease, evidencias protegidas y presupuestos de espacio; sin promocion/6-B1.
+
 # 0.44.0-alpha.2 - 18 diciembre2026 (WIP)
 
 - Recuperacion aislada y restauracion11.4 verificadas; originales/operaciones recientes conservados.

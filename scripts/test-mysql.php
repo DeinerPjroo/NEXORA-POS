@@ -25,6 +25,8 @@ if (app()->configurationIsCached()) {
     exit(1);
 }
 require_once __DIR__.'/lib/NexoraTestDatabaseIdentity.php';
+require_once __DIR__.'/lib/NexoraStorageBudget.php';
+require_once __DIR__.'/lib/NexoraRetentionEvidence.php';
 $secrets = json_decode(file_get_contents(NexoraTestDatabaseIdentity::ROOT.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
 config(['database.connections.'.$driver.'.host' => '127.0.0.1', 'database.connections.'.$driver.'.port' => NexoraTestDatabaseIdentity::PORT,
     'database.connections.'.$driver.'.database' => 'mysql', 'database.connections.'.$driver.'.url' => null,
@@ -37,14 +39,29 @@ $testUser = 'nx_run_'.bin2hex(random_bytes(8));
 $testPassword = bin2hex(random_bytes(24));
 $quotedUser = $connection->getPdo()->quote($testUser)."@'127.0.0.1'";
 $userCreated = false;
+$userRevoked = false;
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
 $created = false;
 $status = 1;
 $testTimeout = $testArguments ? 180 : 600;
+$protectedScope = ! $testArguments || preg_match('/backup|restor|simulat|identity/i', $testArguments[0]) || getenv('NEXORA_KEEP_TEST_RUN') === '1';
+$retentionRoot = NexoraTestDatabaseIdentity::ROOT.'/runs';
+$retentionFile = $retentionRoot.'/'.$database.'.private.json';
+$retention = ['source_digest_at_start' => NexoraRetentionEvidence::sources(), 'database' => $database, 'phase' => 'migrating', 'filter' => isset($testArguments[0]) ? substr($testArguments[0], 9) : '@all', 'created_at' => gmdate(DATE_ATOM)];
 try {
-    if (disk_free_space(__DIR__.'/..') < 1024 * 1024 * 1024) {
-        throw new LogicException('Pruebas suspendidas para conservar al menos1GiB libre.');
+    $retentionSweep = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--sweep', '--port=3321', '--apply']);
+    $retentionSweep->setTimeout(120)->run();
+    if (! $retentionSweep->isSuccessful()) {
+        fwrite(STDERR, "Retencion previa pendiente; fixtures no verificados se conservan.\n");
     }
+    NexoraStorageBudget::require(dirname(__DIR__), 'native-sql-schema-and-tests', 1024 ** 3);
+    if (! is_dir($retentionRoot)) {
+        mkdir($retentionRoot, 0700, true);
+    }
+    if (file_exists($retentionFile)) {
+        throw new LogicException('Existing run registry must be preserved');
+    }
+    file_put_contents($retentionFile, json_encode($retention, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
     // CREATE sin IF NOT EXISTS: jamás reutilizar ni limpiar una base anterior.
     $connection->statement('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $created = true;
@@ -72,14 +89,31 @@ try {
         try {
             NexoraTestDatabaseIdentity::inspect($connection, true);
             $connection->statement('DROP USER '.$quotedUser);
+            $userRevoked = true;
         } catch (Throwable) {
             fwrite(STDERR, "No se confirmo la revocacion de la cuenta temporal del motor3321.\n");
             $status = 1;
         }
     }
-    // La instrucción de continuidad prohíbe DROP DATABASE, incluso para pruebas.
     if ($created && preg_match('/^nexora_test_[a-f0-9]{16}$/D', $database)) {
-        echo 'Base aislada conservada: '.$database.'. No se ejecutó DROP DATABASE ni se modificó la base de Nexora.'.PHP_EOL;
+        try {
+            $retention['migrations'] = (int) $connection->selectOne('SELECT COUNT(*) n FROM `'.$database.'`.migrations')->n;
+            $retention['phase'] = 'ready';
+            $retention['exit_code'] = $status;
+            $retention['account_revoked'] = $userRevoked;
+            if (isset($process)) {
+                NexoraRetentionEvidence::close($retention, $retentionFile, 'scripts/test-mysql.php', $process->getOutput().$process->getErrorOutput(), (bool) $protectedScope, $connection->getPdo());
+            }
+            if ($status === 0 && ! $protectedScope && isset($process)) {
+                $cleanup = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--run='.$database, '--port=3321', '--apply']);
+                $cleanup->setTimeout(60)->run(fn ($type, $output) => print ($output));
+                if (! $cleanup->isSuccessful()) {
+                    fwrite(STDERR, "Retencion pendiente; esquema conservado.\n");
+                }
+            }
+        } catch (Throwable) {
+            fwrite(STDERR, "Fixture conservado: retencion sin verificar; no borrar automaticamente.\n");
+        }
     }
 }
 exit($status);

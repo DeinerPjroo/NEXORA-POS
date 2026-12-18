@@ -1,3 +1,5 @@
+Actualizacion18dic2026: limpieza autorizada ejecutada; [resultado y politica vigente](STORAGE_CLEANUP_20261218.md). Los inventarios y cifras inferiores son el registro historico previo; no autorizan mas eliminaciones.
+
 # Auditoria de almacenamiento - 18 diciembre 2026
 
 **Solo lectura y propuesta. Cero archivos/bases eliminados; cero espacio liberado por limpieza.** No se iniciaron/detuvieron servidores SQL, no se modificaron3318/XAMPP/conexiones, no se instalaron dependencias, no se ejecutaron suites y no se inicio6-B1. Se generaron unicamente indices de auditoria y este informe. Se detuvo solo un indexador Python propio para limitar referencias a fuentes/evidencias y evitar recorrer documentacion de dependencias.

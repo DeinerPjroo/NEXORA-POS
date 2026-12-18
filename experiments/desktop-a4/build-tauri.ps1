@@ -1,6 +1,8 @@
 $ErrorActionPreference='Stop'
 $nexoraRoot=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $nexoraLab=Join-Path $nexoraRoot '.runtime\a4'
+& node (Join-Path $nexoraRoot 'scripts\nexora-storage-budget.mjs') --path $nexoraRoot --operation tauri-build --bytes 3221225472
+if ($LASTEXITCODE -ne 0) { throw 'Storage budget rejected before compilation.' }
 $nexoraVc='C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025'
 $nexoraSdk=Join-Path $nexoraLab 'sdk\microsoft.windows.sdk.cpp\c'
 $nexoraSdkLib=Join-Path $nexoraLab 'sdk\microsoft.windows.sdk.cpp.x64\c'

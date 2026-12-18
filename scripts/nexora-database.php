@@ -7,6 +7,7 @@ use Symfony\Component\Process\Process;
 
 require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraDatabaseIdentity.php';
+require __DIR__.'/lib/NexoraStorageBudget.php';
 $app = require __DIR__.'/../backend/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 $action = $argv[1] ?? 'status';
@@ -47,6 +48,8 @@ try {
             throw new LogicException('Respaldo transaccional exige tablas InnoDB.');
         }
         $folder = __DIR__.'/../.runtime/backups';
+        $allocated = (int) $connection->table('information_schema.TABLES')->where('TABLE_SCHEMA', 'nexora_pos')->selectRaw('COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) n')->value('n');
+        NexoraStorageBudget::require(dirname(__DIR__), 'operational-logical-backup', $allocated * 3 + 128 * 1024 ** 2, 'recovery');
         if (! is_dir($folder) && ! mkdir($folder, 0700, true)) {
             throw new RuntimeException('No se pudo crear destino de respaldo.');
         }

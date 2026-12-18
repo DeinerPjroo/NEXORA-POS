@@ -10,9 +10,11 @@ import {
 import { resolve, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { assertStorageBudget } from "../../scripts/lib/storage-budget.mjs";
 const root = resolve(import.meta.dirname, "../.."),
   lab = resolve(root, ".runtime/a4"),
   artifacts = resolve(lab, "artifacts-" + Date.now());
+assertStorageBudget(root, "experimental-installers", 1024 ** 3);
 mkdirSync(artifacts, { recursive: true });
 const walk = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

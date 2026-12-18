@@ -9,9 +9,11 @@ import {
 import { resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { assertStorageBudget } from "../../scripts/lib/storage-budget.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const lab = resolve(root, ".runtime/a4");
+assertStorageBudget(root, "experimental-client-preparation", 1024 ** 3);
 mkdirSync(lab, { recursive: true });
 const credentialFile = resolve(lab, "application.private.json");
 if (!existsSync(credentialFile))

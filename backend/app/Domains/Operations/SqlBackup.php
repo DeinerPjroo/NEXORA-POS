@@ -3,6 +3,7 @@
 namespace App\Domains\Operations;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 use Symfony\Component\Process\Process;
@@ -81,6 +82,11 @@ final class SqlBackup
             || DB::select('SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ?', [$config['database']])
             || DB::select('SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ?', [$config['database']])) {
             throw new RuntimeException('El respaldo requiere tablas InnoDB sin vistas, triggers, rutinas ni eventos personalizados.');
+        }
+        $allocated = (int) DB::table('information_schema.TABLES')->where('TABLE_SCHEMA', $config['database'])->selectRaw('COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) n')->value('n');
+        $budget = BackupStorageBudget::require($this->archive->privateRoot($root), $allocated, [config('filesystems.disks.catalog.root'), $evidenceRoot, $supportRoot]);
+        if ($budget['warning']) {
+            Log::warning('Backup destination below15GiB; target30GiB.', $budget);
         }
         $work = $this->archive->workspace($root);
         $dump = $work.DIRECTORY_SEPARATOR.'database.sql';

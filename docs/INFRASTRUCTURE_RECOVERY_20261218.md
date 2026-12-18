@@ -1,3 +1,5 @@
+Actualizacion18dic2026: limpieza autorizada ejecutada; [resultado y politica vigente](STORAGE_CLEANUP_20261218.md). Los inventarios y cifras inferiores son el registro historico previo; no autorizan mas eliminaciones.
+
 # Recuperacion aislada 3318 y consolidacion 6-A4
 
 18 diciembre 2026 - 0.44.0-alpha.2 - WIP; ninguna promocion ni fusion con main.
