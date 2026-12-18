@@ -1,3 +1,5 @@
+18dic2026: propietario aprueba Electron preferente. Recuperacion aislada verificada; promocion operativa pendiente, sin cierre estable ni6-B1. [Informe de infraestructura](INFRASTRUCTURE_RECOVERY_20261218.md).
+
 # 6-A4 - evaluacion Electron / Tauri
 
 18 diciembre 2026 - 0.44.0-alpha.1 - **evaluacion experimental; cierre estable bloqueado por infraestructura**. Base estable anterior: 0.43.0 / aab773e. No se inicia 6-B1.

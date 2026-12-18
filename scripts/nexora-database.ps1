@@ -22,6 +22,10 @@ if ($Action -eq 'start') {
         }
     }
     if (!(Test-Path -LiteralPath $nexoraConfig)) { throw 'Falta configuracion privada.' }
+    $nexoraDrive = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot($nexoraData))
+    if ($nexoraDrive.AvailableFreeSpace -lt 2GB) {
+        throw 'Espacio libre inferior a2GiB; no se inicio3318. Conservar originales y respaldos.'
+    }
     $content = Get-Content -LiteralPath $nexoraConfig -Raw
     if ($content -notmatch ('(?m)^datadir='+[Regex]::Escape($nexoraData.Replace('\','/'))+'\s*$') -or $content -match '(?im)^\s*!include') {
         throw 'Configuracion privada no reconocida; no se inicio.'
@@ -32,9 +36,21 @@ if ($Action -eq 'start') {
     if ((Test-Path -LiteralPath $nexoraKnownLog) -and ((Get-Content -LiteralPath $nexoraKnownLog -Tail 12) -match "Incorrect file format 'db'")) {
         throw 'Recuperacion de privilegios pendiente; no se reinicia automaticamente una instancia danada.'
     }
-    Start-Process -FilePath 'C:\xampp\mysql\bin\mysqld.exe' -ArgumentList $arguments -WorkingDirectory $nexoraRuntime -WindowStyle Hidden
-    Write-Output ('Inicio solicitado solo a3318; verifica status. Registro: '+(Join-Path $nexoraRuntime 'server.log'))
-    Start-Sleep -Seconds 3
+    $nexoraChild = Start-Process -FilePath 'C:\xampp\mysql\bin\mysqld.exe' -ArgumentList $arguments -WorkingDirectory $nexoraRuntime -WindowStyle Hidden -PassThru
+    $nexoraReady = $false
+    for ($nexoraAttempt = 0; $nexoraAttempt -lt 10; $nexoraAttempt++) {
+        Start-Sleep -Seconds 2
+        $nexoraChild.Refresh()
+        if ($nexoraChild.HasExited) { throw ('3318 termino antes de disponibilidad. No se reintentara. Registro: '+(Join-Path $nexoraRuntime 'server.log')) }
+        if (Get-NetTCPConnection -State Listen -LocalPort 3318 -ErrorAction SilentlyContinue) {
+            & 'C:\xampp\php\php.exe' (Join-Path $PSScriptRoot 'nexora-database.php') status
+            if ($LASTEXITCODE -ne 0) { throw 'Listener3318 sin identidad/autenticacion verificadas; no se reintentara ni detendra automaticamente.' }
+            $nexoraReady = $true
+            break
+        }
+    }
+    if (!$nexoraReady) { throw ('3318 no disponible tras20s. Proceso conservado para diagnostico; no reiniciar. Registro: '+(Join-Path $nexoraRuntime 'server.log')) }
+    Write-Output '3318 disponible con identidad y autenticacion verificadas.'
     } finally { $nexoraMutex.ReleaseMutex(); $nexoraMutex.Dispose() }
     exit 0
 }
