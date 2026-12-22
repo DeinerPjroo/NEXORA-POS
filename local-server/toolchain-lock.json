@@ -1,0 +1,9 @@
+{
+  "php_version": "8.3.38 NTS x64 VS16",
+  "archive_url": "https://downloads.php.net/~windows/releases/archives/php-8.3.38-nts-Win32-vs16-x64.zip",
+  "official_checksum_source": "https://www.php.net/downloads.php?os=windows&version=8.3",
+  "archive_sha256": "609140c75d5a7af995ab350be3f5a0013940b9c36bfb5d7396ce11c94a50ca03",
+  "php_exe_sha256": "311b011fbe0c5f066923dc4beb7d9aa27835e2671b262d42829b0f5f17a3325e",
+  "verified_on": "2026-12-22",
+  "sql": "Reuses existing official MariaDB11.4.14 private3322;no new engine/datadir"
+}

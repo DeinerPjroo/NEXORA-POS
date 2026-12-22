@@ -1,7 +1,8 @@
 ﻿param([Parameter(Mandatory=$true)][uri]$Uri,[Parameter(Mandatory=$true)][string]$FileName,[Parameter(Mandatory=$true)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Sha256,[Parameter(Mandatory=$true)][long]$RequiredBytes)
 $ErrorActionPreference='Stop'
 $nexoraRoot=Split-Path $PSScriptRoot -Parent
-if($Uri.Scheme -ne 'https' -or $Uri.UserInfo -or $Uri.Host -notin @('archive.mariadb.org','static.rust-lang.org','api.nuget.org','github.com')){throw 'Official HTTPS source required'}
+if($Uri.Scheme -ne 'https' -or $Uri.UserInfo -or $Uri.Host -notin @('archive.mariadb.org','static.rust-lang.org','api.nuget.org','github.com','downloads.php.net')){throw 'Official HTTPS source required'}
+if($Uri.Host -eq 'downloads.php.net' -and $Uri.AbsolutePath -notmatch '^/~windows/releases/archives/php-8\.3\.38-nts-Win32-vs16-x64\.zip$'){throw 'Unapproved PHP artifact'}
 if($Uri.Host -eq 'github.com' -and $Uri.AbsolutePath -notmatch '^/(tauri-apps/binary-releases|electron/electron)/releases/download/'){throw 'Unapproved binary publisher'}
 if($FileName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$'){throw 'Plain archive name required'}
 & node (Join-Path $PSScriptRoot 'nexora-storage-budget.mjs') --path $nexoraRoot --operation official-download-and-expansion --bytes $RequiredBytes

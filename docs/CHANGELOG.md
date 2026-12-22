@@ -1,3 +1,11 @@
+# 0.45.0 - 22 diciembre 2026
+
+- Consolidacion6-A4/recuperacion en main sin conflictos; fuentes experimentales conservados en su rama.
+- 6-B1: paquete privado Laravel/React/PHP8.3.38, supervisor HTTP/worker por usuario, ACL/lease/identidad/puertos, control autenticado y drenaje/reinicio.
+- Activacion solo en fixtureB1 registrado vigente3322; DML minimo, sin SQLite ni permisos administrativos. PUBLICtest endurecido solo3322 conbackup verificable.
+- Node4casos y nativa final1/17 aprobados; retencion automatica de fixtures exitosos y pruebas fallidas documentadas. No instancia SQL permanente nueva ni migraciones operativas.
+- Principal3323 y datos existentes conservados. No activacion operativa/offline ni6-B2.
+
 # 0.44.0 - 22 diciembre 2026
 
 - Recuperacion operativa MariaDB11.4.14 independiente3323; original3318 y respaldos conservados.

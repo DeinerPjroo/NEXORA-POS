@@ -1,3 +1,5 @@
+22dic2026 /0.45.0:6-B1 COMPLETED como base de servidor de desarrollo aislado. Main consolido6-A4/recuperacion por merge2ef54c9; prototipos conservados en rama experimental y excluidos del runtime main. Paquete Laravel/React, PHP8.3.38 oficial privado/ACL, identidad/lease/puertos, supervisorHTTP+worker, control autenticado, drenaje/reinicio y recuperacion acotada. SQL reutiliza3322, sin instancia permanente nueva; servicio DML y rechazoDDL verificados. Solo fixtureB1 vigente, no activacion operativa3323/offline/LAN. Node4casos/nativa final1test17aserciones/buildTS/Pint/AST/formato aprobados. Dos fixtures exitosos retenidos hasta resultados y eliminados por politica; tres fallos conservados/causas documentadas. SOLO3322:2grantsPUBLICpredeterminados test/test-prefix revocados conbackupSHA y otrosgrants intactos. Principal3323/2712ventas2921pagos/cobro17dic/original3318/respaldos/XAMPP/mapas intactos. PUBLICtest heredados en3323 solo observados, endurecimiento pendiente antesproduccion. NO6-B2. [Detalle](PHASE6_B1_LOCAL_SERVER.md).
+
 22dic2026 /0.44.0: recuperacion operativa COMPLETED y6-A4 cerrado en alcance de evaluacion. Retirada SOLO working10 autorizada:952184832bytes liberados, logs/config/manifiesto conservados. Principal NUEVA MariaDB11.4.14/3323, .runtime/main11-3323-20261222/data; original3318 offline412SHA intactos. SQL/ZIP/3322/mapas6-A3/XAMPP protegidos;152tablas646943filas/417FK0huerfanos/115migraciones iguales antes/despues reinicio.2712ventas/2921pagos/253133500COP,devuelto84000,neto253049500; cobro17dic11:54:04 conservado.590comprobantes verificados. Login normal Chrome:Terminal/AdminAnalytics/Cloudlogin/Public y reporte visible2712 aprobado,0pageerrors. Guardas3tests60aserciones/Pint/AST/sintaxis aprobados; no suites generales ni migracion113 ni nuevas ventas. Electron preferente aprobado; NO6-B1. [Detalle](MAIN11_PROMOTION_20261222.md).
 
 Estado vigente: este cierre sustituye los bloqueos y autorizaciones pendientes historicos descritos debajo.
@@ -8,7 +10,7 @@ Estado vigente: este cierre sustituye los bloqueos y autorizaciones pendientes h
 
 # Fase 6 · plan de implementación propuesto
 
-6-A1/A2/A3 completados en sus alcances autorizados;6-A3/0.43.0 exclusivamente sandbox3322. [UUID y mapas, evidencia/limites](PHASE6_A3_IDENTITIES.md). **Detener antes6-A4**, PoC Electron/Tauri pendiente de aprobacion.3318/3321 conservados; no Sync/Desktop/Mobile/produccion.
+6-A1/A2/A3/A4 y6-B1 completados en sus alcances autorizados. [Runtime6-B1](PHASE6_B1_LOCAL_SERVER.md) validado solo en desarrollo aislado; principal3323 protegida. **Detener antes6-B2**. Sin activacion de autoridad local,Sync,Mobile ni produccion.
 
 ## Orden y dependencias
 
@@ -17,8 +19,8 @@ Estado vigente: este cierre sustituye los bloqueos y autorizaciones pendientes h
 | 6-A1 | Orientación y6-A1 aprobados | COMPLETED: fundamentos/especificación; no runtime | Matriz, perfiles cerrados/vectores verificados, amenazas/invariantes, presupuestos y opciones comerciales explícitas sin aplicar; elegir duración definitiva no era requisito de este alcance |
 | 6-A2 | A1 y autorizacion especifica | COMPLETED: MariaDB11.4.14 oficial3322 aislado | 115 migraciones,71SQL/1062 aserciones,37 guardas,restore/CHECK/FK/reinicio/persistencia; sin crash forzado ni promocion |
 | 6-A3 | A2 y autorizacion especifica | COMPLETED: UUIDv4/mapas aditivos SOLOsandbox3322 | 47tipos,4tablas,backfill/replay/8casos319aserciones/carrera/restore; PK/FK/API y principal intactos |
-| 6-A4 | Autorizaciones A4/recuperacion satisfechas | COMPLETED: evaluacion Electron/Tauri y recuperacion operativa3323; Electron preferente | Evidencias A4 anteriores y recuperacion22dic verificadas; firma/hardware/produccion pendientes; NO6-B1 |
-| 6-B1 | A1,A2 | Distribución propia de Laravel/SQL/worker | Instalación, parada/reinicio limpios, cuenta de servicio, puertos libres, logs/secretos privados; cerrar Desktop no detiene caja |
+| 6-A4 | Autorizaciones A4/recuperacion satisfechas | COMPLETED: evaluacion Electron/Tauri y recuperacion operativa3323; Electron preferente | Evidencias A4 anteriores y recuperacion22dic verificadas; firma/hardware/produccion pendientes;6-B1 cerrado por separado/no6-B2 |
+| 6-B1 | A1,A2,A4 y autorizacion22dic | COMPLETED: base de runtime privado aislado Laravel/React/PHP/SQL externo/worker | Nativa1/17,Node4casos;auth/CSRF/DML-DDL,lease/puertos/duplicado,worker recovery,drenaje/reinicio/retencion;no activacion operativa/offline |
 | 6-B2 | B1 | LAN, TLS, descubrimiento y emparejamiento | Identidad verificada, móvil real confía en certificado, navegador no requiere desactivar TLS, otro tenant/sucursal rechazado |
 | 6-B3 | B2,A1 | Identidad local y delegación de permisos | Login autorizado sin Internet, PIN/hash/rate limit/MFA y bloqueo; no usuario Cloud local ni escalamiento |
 | 6-B4 | B3 | Manifiesto comercial firmado y presupuestos de capacidad | Firma/versiones/reloj alterado/revocación/agotamiento; reducción conserva historia y obligaciones legítimas |
