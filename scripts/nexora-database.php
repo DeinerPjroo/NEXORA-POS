@@ -7,6 +7,7 @@ use Symfony\Component\Process\Process;
 
 require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraDatabaseIdentity.php';
+require __DIR__.'/lib/NexoraStorageBudget.php';
 $app = require __DIR__.'/../backend/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 $action = $argv[1] ?? 'status';
@@ -28,7 +29,7 @@ try {
         exit($status);
     } elseif ($action === 'stop') {
         $connection->unprepared('SHUTDOWN');
-        echo "Apagado ordenado solicitado exclusivamente a Nexora3318.\n";
+        echo "Apagado ordenado solicitado exclusivamente a Nexora3323.\n";
     } else {
         if ($action === 'migrate') {
             $applied = $connection->table('migrations')->pluck('migration')->all();
@@ -47,13 +48,15 @@ try {
             throw new LogicException('Respaldo transaccional exige tablas InnoDB.');
         }
         $folder = __DIR__.'/../.runtime/backups';
+        $allocated = (int) $connection->table('information_schema.TABLES')->where('TABLE_SCHEMA', 'nexora_pos')->selectRaw('COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) n')->value('n');
+        NexoraStorageBudget::require(dirname(__DIR__), 'operational-logical-backup', $allocated * 3 + 128 * 1024 ** 2, 'recovery');
         if (! is_dir($folder) && ! mkdir($folder, 0700, true)) {
             throw new RuntimeException('No se pudo crear destino de respaldo.');
         }
         $file = $folder.'/nexora_pos-'.date('Ymd-His').'-'.bin2hex(random_bytes(4)).'.sql';
         $config = $connection->getConfig();
         $process = new Process([
-            'C:/xampp/mysql/bin/mysqldump.exe', '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3318',
+            'C:/xampp/htdocs/NEXORA POS/.runtime/mariadb-official-11.4.14-a2/distribution/mariadb-11.4.14-winx64/bin/mariadb-dump.exe', '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3323',
             '--user='.$config['username'], '--single-transaction', '--quick', '--no-tablespaces', '--routines', '--events', '--triggers',
             '--result-file='.$file.'.partial', 'nexora_pos',
         ], null, ['MYSQL_PWD' => (string) $config['password']]);
@@ -78,6 +81,6 @@ try {
         }
     }
 } catch (Throwable $error) {
-    fwrite(STDERR, 'Operacion detenida. No se verifico/completo la instancia privada3318: '.get_class($error).PHP_EOL);
+    fwrite(STDERR, 'Operacion detenida. No se verifico/completo la instancia privada3323: '.get_class($error).PHP_EOL);
     exit(1);
 }

@@ -2,6 +2,7 @@
 
 require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraTestDatabaseIdentity.php';
+require __DIR__.'/lib/NexoraStorageBudget.php';
 use Symfony\Component\Process\Process;
 
 $root = NexoraTestDatabaseIdentity::ROOT;
@@ -12,9 +13,7 @@ if (is_file($root.'/admin.private.json') && is_file($root.'/my.ini')) {
 if (file_exists($root)) {
     throw new RuntimeException('Directorio existente incompleto; conservar para diagnostico.');
 }
-if (disk_free_space(dirname(__DIR__)) < 1024 * 1024 * 1024) {
-    throw new RuntimeException('Preservar al menos1GiB libre.');
-}
+NexoraStorageBudget::require(dirname(__DIR__), 'private-test-engine-initialization', 1024 ** 3);
 $probe = new Process(['powershell', '-NoProfile', '-Command', 'if(Get-NetTCPConnection -LocalPort 3321 -State Listen -ErrorAction SilentlyContinue){exit 1}']);
 $probe->run();
 if (! $probe->isSuccessful()) {

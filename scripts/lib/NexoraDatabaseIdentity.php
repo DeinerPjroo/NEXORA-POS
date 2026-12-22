@@ -3,13 +3,15 @@
 // Fixed local identity: changing .env alone must never authorize another server.
 final class NexoraDatabaseIdentity
 {
-    public const DATA = 'C:/xampp/htdocs/NEXORA POS/.runtime/verify3319-20261213-233043-43d855/data';
+    public const PORT = 3323;
+
+    public const DATA = 'C:/xampp/htdocs/NEXORA POS/.runtime/main11-3323-20261222/data';
 
     public static function configuration(array $config): void
     {
-        if (($config['host'] ?? null) !== '127.0.0.1' || (string) ($config['port'] ?? '') !== '3318'
+        if (($config['host'] ?? null) !== '127.0.0.1' || (string) ($config['port'] ?? '') !== (string) self::PORT
             || ! empty($config['unix_socket']) || ! empty($config['url']) || ! empty($config['read']) || ! empty($config['write'])) {
-            throw new LogicException('Servidor no autorizado: solo Nexora local3318; XAMPP3308 prohibido.');
+            throw new LogicException('Servidor no autorizado: solo Nexora local3323; original3318 y XAMPP prohibidos.');
         }
     }
 
@@ -30,7 +32,8 @@ final class NexoraDatabaseIdentity
         self::configuration($config);
         $path = static fn ($value) => strtolower(rtrim(str_replace('\\', '/', (string) $value), '/'));
         $database = (string) ($identity['database_name'] ?? '');
-        if ((int) ($identity['port'] ?? 0) !== 3318 || $path($identity['datadir'] ?? '') !== $path(self::DATA)
+        if ((int) ($identity['port'] ?? 0) !== self::PORT || $path($identity['datadir'] ?? '') !== $path(self::DATA)
+            || ! str_starts_with((string) ($identity['version'] ?? ''), '11.4.14-MariaDB')
             || (int) ($identity['recovery'] ?? -1) !== 0
             || ($testing ? ! preg_match('/\Anexora_test_[a-f0-9]{16}\z/', $database) : $database !== 'nexora_pos')) {
             throw new LogicException('Identidad SQL no autorizada; operacion detenida sin escribir.');
@@ -49,7 +52,7 @@ final class NexoraDatabaseIdentity
             return NexoraTestDatabaseIdentity::inspect($connection);
         }
         self::configuration($connection->getConfig());
-        $row = (array) $connection->selectOne('SELECT @@port AS port, @@datadir AS datadir, @@innodb_force_recovery AS recovery, DATABASE() AS database_name, @@pid_file AS pid_file');
+        $row = (array) $connection->selectOne('SELECT @@port AS port, @@datadir AS datadir, @@version AS version, @@innodb_force_recovery AS recovery, DATABASE() AS database_name, @@pid_file AS pid_file');
         self::verify($connection->getConfig(), $row, $testing);
 
         return $row;

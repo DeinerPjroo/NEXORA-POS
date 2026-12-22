@@ -16,3 +16,6 @@
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Sources retained on wip/desktop-a4-evaluation-0440; not operational runtime.
+/experiments/desktop-a4/

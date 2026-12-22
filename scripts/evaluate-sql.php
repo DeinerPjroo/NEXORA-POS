@@ -9,6 +9,8 @@ use Symfony\Component\Process\Process;
 
 require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraEvaluationDatabaseIdentity.php';
+require __DIR__.'/lib/NexoraStorageBudget.php';
+require __DIR__.'/lib/NexoraRetentionEvidence.php';
 if (PHP_SAPI !== 'cli') {
     throw new LogicException('Solo consola.');
 }
@@ -40,14 +42,18 @@ if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) |
 }
 $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
+$protectedScope = $identitySandbox || preg_match('/backup|restor|simulat|identity/i', $filter) || getenv('NEXORA_KEEP_TEST_RUN') === '1';
 $root = NexoraEvaluationDatabaseIdentity::ROOT;
 $credentials = json_decode(file_get_contents($root.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
 $admin = new PDO('mysql:host=127.0.0.1;port=3322;dbname=mysql;charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $identity = fn () => NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $admin->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC), true);
 $identity();
-if (disk_free_space($root) < 2 * 1024 ** 3) {
-    throw new LogicException('Conservar reserva de2GiB sin borrar historicos.');
+$retentionSweep = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--sweep', '--port=3322', '--apply']);
+$retentionSweep->setTimeout(120)->run();
+if (! $retentionSweep->isSuccessful()) {
+    fwrite(STDERR, "Retencion previa pendiente; fixtures no verificados se conservan.\n");
 }
+NexoraStorageBudget::require($root, 'evaluation-schema-and-tests', 1024 ** 3);
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
 $user = 'nx_eval_'.bin2hex(random_bytes(8));
 $password = bin2hex(random_bytes(24));
@@ -58,7 +64,7 @@ $single = '';
 if (preg_match('/\A([A-Za-z]+ConcurrencyTest)::(test_[a-z0-9_]+)\z/', $filter, $match)) {
     $single = 'Tests\\Feature\\'.$match[1].'::'.$match[2];
 }
-$manifest = ['database' => $database, 'token' => $token, 'phase' => 'migrating', 'single_case' => $single, 'filter' => $filter, 'created_at' => gmdate(DATE_ATOM)];
+$manifest = ['source_digest_at_start' => NexoraRetentionEvidence::sources(), 'database' => $database, 'token' => $token, 'phase' => 'migrating', 'single_case' => $single, 'filter' => $filter, 'created_at' => gmdate(DATE_ATOM)];
 if (file_exists($file)) {
     throw new LogicException('No reutilizar esquema/manifiesto.');
 }
@@ -100,12 +106,25 @@ try {
     $manifest['test_seconds'] = round(microtime(true) - $start, 3);
     $manifest['exit_code'] = $status;
 } finally {
+    // Release the inspector connection before checking that nobody uses the fixture.
+    $run = null;
     if ($createdUser) {
         $identity();
         $admin->exec('DROP USER '.$quotedUser);
     }
     $manifest['account_revoked'] = $createdUser;
     file_put_contents($file, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
-    echo 'Esquema/diagnostico conservados sin DROP DATABASE, fresh, wipe ni TRUNCATE: '.$database.PHP_EOL;
+    if (isset($process)) {
+        NexoraRetentionEvidence::close($manifest, $file, 'scripts/evaluate-sql.php', $process->getOutput().$process->getErrorOutput(), (bool) $protectedScope, $admin);
+    }
+    if ($status === 0 && ! $protectedScope && isset($process)) {
+        $cleanup = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--run='.$database, '--port=3322', '--apply']);
+        $cleanup->setTimeout(60)->run(fn ($type, $output) => print ($output));
+        if (! $cleanup->isSuccessful()) {
+            fwrite(STDERR, "Retencion pendiente; esquema conservado para revision.\n");
+        }
+    } else {
+        echo 'Fixture/evidencia conservados por proteccion o fallo: '.$database.PHP_EOL;
+    }
 }
 exit($status);
