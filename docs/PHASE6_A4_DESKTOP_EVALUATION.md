@@ -1,3 +1,5 @@
+22dic2026: propuesta working10 autorizada y ejecutada; promocion independiente3323 verificada, Nexora operativo y cierre6-A4. [Resultado vigente](MAIN11_PROMOTION_20261222.md). No6-B1. El contenido inferior conserva la historia anterior.
+
 18dic2026: propietario aprueba Electron preferente. Recuperacion aislada verificada; promocion operativa pendiente, sin cierre estable ni6-B1. [Informe de infraestructura](INFRASTRUCTURE_RECOVERY_20261218.md).
 
 # 6-A4 - evaluacion Electron / Tauri

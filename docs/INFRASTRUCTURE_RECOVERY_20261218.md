@@ -1,3 +1,5 @@
+22dic2026: propuesta working10 autorizada y ejecutada; promocion independiente3323 verificada, Nexora operativo y cierre6-A4. [Resultado vigente](MAIN11_PROMOTION_20261222.md). No6-B1. El contenido inferior conserva la historia anterior.
+
 Actualizacion18dic2026: limpieza autorizada ejecutada; [resultado y politica vigente](STORAGE_CLEANUP_20261218.md). Los inventarios y cifras inferiores son el registro historico previo; no autorizan mas eliminaciones.
 
 # Recuperacion aislada 3318 y consolidacion 6-A4

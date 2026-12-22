@@ -29,7 +29,7 @@ try {
         exit($status);
     } elseif ($action === 'stop') {
         $connection->unprepared('SHUTDOWN');
-        echo "Apagado ordenado solicitado exclusivamente a Nexora3318.\n";
+        echo "Apagado ordenado solicitado exclusivamente a Nexora3323.\n";
     } else {
         if ($action === 'migrate') {
             $applied = $connection->table('migrations')->pluck('migration')->all();
@@ -56,7 +56,7 @@ try {
         $file = $folder.'/nexora_pos-'.date('Ymd-His').'-'.bin2hex(random_bytes(4)).'.sql';
         $config = $connection->getConfig();
         $process = new Process([
-            'C:/xampp/mysql/bin/mysqldump.exe', '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3318',
+            'C:/xampp/htdocs/NEXORA POS/.runtime/mariadb-official-11.4.14-a2/distribution/mariadb-11.4.14-winx64/bin/mariadb-dump.exe', '--no-defaults', '--protocol=tcp', '--host=127.0.0.1', '--port=3323',
             '--user='.$config['username'], '--single-transaction', '--quick', '--no-tablespaces', '--routines', '--events', '--triggers',
             '--result-file='.$file.'.partial', 'nexora_pos',
         ], null, ['MYSQL_PWD' => (string) $config['password']]);
@@ -81,6 +81,6 @@ try {
         }
     }
 } catch (Throwable $error) {
-    fwrite(STDERR, 'Operacion detenida. No se verifico/completo la instancia privada3318: '.get_class($error).PHP_EOL);
+    fwrite(STDERR, 'Operacion detenida. No se verifico/completo la instancia privada3323: '.get_class($error).PHP_EOL);
     exit(1);
 }

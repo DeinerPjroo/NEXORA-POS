@@ -1,3 +1,9 @@
+# 0.44.0 - 22 diciembre 2026
+
+- Recuperacion operativa MariaDB11.4.14 independiente3323; original3318 y respaldos conservados.
+- Retirada autorizada solo working10 y evidencia retenida; inicio/apagado/identidad/backup compatibles con instancia nueva.
+- Integridad152tablas/417FK/2712ventas/2921pagos,590comprobantes y acceso normal web verificados. Cierre6-A4; no6-B1.
+
 # 0.44.0-alpha.4 - 18 diciembre2026 (WIP)
 
 - Segunda depuracion acotada y retencion integrada3322 verificada1/5, sin ventas.

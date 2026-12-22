@@ -1,3 +1,5 @@
+22dic2026: propuesta working10 autorizada y ejecutada; promocion independiente3323 verificada, Nexora operativo y cierre6-A4. [Resultado vigente](MAIN11_PROMOTION_20261222.md). No6-B1. El contenido inferior conserva la historia anterior.
+
 # Segunda depuracion: propuesta especifica minima
 
 18 diciembre2026. La autorizacion6d1039e4 permite duplicados no internos y limpieza experimental verificada; no autoriza retirar instancias completas sin propuesta especifica. No se han debilitado las protecciones generales.

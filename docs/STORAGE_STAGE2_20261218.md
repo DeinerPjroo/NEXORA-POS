@@ -1,3 +1,5 @@
+22dic2026: propuesta working10 autorizada y ejecutada; promocion independiente3323 verificada, Nexora operativo y cierre6-A4. [Resultado vigente](MAIN11_PROMOTION_20261222.md). No6-B1. El contenido inferior conserva la historia anterior.
+
 # Segunda depuracion y recuperacion operativa - 18 diciembre2026
 
 0.44.0-alpha.4, rama WIP. Autorizacion6d1039e4 desde819d1bd. Se reutilizo la auditoria; no se repitieron suites generales ni se crearon instancias permanentes. La promocion11.4 esta autorizada CONDICIONALMENTE a espacio>=8GiB y verificaciones satisfactorias; no requiere otra aprobacion de promocion si se cumplen. Las retiradas de directorios completos siguen necesitando propuesta especifica.
