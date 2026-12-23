@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'identity_experiment' => env('NEXORA_LOCAL_IDENTITY') === '6-B3',
+    'boot_uuid' => env('NEXORA_LOCAL_BOOT'),
     'network' => env('NEXORA_LOCAL_NETWORK') === '6-B2',
     'installation' => env('NEXORA_LOCAL_INSTALLATION'),
     'tenant' => (int) env('NEXORA_LOCAL_TENANT', 0),

@@ -3,6 +3,7 @@
 use App\Domains\Identity\LocalNetwork;
 use App\Http\Middleware\AuditDeniedAccess;
 use App\Http\Middleware\ConfigureCloudSession;
+use App\Http\Middleware\EnsureLocalIdentity;
 use App\Http\Middleware\EnsureMfaSession;
 use App\Http\Middleware\EnsureScreenUnlocked;
 use App\Http\Middleware\LocalNetworkGate;
@@ -28,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
         $middleware->prependToPriorityList(EncryptCookies::class, ConfigureCloudSession::class);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : config('nexora.frontend_url').'/ingresar');
-        $middleware->alias(['tenant' => ResolveTenant::class, 'screen.unlocked' => EnsureScreenUnlocked::class, 'mfa.session' => EnsureMfaSession::class, 'audit.denials' => AuditDeniedAccess::class]);
+        $middleware->alias(['local.identity' => EnsureLocalIdentity::class, 'tenant' => ResolveTenant::class, 'screen.unlocked' => EnsureScreenUnlocked::class, 'mfa.session' => EnsureMfaSession::class, 'audit.denials' => AuditDeniedAccess::class]);
         // Resolver el contexto ANTES de enlazar {branch} o {role} con Eloquent.
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveTenant::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureScreenUnlocked::class);

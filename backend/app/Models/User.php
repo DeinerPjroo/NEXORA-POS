@@ -67,6 +67,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function hasPermission(string $key): bool
     {
+        $local = config('local_server.identity_experiment') ? request()->attributes->get('local_identity') : null;
+        if (is_array($local) && ($local['user_id'] ?? null) === $this->id && ! in_array($key, $local['permissions'], true)) {
+            return false;
+        }
+
         return $this->is_active && (int) $this->tenant_id === app(TenantContext::class)->id()
             && $this->role?->permissions->contains('key', $key);
     }

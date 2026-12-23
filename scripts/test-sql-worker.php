@@ -14,6 +14,8 @@ use App\Domains\Development\SimulationJournal;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
 use App\Domains\Employees\SaveCommissionPolicy;
+use App\Domains\Identity\LocalIdentity;
+use App\Domains\Identity\LocalNetwork;
 use App\Domains\Identity\ManageEmployee;
 use App\Domains\Identity\ManagePosTerminal;
 use App\Domains\Identity\MultiFactor;
@@ -134,7 +136,26 @@ try {
     }
     $input = json_decode(stream_get_contents(STDIN, 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if ($operation === 'sandbox.identity.assign') {
+    if (in_array($operation, ['local.identity.issue', 'local.identity.authorize'], true)) {
+        config($input['settings']);
+        $actor = User::findOrFail($input['actor_id']);
+        $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($actor, $input, $operation) {
+            $identity = app(LocalIdentity::class);
+            if ($operation === 'local.identity.issue') {
+                $device = app(LocalNetwork::class)->device($input['credential']);
+                $identity->issue($actor, $actor, $device, ['orders.view'], 3600);
+            } else {
+                $r = Request::create('/api/v1/orders', 'GET', [], [LocalNetwork::COOKIE => $input['credential']]);
+                $r->setUserResolver(fn () => $actor);
+                $r->setLaravelSession(app('session')->driver('array'));
+                $r->session()->setId(str_repeat('a', 40));
+                $r->session()->start();
+                $identity->authorize($r);
+            }
+
+            return ['accepted' => true, 'status' => 200];
+        });
+    } elseif ($operation === 'sandbox.identity.assign') {
         $identities = app(ResourceIdentities::class);
         $uuid = $identities->assign((int) $input['tenant_id'], (int) $input['installation_id'], (int) $input['actor_id'], $input['resource_type'], (string) $input['resource_id'], $input['batch_uuid']);
         $generated = [];

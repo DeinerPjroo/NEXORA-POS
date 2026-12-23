@@ -1,3 +1,7 @@
+23dic2026 /0.47.0-alpha.1:6-B3 experimental autorizado, IN_PROGRESS. Delegacion local HMAC/tenant/sucursal/User/device, interseccion de permisos, sesion15min/ventana exclusivamente experimental, sellos/versiones/revocacion y reloj monotono/cuarentena persistida. Reutiliza login/PIN/MFA/roles, sin copiar Cloud ni otrobackend. SOLO3322: login1/23, politica1/74+caso ampliado, carrera1/9, regresiones2/40; ChromeUI2tamanos/TS/build/formato. Main3323 recovery0/11hashes95200filas intactos,2712ventas2921pagos conservados; ninguna migracionB3 ni offlineLouis.6-B2 fisico pendiente, piloto sin recrear/renovar;MFACloud implementado/enrolamiento propietario pendiente. Siguiente aprovisionamiento confirmado/reautorizacion e integracion runtime experimental. No6-B4/B5/Sync ni cierreB3. [Detalle](PHASE6_B3_LOCAL_IDENTITY.md).
+
+VIGENTE: autorizacion23dic permite componentes independientes deB3 sin esperar aceptacionfisicaB2; sustituye pausas historicas anteriores SOLO en ese alcance experimental.
+
 # Preparacion tecnica de6-B3 (sin inicio formal)
 
 22dic2026. Autorizacion de continuidad independiente mientras6-B2 espera prueba

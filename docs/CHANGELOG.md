@@ -1,3 +1,9 @@
+# 0.47.0-alpha.1 - 23 diciembre 2026
+
+- 6-B3 experimental: delegaciones/sesiones locales, permisos reducidos, revocacion y reloj persistido; mismo coreAuth/PIN/MFA.
+- Migracion117 solo sandbox3322, sin cambios operativos3323. Pruebas dirigidas y carreras reales, aviso local sin afirmarCloud/Sync.
+- B2 fisico pendiente; B3 no cerrado: aprovisionamiento confirmado e integracion runtime pendientes. Main estable conservado.
+
 # 0.46.0-alpha.2 - 22 diciembre 2026
 
 - Endurecimiento autorizado de2PUBLIC scopes3323 conbackupSHA/grants originales protegidos.

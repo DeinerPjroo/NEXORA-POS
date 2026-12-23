@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Domains\Cloud\CloudEntitlements;
 use App\Domains\Cloud\CompanyAccess;
 use App\Domains\Identity\Audit;
+use App\Domains\Identity\LocalIdentity;
+use App\Domains\Identity\LocalNetwork;
 use App\Domains\Identity\MultiFactor;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Identity\ScreenSecurity;
@@ -45,6 +47,10 @@ final class AuthController extends Controller
             }
             throw ValidationException::withMessages(['email' => 'El correo o la contraseña no son correctos.']);
         }
+        if (config('local_server.identity_experiment')) {
+            app(LocalIdentity::class)->guard();
+            abort_unless($user->tenant_id === config('local_server.tenant') && $user->canAccessBranch(config('local_server.branch')) && app(LocalNetwork::class)->device($request->cookie(LocalNetwork::COOKIE)), 403);
+        }
         if ($user->mfa_enabled_at !== null) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
@@ -72,8 +78,9 @@ final class AuthController extends Controller
             'commercial_access' => CompanyAccess::state($user->tenant_id),
             'commercial_rights' => CloudEntitlements::summary($user->tenant_id),
             'role' => $user->role->only('id', 'name', 'is_owner'),
-            'permissions' => $user->role->permissions->pluck('key'), 'settings' => WorkspaceSetting::firstOrFail(),
+            'permissions' => config('local_server.identity_experiment') ? $user->role->permissions->pluck('key')->intersect($request->attributes->get('local_identity')['permissions'] ?? [])->values() : $user->role->permissions->pluck('key'), 'settings' => WorkspaceSetting::firstOrFail(),
             'security' => app(ScreenSecurity::class)->state($request),
+            ...(config('local_server.identity_experiment') ? ['local_identity' => $request->attributes->get('local_identity')] : []),
         ]);
     }
 

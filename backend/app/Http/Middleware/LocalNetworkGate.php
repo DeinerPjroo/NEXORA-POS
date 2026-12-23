@@ -30,6 +30,9 @@ final class LocalNetworkGate
         if (! $r->isMethodSafe()) {
             abort_unless($r->header('Origin') === 'https://'.$r->getHttpHost(), 403, 'Origen local no autorizado.');
         }
+        if (config('local_server.identity_experiment') && $r->is('api/v1/auth/register', 'api/v1/auth/forgot-password', 'api/v1/auth/reset-password')) {
+            abort(403, 'Recuperacion o alta offline no autorizada.');
+        }
         if ($r->is('api/v1/auth/*', 'sanctum/*', 'api/v1/local-network/*')) {
             return $next($r);
         }

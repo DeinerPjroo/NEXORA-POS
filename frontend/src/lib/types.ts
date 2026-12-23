@@ -22,6 +22,15 @@ export type CommercialRights = {
   existing_operations_preserved: boolean
 }
 export type Session = {
+  local_identity?: {
+    user_id: number
+    grant: string
+    permissions: string[]
+    expires_at: string
+    cloud_connection: 'not_checked'
+    synchronized: false
+  }
+
   commercial_rights?: CommercialRights
   commercial_access?: { state: 'enabled' | 'suspended'; revision: number }
   security: ScreenSecurity

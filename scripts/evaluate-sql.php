@@ -37,17 +37,25 @@ if (($argv[1] ?? '') === '--migrate-stage') {
         $code = Artisan::call('migrate', ['--force' => true, '--path' => 'database/sandbox/network']);
         echo Artisan::output();
     }
+    if ($code === 0 && getenv('NEXORA_IDENTITY_LOCAL_SANDBOX') === '6-B3') {
+        $code = Artisan::call('migrate', ['--force' => true, '--path' => 'database/sandbox/identity']);
+        echo Artisan::output();
+    }
     exit($code);
 }
 
 $option = $argv[1] ?? '';
-if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network'], true)))) {
+if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network', '--local-identity'], true)))) {
     throw new LogicException('Usa --filter=casos dirigidos.');
 }
 $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
-$localNetwork = ($argv[2] ?? '') === '--local-network';
-if ($localNetwork && ! in_array($filter, ['LocalServerNetworkTest', 'LocalNetworkPolicyTest'], true)) {
+$localIdentity = ($argv[2] ?? '') === '--local-identity';
+$localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
+if ($localIdentity && ! preg_match('/\ALocalIdentity(?:Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
+    throw new LogicException('Only registered6-B3 case');
+}
+if ($localNetwork && ! $localIdentity && ! in_array($filter, ['LocalServerNetworkTest', 'LocalNetworkPolicyTest'], true)) {
     throw new LogicException('Only registered6-B2 case');
 }
 $protectedScope = $identitySandbox || preg_match('/backup|restor|simulat|identity/i', $filter) || getenv('NEXORA_KEEP_TEST_RUN') === '1';
@@ -82,6 +90,8 @@ $environment = ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_URL' => 
     'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'BROADCAST_CONNECTION' => 'null', 'MAIL_MAILER' => 'array', 'BCRYPT_ROUNDS' => '4', 'TMP' => $root.'/tmp', 'TEMP' => $root.'/tmp'];
 $environment['NEXORA_IDENTITY_SANDBOX'] = $identitySandbox ? '6-A3' : '';
 $environment['NEXORA_LAN_SANDBOX'] = $localNetwork ? '6-B2' : '';
+$environment['NEXORA_IDENTITY_LOCAL_SANDBOX'] = $localIdentity ? '6-B3' : '';
+$manifest['local_identity'] = $localIdentity;
 $manifest['local_network'] = $localNetwork;
 $manifest['identity_sandbox'] = $identitySandbox;
 $createdUser = false;
@@ -104,7 +114,7 @@ try {
     $row = $run->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC);
     NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $row);
     $manifest['migrations'] = (int) $run->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
-    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0)) {
+    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0) + ($localIdentity ? 1 : 0)) {
         throw new RuntimeException('Migraciones incompletas.');
     }
     $manifest['phase'] = 'ready';
