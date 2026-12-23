@@ -20,8 +20,12 @@ export function validateLease(m, database, token) {
   if (
     m.database !== database ||
     m.phase !== "ready" ||
-    m.filter !== "LocalServerRuntimeTest" ||
+    !["LocalServerRuntimeTest", "LocalServerNetworkTest"].includes(m.filter) ||
+    (m.filter === "LocalServerNetworkTest" && m.local_network !== true) ||
     m.account_revoked === true ||
+    (m.expires_at &&
+      (!Number.isFinite(Date.parse(m.expires_at)) ||
+        Date.parse(m.expires_at) <= Date.now())) ||
     m.identity_sandbox ||
     !/^[a-f0-9]{64}$/.test(token ?? "") ||
     m.token !== token
@@ -102,6 +106,32 @@ export function validateProfile(p) {
     !/^nexora_test_[a-f0-9]{16}$/.test(p.sql.database)
   )
     throw Error("Test SQL identity rejected");
+  if (p.network) {
+    if (
+      p.network.version !== 1 ||
+      !Array.isArray(p.network.interfaces) ||
+      !p.network.interfaces.length ||
+      typeof p.network.discovery !== "boolean" ||
+      !Number.isInteger(p.network.port) ||
+      p.network.port < 1024 ||
+      p.network.port > 65535 ||
+      [
+        ...ports,
+        3306,
+        3308,
+        3318,
+        3320,
+        3321,
+        3322,
+        3323,
+        5174,
+        5198,
+        8001,
+        8024,
+      ].includes(p.network.port)
+    )
+      throw Error("Network policy invalid");
+  }
   return p;
 }
 export function installation(path) {

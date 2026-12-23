@@ -20,6 +20,12 @@ final class BranchAccess
         $previous = $this->ids;
         $this->ids = $user->all_branches ? null : DB::table('employee_branches')->where('tenant_id', $user->tenant_id)->where('user_id', $user->id)->pluck('branch_id')->map(fn ($id) => (int) $id)->all();
         try {
+            if (config('local_server.network')) {
+                $branch = config('local_server.branch');
+                abort_unless((int) $user->tenant_id === config('local_server.tenant') && $user->canAccessBranch($branch), 403, 'Usuario fuera de esta instalacion.');
+                $this->ids = $this->ids === null ? [$branch] : array_values(array_intersect($this->ids, [$branch]));
+            }
+
             return $callback();
         } finally {
             $this->ids = $previous;

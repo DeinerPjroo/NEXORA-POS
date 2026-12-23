@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Nexora · Conexión local</title>
+    <link rel="stylesheet" href="/local-network/portal.css" />
+    <script defer src="/local-network/portal.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/local-network">NEXORA <span>LOCAL</span></a
+      ><button id="logout" hidden>Cerrar sesión</button
+      ><span id="connection" role="status">Comprobando conexión</span>
+    </header>
+    <main>
+      <div class="intro">
+        <small>EL FUTURO DE TU RESTAURANTE</small>
+        <h1>Tu equipo, conectado.</h1>
+        <p>
+          Vincula dispositivos de esta sucursal mediante una conexión HTTPS
+          verificada.
+        </p>
+      </div>
+      <div id="notice" role="status" aria-live="polite"></div>
+      <section class="panel" id="login">
+        <h2>Accede con tu cuenta Nexora</h2>
+        <p>
+          La vinculación del dispositivo y los permisos de tu usuario son
+          independientes.
+        </p>
+        <form id="login-form">
+          <label
+            >Correo electrónico<input
+              name="email"
+              type="email"
+              required
+              autocomplete="username" /></label
+          ><label
+            >Contraseña<input
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password" /></label
+          ><button>Iniciar sesión</button>
+        </form>
+        <form id="mfa-form" hidden>
+          <label
+            >Método<select name="method">
+              <option value="totp">Aplicación autenticadora</option>
+              <option value="recovery">Código de recuperación</option>
+            </select></label
+          ><label
+            >Código de verificación o recuperación<input
+              name="credential"
+              required
+              autocomplete="one-time-code" /></label
+          ><button>Verificar acceso</button>
+        </form>
+      </section>
+      <section class="panel" id="pair" hidden>
+        <small>VINCULACIÓN SEGURA</small>
+        <h2>Conecta este dispositivo</h2>
+        <p>
+          Compara el identificador con el administrador. Cada código sirve para
+          una solicitud.
+        </p>
+        <form id="pair-form">
+          <label
+            >Nombre del dispositivo<input
+              name="name"
+              maxlength="80"
+              placeholder="Ej. Samsung S25 · Mesero"
+              required /></label
+          ><button>Solicitar vinculación</button>
+        </form>
+        <div id="pair-state"></div>
+      </section>
+      <section class="panel" id="manager" hidden>
+        <div class="row">
+          <div>
+            <small>DISPOSITIVOS AUTORIZADOS</small>
+            <h2>Conexiones de la sucursal</h2>
+          </div>
+          <button id="new-code">Generar QR temporal</button>
+        </div>
+        <div id="invite" hidden>
+          <img id="qr" alt="Código QR de vinculación temporal" />
+          <div>
+            <strong>Escanea desde el dispositivo</strong>
+            <p id="expires"></p>
+            <p>
+              El teléfono debe confiar en el certificado antes de abrir el
+              enlace.
+            </p>
+            <a id="invite-link">Abrir vínculo temporal</a>
+          </div>
+        </div>
+        <div id="devices" class="devices"></div>
+        <details>
+          <summary>Actividad reciente</summary>
+          <div id="events"></div>
+        </details>
+      </section>
+      <section class="panel secondary">
+        <small>IDENTIDAD DEL SERVIDOR</small>
+        <h2>Confianza antes de conectar</h2>
+        <p id="server">Consultando estado</p>
+        <p>
+          Compara la huella con la entregada por el administrador. Descubrir el
+          servidor no autoriza el acceso.
+        </p>
+        <code id="fingerprint"></code
+        ><a class="link" href="/_nexora/ca.cer" download
+          >Descargar certificado público</a
+        >
+        <p class="hint">
+          No se instala ninguna raíz automáticamente. No ignores advertencias de
+          certificado. Emparejar no concede acceso a ventas ni cobros.
+        </p>
+      </section>
+      <nav>
+        <a href="/local-network/manage">Administrar vinculaciones</a
+        ><a href="/pos">Abrir Nexora Terminal</a>
+      </nav>
+    </main>
+    <footer>Nexora POS · Comunicación local · Desarrollo aislado 6-B2</footer>
+  </body>
+</html>

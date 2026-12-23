@@ -37,6 +37,7 @@ use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
 use App\Http\Controllers\KitchenStationController;
+use App\Http\Controllers\LocalNetworkController;
 use App\Http\Controllers\LoyaltyPolicyController;
 use App\Http\Controllers\LoyaltyRedemptionContextController;
 use App\Http\Controllers\MembershipController;
@@ -88,6 +89,11 @@ use App\Http\Middleware\CommercialPublicSafety;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    if (config('local_server.network')) {
+        Route::post('local-network/request', [LocalNetworkController::class, 'request'])->middleware('throttle:20,1');
+        Route::post('local-network/status', [LocalNetworkController::class, 'status'])->middleware('throttle:30,1');
+        Route::post('local-network/complete', [LocalNetworkController::class, 'complete'])->middleware('throttle:20,1');
+    }
     Route::get('public/website', [PublicWebsiteController::class, 'show'])->middleware([CommercialPublicSafety::class, 'throttle:commercial-read']);
     Route::get('public/inquiry-challenge', [PublicWebsiteController::class, 'challenge'])->middleware([CommercialPublicSafety::class, 'throttle:commercial-challenge']);
     Route::post('public/inquiries', [PublicWebsiteController::class, 'inquire'])->middleware([CommercialPublicSafety::class, 'throttle:commercial-inquiry']);
@@ -98,6 +104,12 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/mfa/challenge', [MultiFactorController::class, 'challenge'])->middleware('throttle:mfa-challenge');
     Route::post('auth/mfa/cancel', [MultiFactorController::class, 'cancel']);
     Route::middleware(['auth:sanctum', 'audit.denials', 'mfa.session', 'tenant', 'screen.unlocked'])->group(function () {
+        if (config('local_server.network')) {
+            Route::get('local-network/manage', [LocalNetworkController::class, 'index']);
+            Route::post('local-network/invites', [LocalNetworkController::class, 'invite'])->middleware('throttle:20,1');
+            Route::post('local-network/change', [LocalNetworkController::class, 'change'])->middleware('throttle:30,1');
+            Route::get('local-network/whoami', [LocalNetworkController::class, 'whoami']);
+        }
         Route::get('support/tickets', [SupportController::class, 'index']);
         Route::get('support/notices', [SupportController::class, 'notices']);
         Route::post('support/tickets/{ticket}/read', [SupportController::class, 'read'])->whereNumber('ticket')->middleware('throttle:60,1');

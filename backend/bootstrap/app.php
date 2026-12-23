@@ -1,9 +1,11 @@
 <?php
 
+use App\Domains\Identity\LocalNetwork;
 use App\Http\Middleware\AuditDeniedAccess;
 use App\Http\Middleware\ConfigureCloudSession;
 use App\Http\Middleware\EnsureMfaSession;
 use App\Http\Middleware\EnsureScreenUnlocked;
+use App\Http\Middleware\LocalNetworkGate;
 use App\Http\Middleware\ResolveTenant;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Application;
@@ -21,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(LocalNetworkGate::class);
+        $middleware->encryptCookies(except: [LocalNetwork::COOKIE]);
         $middleware->statefulApi();
         $middleware->prependToPriorityList(EncryptCookies::class, ConfigureCloudSession::class);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : config('nexora.frontend_url').'/ingresar');

@@ -19,3 +19,5 @@ Thumbs.db
 
 # Sources retained on wip/desktop-a4-evaluation-0440; not operational runtime.
 /experiments/desktop-a4/
+
+/local-server/node_modules/

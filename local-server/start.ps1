@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9-]{36}$')][string]$Installation)
+﻿param([Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9-]{36}$')][string]$Installation)
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
 $runtime=Join-Path $project ('.runtime\local-server\'+$Installation)
@@ -13,7 +13,7 @@ if(Test-Path -LiteralPath (Join-Path $runtime 'supervisor.lock')){
 if($LASTEXITCODE -ne 0){throw 'Presupuesto insuficiente'}
 $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-ffff'
 $child=Start-Process -FilePath $node -ArgumentList @(('"'+(Join-Path $PSScriptRoot 'supervisor.mjs')+'"'),('"'+$runtime+'"')) -WorkingDirectory $project -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runtime ('supervisor-'+$stamp+'.private.stdout.log')) -RedirectStandardError (Join-Path $runtime ('supervisor-'+$stamp+'.private.stderr.log'))
-for($attempt=0;$attempt -lt 30;$attempt++){
+for($attempt=0;$attempt -lt 60;$attempt++){
     Start-Sleep -Milliseconds 1000
     $child.Refresh()
     if($child.HasExited){throw 'Supervisor no disponible; conservar logs y no reiniciar repetidamente'}

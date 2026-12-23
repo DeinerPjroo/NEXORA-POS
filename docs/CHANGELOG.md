@@ -1,3 +1,9 @@
+# 0.46.0-alpha.1 - 22 diciembre 2026
+
+- 6-B2: gateway HTTPS/WSS sobre servidor existente, NIC explicitas, CA privada DPAPI, descubrimiento DNS-SD y emparejamiento temporal con aprobacion/revocacion.
+- Portal azul#1769CB y piloto sintetico3322; pruebas dirigidas automatizadas aprobadas, confianza fisica de telefono pendiente.
+- Revision3323 PUBLIC solo lectura; sin migracion, cambios de grants ni operaciones financieras principales. No6-B3.
+
 # 0.45.0 - 22 diciembre 2026
 
 - Consolidacion6-A4/recuperacion en main sin conflictos; fuentes experimentales conservados en su rama.

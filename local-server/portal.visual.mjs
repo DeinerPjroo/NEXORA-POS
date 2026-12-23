@@ -1,0 +1,115 @@
+// UI-only synthetic interception. This does not validate browser TLS or phones.
+import { createRequire } from "node:module";
+import { readFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+const require = createRequire(resolve("frontend/package.json"));
+const { chromium } = require("@playwright/test");
+const out = resolve(".runtime/local-b2-visual");
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  let pairingRequests = 0;
+  await page.route("http://localhost:5459/**", async (route) => {
+    const u = new URL(route.request().url());
+    let body,
+      type = "application/json";
+    if (u.pathname.endsWith("portal.css")) {
+      body = readFileSync(resolve("local-server/portal.css"), "utf8");
+      type = "text/css";
+    } else if (u.pathname.endsWith("portal.js")) {
+      body = readFileSync(resolve("local-server/portal.js"), "utf8");
+      type = "text/javascript";
+    } else if (u.pathname.startsWith("/local-network")) {
+      body = readFileSync(resolve("local-server/network.html"), "utf8");
+      type = "text/html; charset=utf-8";
+    } else if (u.pathname === "/_nexora/network")
+      body = JSON.stringify({
+        installation: "11111111-1111-4111-8111-111111111111",
+        addresses: ["192.168.1.4:5445"],
+        fingerprint: "AA:".repeat(31) + "AA",
+        expiresAt: "2027-01-01T00:00:00Z",
+      });
+    else if (u.pathname.endsWith("/manage"))
+      body = JSON.stringify({
+        links: [
+          {
+            public_id: "synthetic",
+            name: "SIMULADO Samsung",
+            state: "pending",
+            verification: "AB1234",
+            revision: 1,
+          },
+        ],
+        events: [{ kind: "requested", created_at: "2026-12-22T12:00:00Z" }],
+      });
+    else if (u.pathname.endsWith("/auth/me"))
+      body = JSON.stringify({ permissions: ["branches.manage"] });
+    else if (u.pathname.endsWith("/whoami")) {
+      await route.fulfill({ status: 403, body: "{}" });
+      return;
+    } else if (u.pathname.endsWith("/request")) {
+      pairingRequests++;
+      body = "{}";
+    } else body = "{}";
+    await route.fulfill({ status: 200, contentType: type, body });
+  });
+  for (const [name, width, height] of [
+    ["desktop", 1366, 900],
+    ["mobile", 390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("about:blank");
+    await page.goto(
+      "http://localhost:5459/local-network#invite=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&installation=wrong-install&secret=synthetic",
+    );
+    await page.locator("#devices .device").waitFor();
+    await page.locator("input[name=name]").fill("SIMULADO");
+    await page.locator("#pair-form button").click();
+    await page
+      .getByText(
+        "El código pertenece a otra instalación. Solicita uno nuevo.",
+        { exact: true },
+      )
+      .waitFor();
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await page.screenshot({
+      path: resolve(out, name + ".png"),
+      fullPage: true,
+    });
+  }
+  await page.goto("about:blank");
+  await page.goto(
+    "http://localhost:5459/local-network#invite=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&installation=11111111-1111-4111-8111-111111111111&secret=synthetic&ca=wrong",
+  );
+  await page.locator("#devices .device").waitFor();
+  await page.locator("input[name=name]").fill("SIMULADO");
+  await page.locator("#pair-form button").click();
+  await page
+    .getByText(
+      "La huella no coincide. Solicita al administrador un nuevo enlace verificado.",
+      { exact: true },
+    )
+    .waitFor();
+  assert.equal(pairingRequests, 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    JSON.stringify({
+      ui: "synthetic interception only",
+      viewports: 2,
+      wrongInstallationBlocked: true,
+      pageErrors: 0,
+      screenshots: out,
+    }),
+  );
+} finally {
+  await browser.close();
+}

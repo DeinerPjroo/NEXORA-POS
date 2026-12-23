@@ -76,6 +76,8 @@ test("only current registered B1 fixture, never historical copies or closed leas
     { phase: "migrating" },
     { filter: "IdentitySandboxTest" },
     { account_revoked: true },
+    { expires_at: "2020-01-01T00:00:00Z" },
+    { expires_at: "invalid" },
     { identity_sandbox: true },
     { token: "b".repeat(64) },
   ])

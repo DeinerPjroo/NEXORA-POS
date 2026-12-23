@@ -18,9 +18,11 @@ import {
   fixtureLease,
   validateEnvironment,
 } from "./contract.mjs";
+import { provisionTLS } from "./tls.mjs";
+import { selectAddresses } from "./network.mjs";
 import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 
-export function install(input) {
+export async function install(input) {
   assertStorageBudget(ROOT, "local-server-private-package", 1024 ** 3);
   if (
     !existsSync(PHP) ||
@@ -47,6 +49,7 @@ export function install(input) {
     php: PHP,
     ownerSid,
     sql: input.sql,
+    ...(input.network ? { network: input.network } : {}),
   });
   validateEnvironment(p, input.environment ?? {});
   fixtureLease(p, input.environment);
@@ -139,7 +142,13 @@ export function install(input) {
     "tmp",
   ])
     mkdirSync(resolve(root, "backend/storage", name), { recursive: true });
-  const url = `http://127.0.0.1:${p.http}`;
+  const selected = p.network ? selectAddresses(p.network) : [];
+  const addresses = p.network ? [...new Set(["127.0.0.1", ...selected])] : [];
+  const tls = p.network ? await provisionTLS(root, p, addresses) : null;
+  const primary = selected.find((ip) => !ip.startsWith("127.")) ?? "127.0.0.1";
+  const url = p.network
+    ? `https://${primary}:${p.network.port}`
+    : `http://127.0.0.1:${p.http}`;
   const env = {
     ...input.environment,
     APP_ENV: "local",
@@ -150,12 +159,25 @@ export function install(input) {
       input.environment.APP_KEY ??
       "base64:" + randomBytes(32).toString("base64"),
     NEXORA_LOCAL_INSTALLATION: id,
+    ...(p.network
+      ? {
+          NEXORA_LOCAL_NETWORK: "6-B2",
+          NEXORA_LAN_SANDBOX: "6-B2",
+          NEXORA_LOCAL_TENANT: String(p.tenant),
+          NEXORA_LOCAL_BRANCH: String(p.branch),
+          NEXORA_LOCAL_PROXY_SECRET: randomBytes(32).toString("hex"),
+          NEXORA_LOCAL_CA_FINGERPRINT: tls.fingerprint,
+          SESSION_SECURE_COOKIE: "true",
+        }
+      : {}),
     DB_URL: "",
     DB_SOCKET: "",
     SESSION_DRIVER: "database",
     SESSION_COOKIE: "nx_local_" + id.replaceAll("-", ""),
     SESSION_DOMAIN: "",
-    SANCTUM_STATEFUL_DOMAINS: `127.0.0.1:${p.http}`,
+    SANCTUM_STATEFUL_DOMAINS: p.network
+      ? addresses.map((ip) => `${ip}:${p.network.port}`).join(",")
+      : `127.0.0.1:${p.http}`,
     CACHE_STORE: "database",
     CACHE_PREFIX: "nx_" + id + "_",
     QUEUE_CONNECTION: "database",
@@ -191,5 +213,5 @@ export function install(input) {
 }
 if (process.argv[1] === import.meta.filename) {
   const input = JSON.parse(readFileSync(process.argv[2], "utf8"));
-  console.log(JSON.stringify({ installation: install(input) }));
+  console.log(JSON.stringify({ installation: await install(input) }));
 }

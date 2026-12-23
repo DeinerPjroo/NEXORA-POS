@@ -19,6 +19,7 @@ import {
   fixtureLease,
   validateEnvironment,
 } from "./contract.mjs";
+import { gateway } from "./gateway.mjs";
 import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 
 export async function serve(path) {
@@ -123,7 +124,8 @@ export async function serve(path) {
     inflight = 0,
     checking = false,
     lastProbe = 0,
-    interval;
+    interval,
+    lan;
   const children = {},
     attempts = { backend: [], worker: [] };
   const logFd = openSync(resolve(root, "processes.private.log"), "a");
@@ -191,6 +193,7 @@ export async function serve(path) {
     if (stopping || checking || state === "failed") return;
     checking = true;
     try {
+      fixtureLease(p, env);
       if (Date.now() - lastProbe > 4000) {
         await probe();
         lastProbe = Date.now();
@@ -229,6 +232,7 @@ export async function serve(path) {
     state = "stopping";
     event("stop.requested");
     clearInterval(interval);
+    await lan?.close();
     http.close();
     // Laravel cache prefix is unique per installation. Finish current job before stopping worker.
     await php(["artisan", "queue:restart"]).catch(() =>
@@ -269,6 +273,7 @@ export async function serve(path) {
           backend: children.backend?.pid,
           worker: children.worker?.pid,
           sqlPort: p.sql.port,
+          ...(lan ? { network: lan.status() } : {}),
         }),
       );
     } else if (req.method === "POST" && req.url === "/stop") {
@@ -276,10 +281,14 @@ export async function serve(path) {
       void stop();
     } else res.writeHead(404).end();
   });
-  http.on("request", (req, res) => {
+  const handler = (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
-    if (req.headers.host !== `127.0.0.1:${p.http}`) {
+    if (
+      !(req.socket.encrypted
+        ? lan?.allowed(req.headers.host)
+        : req.headers.host === `127.0.0.1:${p.http}`)
+    ) {
       res.writeHead(421).end();
       return;
     }
@@ -290,6 +299,12 @@ export async function serve(path) {
           "Content-Type": "application/json",
         })
         .end(JSON.stringify({ ready: state === "ready" }));
+      return;
+    }
+    if (p.network && !req.socket.encrypted) {
+      res
+        .writeHead(426, { "Content-Type": "text/plain" })
+        .end("Usa la direccion HTTPS configurada; no hay operacion por HTTP.");
       return;
     }
     if (state !== "ready") {
@@ -324,7 +339,18 @@ export async function serve(path) {
           port: p.backend,
           path: req.url,
           method: req.method,
-          headers: { ...req.headers, host: `127.0.0.1:${p.http}` },
+          headers: {
+            ...req.headers,
+            host: req.socket.encrypted
+              ? req.headers.host
+              : `127.0.0.1:${p.http}`,
+            ...(p.network
+              ? {
+                  "x-nexora-local-proxy": env.NEXORA_LOCAL_PROXY_SECRET,
+                  "x-nexora-peer-ip": req.socket.remoteAddress,
+                }
+              : {}),
+          },
         },
         (up) => {
           res.writeHead(up.statusCode, up.headers);
@@ -373,7 +399,8 @@ export async function serve(path) {
     } catch {
       res.writeHead(404).end();
     }
-  });
+  };
+  http.on("request", handler);
   http.on("upgrade", (_req, socket) => socket.destroy());
   try {
     await new Promise((y, n) => {
@@ -386,6 +413,7 @@ export async function serve(path) {
     });
     launch("backend");
     launch("worker");
+    if (p.network) lan = await gateway({ root, p, env, handler, event });
     event("start");
   } catch (e) {
     stopping = true;
