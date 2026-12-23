@@ -5,6 +5,23 @@ export const INSTALLS = resolve(ROOT, ".runtime/local-server");
 export const PHP = resolve(ROOT, ".runtime/php-official-8.3.38/php.exe");
 export function validateEnvironment(p, env) {
   if (
+    p.identityExperiment &&
+    (!p.network ||
+      env.NEXORA_LOCAL_IDENTITY !== "6-B3" ||
+      env.NEXORA_IDENTITY_LOCAL_SANDBOX !== "6-B3")
+  )
+    throw Error("Identity configuration incomplete");
+  if (!p.identityExperiment && env.NEXORA_LOCAL_IDENTITY)
+    throw Error("Identity not enabled in profile");
+  if (
+    p.network &&
+    (env.NEXORA_LOCAL_INSTALLATION !== p.installation ||
+      env.NEXORA_LOCAL_TENANT !== String(p.tenant) ||
+      env.NEXORA_LOCAL_BRANCH !== String(p.branch))
+  )
+    throw Error("Environment scope mismatch");
+
+  if (
     env.DB_CONNECTION !== "mysql" ||
     env.DB_HOST !== p.sql.host ||
     Number(env.DB_PORT) !== p.sql.port ||
@@ -20,8 +37,14 @@ export function validateLease(m, database, token) {
   if (
     m.database !== database ||
     m.phase !== "ready" ||
-    !["LocalServerRuntimeTest", "LocalServerNetworkTest"].includes(m.filter) ||
+    ![
+      "LocalServerRuntimeTest",
+      "LocalServerNetworkTest",
+      "LocalIdentityRuntimeTest",
+    ].includes(m.filter) ||
     (m.filter === "LocalServerNetworkTest" && m.local_network !== true) ||
+    (m.filter === "LocalIdentityRuntimeTest" &&
+      (m.local_identity !== true || m.local_network !== true)) ||
     m.account_revoked === true ||
     (m.expires_at &&
       (!Number.isFinite(Date.parse(m.expires_at)) ||
@@ -33,20 +56,23 @@ export function validateLease(m, database, token) {
     throw Error("Only a live registered6-B1 fixture may be activated");
 }
 export function fixtureLease(p, env) {
-  validateLease(
-    JSON.parse(
-      readFileSync(
-        resolve(
-          ROOT,
-          ".runtime/sql-eval6a2-11.4.14-3322/runs",
-          p.sql.database + ".private.json",
-        ),
-        "utf8",
+  const manifest = JSON.parse(
+    readFileSync(
+      resolve(
+        ROOT,
+        ".runtime/sql-eval6a2-11.4.14-3322/runs",
+        p.sql.database + ".private.json",
       ),
+      "utf8",
     ),
-    p.sql.database,
-    env.NEXORA_EVAL_RUN_TOKEN,
   );
+  validateLease(manifest, p.sql.database, env.NEXORA_EVAL_RUN_TOKEN);
+  if (
+    p.identityExperiment &&
+    (manifest.local_identity !== true ||
+      manifest.filter !== "LocalIdentityRuntimeTest")
+  )
+    throw Error("Identity fixture not registered");
 }
 export function contained(root, path) {
   const result = resolve(root, path),
@@ -106,6 +132,11 @@ export function validateProfile(p) {
     !/^nexora_test_[a-f0-9]{16}$/.test(p.sql.database)
   )
     throw Error("Test SQL identity rejected");
+  if (
+    p.identityExperiment !== undefined &&
+    (p.identityExperiment !== true || !p.network)
+  )
+    throw Error("Invalid identity profile");
   if (p.network) {
     if (
       p.network.version !== 1 ||

@@ -351,3 +351,46 @@ if (claim) {
 setInterval(() => {
   if (admin) manager().catch((e) => notice(e.message));
 }, 10000);
+
+async function localReceipts() {
+  if (!admin || !descriptor?.localIdentity) return;
+  $("local-identity-panel").hidden = false;
+  try {
+    const r = await api("local-network/provisioning");
+    $("local-receipts").replaceChildren(
+      ...r.data.map((v) => {
+        const box = element("article", "", "device");
+        box.append(
+          element("strong", v.employee ?? "Empleado"),
+          element(
+            "span",
+            {
+              pending: "Pendiente de confirmar",
+              confirmed: "Confirmado",
+              revoked: "Revocado",
+              expired: "Vencido",
+              superseded: "Revision anterior",
+              reauthorization_required: "Requiere reautorizacion",
+              unavailable: "No disponible",
+            }[v.state] ?? v.state,
+          ),
+          element("span", v.role ?? "Rol no disponible"),
+          element("span", "Revision " + (v.current_revision ?? 0)),
+          element(
+            "span",
+            v.confirmed_at
+              ? "Confirmacion: " + v.confirmed_at
+              : "Recepcion pendiente",
+          ),
+        );
+        return box;
+      }),
+    );
+  } catch (e) {
+    $("local-receipts").replaceChildren(element("p", e.message));
+  }
+}
+$("refresh-local").onclick = (e) => action(e.target, localReceipts);
+setInterval(() => {
+  if (admin && descriptor?.localIdentity) void localReceipts();
+}, 5000);

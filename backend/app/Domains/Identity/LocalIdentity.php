@@ -15,8 +15,9 @@ final class LocalIdentity
     {
         abort_unless(app()->environment('local', 'testing') && ! config('database.connections.mysql.read') && ! config('database.connections.mysql.write') && config('database.connections.mysql.host') === '127.0.0.1' && ! config('database.connections.mysql.url') && ! config('database.connections.mysql.unix_socket'), 503);
         abort_unless(config('local_server.identity_experiment') && config('local_server.network') && getenv('NEXORA_IDENTITY_LOCAL_SANDBOX') === '6-B3' && (string) config('database.connections.mysql.port') === '3322' && preg_match('/\Anexora_test_[a-f0-9]{16}\z/', DB::getDatabaseName()) && Str::isUuid(config('local_server.boot_uuid')), 503, 'Identidad local experimental no disponible.');
+        require_once base_path('../scripts/lib/NexoraEvaluationDatabaseIdentity.php');
         $identity = (array) DB::selectOne('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,@@version version');
-        abort_unless((int) $identity['port'] === 3322 && (int) $identity['recovery'] === 0 && str_starts_with($identity['version'], '11.4.14-MariaDB') && strtolower(rtrim(str_replace('\\', '/', $identity['datadir']), '/')) === strtolower(str_replace('\\', '/', realpath(base_path('../.runtime/sql-eval6a2-11.4.14-3322/data')))), 503);
+        abort_unless((int) $identity['port'] === 3322 && (int) $identity['recovery'] === 0 && str_starts_with($identity['version'], '11.4.14-MariaDB') && strtolower(rtrim(str_replace('\\', '/', $identity['datadir']), '/')) === strtolower(str_replace('\\', '/', \NexoraEvaluationDatabaseIdentity::DATA)), 503);
     }
 
     public function stamp(User $u): string
@@ -58,7 +59,7 @@ final class LocalIdentity
             }
             if ($c->boot_uuid !== config('local_server.boot_uuid') || now()->timestamp < $c->last_wall || hrtime(true) < $c->anchor_tick || abs(now()->timestamp - ($c->anchor_wall + intdiv(hrtime(true) - $c->anchor_tick, 1000000000))) > 5) {
                 $clock->table('local_identity_clocks')->where('installation_uuid', $c->installation_uuid)->update(['quarantined' => true]);
-                $clock->table('local_identity_events')->insert(['installation_uuid' => $c->installation_uuid, 'tenant_id' => config('local_server.tenant'), 'kind' => 'clock_quarantined', 'created_at' => now()]);
+                $clock->table('local_identity_clock_events')->insert(['installation_uuid' => $c->installation_uuid, 'kind' => 'clock_quarantined', 'created_at' => now()]);
 
                 return false;
             }
@@ -106,6 +107,29 @@ final class LocalIdentity
             DB::table('local_identity_grants')->where('id', $g->id)->update(['revoked_at' => now(), 'revision' => $g->revision + 1]);
             $this->event($owner->tenant_id, 'revoked', $uuid, $owner->id);
         });
+    }
+
+    // Caller verifies a durable local provisioning receipt under the tenant lock.
+    // This is not an HTTP enrollment endpoint or a Cloud entitlement issuer.
+    public function installConfirmed(User $owner, array $p): object
+    {
+        $this->guard();
+        $this->clock();
+        abort_unless(PHP_SAPI === 'cli' && $owner->is_active && $owner->role->is_owner && $owner->tenant_id === config('local_server.tenant'), 403);
+        $key = ['installation_uuid' => config('local_server.installation'), 'tenant_id' => $owner->tenant_id, 'branch_id' => config('local_server.branch'), 'user_id' => $p['user_id'], 'device_link_id' => $p['device_link_id']];
+        $old = DB::table('local_identity_grants')->where($key)->lockForUpdate()->first();
+        abort_unless(($old?->revision ?? 0) === $p['expected_revision'], 409, 'Existe una revision local mas reciente.');
+        $g = (object) [...$key, 'public_id' => $p['grant_uuid'], 'issuer_id' => $owner->id, 'permissions' => json_encode($p['permissions']), 'credential_stamp' => $p['credential_stamp'], 'issuer_stamp' => $p['issuer_stamp'], 'revision' => $p['expected_revision'] + 1, 'issued_at' => $p['issued_at'], 'expires_at' => $p['expires_at'], 'revoked_at' => null];
+        $g->signature = $this->signature($g);
+        if ($old) {
+            DB::table('local_identity_grants')->where('id', $old->id)->update((array) $g);
+            $g->id = $old->id;
+        } else {
+            $g->id = DB::table('local_identity_grants')->insertGetId((array) $g);
+        }
+        $this->event($owner->tenant_id, $old ? 'reauthorized' : 'confirmed', $g->public_id, $owner->id);
+
+        return $g;
     }
 
     public function authorize(Request $r): array

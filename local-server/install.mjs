@@ -50,7 +50,19 @@ export async function install(input) {
     ownerSid,
     sql: input.sql,
     ...(input.network ? { network: input.network } : {}),
+    ...(input.identityExperiment ? { identityExperiment: true } : {}),
   });
+  if (p.network)
+    Object.assign(input.environment, {
+      NEXORA_LOCAL_INSTALLATION: p.installation,
+      NEXORA_LOCAL_TENANT: String(p.tenant),
+      NEXORA_LOCAL_BRANCH: String(p.branch),
+    });
+  if (p.identityExperiment)
+    Object.assign(input.environment, {
+      NEXORA_LOCAL_IDENTITY: "6-B3",
+      NEXORA_IDENTITY_LOCAL_SANDBOX: "6-B3",
+    });
   validateEnvironment(p, input.environment ?? {});
   fixtureLease(p, input.environment);
   const toolchain = JSON.parse(
@@ -159,6 +171,13 @@ export async function install(input) {
       input.environment.APP_KEY ??
       "base64:" + randomBytes(32).toString("base64"),
     NEXORA_LOCAL_INSTALLATION: id,
+    ...(p.identityExperiment
+      ? {
+          NEXORA_LOCAL_IDENTITY: "6-B3",
+          NEXORA_IDENTITY_LOCAL_SANDBOX: "6-B3",
+          NEXORA_BLOCK_EXTERNAL_HTTP: "1",
+        }
+      : {}),
     ...(p.network
       ? {
           NEXORA_LOCAL_NETWORK: "6-B2",

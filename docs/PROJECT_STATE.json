@@ -4,11 +4,11 @@
   "reference_date": "2026-12-23",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.47.0-alpha.1",
+  "version": "0.47.0-alpha.2",
   "phase": 6,
-  "module": "6-B3 experimental independent local identity",
+  "module": "6-B3 confirmed provisioning and isolated runtime integration",
   "status": "IN_PROGRESS_6_B3_EXPERIMENTAL_B2_PHYSICAL_PENDING",
-  "active_task": "6-B3 independent components; runtime provisioning pending",
+  "active_task": "6-B3 experimental provisioning/runtime validated; physical and definitive enrollment pending",
   "last_completed_task": "6-B1",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
@@ -19,11 +19,11 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "Continue experimental confirmed provisioning/re-authorization and runtime boot integration; preserve6-B2 physical pending",
-  "baseline_commit": "d2ac884",
+  "next_task": "Assisted enrollment/administrative approval and controlled recovery; preserve6-B2 physical pending; no6-B4",
+  "baseline_commit": "c11bb57",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
-  "branch": "wip/local-identity-b3-0470",
-  "baseline_worktree": "ExperimentalB3 fork from preservedB2 branch; main stable untouched",
+  "branch": "wip/local-runtime-b3-0471",
+  "baseline_worktree": "Independent experimental branch;main and previousB3 branch preserved",
   "dependencies": [
     "Catálogo/POS2.2/2.3 completados",
     "Salones/ocupación/reservas2.4 completos0.25–0.27"
@@ -42,7 +42,7 @@
     "assertions": 591,
     "playwright": 10
   },
-  "current_verification": "6-B3 independent sandbox components implemented/tested ONLY3322. No experimental schema or offline activation3323. Existing business hashes unchanged;main recovery0 and5174/8001 available.6-B2 physical pending;CloudMFA code implemented/real owner enrollment pending;B3 not closed.",
+  "current_verification": "6-B3 confirmed local provisioning and complete isolated Node/PHP/SQL runtime integration through HTTPS/WSS approved;full process stop/restart withoutCloud retains active session/login and rejects revoked user. No experimental migrations or offlineLouis3323;main counts/hashes unchanged.6-B2 physical and fullB3 acceptance pending. CloudMFA implemented, personal owner enrollment pending.",
   "working_verification": "3.1-PREP COMPLETED: destinos por línea y cantidades pendientes, cuenta única de mesa, adiciones sin reenvío y correcciones trazables. Comandas por atención; recogidas takeaway y domicilios delivery con dirección/repartidor/estados reales separados de pagos. SQL6/115 cubiertos entre ejecuciones, nuevas pruebas nativas y dependencias2/52; Chromium2 cubiertos: flujo real1 aprobado2.1min y mesero sin cobro1 aprobado17.2s, trace=off, capturas KDS/domicilios revisadas y build/TS/Pint correctos. Handoff final SQL1/20 incluido. Migraciones31/32 aplicadas/DDL; sin fixtures en empresa real ni cambios al motor financiero. Seguir3.1-C.",
   "development_protocol": "Modo rápido: código funcional, contexto mínimo, solo pruebas indispensables por impacto; sin suites generales/Playwright/capturas rutinarias; continuidad resumida y commits por módulo. AGENTS.md prevalece.",
   "retained_test_schemas": [
@@ -622,7 +622,7 @@
   "phase6_authorization": "6_B1_ONLY_AUTHORIZED;6_B2_NOT_AUTHORIZED",
   "phase6_design_verification": "6-DESIGN COMPLETED documental (0.40.1,16dic2026): propuesta de servidor Laravel/SQL independiente por sucursal, escritor financiero unico, Electron primero en PoC comparado con Tauri, React Native/Expo evaluados y Sync Outbox/Inbox sin repetir cobros. Autoridad/UUID/causalidad/fencing, licencias/permisos offline, TLS/pairing, Print/ESC-POS/impresion incierta, Mobile/Capture, claves/backup/restore e integraciones futuras documentados. Comparacion y riesgos sustentados en fuentes oficiales consultadas; sin benchmarks ni promesas de compatibilidad. docs/PHASE6_ARCHITECTURE.md y docs/PHASE6_ROADMAP.md contienen diagramas, protocolos,26 incrementos futuros/dependencias/aceptacion y plan de pruebas. No paquetes instalados, cambios de motor/infra ni Desktop/Mobile/Sync implementados. Cloud5-STAB cerrado funcionalmente en9998d8c, con limitaciones de produccion explicitas (incluido MFACloud aun no disponible). DETENER aqui segun apartado23 del prompt del usuario; esperar aprobacion antes de implementar fase6.",
   "phase6_design_status": "COMPLETED_DESIGN_ONLY",
-  "phase6_implementation_status": "6-A1/A2/A3/A4 and6-B1 completed in authorized scopes;B1 isolated supervised runtime only,no operational/offline activation;6-B2 not started",
+  "phase6_implementation_status": "6-A1/A2/A3/A4 and6-B1 completed in authorized scopes;6-B2 implemented/physical acceptance pending;6-B3 independent identity, confirmed local provisioning and real isolated runtime integration validated but IN_PROGRESS;no6-B4/B5/Sync or operational offline activation",
   "phase6_documents": [
     "docs/PHASE6_ARCHITECTURE.md",
     "docs/PHASE6_ROADMAP.md",
@@ -651,7 +651,7 @@
     "Permanent version/module/update/support rights and lost-device license transfer",
     "Reserved capacities, retention and contractual RPO/RTO"
   ],
-  "cloud_platform_mfa_status": "NOT_IMPLEMENTED;6-SEC-CLOUD-MFA planned production requirement",
+  "cloud_platform_mfa_status": "IMPLEMENTED_0.46.0-alpha.2;REAL_OWNER_ENROLLMENT_PENDING;not a missing code feature",
   "phase6_a2_verification": "6-A2 COMPLETED (0.42.0,17dic2026), evaluacion autorizada, no promocion. MariaDB Community11.4.14 oficial Win64/SHA256 comprobado en3322; ROOT .runtime/sql-eval6a2-11.4.14-3322, datadir nuevo, sin servicios/PATH/firewall globales. CLI testing opt-in6-A2 con identidad/manifiesto privado;3321 sigue como pruebas ordinarias.115 migraciones normales,71 casos SQL/1062 aserciones y2 guardas/37 aprobados; JSON/DECIMAL/FK/CHECK/UTF8/virtual-index/transacciones comprobados. Backup183408-35e2d0ee restaurado SOLO3322:150 conteos/11 hashes iguales, migracion112 solo copia=>152tablas/417FK/115migraciones/0huerfanos. Reinicio limpio conserva646915filas/152conteos/CHECK OK. Comparacion pequena150tablas/200filas de3321 copiada solo3322, resultados iguales, origen intacto; no prueba de superioridad ni carga. Diferencia root11.4 fallbackGSSAPI devuelvePDO2054 con clave erronea; cuentas nativas Laravel positivas/1045 negativas correctas, no relajado. 3318 restaurado a servicio con iniciador existente,152CHECK/417FK/0huerfanos y11 hashes operativos intactos; Louis2700pedidos/2695ventas/2902pagos/84devoluciones sin cambios. Terminal/Admin autenticados y publico/Cloud login independiente sin errores; no afirmar sesion ownerCloud. Reverb8085 restaurado. Sin causa original de parada confirmada. XAMPP3308/3306/3320/runtime/respaldos conservados,~12GiB libres. No builds/A1checks/suites generales. Evidencia/limitaciones/licencias/metricas/reversion en docs/PHASE6_A2_EVALUATION.md. AUTORIZACION VIGENTE sustituye pendientes anteriores deA2: DETENER trasA2 por apartado11 del usuario;6-A3 requiere aprobacion. No sustituir3318/3321 ni iniciarSync/Desktop/Mobile/produccion. Historias inferiores describen alcances pasados, no anulan esta autorizacion.",
   "phase6_a2_artifacts": [
     "docs/PHASE6_A2_EVALUATION.md",
@@ -854,5 +854,25 @@
     ],
     "storage_free_gib": 19.48,
     "docs": "docs/PHASE6_B3_LOCAL_IDENTITY.md"
+  },
+  "local_identity_runtime_b3": {
+    "status": "IN_PROGRESS_EXPERIMENTAL_ONLY",
+    "sql_port": 3322,
+    "operational_changes": false,
+    "migration": "118 sandbox only;receipts and clock events",
+    "provisioning": "prepare without access;confirm atomic grant/event/receipt;revisioned reauthorization;UUID/hash replay without extending expiry",
+    "recovery": "same OS boot preserves installation/CA/appkey/monotonic context across full runtime restart;new OS boot requires explicit revalidation",
+    "cloud_simulation": "Laravel outbound HTTP blocked before and after restart;no global network changes",
+    "verification": "receipt1/18;interruption/clock rollback case approved;negative guards1/7;race1/7;real runtime1/20 in167.420s;Node6cases;ChromeUI2viewports",
+    "main_integrity": "3323 recovery0/116migrations/2712sales2921payments and11hashes95200rows unchanged",
+    "free_gib": 18.82,
+    "docs": "docs/PHASE6_B3_PROVISIONING_RUNTIME.md",
+    "pending": [
+      "physical6-B2 acceptance",
+      "definitive remote provisioning and commercial validity policy",
+      "assisted enrollment/administrator factor proof and recovery workflow",
+      "real OS reboot/physical client validation"
+    ],
+    "runtime_fixture": "nexora_test_c38dca783921309a stopped;SQLaccount revoked;protected fixture and evidence retained"
   }
 }

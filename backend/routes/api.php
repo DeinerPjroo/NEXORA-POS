@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Identity\LocalProvisioning;
 use App\Http\Controllers\ActivityReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
@@ -86,6 +87,7 @@ use App\Http\Controllers\TaxProfileController;
 use App\Http\Controllers\VariantController;
 use App\Http\Controllers\WorkspaceController;
 use App\Http\Middleware\CommercialPublicSafety;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -106,6 +108,9 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'audit.denials', 'mfa.session', 'tenant', 'local.identity', 'screen.unlocked'])->group(function () {
         if (config('local_server.network')) {
             Route::get('local-network/manage', [LocalNetworkController::class, 'index']);
+            Route::get('local-network/provisioning', function (Request $r) {
+                return response()->json(['data' => app(LocalProvisioning::class)->status($r->user())])->header('Cache-Control', 'no-store');
+            });
             Route::post('local-network/invites', [LocalNetworkController::class, 'invite'])->middleware('throttle:20,1');
             Route::post('local-network/change', [LocalNetworkController::class, 'change'])->middleware('throttle:30,1');
             Route::get('local-network/whoami', [LocalNetworkController::class, 'whoami']);

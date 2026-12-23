@@ -16,6 +16,7 @@ use App\Domains\Employees\RecordEmployeeAttendance;
 use App\Domains\Employees\SaveCommissionPolicy;
 use App\Domains\Identity\LocalIdentity;
 use App\Domains\Identity\LocalNetwork;
+use App\Domains\Identity\LocalProvisioning;
 use App\Domains\Identity\ManageEmployee;
 use App\Domains\Identity\ManagePosTerminal;
 use App\Domains\Identity\MultiFactor;
@@ -136,11 +137,16 @@ try {
     }
     $input = json_decode(stream_get_contents(STDIN, 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if (in_array($operation, ['local.identity.issue', 'local.identity.authorize'], true)) {
+    if (in_array($operation, ['local.identity.issue', 'local.identity.authorize', 'local.provision.confirm'], true)) {
         config($input['settings']);
         $actor = User::findOrFail($input['actor_id']);
         $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($actor, $input, $operation) {
             $identity = app(LocalIdentity::class);
+            if ($operation === 'local.provision.confirm') {
+                $receipt = app(LocalProvisioning::class)->confirm($actor, $input['operation_uuid'], $input['payload_hash']);
+
+                return ['accepted' => true, 'status' => 200, 'receipt' => $receipt];
+            }
             if ($operation === 'local.identity.issue') {
                 $device = app(LocalNetwork::class)->device($input['credential']);
                 $identity->issue($actor, $actor, $device, ['orders.view'], 3600);

@@ -15,6 +15,9 @@ final class LocalNetworkGate
             return $next($r);
         }
         abort_unless((string) config('database.connections.mysql.port') === '3322' && preg_match('/\Anexora_test_[a-f0-9]{16}\z/', DB::getDatabaseName()) && getenv('NEXORA_LAN_SANDBOX') === '6-B2', 503);
+        if (config('local_server.identity_experiment') && $r->is('api/v1/cloud/*')) {
+            abort(404);
+        }
         if ($r->path() === 'up') {
             return $next($r);
         }

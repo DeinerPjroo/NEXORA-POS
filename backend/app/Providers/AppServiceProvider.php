@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domains\Development\HistoricalSimulation;
 use App\Domains\Dining\DiningRealtime;
 use App\Domains\Identity\Audit;
+use App\Domains\Identity\LocalIdentity;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Kitchen\KitchenRealtime;
 use App\Domains\Sales\CaptureDeviceRealtime;
@@ -46,6 +47,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -121,6 +123,10 @@ class AppServiceProvider extends ServiceProvider
         KitchenTicket::saved([KitchenRealtime::class, 'changed']);
         foreach ([DiningSession::class, DiningSessionTable::class, DiningTable::class, DiningRoom::class, DiningReservation::class, Order::class, Sale::class, Payment::class, SaleRefund::class, KitchenTicket::class] as $model) {
             $model::saved([DiningRealtime::class, 'changed']);
+        }
+        if (config('local_server.identity_experiment') && getenv('NEXORA_BLOCK_EXTERNAL_HTTP') === '1') {
+            app(LocalIdentity::class)->guard();
+            Http::preventStrayRequests();
         }
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Role::class, RolePolicy::class);

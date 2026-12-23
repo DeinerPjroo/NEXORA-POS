@@ -30,6 +30,54 @@ const base = {
     recovery: 0,
   },
 };
+
+test("identity experiment requires registered fixture and exact environment scope", () => {
+  const token = "a".repeat(64),
+    m = {
+      database: base.sql.database,
+      phase: "ready",
+      filter: "LocalIdentityRuntimeTest",
+      token,
+      local_network: true,
+      local_identity: true,
+    };
+  assert.doesNotThrow(() => validateLease(m, m.database, token));
+  assert.throws(() =>
+    validateLease({ ...m, local_identity: false }, m.database, token),
+  );
+  const p = {
+    ...base,
+    identityExperiment: true,
+    network: {
+      version: 1,
+      interfaces: ["Loopback"],
+      port: 5448,
+      discovery: false,
+    },
+  };
+  assert.doesNotThrow(() => validateProfile(p));
+  assert.throws(() => validateProfile({ ...p, network: undefined }));
+  const env = {
+    DB_CONNECTION: "mysql",
+    DB_HOST: "127.0.0.1",
+    DB_PORT: "3322",
+    DB_DATABASE: base.sql.database,
+    DB_USERNAME: "nx_eval_0123456789abcdef",
+    DB_PASSWORD: "synthetic",
+    NEXORA_LOCAL_IDENTITY: "6-B3",
+    NEXORA_IDENTITY_LOCAL_SANDBOX: "6-B3",
+    NEXORA_LOCAL_INSTALLATION: p.installation,
+    NEXORA_LOCAL_TENANT: "1",
+    NEXORA_LOCAL_BRANCH: "1",
+  };
+  assert.doesNotThrow(() => validateEnvironment(p, env));
+  for (const change of [
+    { NEXORA_LOCAL_TENANT: "2" },
+    { NEXORA_LOCAL_IDENTITY: "" },
+    { NEXORA_LOCAL_INSTALLATION: crypto.randomUUID() },
+  ])
+    assert.throws(() => validateEnvironment(p, { ...env, ...change }));
+});
 test("fixed test instance and loopback ports only", () => {
   assert.equal(validateProfile(base), base);
   for (const sql of [

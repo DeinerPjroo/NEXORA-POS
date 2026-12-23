@@ -19,6 +19,7 @@ import {
   fixtureLease,
   validateEnvironment,
 } from "./contract.mjs";
+import { recoverBoot } from "./boot.mjs";
 import { gateway } from "./gateway.mjs";
 import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 
@@ -403,6 +404,7 @@ export async function serve(path) {
   http.on("request", handler);
   http.on("upgrade", (_req, socket) => socket.destroy());
   try {
+    if (p.identityExperiment) env.NEXORA_LOCAL_BOOT = recoverBoot(root, p).boot;
     await new Promise((y, n) => {
       control.once("error", n);
       control.listen(p.control, p.bind, y);

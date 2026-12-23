@@ -52,7 +52,7 @@ $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
 $localIdentity = ($argv[2] ?? '') === '--local-identity';
 $localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
-if ($localIdentity && ! preg_match('/\ALocalIdentity(?:Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
+if ($localIdentity && ! preg_match('/\ALocalIdentity(?:RuntimeTest|ProvisioningTest(?:::test_[a-z_]+)?|Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
     throw new LogicException('Only registered6-B3 case');
 }
 if ($localNetwork && ! $localIdentity && ! in_array($filter, ['LocalServerNetworkTest', 'LocalNetworkPolicyTest'], true)) {
@@ -114,7 +114,7 @@ try {
     $row = $run->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC);
     NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $row);
     $manifest['migrations'] = (int) $run->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
-    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0) + ($localIdentity ? 1 : 0)) {
+    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0) + ($localIdentity ? count(glob(dirname(__DIR__).'/backend/database/sandbox/identity/*.php')) : 0)) {
         throw new RuntimeException('Migraciones incompletas.');
     }
     $manifest['phase'] = 'ready';

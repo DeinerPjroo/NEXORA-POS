@@ -4,7 +4,7 @@ import { request } from "node:http";
 import { WebSocketServer } from "ws";
 import { selectAddresses, announce } from "./network.mjs";
 import { provisionTLS, loadTLS } from "./tls.mjs";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export async function gateway({ root, p, env, handler, event }) {
@@ -99,6 +99,7 @@ export async function gateway({ root, p, env, handler, event }) {
                     addresses: [...hosts],
                     fingerprint: current.fingerprint,
                     expiresAt: current.expiresAt,
+                    localIdentity: p.identityExperiment === true,
                   }),
                 );
               return;
@@ -202,6 +203,10 @@ export async function gateway({ root, p, env, handler, event }) {
       signature = next;
       event("network.ready");
     } catch (e) {
+      writeFileSync(
+        resolve(root, "network-error.private.log"),
+        String(e?.stack ?? e),
+      );
       await closeEndpoints();
       signature = "";
       event("network.unavailable");

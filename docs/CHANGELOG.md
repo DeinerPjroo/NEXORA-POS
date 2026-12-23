@@ -1,3 +1,9 @@
+# 0.47.0-alpha.2 - 23 diciembre 2026
+
+- Recepcion local confirmada, recibos durables/replay y reautorizacion versionada; sin importadorCloud definitivo.
+- Runtime aislado HTTPS/WSS reinicia sinCloud conservando identidad/sesion y revocaciones; bootCIM/monotonia y guardas de configuracion.
+- Consulta administrativa real, migracion118 solo3322 y pruebas dirigidas/concurrencia. Main3323 intacta;6-B2 fisico y6-B3 integral pendientes.
+
 # 0.47.0-alpha.1 - 23 diciembre 2026
 
 - 6-B3 experimental: delegaciones/sesiones locales, permisos reducidos, revocacion y reloj persistido; mismo coreAuth/PIN/MFA.

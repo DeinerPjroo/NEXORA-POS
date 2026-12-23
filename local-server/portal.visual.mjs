@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const require = createRequire(resolve("frontend/package.json"));
 const { chromium } = require("@playwright/test");
-const out = resolve(".runtime/local-b2-visual");
+const out = resolve(".runtime/local-b3-runtime-visual");
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
@@ -29,9 +29,22 @@ try {
     } else if (u.pathname === "/_nexora/network")
       body = JSON.stringify({
         installation: "11111111-1111-4111-8111-111111111111",
+        localIdentity: true,
         addresses: ["192.168.1.4:5445"],
         fingerprint: "AA:".repeat(31) + "AA",
         expiresAt: "2027-01-01T00:00:00Z",
+      });
+    else if (u.pathname.endsWith("/provisioning"))
+      body = JSON.stringify({
+        data: [
+          {
+            employee: "SIMULADO empleado",
+            role: "Mesero",
+            state: "pending",
+            current_revision: 0,
+            confirmed_at: null,
+          },
+        ],
       });
     else if (u.pathname.endsWith("/manage"))
       body = JSON.stringify({
@@ -67,6 +80,8 @@ try {
       "http://localhost:5459/local-network#invite=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa&installation=wrong-install&secret=synthetic",
     );
     await page.locator("#devices .device").waitFor();
+    await page.locator("#local-identity-panel").waitFor();
+    await page.getByText("Pendiente de confirmar", { exact: true }).waitFor();
     await page.locator("input[name=name]").fill("SIMULADO");
     await page.locator("#pair-form button").click();
     await page

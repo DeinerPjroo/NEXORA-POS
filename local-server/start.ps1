@@ -18,7 +18,10 @@ for($attempt=0;$attempt -lt 60;$attempt++){
     $child.Refresh()
     if($child.HasExited){throw 'Supervisor no disponible; conservar logs y no reiniciar repetidamente'}
     if(Test-Path -LiteralPath (Join-Path $runtime 'supervisor.lock')){
-        $raw=& $node (Join-Path $PSScriptRoot 'control.mjs') status $runtime 2>$null
+        # The lease is acquired before listeners open. A refused connection during
+        # this bounded readiness window must not abort the polling PowerShell.
+        try { $raw=& $node (Join-Path $PSScriptRoot 'control.mjs') status $runtime 2>$null }
+        catch { continue }
         if($LASTEXITCODE -eq 0){
             $state=$raw|ConvertFrom-Json
             if($state.pid -ne $child.Id -or $state.installation -ne $Installation){throw 'Identidad del supervisor inesperada'}

@@ -1,3 +1,5 @@
+23dic2026 /0.47.0-alpha.2:6-B3 IN_PROGRESS, recepcion local confirmada e integracionruntime experimental aprobadas SOLO3322. Propuesta/reciboUUID/hash/HMAC/revision/confirmacion atomica/reautorizacion/replay sin extender. Reinicio real Node/PHP/worker conserva identidad/CA/sesion y login sinCloud; revocacion persistente, duplicado/configalterada rechazados. Runtime1/20 en167.420s, recibos1/18, rollbackreloj/interrupcion, guardas1/7, carrera1/7, Node6 yChromeUI2tamanos aprobados. Migracion118 SOLOsandbox, main3323 recovery0/116migraciones/2712ventas2921pagos/11hashes intactos. Libre18.82GiB.6-B2 fisico pendiente;MFACloud implementado/enrolamiento propietario pendiente. No6-B4/B5/Sync ni offlineLouis. [Detalle](PHASE6_B3_PROVISIONING_RUNTIME.md).
+
 # 6-B3: identidad local experimental
 
 23dic2026 /0.47.0-alpha.1. Base d2ac884; rama `wip/local-identity-b3-0470`.
