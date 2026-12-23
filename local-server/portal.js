@@ -42,11 +42,21 @@ async function api(path, body) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw Error(
+  if (!response.ok) {
+    if (admin && [401, 403, 423].includes(response.status)) {
+      admin = false;
+      $("manager").hidden = true;
+      $("local-identity-panel").hidden = true;
+      $("enrollment-approval").close();
+      $("enrollment-decide").reset();
+    }
+    const error = Error(
       data.message ??
         "Acceso no disponible. Actualiza tu sesión o solicita otro código.",
     );
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 async function action(button, fn) {
@@ -320,6 +330,9 @@ $("logout").onclick = (e) =>
     admin = false;
     socket?.close();
     $("manager").hidden = true;
+    $("local-identity-panel").hidden = true;
+    $("enrollment-approval").close();
+    $("enrollment-decide").reset();
     $("login").hidden = false;
     $("login-form").hidden = false;
     $("logout").hidden = true;
@@ -393,4 +406,159 @@ async function localReceipts() {
 $("refresh-local").onclick = (e) => action(e.target, localReceipts);
 setInterval(() => {
   if (admin && descriptor?.localIdentity) void localReceipts();
+}, 5000);
+let enrollmentDraft = JSON.parse(
+  sessionStorage.getItem("nx-local-enrollment") ?? "null",
+);
+let approvalDraft = null;
+const enrollmentLabels = {
+  pending: "Pendiente de identidad y aprobacion",
+  approved: "Aprobado · configura tus credenciales",
+  completed: "Completado · requiere nueva autorizacion operativa",
+  expired: "Vencido · solicita asistencia de nuevo",
+  revoked: "Revocado",
+};
+async function enrollmentStatus() {
+  if (!enrollmentDraft || !descriptor?.localIdentity) return;
+  const v = await api("local-network/enrollment/status", {
+    id: enrollmentDraft.id,
+    claim_secret: enrollmentDraft.claim_secret,
+  });
+  $("enrollment-state").textContent =
+    (enrollmentLabels[v.state] ?? v.state) + " · Vence: " + v.expires_at;
+  $("enrollment-complete").hidden = v.state !== "approved";
+  $("enrollment-password").hidden = !["enroll", "password"].includes(
+    enrollmentDraft.purpose,
+  );
+  $("enrollment-pin").hidden = !["enroll", "pin"].includes(
+    enrollmentDraft.purpose,
+  );
+  if (["completed", "expired", "revoked"].includes(v.state)) {
+    enrollmentDraft = null;
+    sessionStorage.removeItem("nx-local-enrollment");
+    $("enrollment-complete").reset();
+  }
+}
+$("enrollment-request").onsubmit = (e) => {
+  e.preventDefault();
+  action(e.submitter, async () => {
+    const f = new FormData(e.target);
+    if (!enrollmentDraft) {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      enrollmentDraft = {
+        id: crypto.randomUUID(),
+        email: f.get("email"),
+        purpose: f.get("purpose"),
+        claim_secret: Array.from(bytes, (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join(""),
+      };
+      sessionStorage.setItem(
+        "nx-local-enrollment",
+        JSON.stringify(enrollmentDraft),
+      );
+    }
+    try {
+      await api("local-network/enrollment/request", enrollmentDraft);
+    } catch (error) {
+      if (
+        error.status >= 400 &&
+        error.status < 500 &&
+        ![408, 429].includes(error.status)
+      ) {
+        enrollmentDraft = null;
+        sessionStorage.removeItem("nx-local-enrollment");
+      }
+      throw error;
+    }
+    await enrollmentStatus();
+    notice(
+      "Solicitud registrada. Pide al administrador que compruebe tu identidad.",
+    );
+  });
+};
+$("enrollment-complete").onsubmit = (e) => {
+  e.preventDefault();
+  action(e.submitter, async () => {
+    if (!enrollmentDraft) throw Error("Solicita asistencia primero.");
+    const f = new FormData(e.target);
+    const body = {
+      id: enrollmentDraft.id,
+      claim_secret: enrollmentDraft.claim_secret,
+      method: f.get("method"),
+    };
+    for (const key of ["current_password", "password", "pin", "credential"])
+      if (f.get(key)) body[key] = f.get(key);
+    await api("local-network/enrollment/complete", body);
+    e.target.reset();
+    await enrollmentStatus();
+    notice(
+      "Credenciales confirmadas. Las sesiones anteriores se invalidaron. Solicita al administrador una nueva autorizacion operativa.",
+    );
+  });
+};
+async function enrollmentList() {
+  if (!admin || !descriptor?.localIdentity) return;
+  const response = await api("local-network/enrollment");
+  $("enrollment-list").replaceChildren(
+    ...response.data.map((v) => {
+      const box = element("article", "", "device");
+      box.append(
+        element("strong", v.employee),
+        element("span", v.device),
+        element("span", v.purpose),
+        element("span", enrollmentLabels[v.state] ?? v.state),
+        element("span", "Vence: " + v.expires_at),
+      );
+      if (["pending", "approved"].includes(v.state)) {
+        const button = element("button", "Revisar identidad");
+        button.onclick = () => {
+          approvalDraft = { id: v.id, operation_uuid: crypto.randomUUID() };
+          $("enrollment-decide").reset();
+          $("approval-employee").textContent =
+            v.employee + " · " + v.device + " · " + v.purpose;
+          $("enrollment-approval").showModal();
+        };
+        box.append(button);
+      }
+      return box;
+    }),
+  );
+}
+$("enrollment-decide").onsubmit = (e) => {
+  e.preventDefault();
+  action(e.submitter, async () => {
+    const f = new FormData(e.target);
+    await api("local-network/enrollment/decide", {
+      ...approvalDraft,
+      action: f.get("action"),
+      identity_confirmed: f.get("identity_confirmed") === "on",
+      current_password: f.get("current_password"),
+      method: f.get("method"),
+      credential: f.get("credential") || null,
+    });
+    e.target.reset();
+    $("enrollment-approval").close();
+    approvalDraft = null;
+    await enrollmentList();
+  });
+};
+$("cancel-enrollment-approval").onclick = () => {
+  $("enrollment-approval").close();
+  $("enrollment-decide").reset();
+  approvalDraft = null;
+};
+$("enrollment-approval").addEventListener("cancel", () => {
+  $("enrollment-decide").reset();
+  approvalDraft = null;
+});
+$("refresh-enrollments").onclick = (e) => action(e.target, enrollmentList);
+setInterval(() => {
+  if (!descriptor?.localIdentity) return;
+  $("employee-assistance").hidden = false;
+  if (enrollmentDraft) enrollmentStatus().catch((e) => notice(e.message));
+  if (admin && !$("enrollment-approval").open)
+    enrollmentList().catch((e) => {
+      $("enrollment-list").textContent = e.message;
+    });
 }, 5000);

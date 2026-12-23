@@ -5,13 +5,16 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const require = createRequire(resolve("frontend/package.json"));
 const { chromium } = require("@playwright/test");
-const out = resolve(".runtime/local-b3-runtime-visual");
+const out = resolve(".runtime/local-b3-enrollment-visual");
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.routeWebSocket("**/lan/events", (socket) =>
+    socket.send(JSON.stringify({ type: "transport.alive" })),
+  );
   let pairingRequests = 0;
   await page.route("http://localhost:5459/**", async (route) => {
     const u = new URL(route.request().url());
@@ -33,6 +36,19 @@ try {
         addresses: ["192.168.1.4:5445"],
         fingerprint: "AA:".repeat(31) + "AA",
         expiresAt: "2027-01-01T00:00:00Z",
+      });
+    else if (u.pathname.endsWith("/enrollment"))
+      body = JSON.stringify({
+        data: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            employee: "SIMULADO empleado",
+            device: "SIMULADO telefono",
+            purpose: "pin",
+            state: "pending",
+            expires_at: "2026-12-23 18:00:00",
+          },
+        ],
       });
     else if (u.pathname.endsWith("/provisioning"))
       body = JSON.stringify({
@@ -62,7 +78,14 @@ try {
     else if (u.pathname.endsWith("/auth/me"))
       body = JSON.stringify({ permissions: ["branches.manage"] });
     else if (u.pathname.endsWith("/whoami")) {
-      await route.fulfill({ status: 403, body: "{}" });
+      await route.fulfill({ status: 200, body: '{"paired":true}' });
+      return;
+    } else if (u.pathname.endsWith("/enrollment/request")) {
+      await route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "Solicitud no autorizada de prueba" }),
+      });
       return;
     } else if (u.pathname.endsWith("/request")) {
       pairingRequests++;
@@ -82,6 +105,23 @@ try {
     await page.locator("#devices .device").waitFor();
     await page.locator("#local-identity-panel").waitFor();
     await page.getByText("Pendiente de confirmar", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Revisar identidad" }).click();
+    await page.locator("#enrollment-approval").waitFor();
+    await page
+      .locator("#enrollment-decide input[name=current_password]")
+      .fill("Private-Synthetic-923!");
+    await page.getByRole("button", { name: "Volver", exact: true }).click();
+    assert.equal(
+      await page
+        .locator("#enrollment-decide input[name=current_password]")
+        .inputValue(),
+      "",
+    );
+    await page.locator("#employee-assistance").waitFor();
+    await page
+      .locator("#enrollment-request input[name=email]")
+      .fill("employee@example.test");
+    await page.locator("#enrollment-request select").selectOption("password");
     await page.locator("input[name=name]").fill("SIMULADO");
     await page.locator("#pair-form button").click();
     await page
@@ -100,6 +140,20 @@ try {
       path: resolve(out, name + ".png"),
       fullPage: true,
     });
+    await page.getByRole("button", { name: "Revisar identidad" }).click();
+    assert.equal(
+      await page.evaluate(
+        () =>
+          document.querySelector("dialog").getBoundingClientRect().width <=
+          innerWidth,
+      ),
+      true,
+    );
+    await page.screenshot({
+      path: resolve(out, name + "-approval.png"),
+      fullPage: true,
+    });
+    await page.getByRole("button", { name: "Volver", exact: true }).click();
   }
   await page.goto("about:blank");
   await page.goto(
@@ -115,6 +169,18 @@ try {
     )
     .waitFor();
   assert.equal(pairingRequests, 0);
+  await page.locator("#employee-assistance").waitFor();
+  await page
+    .locator("#enrollment-request input[name=email]")
+    .fill("invalid@example.test");
+  await page.locator("#enrollment-request button").click();
+  await page
+    .getByText("Solicitud no autorizada de prueba", { exact: true })
+    .waitFor();
+  assert.equal(
+    await page.evaluate(() => sessionStorage.getItem("nx-local-enrollment")),
+    null,
+  );
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({

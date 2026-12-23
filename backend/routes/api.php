@@ -38,6 +38,7 @@ use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
 use App\Http\Controllers\KitchenStationController;
+use App\Http\Controllers\LocalEnrollmentController;
 use App\Http\Controllers\LocalNetworkController;
 use App\Http\Controllers\LoyaltyPolicyController;
 use App\Http\Controllers\LoyaltyRedemptionContextController;
@@ -92,6 +93,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     if (config('local_server.network')) {
+        if (config('local_server.identity_experiment')) {
+            Route::post('local-network/enrollment/request', [LocalEnrollmentController::class, 'request'])->middleware('throttle:local-enrollment');
+            Route::post('local-network/enrollment/complete', [LocalEnrollmentController::class, 'complete'])->middleware('throttle:local-enrollment');
+            Route::post('local-network/enrollment/status', [LocalEnrollmentController::class, 'status'])->middleware('throttle:local-enrollment-status');
+        }
         Route::post('local-network/request', [LocalNetworkController::class, 'request'])->middleware('throttle:20,1');
         Route::post('local-network/status', [LocalNetworkController::class, 'status'])->middleware('throttle:30,1');
         Route::post('local-network/complete', [LocalNetworkController::class, 'complete'])->middleware('throttle:20,1');
@@ -107,6 +113,10 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/mfa/cancel', [MultiFactorController::class, 'cancel']);
     Route::middleware(['auth:sanctum', 'audit.denials', 'mfa.session', 'tenant', 'local.identity', 'screen.unlocked'])->group(function () {
         if (config('local_server.network')) {
+            if (config('local_server.identity_experiment')) {
+                Route::get('local-network/enrollment', [LocalEnrollmentController::class, 'index']);
+                Route::post('local-network/enrollment/decide', [LocalEnrollmentController::class, 'decide'])->middleware('throttle:local-enrollment');
+            }
             Route::get('local-network/manage', [LocalNetworkController::class, 'index']);
             Route::get('local-network/provisioning', function (Request $r) {
                 return response()->json(['data' => app(LocalProvisioning::class)->status($r->user())])->header('Cache-Control', 'no-store');

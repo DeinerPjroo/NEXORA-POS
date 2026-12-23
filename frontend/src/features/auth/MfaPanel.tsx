@@ -11,7 +11,8 @@ type Enrollment = { secret: string; qr_image: string; revision: number; pending_
 
 export function MfaPanel() {
   const client = useQueryClient()
-  const { reload } = useSession()
+  const { reload, session } = useSession()
+  const localIdentity = !!session?.local_identity
   const status = useQuery({
     queryKey: ['mfa-state'],
     queryFn: ({ signal }) => api<MfaState>('auth/mfa', { signal }),
@@ -26,6 +27,7 @@ export function MfaPanel() {
   const [action, setAction] = useState('recovery-codes')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const [localChanged, setLocalChanged] = useState(false)
   useEffect(() => {
     if (revision === null && status.data) setRevision(status.data.revision)
   }, [revision, status.data])
@@ -60,9 +62,10 @@ export function MfaPanel() {
         setEnrollment(null)
         setPassword('')
         setCredential('')
-        reload()
+        if (localIdentity) setLocalChanged(true)
+        else reload()
       }
-      await status.refetch()
+      if (!localIdentity) await status.refetch()
     } catch (failure) {
       setError(failure)
     } finally {
@@ -98,6 +101,11 @@ export function MfaPanel() {
             Ya guardé mis códigos
           </button>
         </div>
+      ) : localChanged ? (
+        <p role="status">
+          Tu seguridad se actualizó. Solicita una nueva autorización al administrador antes de
+          operar. <a href="/local-network">Volver al acceso local</a>
+        </p>
       ) : (
         <form onSubmit={(event) => void submit(event)}>
           {enrollment && (

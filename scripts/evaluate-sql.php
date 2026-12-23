@@ -52,7 +52,7 @@ $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
 $localIdentity = ($argv[2] ?? '') === '--local-identity';
 $localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
-if ($localIdentity && ! preg_match('/\ALocalIdentity(?:RuntimeTest|ProvisioningTest(?:::test_[a-z_]+)?|Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
+if ($localIdentity && ! preg_match('/\ALocalIdentity(?:EnrollmentTest(?:::test_[a-z_]+)?|RuntimeTest|ProvisioningTest(?:::test_[a-z_]+)?|Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
     throw new LogicException('Only registered6-B3 case');
 }
 if ($localNetwork && ! $localIdentity && ! in_array($filter, ['LocalServerNetworkTest', 'LocalNetworkPolicyTest'], true)) {

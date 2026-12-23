@@ -1,3 +1,9 @@
+# 0.47.0-alpha.3 - 23dic2026 (experimental)
+
+- Enrolamiento y recuperacion local con aprobacion administrativa y factores personales, expiracion/replay, revocacion y auditoria.
+- MFA existente puede finalizar configuracion en la misma sesion sin reabrir negocio; nueva autorizacion posterior obligatoria.
+- UI tactil/temas y persistencia TLS tras reinicio verificadas SOLO3322; principal conservada.6-B2 fisico y6-B3 integral pendientes.
+
 # 0.47.0-alpha.2 - 23 diciembre 2026
 
 - Recepcion local confirmada, recibos durables/replay y reautorizacion versionada; sin importadorCloud definitivo.

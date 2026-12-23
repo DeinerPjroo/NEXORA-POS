@@ -215,6 +215,50 @@ summary {
   cursor: pointer;
   font-weight: 650;
 }
+dialog {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border: 1px solid #c9d9eb;
+  border-top: 5px solid var(--blue);
+  border-radius: 18px;
+  color: inherit;
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #102c4b99;
+}
+.identity-check {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+}
+.identity-check input {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color: #e5effc;
+    background: #0e1d30;
+  }
+  .panel,
+  dialog {
+    background: #152b45;
+    border-color: #355473;
+  }
+  .panel p,
+  .hint {
+    color: #b4c9e2;
+  }
+  input,
+  select {
+    background: #10233b;
+    color: #e5effc;
+    border-color: #557394;
+  }
+}
 @media (max-width: 600px) {
   main {
     padding: 20px 12px;

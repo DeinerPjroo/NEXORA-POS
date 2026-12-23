@@ -161,4 +161,31 @@ final class LocalIdentity
             return ['user_id' => $u->id, 'grant' => $g->public_id, 'permissions' => json_decode($g->permissions, true, 512, JSON_THROW_ON_ERROR), 'expires_at' => $g->expires_at, 'cloud_connection' => 'not_checked', 'synchronized' => false];
         });
     }
+
+    // Continue ONLY the personal MFA setup that began in this authorized session.
+    // Starting setup changes security_revision, so ordinary business access stays closed.
+    public function rememberMfaSetup(Request $r, array $setup): void
+    {
+        $local = $r->attributes->get('local_identity');
+        abort_unless(is_array($local), 403);
+        $g = DB::table('local_identity_grants')->where('public_id', $local['grant'])->firstOrFail();
+        $session = DB::table('local_identity_sessions')->where('session_hash', app(ScreenSecurity::class)->key($r))->firstOrFail();
+        $r->session()->put('local_mfa_setup', ['grant' => $g->public_id, 'revision' => $g->revision, 'session_hash' => $session->session_hash, 'stamp' => $this->stamp($r->user()->fresh()), 'pending_id' => $setup['pending_id'], 'expires_at' => CarbonImmutable::parse($setup['expires_at'])->min(CarbonImmutable::parse($session->expires_at))->min(CarbonImmutable::parse($g->expires_at))->timestamp]);
+    }
+
+    public function authorizeMfaSetup(Request $r): array
+    {
+        $this->clock();
+        $c = $r->session()->get('local_mfa_setup', []);
+        $u = $r->user()->fresh();
+        $device = app(LocalNetwork::class)->device($r->cookie(LocalNetwork::COOKIE));
+        abort_unless($u->is_active && $u->tenant_id === config('local_server.tenant') && $u->tenant->status === 'active' && $u->canAccessBranch(config('local_server.branch')) && $device && ! $u->mfa_enabled_at && ($c['expires_at'] ?? 0) > now()->timestamp && ($c['pending_id'] ?? null) === $u->mfa_pending_id && $u->mfa_pending_id === $r->input('pending_id') && hash_equals($c['stamp'] ?? '', $this->stamp($u)) && hash_equals($c['session_hash'] ?? '', app(ScreenSecurity::class)->key($r)), 403, 'La configuracion personal de MFA vencio o cambio.');
+        $g = DB::table('local_identity_grants')->where('installation_uuid', config('local_server.installation'))->where('tenant_id', $u->tenant_id)->where('branch_id', config('local_server.branch'))->where('user_id', $u->id)->where('device_link_id', $device->id)->where('public_id', $c['grant'])->first();
+        abort_unless($g && ! $g->revoked_at && $g->revision === $c['revision'] && CarbonImmutable::parse($g->expires_at)->isFuture() && hash_equals($g->signature, $this->signature($g)) && ! DB::table('local_identity_events')->where('grant_uuid', $g->public_id)->where('kind', 'revoked')->exists(), 403);
+        $issuer = User::where('tenant_id', $u->tenant_id)->find($g->issuer_id);
+        abort_unless($issuer && $issuer->is_active && $issuer->role->is_owner && $issuer->canAccessBranch($g->branch_id) && hash_equals($issuer->id === $u->id ? $c['stamp'] : $g->issuer_stamp, $this->stamp($issuer)), 403);
+        abort_unless(DB::table('local_identity_sessions')->where('session_hash', $c['session_hash'])->where('grant_id', $g->id)->where('grant_revision', $g->revision)->where('expires_at', '>', now())->exists(), 401);
+
+        return ['user_id' => $u->id, 'grant' => $g->public_id, 'permissions' => [], 'credential_setup_only' => true];
+    }
 }

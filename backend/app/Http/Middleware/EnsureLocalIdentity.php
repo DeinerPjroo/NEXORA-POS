@@ -11,7 +11,8 @@ final class EnsureLocalIdentity
     public function handle(Request $r, Closure $next): mixed
     {
         if (config('local_server.identity_experiment') && ! $r->is('api/v1/auth/logout')) {
-            $r->attributes->set('local_identity', app(LocalIdentity::class)->authorize($r));
+            $identity = app(LocalIdentity::class);
+            $r->attributes->set('local_identity', $r->is('api/v1/auth/mfa/enable') && $r->session()->has('local_mfa_setup') ? $identity->authorizeMfaSetup($r) : $identity->authorize($r));
         }
 
         return $next($r);

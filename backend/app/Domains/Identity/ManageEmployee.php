@@ -32,6 +32,7 @@ final class ManageEmployee
 
     public function execute(User $actor, array $data, ?User $employee = null, bool $security = false): User
     {
+        abort_if(config('local_server.identity_experiment') && $security && ($data['action'] ?? null) === 'password', 403, 'En esta instalacion local, el empleado configura su contrasena mediante el enrolamiento asistido.');
         Gate::authorize($security ? 'team.credentials' : 'team.manage');
         if ($employee) {
             $this->assertTarget($actor, $employee);

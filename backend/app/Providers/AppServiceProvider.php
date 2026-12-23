@@ -145,6 +145,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('payment-evidence-export', fn (Request $request) => Limit::perMinute(6)->by('payment-evidence-export:'.($request->user()?->id ?? $request->ip())));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?? $request->ip()));
         RateLimiter::for('recovery', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
+        RateLimiter::for('local-enrollment', fn (Request $request) => [
+            Limit::perMinute(5)->by('local-enrollment:'.$request->path().':'.$request->ip()),
+            Limit::perMinute(5)->by('local-enrollment-request:'.$request->path().':'.hash('sha256', (string) $request->input('id'))),
+        ]);
+        RateLimiter::for('local-enrollment-status', fn (Request $request) => Limit::perMinute(30)->by('local-enrollment-status:'.$request->ip()));
         RateLimiter::for('credentials', fn (Request $request) => Limit::perMinute(5)->by('credentials:'.$request->user()->id));
         RateLimiter::for('mfa-manage', fn (Request $request) => Limit::perMinute(5)->by('mfa-manage:'.$request->user()->id));
         RateLimiter::for('mfa-challenge', fn (Request $request) => [

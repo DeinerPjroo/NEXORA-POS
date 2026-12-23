@@ -1,3 +1,5 @@
+23dic2026 /0.47.0-alpha.3:6-B3 IN_PROGRESS. Enrolamiento asistido5min/dispositivo/UUID/hash, propietario/team.credentials+password/MFA, identidad explicita y recibo durable. Recuperacion personal conservaMFA, revoca grants/sesiones y exige reprovisionar. Continuacion personalMFA soloenable, sin acceso negocio. SOLO3322: factores1/9, guardas1/6, revocacion aprobador1/4, carrera1/7, MFAsetup1/11+HTTP1/8 y2tenants1/4, bloqueo comercial1/6; runtimeTLS/reinicio1/20 en181.887s yChromeUI2tamanos aprobados; auditoria1/4, bloqueoPasswordAdmin1/3 yReactMFA2tamanos/TS/build aprobados. Principal3323 recovery0/116migraciones/2712ventas2921pagos/11hashes95200filas intactos; libre18.20GiB. Corregidos remaining obsoletos alpha.2; historial conservado. NoWindowsrestart/offlineLouis/6-B4/B5/Sync/merge. Pendiente6-B2 fisico, pruebaOS autorizada y dependencias comerciales/remotas posteriores. [Detalle](PHASE6_B3_ASSISTED_ENROLLMENT.md).
+
 # 6-B3: recepcion confirmada e integracion experimental
 
 23dic2026 /0.47.0-alpha.2. Rama `wip/local-runtime-b3-0471` desdec11bb57;

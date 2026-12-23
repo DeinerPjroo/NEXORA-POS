@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Domains\Tenancy\TenantContext;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
@@ -18,9 +20,15 @@ final class LocalIdentityRuntimeTest extends TestCase
         $pass = bin2hex(random_bytes(20));
         $owner = app(RegisterCompany::class)->execute(['company_name' => 'SIMULADO runtime B3', 'business_type' => 'restaurant', 'branch_name' => 'Local', 'name' => 'Owner', 'email' => 'b3-runtime-owner@example.test', 'password' => $pass]);
         $employees = [];
+        $employeeRole = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner) {
+            $role = Role::create(['name' => 'SIMULADO runtime mesero']);
+            $role->permissions()->syncWithPivotValues($owner->role->permissions->where('key', 'orders.view')->pluck('id')->all(), ['tenant_id' => $owner->tenant_id]);
+
+            return $role;
+        });
         for ($i = 0; $i < 2; $i++) {
             $u = new User(['name' => 'Empleado '.$i, 'email' => 'b3-runtime-'.$i.'@example.test', 'password' => $pass]);
-            $u->forceFill(['tenant_id' => $owner->tenant_id, 'role_id' => $owner->role_id, 'is_active' => true, 'all_branches' => true])->save();
+            $u->forceFill(['tenant_id' => $owner->tenant_id, 'role_id' => $employeeRole->id, 'is_active' => true, 'all_branches' => true])->save();
             $employees[] = $u->refresh();
         }
         $branch = (int) DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
@@ -44,7 +52,7 @@ final class LocalIdentityRuntimeTest extends TestCase
                 throw new \RuntimeException('Isolated runtime step failed; private evidence retained');
             }
 
-return $p->getOutput();
+            return $p->getOutput();
         };
         $nics = json_decode($run(['local-server/network.mjs', '--interfaces']), true);
         $loop = array_values(array_filter($nics, fn ($n) => $n['internal']))[0]['name'];
@@ -121,7 +129,7 @@ return $p->getOutput();
         file_put_contents($install.'/environment.private.json', json_encode($env));
         $altered = new Process([$node, 'local-server/supervisor.mjs', $install], $root);
         $altered->setTimeout(30)->run();
-        $this->assertNotSame(0,$altered->getExitCode());
+        $this->assertNotSame(0, $altered->getExitCode());
         $this->assertFileDoesNotExist($install.'/supervisor.lock');
     }
 }

@@ -110,7 +110,131 @@
           Actualizar autorizaciones
         </button>
         <div id="local-receipts" class="devices"></div>
+        <h2>Enrolamiento y recuperacion</h2>
+        <p>
+          Aprueba solo despues de comprobar personalmente la identidad del
+          empleado. Las credenciales las configura el empleado en su
+          dispositivo.
+        </p>
+        <button id="refresh-enrollments" type="button">
+          Actualizar solicitudes
+        </button>
+        <div id="enrollment-list" class="devices"></div>
       </section>
+      <section class="panel" id="employee-assistance" hidden>
+        <small>ACCESO PERSONAL LOCAL · EXPERIMENTAL</small>
+        <h2>Configura o recupera tu acceso</h2>
+        <p>
+          Primero vincula este dispositivo. La solicitud vence en cinco minutos
+          y requiere aprobacion del administrador. No concede permisos de
+          operacion.
+        </p>
+        <form id="enrollment-request">
+          <label
+            >Correo del empleado existente<input
+              name="email"
+              type="email"
+              autocomplete="username"
+              required
+              maxlength="190"
+          /></label>
+          <label
+            >Necesito<select name="purpose">
+              <option value="enroll">Configurar acceso y PIN</option>
+              <option value="pin">Cambiar PIN olvidado</option>
+              <option value="password">Recuperar contrasena con MFA</option>
+              <option value="device">Autorizar cambio de dispositivo</option>
+              <option value="sessions">Cerrar sesiones comprometidas</option>
+            </select></label
+          >
+          <button>Solicitar asistencia</button>
+        </form>
+        <p id="enrollment-state" role="status" aria-live="polite"></p>
+        <form id="enrollment-complete" hidden>
+          <label
+            >Tu contrasena actual<input
+              name="current_password"
+              type="password"
+              autocomplete="current-password"
+              maxlength="200"
+          /></label>
+          <label id="enrollment-password"
+            >Nueva contrasena<input
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              minlength="12"
+              maxlength="72"
+          /></label>
+          <label id="enrollment-pin"
+            >Nuevo PIN (6 digitos)<input
+              name="pin"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              autocomplete="off"
+              maxlength="6"
+          /></label>
+          <label
+            >Tu segundo factor<select name="method">
+              <option value="totp">Aplicacion autenticadora</option>
+              <option value="recovery">Codigo personal de recuperacion</option>
+            </select></label
+          >
+          <label
+            >Codigo MFA, si esta activo<input
+              name="credential"
+              autocomplete="one-time-code"
+              maxlength="100"
+          /></label>
+          <button>Confirmar mis credenciales</button>
+        </form>
+        <p class="hint">
+          Contrasena olvidada: requiere tu MFA o un codigo de recuperacion.
+          Autenticador perdido: usa tus codigos personales en el inicio de
+          sesion existente. Si perdiste todos los factores, requiere
+          recuperacion externa autorizada; el administrador no puede omitir MFA.
+          Una cuenta desactivada necesita revision empresarial previa.
+        </p>
+      </section>
+      <dialog id="enrollment-approval">
+        <h2>Comprobar identidad del empleado</h2>
+        <p id="approval-employee"></p>
+        <form id="enrollment-decide">
+          <label
+            >Decision<select name="action">
+              <option value="approve">Aprobar</option>
+              <option value="revoke">Revocar solicitud</option>
+            </select></label
+          >
+          <label
+            >Tu contrasena de administrador<input
+              name="current_password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="200"
+          /></label>
+          <label
+            >Segundo factor<select name="method">
+              <option value="totp">Aplicacion autenticadora</option>
+              <option value="recovery">Codigo de recuperacion</option>
+            </select></label
+          >
+          <label
+            >Codigo, si tienes MFA activo<input
+              name="credential"
+              autocomplete="one-time-code"
+              maxlength="100"
+          /></label>
+          <label class="identity-check"
+            ><input name="identity_confirmed" type="checkbox" required /> He
+            comprobado personalmente su identidad y dispositivo.</label
+          >
+          <button>Confirmar decision</button
+          ><button id="cancel-enrollment-approval" type="button">Volver</button>
+        </form>
+      </dialog>
       <section class="panel secondary">
         <small>IDENTIDAD DEL SERVIDOR</small>
         <h2>Confianza antes de conectar</h2>

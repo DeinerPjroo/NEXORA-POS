@@ -172,7 +172,7 @@ final class LocalNetwork
             return null;
         }
         $r = $this->query()->where('public_id', $m[1])->where('state', 'claimed')->first();
-        if (! $r || ! $r->device_hash || ! hash_equals($r->device_hash, hash('sha256', $credential)) || ! CarbonImmutable::parse($r->device_expires_at)->isFuture() || ! $this->issuer($r)) {
+        if (! $r || ! $r->device_hash || ! hash_equals($r->device_hash, hash('sha256', $credential)) || ! $this->currentDevice($r)) {
             return null;
         }
         if (! $r->last_seen_at || CarbonImmutable::parse($r->last_seen_at)->lt(now()->subSeconds(30))) {
@@ -180,6 +180,11 @@ final class LocalNetwork
         }
 
         return $r;
+    }
+
+    public function currentDevice(object $r): bool
+    {
+        return $r->tenant_id === config('local_server.tenant') && (int) $r->branch_id === config('local_server.branch') && $r->installation_uuid === config('local_server.installation') && $r->state === 'claimed' && CarbonImmutable::parse($r->device_expires_at)->isFuture() && $this->issuer($r);
     }
 
     public function listing(User $actor): array

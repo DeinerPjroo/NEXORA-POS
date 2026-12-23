@@ -4,11 +4,11 @@
   "reference_date": "2026-12-23",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.47.0-alpha.2",
+  "version": "0.47.0-alpha.3",
   "phase": 6,
-  "module": "6-B3 confirmed provisioning and isolated runtime integration",
+  "module": "6-B3 assisted enrollment, administrator approval and controlled recovery",
   "status": "IN_PROGRESS_6_B3_EXPERIMENTAL_B2_PHYSICAL_PENDING",
-  "active_task": "6-B3 experimental provisioning/runtime validated; physical and definitive enrollment pending",
+  "active_task": "6-B3 independent components implemented; physical acceptance and later commercial/remote dependencies remain",
   "last_completed_task": "6-B1",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
@@ -20,9 +20,9 @@
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
   "next_task": "Assisted enrollment/administrative approval and controlled recovery; preserve6-B2 physical pending; no6-B4",
-  "baseline_commit": "c11bb57",
+  "baseline_commit": "aa44e83",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
-  "branch": "wip/local-runtime-b3-0471",
+  "branch": "wip/local-enrollment-b3-0472",
   "baseline_worktree": "Independent experimental branch;main and previousB3 branch preserved",
   "dependencies": [
     "Catálogo/POS2.2/2.3 completados",
@@ -42,7 +42,7 @@
     "assertions": 591,
     "playwright": 10
   },
-  "current_verification": "6-B3 confirmed local provisioning and complete isolated Node/PHP/SQL runtime integration through HTTPS/WSS approved;full process stop/restart withoutCloud retains active session/login and rejects revoked user. No experimental migrations or offlineLouis3323;main counts/hashes unchanged.6-B2 physical and fullB3 acceptance pending. CloudMFA implemented, personal owner enrollment pending.",
+  "current_verification": "6-B3 assisted enrollment/admin proof/credential recovery and narrow personalMFA continuation validated only3322;realTLS ceremony/reprovisioning/restart keeps durable completed receipt and revoked access denied.3323 sales/payments/hashes unchanged;no OSrestart;physical6-B2/fullB3 acceptance pending.",
   "working_verification": "3.1-PREP COMPLETED: destinos por línea y cantidades pendientes, cuenta única de mesa, adiciones sin reenvío y correcciones trazables. Comandas por atención; recogidas takeaway y domicilios delivery con dirección/repartidor/estados reales separados de pagos. SQL6/115 cubiertos entre ejecuciones, nuevas pruebas nativas y dependencias2/52; Chromium2 cubiertos: flujo real1 aprobado2.1min y mesero sin cobro1 aprobado17.2s, trace=off, capturas KDS/domicilios revisadas y build/TS/Pint correctos. Handoff final SQL1/20 incluido. Migraciones31/32 aplicadas/DDL; sin fixtures en empresa real ni cambios al motor financiero. Seguir3.1-C.",
   "development_protocol": "Modo rápido: código funcional, contexto mínimo, solo pruebas indispensables por impacto; sin suites generales/Playwright/capturas rutinarias; continuidad resumida y commits por módulo. AGENTS.md prevalece.",
   "retained_test_schemas": [
@@ -622,7 +622,7 @@
   "phase6_authorization": "6_B1_ONLY_AUTHORIZED;6_B2_NOT_AUTHORIZED",
   "phase6_design_verification": "6-DESIGN COMPLETED documental (0.40.1,16dic2026): propuesta de servidor Laravel/SQL independiente por sucursal, escritor financiero unico, Electron primero en PoC comparado con Tauri, React Native/Expo evaluados y Sync Outbox/Inbox sin repetir cobros. Autoridad/UUID/causalidad/fencing, licencias/permisos offline, TLS/pairing, Print/ESC-POS/impresion incierta, Mobile/Capture, claves/backup/restore e integraciones futuras documentados. Comparacion y riesgos sustentados en fuentes oficiales consultadas; sin benchmarks ni promesas de compatibilidad. docs/PHASE6_ARCHITECTURE.md y docs/PHASE6_ROADMAP.md contienen diagramas, protocolos,26 incrementos futuros/dependencias/aceptacion y plan de pruebas. No paquetes instalados, cambios de motor/infra ni Desktop/Mobile/Sync implementados. Cloud5-STAB cerrado funcionalmente en9998d8c, con limitaciones de produccion explicitas (incluido MFACloud aun no disponible). DETENER aqui segun apartado23 del prompt del usuario; esperar aprobacion antes de implementar fase6.",
   "phase6_design_status": "COMPLETED_DESIGN_ONLY",
-  "phase6_implementation_status": "6-A1/A2/A3/A4 and6-B1 completed in authorized scopes;6-B2 implemented/physical acceptance pending;6-B3 independent identity, confirmed local provisioning and real isolated runtime integration validated but IN_PROGRESS;no6-B4/B5/Sync or operational offline activation",
+  "phase6_implementation_status": "6-A1/A2/A3/A4 and6-B1 complete;6-B2 physical acceptance pending;6-B3 independent identity/provisioning/runtime/enrollment/recovery implemented and directed-tested, IN_PROGRESS;no6-B4/B5/6-C or offlineLouis activation",
   "phase6_documents": [
     "docs/PHASE6_ARCHITECTURE.md",
     "docs/PHASE6_ROADMAP.md",
@@ -841,18 +841,21 @@
       "credential and permission snapshots",
       "local session binding/expiry/revocation",
       "monotonic clock quarantine",
-      "existing login/MFA/PIN enforcement"
+      "existing login/MFA/PIN enforcement",
+      "confirmed provisioning and revisioned reauthorization (alpha.2)",
+      "complete isolated runtime restart integration (alpha.2)",
+      "assisted enrollment/administrator factors/controlled recovery (alpha.3)"
     ],
     "verification": "Native login1/23; policy1/74 plus expanded case approved; real concurrency1/9; existingMFA/PIN2/40; syntheticChromeUI2sizes;TS/build/Pint/Prettier; isolation guards1/7 approved",
     "physical_acceptance": false,
     "remaining": [
-      "confirmed provisioning and revised reauthorization",
-      "complete runtime boot/restart integration",
-      "secure remote provisioning protocol",
       "physical6-B2 acceptance",
-      "definitive commercial validity policy"
+      "real Windows reboot validation prepared; explicit user authorization required before OS restart",
+      "definitive offline commercial validity decision belongs to6-B4",
+      "remote provisioning trust/authority and revocation delivery depend on6-B4/B5/6-C",
+      "loss of all personal factors requires external authorized verification;no local bypass"
     ],
-    "storage_free_gib": 19.48,
+    "storage_free_gib": 18.2,
     "docs": "docs/PHASE6_B3_LOCAL_IDENTITY.md"
   },
   "local_identity_runtime_b3": {
@@ -869,10 +872,33 @@
     "docs": "docs/PHASE6_B3_PROVISIONING_RUNTIME.md",
     "pending": [
       "physical6-B2 acceptance",
-      "definitive remote provisioning and commercial validity policy",
-      "assisted enrollment/administrator factor proof and recovery workflow",
-      "real OS reboot/physical client validation"
+      "real Windows reboot validation prepared; explicit user authorization required before OS restart",
+      "definitive offline commercial validity decision belongs to6-B4",
+      "remote provisioning trust/authority and revocation delivery depend on6-B4/B5/6-C",
+      "loss of all personal factors requires external authorized verification;no local bypass"
     ],
     "runtime_fixture": "nexora_test_c38dca783921309a stopped;SQLaccount revoked;protected fixture and evidence retained"
+  },
+  "local_identity_enrollment_b3": {
+    "status": "IN_PROGRESS_EXPERIMENTAL_ONLY_PHYSICAL_DEPENDENCY_PENDING",
+    "sql_port": 3322,
+    "migration": "119 sandbox only; no3323 migrations",
+    "credentials": "ExistingUser/password/PIN/MFA; no Cloud verifier import or new user directory",
+    "approval": "Existing owner/team.credentials+local session/device+password+MFA when enabled; protected employee and current grant revision",
+    "recovery": "Single-use scoped five-minute ceremony; password recovery requires personalMFA; noMFA disable; invalidate sessions and local grants; explicit revised reprovisioning required",
+    "mfa_setup": "Existing personal setup/enable; session-bound continuation only forenable, no business permissions, then reauthorization; React keeps recovery codes visible until employee acknowledgement",
+    "verification": "Enrollment/replay/expiry/revocation case passed in mixed run; personal/adminMFA1/9; session/device guards1/6; revoked approver1/4; concurrent completion1/7; personalMFA1/11; HTTPMFA1/8; realTLS runtime restart1/20 in181.887s; syntheticChromeUI2viewports; Pint/Prettier; real two-tenant isolation1/4; commercial read-only guard1/6; non-impersonating audit1/4; legacy password bypass denied1/3; ReactMFA UI2sizes andTS/build approved",
+    "runtime_fixture": "nexora_test_f1d88f8779ecd428 stopped; SQL account revoked byrunner; protected evidence retained",
+    "main_integrity": "Read-only3323/recovery0/116migrations/2712sales/2921payments;11hashes95200rows equal; realCloudownerMFA enrollment stillpending",
+    "storage_free_gib": 18.2,
+    "docs": "docs/PHASE6_B3_ASSISTED_ENROLLMENT.md",
+    "remaining": [
+      "physical6-B2 acceptance",
+      "real Windows reboot validation prepared; explicit user authorization required before OS restart",
+      "definitive offline commercial validity decision belongs to6-B4",
+      "remote provisioning trust/authority and revocation delivery depend on6-B4/B5/6-C",
+      "loss of all personal factors requires external authorized verification;no local bypass"
+    ],
+    "services": "Frontend5174 and backend8001 HTTP200 after changes; synthetic runtime stopped"
   }
 }

@@ -14,6 +14,7 @@ use App\Domains\Development\SimulationJournal;
 use App\Domains\Employees\PlanEmployeeShift;
 use App\Domains\Employees\RecordEmployeeAttendance;
 use App\Domains\Employees\SaveCommissionPolicy;
+use App\Domains\Identity\LocalEnrollment;
 use App\Domains\Identity\LocalIdentity;
 use App\Domains\Identity\LocalNetwork;
 use App\Domains\Identity\LocalProvisioning;
@@ -137,11 +138,17 @@ try {
     }
     $input = json_decode(stream_get_contents(STDIN, 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if (in_array($operation, ['local.identity.issue', 'local.identity.authorize', 'local.provision.confirm'], true)) {
+    if (in_array($operation, ['local.identity.issue', 'local.identity.authorize', 'local.provision.confirm', 'local.enrollment.complete'], true)) {
         config($input['settings']);
         $actor = User::findOrFail($input['actor_id']);
         $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($actor, $input, $operation) {
             $identity = app(LocalIdentity::class);
+            if ($operation === 'local.enrollment.complete') {
+                $r = Request::create('/api/v1/local-network/enrollment/complete', 'POST', [], [LocalNetwork::COOKIE => $input['credential']]);
+                $receipt = app(LocalEnrollment::class)->complete($r, $input['data']);
+
+                return ['accepted' => true, 'status' => 200, 'receipt' => $receipt];
+            }
             if ($operation === 'local.provision.confirm') {
                 $receipt = app(LocalProvisioning::class)->confirm($actor, $input['operation_uuid'], $input['payload_hash']);
 

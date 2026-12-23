@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Domains\Identity\LocalEnrollment;
 use App\Domains\Identity\LocalIdentity;
 use App\Domains\Identity\LocalNetwork;
 use App\Domains\Identity\LocalProvisioning;
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
 use App\Domains\Tenancy\TenantContext;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\SqlConcurrencyTestCase;
@@ -62,5 +66,36 @@ final class LocalIdentityConcurrencyTest extends SqlConcurrencyTestCase
         $this->assertSame(1, DB::table('local_identity_grants')->count());
         $this->assertSame(1, DB::table('local_identity_events')->where('kind', 'confirmed')->count());
         $this->assertNotNull(DB::table('local_identity_receipts')->where('operation_uuid', $proposal['operation_uuid'])->value('confirmed_at'));
+    }
+
+    public function test_concurrent_enrollment_completion_changes_credentials_once(): void
+    {
+        [$owner, $settings, $credential] = $this->fixture();
+        $data = app(TenantContext::class)->run($owner->tenant_id, function () use ($owner, $credential) {
+            $role = Role::create(['name' => 'SIMULADO mesero']);
+            $role->permissions()->syncWithPivotValues($owner->role->permissions->where('key', 'orders.view')->pluck('id')->all(), ['tenant_id' => $owner->tenant_id]);
+            $u = new User(['name' => 'Empleado race', 'email' => 'b3-enrollment-race@example.test', 'password' => 'Synthetic-Race-923!']);
+            $u->forceFill(['tenant_id' => $owner->tenant_id, 'role_id' => $role->id, 'all_branches' => true, 'is_active' => true])->save();
+            $device = app(LocalNetwork::class)->device($credential);
+            app(LocalIdentity::class)->issue($owner, $owner, $device, ['branches.manage', 'team.credentials', 'orders.view'], 3600);
+            $r = Request::create('/api/v1/local-network/enrollment', 'POST', [], [LocalNetwork::COOKIE => $credential]);
+            $r->setUserResolver(fn () => $owner);
+            $r->setLaravelSession(app('session')->driver('array'));
+            $r->session()->start();
+            $r->session()->regenerate();
+            $s = app(LocalEnrollment::class);
+            $p = ['id' => (string) Str::uuid(), 'email' => $u->email, 'purpose' => 'enroll', 'claim_secret' => bin2hex(random_bytes(32))];
+            $s->request($r, $p);
+            $s->decide($r, ['id' => $p['id'], 'operation_uuid' => (string) Str::uuid(), 'action' => 'approve', 'identity_confirmed' => true, 'current_password' => 'Synthetic-Race-923!', 'method' => 'totp']);
+
+            return ['id' => $p['id'], 'claim_secret' => $p['claim_secret'], 'current_password' => 'Synthetic-Race-923!', 'password' => 'Private-Race-Employee-9123!', 'pin' => '918273', 'method' => 'totp'];
+        });
+        $input = ['operation' => 'local.enrollment.complete', 'actor_id' => $owner->id, 'settings' => $settings, 'credential' => $credential, 'data' => $data];
+        $results = $this->race([$input, $input]);
+        $this->assertSame([200, 200], array_column($results, 'status'));
+        $this->assertSame($results[0]['receipt'], $results[1]['receipt']);
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'local.enrollment.completed')->count());
+        $this->assertSame(2, (int) DB::table('users')->where('email', 'b3-enrollment-race@example.test')->value('security_revision'));
+        $this->assertSame('completed', DB::table('local_identity_enrollments')->where('id', $data['id'])->value('state'));
     }
 }

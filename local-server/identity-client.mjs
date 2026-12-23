@@ -4,6 +4,7 @@ import { request } from "node:https";
 import { execFileSync } from "node:child_process";
 import { WebSocket } from "ws";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 const input = JSON.parse(readFileSync(process.argv[2], "utf8")),
   root = input.root,
   p = JSON.parse(readFileSync(resolve(root, "profile.private.json"), "utf8")),
@@ -99,6 +100,12 @@ if (process.argv.includes("--resume")) {
   const active = jar(saved.active),
     revoked = jar(saved.revoked);
   assert.equal((await active.call("/api/v1/auth/me")).status, 200);
+  const restoredEnrollment = await active.post(
+    "/api/v1/local-network/enrollment/status",
+    saved.enrollment,
+  );
+  assert.equal(restoredEnrollment.status, 200);
+  assert.equal(restoredEnrollment.data.state, "completed");
   assert.equal((await revoked.call("/api/v1/auth/me")).status, 403);
   assert.equal((await active.post("/api/v1/auth/logout", {})).status, 204);
   assert.equal(
@@ -150,13 +157,13 @@ assert.equal(
 assert.equal((await j.call("/api/v1/auth/login", input.login)).status, 419);
 assert.equal((await j.post("/api/v1/auth/login", input.login)).status, 200);
 assert.equal((await j.call("/api/v1/auth/me")).status, 403);
-function prepare(user, permissions) {
+function prepare(user, permissions, revision = 0) {
   return control("prepare", {
     data: {
       operation_uuid: crypto.randomUUID(),
       user_id: user,
       device_uuid: f.get("invite"),
-      expected_revision: 0,
+      expected_revision: revision,
       permissions,
       seconds: 3600,
     },
@@ -189,12 +196,80 @@ assert.equal(
 assert.equal((await secondary.call("/api/v1/auth/me")).status, 200);
 control("revoke", { grant_uuid: revokedGrant.result.grant_uuid });
 assert.equal((await secondary.call("/api/v1/auth/me")).status, 403);
-confirm(prepare(input.owner_id, ["branches.manage"]));
+confirm(
+  prepare(input.owner_id, [
+    "branches.manage",
+    "team.credentials",
+    "orders.view",
+  ]),
+);
 const owner = jar({ "NEXORA-LAN-DEVICE": j.cookies["NEXORA-LAN-DEVICE"] });
 assert.equal(
   (await owner.post("/api/v1/auth/login", input.owner_login)).status,
   200,
 );
+const enrollment = {
+  id: crypto.randomUUID(),
+  email: input.login.email,
+  purpose: "pin",
+  claim_secret: randomBytes(32).toString("hex"),
+};
+assert.equal(
+  (await j.post("/api/v1/local-network/enrollment/request", enrollment)).status,
+  200,
+);
+assert.equal(
+  (
+    await j.post("/api/v1/local-network/enrollment/decide", {
+      id: enrollment.id,
+      operation_uuid: crypto.randomUUID(),
+      action: "approve",
+      identity_confirmed: true,
+      current_password: input.login.password,
+      method: "totp",
+    })
+  ).status,
+  403,
+);
+const decision = {
+  id: enrollment.id,
+  operation_uuid: crypto.randomUUID(),
+  action: "approve",
+  identity_confirmed: true,
+  current_password: input.owner_login.password,
+  method: "totp",
+};
+const approval = await owner.post(
+  "/api/v1/local-network/enrollment/decide",
+  decision,
+);
+assert.equal(approval.status, 200);
+assert.deepEqual(
+  (await owner.post("/api/v1/local-network/enrollment/decide", decision)).data,
+  approval.data,
+);
+const completion = {
+  id: enrollment.id,
+  claim_secret: enrollment.claim_secret,
+  current_password: input.login.password,
+  pin: "918273",
+  method: "totp",
+};
+const finished = await j.post(
+  "/api/v1/local-network/enrollment/complete",
+  completion,
+);
+assert.equal(finished.status, 200);
+assert.equal(finished.data.result.business_access_granted, false);
+assert.deepEqual(
+  (await j.post("/api/v1/local-network/enrollment/complete", completion)).data,
+  finished.data,
+);
+assert.equal((await j.call("/api/v1/auth/me")).status, 401);
+confirm(prepare(input.employee_id, ["orders.view"], 2));
+await j.post("/api/v1/auth/logout", {});
+assert.equal((await j.post("/api/v1/auth/login", input.login)).status, 200);
+assert.equal((await j.call("/api/v1/auth/me")).status, 200);
 assert.equal(
   (await owner.call("/api/v1/local-network/provisioning")).status,
   200,
@@ -218,7 +293,11 @@ await new Promise((y) => {
 });
 writeFileSync(
   resolve(root, "identity-sessions.private.json"),
-  JSON.stringify({ active: j.cookies, revoked: secondary.cookies }),
+  JSON.stringify({
+    active: j.cookies,
+    revoked: secondary.cookies,
+    enrollment: { id: enrollment.id, claim_secret: enrollment.claim_secret },
+  }),
 );
 console.log(
   JSON.stringify({

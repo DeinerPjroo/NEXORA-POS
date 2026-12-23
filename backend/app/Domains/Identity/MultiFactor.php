@@ -40,7 +40,7 @@ final class MultiFactor
 
     public function begin(Request $request, array $data): array
     {
-        return DB::transaction(function () use ($request, $data) {
+        $result = DB::transaction(function () use ($request, $data) {
             $user = $this->actor($request->user());
             $this->password($user, $data);
             abort_if($user->mfa_enabled_at !== null, 409, 'MFA ya está activo.');
@@ -52,6 +52,11 @@ final class MultiFactor
             return [...$this->totp->provisioning($user->email, $secret), 'pending_id' => $user->mfa_pending_id,
                 'revision' => $user->security_revision, 'expires_at' => $user->mfa_pending_expires_at];
         });
+        if (config('local_server.identity_experiment')) {
+            app(LocalIdentity::class)->rememberMfaSetup($request, $result);
+        }
+
+        return $result;
     }
 
     private function codes(User $user): array
@@ -95,6 +100,7 @@ final class MultiFactor
             return ['recovery_codes' => $codes, 'version' => $user->mfa_version, ...$this->state($user)];
         });
         $request->session()->put('mfa_version', $result['version']);
+        $request->session()->forget('local_mfa_setup');
         unset($result['version']);
 
         return $result;
@@ -153,6 +159,14 @@ final class MultiFactor
     public function passwordStamp(User $user): string
     {
         return hash_hmac('sha256', $user->password, config('app.key'));
+    }
+
+    // Caller holds the tenant/user lock. Reuses the same one-use verifier as login.
+    public function verifyLocalFactor(User $user, string $method, #[\SensitiveParameter] string $credential): void
+    {
+        abort_unless($user->mfa_enabled_at !== null && in_array($method, ['totp', 'recovery'], true), 403, 'Se requiere un factor personal de recuperacion.');
+        abort_unless($this->consume($user, $method, $credential), 422, 'El factor no es valido o ya se utilizo.');
+        $user->save();
     }
 
     public function challenge(array $pending, array $data): ?User
