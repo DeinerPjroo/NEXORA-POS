@@ -14,6 +14,7 @@ final class RequireCloudUser
     {
         $user = Auth::guard('cloud')->user();
         abort_unless($user instanceof CloudUser && $user->is_active && $request->session()->get('cloud.auth_version') === $user->auth_version, 401, 'La sesion de plataforma no esta disponible.');
+        abort_if($user->mfa_enabled_at && $request->session()->get('cloud.mfa_verified') !== $user->auth_version, 401, 'Completa la verificacion MFA de plataforma.');
         if ($permission && ! $user->canAccess($permission)) {
             CloudAuditLog::create(['cloud_user_id' => $user->id, 'action' => 'cloud.authorization.denied', 'context' => ['permission' => $permission], 'created_at' => now()]);
             abort(403, 'No tienes permiso para esta accion de plataforma.');

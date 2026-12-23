@@ -24,6 +24,22 @@ $run = function (array $args, int $timeout = 240) use ($repo) {
     return $p->getOutput();
 };
 $action = $argv[1] ?? '';
+if ($action === '--close-if-expired') {
+    if (! is_file($marker)) {
+        echo "No pilot; no provisioning performed\n";
+        exit;
+    }
+    $expiryMarker = json_decode(file_get_contents($marker), true, 512, JSON_THROW_ON_ERROR);
+    $expiry = strtotime($expiryMarker['expires_at'] ?? '');
+    if (! $expiry) {
+        throw new LogicException('Invalid pilot expiry; preserve evidence');
+    }
+    if (! empty($expiryMarker['closed_at']) || $expiry > time()) {
+        echo "Pilot retained without renewal; not expired or already closed\n";
+        exit;
+    }
+    $action = '--close';
+}
 if ($action === '--status') {
     if (! is_file($marker)) {
         throw new LogicException('No prepared pilot');

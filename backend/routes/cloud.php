@@ -9,6 +9,7 @@ use App\Http\Controllers\Cloud\CloudDashboardController;
 use App\Http\Controllers\Cloud\CloudDashboardPortfolioController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
+use App\Http\Controllers\Cloud\CloudMfaController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
 use App\Http\Controllers\Cloud\CommercialLeadController;
@@ -38,6 +39,7 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         return response()->noContent();
     });
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
+    Route::post('mfa/challenge', [CloudIdentityController::class, 'challenge'])->middleware('throttle:6,1');
     Route::middleware(RequireCloudUser::class)->group(function () {
         Route::get('support/tickets', [SupportController::class, 'cloudIndex'])->middleware(RequireCloudUser::class.':cloud.support.view');
         Route::get('support/tickets/{ticket}/authorizations', [SupportAuthorizationController::class, 'cloudIndex'])->whereNumber('ticket')->middleware(RequireCloudUser::class.':cloud.support.view');
@@ -91,6 +93,8 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
         Route::post('companies/{company}/subscription', [CloudSubscriptionController::class, 'store'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.subscriptions.manage');
         Route::get('companies/{company}/overview', CloudCompanyOverviewController::class)->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.activity');
         Route::get('companies/{company}', [CloudCompanyController::class, 'show'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.companies.view');
+        Route::get('mfa', [CloudMfaController::class, 'state']);
+        Route::post('mfa/{action}', [CloudMfaController::class, 'change'])->whereIn('action', ['begin', 'enable', 'renew', 'disable'])->middleware('throttle:6,1');
         Route::post('logout', [CloudIdentityController::class, 'logout']);
         Route::get('sessions', [CloudIdentityController::class, 'sessions'])->middleware(RequireCloudUser::class.':cloud.sessions.view');
         Route::delete('sessions', [CloudIdentityController::class, 'revoke'])->middleware(RequireCloudUser::class.':cloud.sessions.revoke');

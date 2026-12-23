@@ -1,3 +1,9 @@
+# 0.46.0-alpha.2 - 22 diciembre 2026
+
+- Endurecimiento autorizado de2PUBLIC scopes3323 conbackupSHA/grants originales protegidos.
+- MFACloud conTOTP, recuperacion unica cifrada, QR, sesiones versionadas y auditoria; pruebas dirigidas y carreras reales. Propietario real debe enrolar su autenticador.
+- Migracion116 aditiva con respaldo principal previo.6-B2 pendiente; piloto sin renovar;6-B3 preparacion tecnica sin runtime.
+
 # 0.46.0-alpha.1 - 22 diciembre 2026
 
 - 6-B2: gateway HTTPS/WSS sobre servidor existente, NIC explicitas, CA privada DPAPI, descubrimiento DNS-SD y emparejamiento temporal con aprobacion/revocacion.

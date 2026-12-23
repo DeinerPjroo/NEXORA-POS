@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cloud;
 
 use App\Domains\Cloud\CloudAccess;
+use App\Domains\Cloud\CloudMultiFactor;
 use App\Http\Controllers\Controller;
 use App\Models\CloudAuditLog;
 use App\Models\CloudUser;
@@ -28,7 +29,7 @@ final class CloudIdentityController extends Controller
         CloudAuditLog::create(['cloud_user_id' => $user?->id, 'action' => $action, 'context' => $context, 'created_at' => now()]);
     }
 
-    public function login(Request $request)
+    public function login(Request $request, CloudMultiFactor $mfa)
     {
         $data = $request->validate(['email' => ['required', 'email', 'max:254'], 'password' => ['required', 'string', 'max:72', new PasswordByteLength]]);
         $email = mb_strtolower(trim($data['email']));
@@ -38,7 +39,9 @@ final class CloudIdentityController extends Controller
             if (! $valid || ! $user?->is_active || ! in_array($user->role, CloudAccess::ROLES, true)) {
                 return null;
             }
-            $this->audit($user, 'cloud.auth.login', ['role' => $user->role]);
+            if (! $user->mfa_enabled_at) {
+                $this->audit($user, 'cloud.auth.login', ['role' => $user->role]);
+            }
 
             return $user;
         });
@@ -46,11 +49,30 @@ final class CloudIdentityController extends Controller
             $this->audit(null, 'cloud.auth.rejected', ['identity_hash' => hash('sha256', $email)]);
             throw ValidationException::withMessages(['email' => 'No se pudo iniciar sesion de plataforma.']);
         }
+        if ($user->mfa_enabled_at) {
+            Auth::guard('cloud')->logout();
+            $request->session()->regenerate();
+            $request->session()->forget(['cloud.auth_version', 'cloud.mfa_verified']);
+            $request->session()->put('cloud.mfa_pending', ['id' => $user->id, 'version' => $user->auth_version, 'stamp' => $mfa->stamp($user), 'expires' => now()->addMinutes(5)->timestamp, 'attempts' => 0]);
+            $mfa->audit($user, 'pending');
+
+            return response()->json(['mfa_required' => true])->header('Cache-Control', 'no-store');
+        }
+        $request->session()->forget(['cloud.mfa_pending', 'cloud.mfa_verified']);
         Auth::guard('cloud')->login($user);
         $request->session()->regenerate();
         $request->session()->put('cloud.auth_version', $user->auth_version);
 
         return ['data' => $this->dto($user)];
+    }
+
+    public function challenge(Request $request, CloudMultiFactor $mfa)
+    {
+        $d = $request->validate(['method' => 'required|in:totp,recovery', 'credential' => 'required|string|max:80']);
+        $user = $mfa->challenge($request, $d);
+        $this->audit($user, 'cloud.auth.login', ['role' => $user->role, 'mfa' => true]);
+
+        return response()->json(['data' => $this->dto($user)])->header('Cache-Control', 'no-store');
     }
 
     public function me(Request $request)

@@ -1,3 +1,4 @@
+import { CloudSecurity } from './CloudSecurity'
 import { CommercialWebsiteEditor } from './CommercialWebsiteEditor'
 import { CommercialLeads } from './CommercialLeads'
 import { CloudPlans } from './CloudPlans'
@@ -36,6 +37,7 @@ type Audit = {
 function CloudLogin({ onLogin }: { onLogin: (user: Identity) => void }) {
   const [error, setError] = useState<unknown>(null)
   const [pending, setPending] = useState(false)
+  const [mfa, setMfa] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
@@ -44,12 +46,18 @@ function CloudLogin({ onLogin }: { onLogin: (user: Identity) => void }) {
     setPending(true)
     setError(null)
     try {
-      const result = await cloudApi<{ data: Identity }>('login', {
-        method: 'POST',
-        body: { email: data.get('email'), password: data.get('password') },
-      })
+      const result = await cloudApi<{ data?: Identity; mfa_required?: boolean }>(
+        mfa ? 'mfa/challenge' : 'login',
+        {
+          method: 'POST',
+          body: mfa
+            ? { method: data.get('method'), credential: data.get('credential') }
+            : { email: data.get('email'), password: data.get('password') },
+        },
+      )
       form.reset()
-      onLogin(result.data)
+      if (result.mfa_required) setMfa(true)
+      else if (result.data) onLogin(result.data)
     } catch (error) {
       setError(error)
     } finally {
@@ -72,28 +80,53 @@ function CloudLogin({ onLogin }: { onLogin: (user: Identity) => void }) {
           POS.
         </p>
         <ErrorNotice error={error} />
-        <Field label="Correo de plataforma">
-          <input
-            type="email"
-            name="email"
-            autoComplete="username"
-            required
-            maxLength={254}
-            disabled={pending}
-          />
-        </Field>
-        <Field label="Contrasena de plataforma">
-          <input
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            maxLength={72}
-            disabled={pending}
-          />
-        </Field>
+        {!mfa ? (
+          <>
+            <Field label="Correo de plataforma">
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+                disabled={pending}
+              />
+            </Field>
+            <Field label="Contrasena de plataforma">
+              <input
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                required
+                maxLength={72}
+                disabled={pending}
+              />
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label="Metodo de verificacion">
+              <select name="method" disabled={pending}>
+                <option value="totp">Aplicacion autenticadora</option>
+                <option value="recovery">Codigo de recuperacion</option>
+              </select>
+            </Field>
+            <Field label="Codigo MFA de plataforma">
+              <input
+                name="credential"
+                autoComplete="one-time-code"
+                required
+                maxLength={80}
+                disabled={pending}
+              />
+            </Field>
+            <button type="button" disabled={pending} onClick={() => setMfa(false)}>
+              Volver al acceso
+            </button>
+          </>
+        )}
         <button className="button primary" disabled={pending}>
-          {pending ? 'Ingresando...' : 'Entrar a Nexora Cloud'}
+          {pending ? 'Verificando...' : mfa ? 'Verificar acceso' : 'Entrar a Nexora Cloud'}
         </button>
         <Link to="/ingresar">Ir a Nexora POS</Link>
       </form>
@@ -282,23 +315,25 @@ export function CloudApplication() {
   const can = (p: string) => user.permissions.includes(p)
   const companyMatch = pathname.match(/^\/cloud\/empresas\/(\d+)$/)
   const tab =
-    pathname === '/cloud/sitio-web'
-      ? 'website'
-      : pathname === '/cloud/prospectos'
-        ? 'leads'
-        : pathname === '/cloud/soporte'
-          ? 'support'
-          : pathname === '/cloud/empresas' || companyMatch
-            ? 'companies'
-            : pathname === '/cloud/planes'
-              ? 'plans'
-              : pathname === '/cloud/sesiones'
-                ? 'sessions'
-                : pathname === '/cloud/auditoria'
-                  ? 'audit'
-                  : pathname === '/cloud' || pathname === '/cloud/ingresar'
-                    ? 'dashboard'
-                    : 'unknown'
+    pathname === '/cloud/seguridad'
+      ? 'security'
+      : pathname === '/cloud/sitio-web'
+        ? 'website'
+        : pathname === '/cloud/prospectos'
+          ? 'leads'
+          : pathname === '/cloud/soporte'
+            ? 'support'
+            : pathname === '/cloud/empresas' || companyMatch
+              ? 'companies'
+              : pathname === '/cloud/planes'
+                ? 'plans'
+                : pathname === '/cloud/sesiones'
+                  ? 'sessions'
+                  : pathname === '/cloud/auditoria'
+                    ? 'audit'
+                    : pathname === '/cloud' || pathname === '/cloud/ingresar'
+                      ? 'dashboard'
+                      : 'unknown'
   return (
     <div className="cloud-environment">
       <header className="cloud-header">
@@ -350,6 +385,7 @@ export function CloudApplication() {
             </Link>
           )}
         </nav>
+        <Link to="/cloud/seguridad">Seguridad MFA</Link>
         <span>{user.name}</span>
         <button
           type="button"
@@ -374,7 +410,9 @@ export function CloudApplication() {
       </header>
       <main className="cloud-content">
         <ErrorNotice error={error} />
-        {tab === 'website' && can('cloud.website.view') ? (
+        {tab === 'security' ? (
+          <CloudSecurity key={user.id} userId={user.id} />
+        ) : tab === 'website' && can('cloud.website.view') ? (
           <CommercialWebsiteEditor
             key={user.id}
             canEdit={can('cloud.website.edit')}

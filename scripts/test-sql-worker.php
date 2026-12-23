@@ -2,6 +2,7 @@
 
 use App\Domains\Cash\CashOperations;
 use App\Domains\Cloud\CloudBilling;
+use App\Domains\Cloud\CloudMultiFactor;
 use App\Domains\Cloud\CommercialWebsite;
 use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveCoupon;
@@ -144,6 +145,12 @@ try {
     } elseif ($operation === 'commercial.inquiry') {
         app(PublicWebsiteController::class)->inquire(Request::create('/', 'POST', $input['data']), app(CommercialWebsite::class));
         $result = ['accepted' => true, 'status' => 202];
+    } elseif ($operation === 'cloud.mfa.challenge') {
+        $request = Request::create('/', 'POST', $input['data']);
+        $request->setLaravelSession(app('session')->driver());
+        $request->session()->put('cloud.mfa_pending', $input['pending']);
+        $user = app(CloudMultiFactor::class)->challenge($request, $input['data']);
+        $result = ['accepted' => $user !== null, 'status' => 200];
     } elseif ($operation === 'mfa.challenge') {
         $user = app(MultiFactor::class)->challenge($input['pending'], $input['data']);
         $result = ['accepted' => $user !== null, 'status' => $user ? 200 : 422];
