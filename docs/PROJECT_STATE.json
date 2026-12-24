@@ -924,6 +924,7 @@
       "remaining official acceptance criteria review"
     ],
     "main_3323_modified": false,
-    "windows_firewall_or_trust_changed": false
+    "windows_firewall_or_trust_changed": false,
+    "server_reset_followup": "Pilot crashed with unhandled TLSSocket ECONNRESET; secureConnection/tlsClientError/clientError handlers contain client errors; same pilot/CA/links resumed after verifying original PIDs gone and ports free; realTCPreset5/5 HTTPS200/samePIDready; physical reconnect retest stillpending"
   }
 }

@@ -163,6 +163,14 @@ export async function gateway({ root, p, env, handler, event }) {
             handler(req, res);
           },
         );
+        // A Wi-Fi interruption can reset the TLS socket while upgrade awaits auth.
+        // Keep an error listener on the transport; a client reset must not kill
+        // the supervisor or weaken the authorization/CA checks below.
+        server.on("secureConnection", (socket) => {
+          socket.on("error", () => socket.destroy());
+        });
+        server.on("tlsClientError", (_error, socket) => socket.destroy());
+        server.on("clientError", (_error, socket) => socket.destroy());
         server.on("upgrade", async (req, socket, head) => {
           if (
             !hosts.has(req.headers.host) ||
