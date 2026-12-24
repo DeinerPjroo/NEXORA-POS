@@ -15,6 +15,11 @@ let admin = false,
   claim = null,
   socket = null,
   delay = 1000,
+  reconnectTimer = null,
+  socketTimer = null,
+  realtimeEnabled = false,
+  realtimeHalted = false,
+  lastHeartbeat = 0,
   descriptor = null;
 async function api(path, body) {
   if (body) {
@@ -135,26 +140,99 @@ async function manager() {
       ),
   );
 }
-function realtime() {
-  socket?.close();
-  socket = new WebSocket("wss://" + location.host + "/lan/events");
-  socket.onopen = () => {
-    delay = 1000;
-    $("connection").textContent = "Conexión segura disponible";
-  };
-  socket.onmessage = (e) => {
-    if (JSON.parse(e.data).type === "transport.alive")
-      $("connection").textContent = "En línea · conexión verificada";
-  };
-  socket.onclose = (e) => {
-    $("connection").textContent =
-      e.code === 4003
-        ? "Vinculación o sesión no disponible"
-        : "Conexión perdida · reintentando";
-    if (e.code !== 4003)
-      setTimeout(realtime, (delay = Math.min(delay * 2, 30000)));
-  };
+function closeRealtimeSocket() {
+  clearTimeout(reconnectTimer);
+  clearTimeout(socketTimer);
+  reconnectTimer = null;
+  socketTimer = null;
+  const previous = socket;
+  socket = null;
+  if (previous) {
+    previous.onopen =
+      previous.onmessage =
+      previous.onerror =
+      previous.onclose =
+        null;
+    previous.close();
+  }
 }
+function stopRealtime() {
+  realtimeEnabled = false;
+  closeRealtimeSocket();
+}
+function connectRealtime() {
+  if (!realtimeEnabled || realtimeHalted) return;
+  closeRealtimeSocket();
+  if (navigator.onLine === false) {
+    $("connection").textContent = "Conexión perdida · reintentando";
+    return;
+  }
+  const current = new WebSocket("wss://" + location.host + "/lan/events");
+  socket = current;
+  const failed = (terminal = false) => {
+    if (socket !== current || !realtimeEnabled) return;
+    closeRealtimeSocket();
+    realtimeHalted = terminal;
+    $("connection").textContent = terminal
+      ? "Vinculación o sesión no disponible"
+      : "Conexión perdida · reintentando";
+    if (!terminal) {
+      delay = Math.min(delay * 2, 30000);
+      reconnectTimer = setTimeout(connectRealtime, delay);
+    }
+  };
+  const watchdog = (milliseconds) => {
+    clearTimeout(socketTimer);
+    socketTimer = setTimeout(() => failed(), milliseconds);
+  };
+  watchdog(15000);
+  current.onopen = () => {
+    if (socket !== current) return;
+    delay = 1000;
+    lastHeartbeat = Date.now();
+    $("connection").textContent = "Conexión segura disponible";
+    watchdog(25000);
+  };
+  current.onmessage = (e) => {
+    if (socket !== current) return;
+    let message;
+    try {
+      message = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    if (message.type === "transport.alive") {
+      lastHeartbeat = Date.now();
+      $("connection").textContent = "En línea · conexión verificada";
+      watchdog(25000);
+    }
+  };
+  current.onerror = () => failed();
+  current.onclose = (e) => failed(e.code === 4003 || e.code === 1008);
+}
+function realtime() {
+  realtimeEnabled = true;
+  realtimeHalted = false;
+  connectRealtime();
+}
+window.addEventListener("offline", () => {
+  if (!realtimeEnabled || realtimeHalted) return;
+  closeRealtimeSocket();
+  $("connection").textContent = "Conexión perdida · reintentando";
+});
+window.addEventListener("online", connectRealtime);
+document.addEventListener("visibilitychange", () => {
+  if (
+    document.visibilityState === "visible" &&
+    realtimeEnabled &&
+    !realtimeHalted &&
+    (!socket ||
+      socket.readyState !== WebSocket.OPEN ||
+      Date.now() - lastHeartbeat > 25000)
+  ) {
+    connectRealtime();
+  }
+});
 async function session() {
   try {
     const me = await api("auth/me");
@@ -328,7 +406,7 @@ $("logout").onclick = (e) =>
   action(e.target, async () => {
     await api("auth/logout", {});
     admin = false;
-    socket?.close();
+    stopRealtime();
     $("manager").hidden = true;
     $("local-identity-panel").hidden = true;
     $("enrollment-approval").close();

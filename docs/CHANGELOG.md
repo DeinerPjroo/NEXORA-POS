@@ -1,3 +1,8 @@
+# 0.47.0-alpha.4 - 24dic2026 (experimental)
+
+- ReconexionWSS acotada tras recuperarWiFi, al volver aChrome y antehandshake/heartbeat detenido. Cancela callbacks anteriores y evita reconectar tras revocacion/logout.
+- ValidacionfisicaSamsungB2 parcial registrada; reconexion corregida dirigida, pendiente repetir en telefono y revocar. No cierreB2/B3 ni cambios3323.
+
 # 0.47.0-alpha.3 - 23dic2026 (experimental)
 
 - Enrolamiento y recuperacion local con aprobacion administrativa y factores personales, expiracion/replay, revocacion y auditoria.

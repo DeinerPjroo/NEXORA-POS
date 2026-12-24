@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "project": "Nexora POS",
-  "reference_date": "2026-12-23",
+  "reference_date": "2026-12-24",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.47.0-alpha.3",
+  "version": "0.47.0-alpha.4",
   "phase": 6,
-  "module": "6-B3 assisted enrollment, administrator approval and controlled recovery",
+  "module": "6-B2 physical validation: bounded WSS reconnect correction",
   "status": "IN_PROGRESS_6_B3_EXPERIMENTAL_B2_PHYSICAL_PENDING",
-  "active_task": "6-B3 independent components implemented; physical acceptance and later commercial/remote dependencies remain",
+  "active_task": "Await Samsung physical retest of reconnect, then revocation;6-B2 and6-B3 remain open",
   "last_completed_task": "6-B1",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
@@ -20,9 +20,9 @@
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
   "next_task": "Assisted enrollment/administrative approval and controlled recovery; preserve6-B2 physical pending; no6-B4",
-  "baseline_commit": "aa44e83",
+  "baseline_commit": "5d23a78",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
-  "branch": "wip/local-enrollment-b3-0472",
+  "branch": "wip/local-reconnect-b2-0473",
   "baseline_worktree": "Independent experimental branch;main and previousB3 branch preserved",
   "dependencies": [
     "Catálogo/POS2.2/2.3 completados",
@@ -900,5 +900,30 @@
       "loss of all personal factors requires external authorized verification;no local bypass"
     ],
     "services": "Frontend5174 and backend8001 HTTP200 after changes; synthetic runtime stopped"
+  },
+  "phase6_b2_physical_validation": {
+    "status": "IN_PROGRESS_RECONNECT_RETEST_PENDING",
+    "device": "Samsung Galaxy S25 Ultra",
+    "browser": "Chrome",
+    "source": "user report and screenshots, not agent physical testing",
+    "installation": "0acd32e8-6eaa-4459-9a05-64742bcc0b66",
+    "sql_port": 3322,
+    "verified_by_user": [
+      "correctCA installed after oldCA mismatch",
+      "secure connection confirmed",
+      "fictitious login",
+      "QR scanned/request matched42B436/approved/claimed",
+      "online verified WSS displayed"
+    ],
+    "failed_before_fix": "After WiFi off/on, connection lost/retrying persisted",
+    "fix": "single socket/retry;15s connecting deadline;25s heartbeat watchdog;online/visibility recovery;stale callbacks ignored;revocation/logout cancel retries",
+    "directed_tests": "Node4/4 actual portal lifecycle;Chrome context offline/online1/1 with same document and0pageerrors;HTTPS200 confirms fix served",
+    "pending": [
+      "physical reconnect after client update",
+      "physical revocation denial",
+      "remaining official acceptance criteria review"
+    ],
+    "main_3323_modified": false,
+    "windows_firewall_or_trust_changed": false
   }
 }
