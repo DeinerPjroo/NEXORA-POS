@@ -14,7 +14,8 @@ if (PHP_SAPI !== 'cli') {
     throw new LogicException('CLI only');
 }
 $root = NexoraEvaluationDatabaseIdentity::ROOT;
-$marker = $root.'/local-network-pilot.private.json';
+$identityReboot = in_array('--identity-reboot', $argv, true);
+$marker = $root.($identityReboot ? '/local-identity-reboot-pilot.private.json' : '/local-network-pilot.private.json');
 $node = 'C:/Program Files/nodejs/node.exe';
 $repo = dirname(__DIR__);
 $run = function (array $args, int $timeout = 240) use ($repo) {
@@ -45,7 +46,7 @@ if ($action === '--status') {
         throw new LogicException('No prepared pilot');
     }
     $m = json_decode(file_get_contents($marker), true, 512, JSON_THROW_ON_ERROR);
-    echo json_encode(array_intersect_key($m, array_flip(['installation', 'url', 'fingerprint', 'expires_at', 'credentials_file', 'closed_at'])), JSON_PRETTY_PRINT).PHP_EOL;
+    echo json_encode(array_intersect_key($m, array_flip(['installation', 'url', 'fingerprint', 'expires_at', 'credentials_file', 'closed_at', 'identity_experiment', 'owner_id'])), JSON_PRETTY_PRINT).PHP_EOL;
     exit;
 }
 if ($action !== '--prepare' && $action !== '--close') {
@@ -63,10 +64,16 @@ if ($action === '--close') {
     if (is_file($m['installation'].'/supervisor.lock')) {
         $run([$node, 'local-server/control.mjs', 'stop', $m['installation']], 15);
         $until = time() + 55;
-        while (is_file($m['installation'].'/supervisor.lock') && time() < $until) {
+        $lock = $m['installation'].'/supervisor.lock';
+        while (time() < $until) {
+            clearstatcache(true, $lock);
+            if (! is_file($lock)) {
+                break;
+            }
             usleep(500000);
         }
-        if (is_file($m['installation'].'/supervisor.lock')) {
+        clearstatcache(true, $lock);
+        if (is_file($lock)) {
             throw new RuntimeException('Drain incomplete; do not revoke account or kill unrelated processes');
         }
     }
@@ -87,7 +94,7 @@ if (is_file($marker)) {
 }
 $nic = $argv[2] ?? '';
 $nics = json_decode($run([$node, 'local-server/network.mjs', '--interfaces']), true);
-if (! $nic || ! array_filter($nics, fn ($n) => $n['name'] === $nic && ! $n['internal'])) {
+if (! $nic || ! array_filter($nics, fn ($n) => $n['name'] === $nic && ($identityReboot || ! $n['internal']))) {
     throw new LogicException('Choose one available private non-loopback interface');
 }
 NexoraStorageBudget::require($root, 'local-network-physical-pilot', 1024 ** 3);
@@ -98,9 +105,17 @@ $token = bin2hex(random_bytes(32));
 $lease = $root.'/runs/'.$db.'.private.json';
 $expires = gmdate(DATE_ATOM, time() + 86400);
 $manifest = ['database' => $db, 'token' => $token, 'phase' => 'migrating', 'filter' => 'LocalServerNetworkTest', 'local_network' => true, 'physical_pilot' => true, 'retention' => ['protected' => true, 'investigation_active' => true], 'created_at' => gmdate(DATE_ATOM), 'expires_at' => $expires];
+if ($identityReboot) {
+    $manifest['filter'] = 'LocalIdentityRuntimeTest';
+    $manifest['local_identity'] = true;
+    $manifest['physical_reboot'] = true;
+}
 file_put_contents($lease, json_encode($manifest));
 $account = $admin->quote($user)."@'127.0.0.1'";
 $env = ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3322', 'DB_DATABASE' => $db, 'DB_USERNAME' => $user, 'DB_PASSWORD' => $pass, 'DB_URL' => '', 'NEXORA_SQL_EVALUATION' => '6-A2', 'NEXORA_ISOLATED_DATABASE' => $db, 'NEXORA_EVAL_RUN_TOKEN' => $token, 'NEXORA_LAN_SANDBOX' => '6-B2', 'NEXORA_EVAL_STAGE' => 'migrate', 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array', 'BROADCAST_CONNECTION' => 'null', 'MAIL_MAILER' => 'array', 'BCRYPT_ROUNDS' => '12', 'TMP' => $root.'/tmp', 'TEMP' => $root.'/tmp'];
+if ($identityReboot) {
+    $env['NEXORA_IDENTITY_LOCAL_SANDBOX'] = '6-B3';
+}
 try {
     $admin->exec('CREATE DATABASE `'.$db.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $admin->exec('CREATE USER '.$account.' IDENTIFIED BY '.$admin->quote($pass));
@@ -121,7 +136,7 @@ try {
     NexoraEvaluationDatabaseIdentity::inspect(DB::connection());
     PermissionCatalog::seed();
     $loginPass = bin2hex(random_bytes(16));
-    $owner = app(RegisterCompany::class)->execute(['company_name' => 'SIMULADO LAN 6-B2', 'business_type' => 'restaurant', 'branch_name' => 'Piloto aislado', 'name' => 'Operador piloto', 'email' => 'lan-pilot@example.test', 'password' => $loginPass]);
+    $owner = app(RegisterCompany::class)->execute(['company_name' => $identityReboot ? 'SIMULADO Windows reboot 6-B3' : 'SIMULADO LAN 6-B2', 'business_type' => 'restaurant', 'branch_name' => 'Piloto aislado', 'name' => 'Operador piloto', 'email' => 'lan-pilot@example.test', 'password' => $loginPass]);
     $branch = DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
     if (DB::table('sales')->count() !== 0 || DB::table('payments')->count() !== 0) {
         throw new RuntimeException('Pilot must be empty of financial operations');
@@ -132,6 +147,9 @@ try {
     file_put_contents($lease, json_encode($manifest));
     $identity = (array) DB::selectOne('SELECT @@datadir datadir,@@version version,@@innodb_force_recovery recovery');
     $input = ['tenant' => $owner->tenant_id, 'branch' => $branch, 'mode' => 'isolated-test', 'http' => 5207, 'backend' => 8027, 'control' => 5297, 'network' => ['version' => 1, 'interfaces' => [$nic], 'port' => 5445, 'discovery' => true], 'sql' => ['host' => '127.0.0.1', 'port' => 3322, 'database' => $db, ...$identity], 'environment' => $env];
+    if ($identityReboot) {
+        $input = [...$input, 'identityExperiment' => true, 'http' => 5208, 'backend' => 8028, 'control' => 5298, 'network' => ['version' => 1, 'interfaces' => [$nic], 'port' => 5448, 'discovery' => false]];
+    }
     $inputFile = $root.'/runs/'.$db.'.input.private.json';
     file_put_contents($inputFile, json_encode($input));
     $installed = json_decode($run([$node, 'local-server/install.mjs', $inputFile]), true);
@@ -142,6 +160,10 @@ try {
     $loginFile = $installation.'/pilot-login.private.json';
     file_put_contents($loginFile, json_encode(['email' => $owner->email, 'password' => $loginPass]));
     $m = ['installation' => $installation, 'url' => $privateEnv['FRONTEND_URL'].'/local-network', 'fingerprint' => $privateEnv['NEXORA_LOCAL_CA_FINGERPRINT'], 'expires_at' => $expires, 'credentials_file' => $loginFile, 'sql_user' => $user, 'lease' => $lease];
+    if ($identityReboot) {
+        $m['identity_experiment'] = true;
+        $m['owner_id'] = $owner->id;
+    }
     file_put_contents($marker, json_encode($m, JSON_PRETTY_PRINT));
     $run(['C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', '-NoProfile', '-File', $repo.'/local-server/start.ps1', '-Installation', $profile['installation']], 90);
     echo json_encode(array_intersect_key($m, array_flip(['installation', 'url', 'fingerprint', 'expires_at', 'credentials_file'])), JSON_PRETTY_PRINT).PHP_EOL;

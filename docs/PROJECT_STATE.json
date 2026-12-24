@@ -4,11 +4,11 @@
   "reference_date": "2026-12-24",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.47.0-alpha.5",
+  "version": "0.47.0-alpha.6",
   "phase": 6,
-  "module": "6-B2 consolidation of verified Samsung physical pilot",
-  "status": "IN_PROGRESS_6_B3_EXPERIMENTAL_B2_PHYSICAL_PENDING",
-  "active_task": "6-B2 completed in validated development Android scope;6-B3 OS reboot validation and later dependencies remain",
+  "module": "6-B3 real Windows reboot validation preparation",
+  "status": "WAITING_REAL_WINDOWS_REBOOT",
+  "active_task": "6-B3 durable checkpoint ready; orderly private SQL shutdown completed; user confirmation and real Windows restart pending",
   "last_completed_task": "6-B2",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
@@ -19,10 +19,10 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "Assisted enrollment/administrative approval and controlled recovery; preserve6-B2 physical pending; no6-B4",
-  "baseline_commit": "b4ed0dd",
+  "next_task": "Confirm manual XAMPP shutdown, then user Windows reboot; resume with node scripts/local-reboot.mjs inspect; explicit time/MFA revalidation required",
+  "baseline_commit": "9eb51c9",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
-  "branch": "wip/local-reconnect-b2-0473",
+  "branch": "wip/windows-reboot-b3-0476",
   "baseline_worktree": "Independent experimental branch;main and previousB3 branch preserved",
   "dependencies": [
     "Catálogo/POS2.2/2.3 completados",
@@ -42,7 +42,7 @@
     "assertions": 591,
     "playwright": 10
   },
-  "current_verification": "Physical6-B2 SamsungChrome pilot accepted: secureCA/HTTPS/login/QR/WSS/reconnect/revoke, user evidence and scoped SQLrevocation. Automated hostile/scoped/TLS checks reused;newNode4/Chromeoffline-online1/TCPreset5 pass.3323 untouched counts retained;6-B3 not closed;noWindowsrestart or6-B4.",
+  "current_verification": "3322 synthetic preflight HTTPS/WSS/auth/revoke/natural expiry/assisted recovery passed. Main read-only2712sales2921payments116migrations/11hashes95200rows intact. Twelve fixture hashes unchanged after drain. Private3322/3323 orderly SHUTDOWN; XAMPP3308 untouched. Real Windows reboot and post-boot checks NOT executed;6-B3 remains open.",
   "working_verification": "3.1-PREP COMPLETED: destinos por línea y cantidades pendientes, cuenta única de mesa, adiciones sin reenvío y correcciones trazables. Comandas por atención; recogidas takeaway y domicilios delivery con dirección/repartidor/estados reales separados de pagos. SQL6/115 cubiertos entre ejecuciones, nuevas pruebas nativas y dependencias2/52; Chromium2 cubiertos: flujo real1 aprobado2.1min y mesero sin cobro1 aprobado17.2s, trace=off, capturas KDS/domicilios revisadas y build/TS/Pint correctos. Handoff final SQL1/20 incluido. Migraciones31/32 aplicadas/DDL; sin fixtures en empresa real ni cambios al motor financiero. Seguir3.1-C.",
   "development_protocol": "Modo rápido: código funcional, contexto mínimo, solo pruebas indispensables por impacto; sin suites generales/Playwright/capturas rutinarias; continuidad resumida y commits por módulo. AGENTS.md prevalece.",
   "retained_test_schemas": [
@@ -933,5 +933,15 @@
       "multicast-filtered network"
     ],
     "server_revocation": "3322/nexora_test_c6bfc48bc78846b0/link8cdcecad/state revoked/revision3/history issued-requested-approved-claimed-revoked;0sales0payments"
+  },
+  "windows_reboot_validation": {
+    "status": "WAITING_REAL_WINDOWS_REBOOT",
+    "installation": "1507d37e-5553-467b-93f5-2f25d587b62f",
+    "sql_port": 3322,
+    "checkpoint_sha256": "700bb2d9820f9d61f6b7881ba83187cec6e0b925f19095d541d3afbcdd7c9714",
+    "real_windows_reboot_verified": false,
+    "guide": "docs/PHASE6_B3_WINDOWS_REBOOT.md",
+    "main_merge_authorized": false,
+    "phase_6_B4_authorized": false
   }
 }

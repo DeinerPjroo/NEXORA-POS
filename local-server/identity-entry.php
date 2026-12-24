@@ -27,6 +27,10 @@ $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($ac
     $network = app(LocalNetwork::class);
     $provision = app(LocalProvisioning::class);
 
+    if (str_starts_with($action, 'reboot-')) {
+        return (require __DIR__.'/reboot-procedure.php')($actor, $input, $action);
+    }
+
     return match ($action) {
         'connectivity' => (function () {
             abort_unless(Http::preventingStrayRequests(), 503);

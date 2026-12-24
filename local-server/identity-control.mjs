@@ -17,6 +17,10 @@ if (
     "invite",
     "approve",
     "connectivity",
+    "reboot-fixture",
+    "reboot-snapshot",
+    "reboot-clock",
+    "reboot-revalidate",
   ].includes(action)
 )
   throw Error("Unknown local identity action");

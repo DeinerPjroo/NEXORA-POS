@@ -93,6 +93,15 @@ function jar(saved = {}) {
   };
 }
 assert.equal(control("connectivity").framework_outbound_blocked, true);
+if (
+  process.argv.includes("--prepare-reboot") ||
+  process.argv.includes("--inspect-reboot") ||
+  process.argv.includes("--revalidate-reboot")
+) {
+  const { rebootScenario } = await import("./reboot-scenario.mjs");
+  await rebootScenario({ input, root, p, origin, ca, jar, control, WebSocket });
+  process.exit(0);
+}
 if (process.argv.includes("--resume")) {
   const saved = JSON.parse(
     readFileSync(resolve(root, "identity-sessions.private.json"), "utf8"),
