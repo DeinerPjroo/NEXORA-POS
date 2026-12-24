@@ -58,3 +58,13 @@ La revalidación requiere propietario ficticio, contraseña y factor MFA existen
 Si faltan archivos, cambian hashes/CA/identidad, vence el lease, aparecen procesos ajenos o difieren los conteos principales: detenerse, conservar evidencias y no recrear ni reparar automáticamente. Mantener originales 3318, 3323, XAMPP y respaldos. El punto durable permite diagnosticar sin limpiar datos.
 
 Tras resultados reales, verificar criterios oficiales y dependencias de los documentos B3 existentes, actualizar continuidad y publicar en la rama experimental. No declarar cierre por haber preparado el mecanismo. Windows, sesión/arranque y revalidación posteriores siguen **NO ejecutados** en esta entrega.
+
+## Inspeccion posterior real, 24dic2026
+
+Reinicio real Windows y UUID de arranque distintos comprobados; checkpoint, fuentes fijadas, respaldo, identidad y CA intactos. Runtime listo; doce hashes persistentes y credenciales iguales. Cuarentena real423/quarantined1; las tres sesiones anteriores devuelven401. Evidencia privada reboot-after-inspection.private.json. Revalidacion NO ejecutada: esperar confirmacion humana fecha/hora. Los plazos originales no se prorrogan.
+
+El coordinador agoto timeout pese a que los iniciadores SQL/web finalizaron con status0/readiness; los servicios quedaron activos. Se completo la inspeccion por etapas, con las mismas comprobaciones de hashes/arranque antes del cliente --inspect-reboot, sin modificar fuentes fijadas ni checkpoint. Correccion del problema de espera del lanzador pendiente; no afirmar causa unica ni cierre6-B3. Cambio existente en PHASE6_B2_LOCAL_NETWORK.md ajeno a este incremento conservado.
+
+## Revalidacion explicita confirmada
+
+Usuario confirma24dic2026 17:05Colombia; Windows17:05:45-05 coincide. Password+MFA del propietario ficticio revalidan el nuevo boot, sin ampliar plazos. Los doce hashes fueron comprobados antes de revalidar y las credenciales permanecen. Grants originales autorizado/revocado/vencido ahora403: transcurrieron sus ventanas originales, no fallo de persistencia ni autorizaciones revividas. Evidencia reboot-expired-grants-proof.private.json. Falta nueva autorizacion explicita de laboratorio para comprobar acceso actualmente autorizado/WSS; no declarar B3cerrado. Principal posterior sololectura recovery0/2712ventas2921pagos/116migraciones/11hashes95200filas intactos.
