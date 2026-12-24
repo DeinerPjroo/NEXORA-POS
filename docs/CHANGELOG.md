@@ -1,3 +1,8 @@
+# 0.47.0-alpha.5 - 24dic2026 (experimental)
+
+- Consolidacion6-B2 en desarrolloLAN SamsungS25Ultra/Chrome: confianzaHTTPS,login,QR,WSS,reconexion yrevocacion validados porusuario; registroSQLscoped real.
+- Sin nuevas suites/migraciones/mainmerge; limitaciones fisicas restantes explicitas.6-B3 no cerrado y6-B4 no iniciado.
+
 # 0.47.0-alpha.4 - 24dic2026 (experimental)
 
 - ReconexionWSS acotada tras recuperarWiFi, al volver aChrome y antehandshake/heartbeat detenido. Cancela callbacks anteriores y evita reconectar tras revocacion/logout.

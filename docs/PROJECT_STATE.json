@@ -4,12 +4,12 @@
   "reference_date": "2026-12-24",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.47.0-alpha.4",
+  "version": "0.47.0-alpha.5",
   "phase": 6,
-  "module": "6-B2 physical validation: bounded WSS reconnect correction",
+  "module": "6-B2 consolidation of verified Samsung physical pilot",
   "status": "IN_PROGRESS_6_B3_EXPERIMENTAL_B2_PHYSICAL_PENDING",
-  "active_task": "Await Samsung physical retest of reconnect, then revocation;6-B2 and6-B3 remain open",
-  "last_completed_task": "6-B1",
+  "active_task": "6-B2 completed in validated development Android scope;6-B3 OS reboot validation and later dependencies remain",
+  "last_completed_task": "6-B2",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
   "recipe_commercial_verification": "3.3-B2/padreB COMPLETED: receta exacta por variante, reglas append-only por opcion con efectos add/remove/none por porcion. FK tenant/producto/version/variante/opcion/insumo, revisiones/UUID/Tenant lock/auditoria, no retiradas excesivas. Desglose actual de pedidos usa solo hojas reales vigentes y snapshots, exige recetas/pedidos/scopes/revision; no stock/dinero ni costo historico. Nativas5/100 y regresion7/105; SQL5/100 y carrera final1/13 en esquemas conservados; Chromium2/57.1s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista dirigidos. Migracion56 aplicada/DDL. SeguirC costos reales; D-F pendientes.",
@@ -20,7 +20,7 @@
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
   "next_task": "Assisted enrollment/administrative approval and controlled recovery; preserve6-B2 physical pending; no6-B4",
-  "baseline_commit": "5d23a78",
+  "baseline_commit": "b4ed0dd",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
   "branch": "wip/local-reconnect-b2-0473",
   "baseline_worktree": "Independent experimental branch;main and previousB3 branch preserved",
@@ -42,7 +42,7 @@
     "assertions": 591,
     "playwright": 10
   },
-  "current_verification": "6-B3 assisted enrollment/admin proof/credential recovery and narrow personalMFA continuation validated only3322;realTLS ceremony/reprovisioning/restart keeps durable completed receipt and revoked access denied.3323 sales/payments/hashes unchanged;no OSrestart;physical6-B2/fullB3 acceptance pending.",
+  "current_verification": "Physical6-B2 SamsungChrome pilot accepted: secureCA/HTTPS/login/QR/WSS/reconnect/revoke, user evidence and scoped SQLrevocation. Automated hostile/scoped/TLS checks reused;newNode4/Chromeoffline-online1/TCPreset5 pass.3323 untouched counts retained;6-B3 not closed;noWindowsrestart or6-B4.",
   "working_verification": "3.1-PREP COMPLETED: destinos por línea y cantidades pendientes, cuenta única de mesa, adiciones sin reenvío y correcciones trazables. Comandas por atención; recogidas takeaway y domicilios delivery con dirección/repartidor/estados reales separados de pagos. SQL6/115 cubiertos entre ejecuciones, nuevas pruebas nativas y dependencias2/52; Chromium2 cubiertos: flujo real1 aprobado2.1min y mesero sin cobro1 aprobado17.2s, trace=off, capturas KDS/domicilios revisadas y build/TS/Pint correctos. Handoff final SQL1/20 incluido. Migraciones31/32 aplicadas/DDL; sin fixtures en empresa real ni cambios al motor financiero. Seguir3.1-C.",
   "development_protocol": "Modo rápido: código funcional, contexto mínimo, solo pruebas indispensables por impacto; sin suites generales/Playwright/capturas rutinarias; continuidad resumida y commits por módulo. AGENTS.md prevalece.",
   "retained_test_schemas": [
@@ -622,7 +622,7 @@
   "phase6_authorization": "6_B1_ONLY_AUTHORIZED;6_B2_NOT_AUTHORIZED",
   "phase6_design_verification": "6-DESIGN COMPLETED documental (0.40.1,16dic2026): propuesta de servidor Laravel/SQL independiente por sucursal, escritor financiero unico, Electron primero en PoC comparado con Tauri, React Native/Expo evaluados y Sync Outbox/Inbox sin repetir cobros. Autoridad/UUID/causalidad/fencing, licencias/permisos offline, TLS/pairing, Print/ESC-POS/impresion incierta, Mobile/Capture, claves/backup/restore e integraciones futuras documentados. Comparacion y riesgos sustentados en fuentes oficiales consultadas; sin benchmarks ni promesas de compatibilidad. docs/PHASE6_ARCHITECTURE.md y docs/PHASE6_ROADMAP.md contienen diagramas, protocolos,26 incrementos futuros/dependencias/aceptacion y plan de pruebas. No paquetes instalados, cambios de motor/infra ni Desktop/Mobile/Sync implementados. Cloud5-STAB cerrado funcionalmente en9998d8c, con limitaciones de produccion explicitas (incluido MFACloud aun no disponible). DETENER aqui segun apartado23 del prompt del usuario; esperar aprobacion antes de implementar fase6.",
   "phase6_design_status": "COMPLETED_DESIGN_ONLY",
-  "phase6_implementation_status": "6-A1/A2/A3/A4 and6-B1 complete;6-B2 physical acceptance pending;6-B3 independent identity/provisioning/runtime/enrollment/recovery implemented and directed-tested, IN_PROGRESS;no6-B4/B5/6-C or offlineLouis activation",
+  "phase6_implementation_status": "6-A1/A2/A3/A4 and6-B1/B2 completed in validated development scopes;physicalB2 SamsungS25Ultra/Chrome accepted from user evidence;6-B3 independent components verified but OS reboot validation and later dependencies remain;no6-B4/B5/6-C or offlineLouis activation",
   "phase6_documents": [
     "docs/PHASE6_ARCHITECTURE.md",
     "docs/PHASE6_ROADMAP.md",
@@ -793,7 +793,7 @@
     "final_fixture_deleted_at": "2026-12-22T18:56:07+00:00"
   },
   "local_network_b2": {
-    "status": "IN_PROGRESS_PHYSICAL_TRUST_PENDING",
+    "status": "COMPLETED_VALIDATED_DEVELOPMENT_ANDROID_SCOPE",
     "sql_test_port": 3322,
     "operational_port": 3323,
     "main_grants_changed": true,
@@ -805,15 +805,21 @@
     "native_integration": "final1test18assertions197.156s approved nexora_test_576323d189a1b093; success retained evidence and fixture removed by policy",
     "ui": "synthetic Chrome1366x900 and390x844; no horizontal overflow/pageerrors; not browser TLS validation",
     "pilot_url": "https://192.168.1.4:5445/local-network",
-    "pilot_installation": "a93e2826-87ce-4f05-92dd-7bde5003e736",
+    "pilot_installation": "0acd32e8-6eaa-4459-9a05-64742bcc0b66",
     "pilot_scope": "new synthetic company on3322;24h lease; no financial operations",
-    "physical_validation": "pending, user unavailable; do not recreate pilot",
+    "physical_validation": "24dic2026 Samsung GalaxyS25Ultra/Chrome: trusted correctCA/secureHTTPS/login/QR42B436/WSS/reconnection user-report and screenshots;revoked revision3 confirmedSQL3322. Not agent physical access. iPhone/DHCP/multicast filtering not physically validated.",
     "docs": "docs/PHASE6_B2_LOCAL_NETWORK.md",
-    "storage_free_gib": 21.01,
+    "storage_free_gib": 9.54,
     "protected": "152 recovered tables646943rows and36identity tables unchanged;11 operational hashes95200rows unchanged;412original files/SQL/ZIP/2XAMPPfiles unchanged",
     "final_protection": "3323 recovery0,5174HTTP200,8001marker;11business hashes95200rows/152protected tables646943rows/36identity tables/412original files/SQL/ZIP/2XAMPP files unchanged",
     "pilot_restart": "orderly stop and restart approved, same installation/CA, ready on3322",
-    "main_grants_change_scope": "Subsequent explicit continuity authorization: only2PUBLICdefault scopes; no B2 operational activation"
+    "main_grants_change_scope": "Subsequent explicit continuity authorization: only2PUBLICdefault scopes; no B2 operational activation",
+    "additional_physical_validation": [
+      "iPhone",
+      "DHCP change",
+      "multicast filtering"
+    ],
+    "main_checks_this_increment": "Read-only3323 recovery0/2712sales2921payments116migrations;no writes/mainmigration/network/trustWindows/firewall changes"
   },
   "cloud_security_continuity": {
     "public3323": "COMPLETED: only two default scopes removed with verified grant backup; nonPUBLIC and explicit app grants unchanged",
@@ -849,7 +855,6 @@
     "verification": "Native login1/23; policy1/74 plus expanded case approved; real concurrency1/9; existingMFA/PIN2/40; syntheticChromeUI2sizes;TS/build/Pint/Prettier; isolation guards1/7 approved",
     "physical_acceptance": false,
     "remaining": [
-      "physical6-B2 acceptance",
       "real Windows reboot validation prepared; explicit user authorization required before OS restart",
       "definitive offline commercial validity decision belongs to6-B4",
       "remote provisioning trust/authority and revocation delivery depend on6-B4/B5/6-C",
@@ -871,7 +876,6 @@
     "free_gib": 18.82,
     "docs": "docs/PHASE6_B3_PROVISIONING_RUNTIME.md",
     "pending": [
-      "physical6-B2 acceptance",
       "real Windows reboot validation prepared; explicit user authorization required before OS restart",
       "definitive offline commercial validity decision belongs to6-B4",
       "remote provisioning trust/authority and revocation delivery depend on6-B4/B5/6-C",
@@ -893,7 +897,6 @@
     "storage_free_gib": 18.2,
     "docs": "docs/PHASE6_B3_ASSISTED_ENROLLMENT.md",
     "remaining": [
-      "physical6-B2 acceptance",
       "real Windows reboot validation prepared; explicit user authorization required before OS restart",
       "definitive offline commercial validity decision belongs to6-B4",
       "remote provisioning trust/authority and revocation delivery depend on6-B4/B5/6-C",
@@ -902,7 +905,7 @@
     "services": "Frontend5174 and backend8001 HTTP200 after changes; synthetic runtime stopped"
   },
   "phase6_b2_physical_validation": {
-    "status": "IN_PROGRESS_RECONNECT_RETEST_PENDING",
+    "status": "COMPLETED_SAMSUNG_CHROME_PILOT_SCOPE",
     "device": "Samsung Galaxy S25 Ultra",
     "browser": "Chrome",
     "source": "user report and screenshots, not agent physical testing",
@@ -913,18 +916,22 @@
       "secure connection confirmed",
       "fictitious login",
       "QR scanned/request matched42B436/approved/claimed",
-      "online verified WSS displayed"
+      "online verified WSS displayed",
+      "user reports successful reconnect after client/server fixes",
+      "screenshot revoked Samsung and unavailable link/session"
     ],
     "failed_before_fix": "After WiFi off/on, connection lost/retrying persisted",
     "fix": "single socket/retry;15s connecting deadline;25s heartbeat watchdog;online/visibility recovery;stale callbacks ignored;revocation/logout cancel retries",
     "directed_tests": "Node4/4 actual portal lifecycle;Chrome context offline/online1/1 with same document and0pageerrors;HTTPS200 confirms fix served",
-    "pending": [
-      "physical reconnect after client update",
-      "physical revocation denial",
-      "remaining official acceptance criteria review"
-    ],
+    "pending": [],
     "main_3323_modified": false,
     "windows_firewall_or_trust_changed": false,
-    "server_reset_followup": "Pilot crashed with unhandled TLSSocket ECONNRESET; secureConnection/tlsClientError/clientError handlers contain client errors; same pilot/CA/links resumed after verifying original PIDs gone and ports free; realTCPreset5/5 HTTPS200/samePIDready; physical reconnect retest stillpending"
+    "server_reset_followup": "Pilot crashed with unhandled TLSSocket ECONNRESET; secureConnection/tlsClientError/clientError handlers contain client errors; same pilot/CA/links resumed after verifying original PIDs gone and ports free; realTCPreset5/5 HTTPS200/samePIDready; physical reconnect retest stillpending; subsequent user reconnection reported successful and revocation screenshot confirmed",
+    "additional_validation_not_performed": [
+      "iPhone",
+      "physical DHCP change",
+      "multicast-filtered network"
+    ],
+    "server_revocation": "3322/nexora_test_c6bfc48bc78846b0/link8cdcecad/state revoked/revision3/history issued-requested-approved-claimed-revoked;0sales0payments"
   }
 }

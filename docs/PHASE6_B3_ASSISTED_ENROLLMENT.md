@@ -1,3 +1,5 @@
+24dic2026 /0.47.0-alpha.5:6-B2 COMPLETED en alcance desarrolloLAN SamsungS25Ultra/Chrome. Source=user_report+capturas, no acceso fisico agente: CAactual instalada yHTTPSseguro sin excepciones, loginficticio, QR42B436/vinculacion, WSSenlinea, recuperacion confirmada porusuario tras fixes y revocacion visible. SQL3322 SOLOlectura confirma link8cdcecad revoked/revision3 e historial issued/requested/approved/claimed/revoked,0ventas0pagos. Pruebas previas TLS4/politica1-23/integracion1-18 conservadas; nuevas Node4/Chromeoffline-online1/TCPreset5 aprobadas sin suitesgenerales. Principal3323 SOLOlectura recovery0/116migraciones/2712ventas2921pagos intactos; libre9.54GiB. Piloto0acd conserva CA/vinculos/lease25dic01:08Colombia ywatcher, telefono permaneceREVOCADO. iPhone/DHCPfisico/redmulticastfiltrada NOvalidados, no compatibilidaduniversal/produccion. NoWindowsrestart/6-B4/merge/offlineLouis;6-B3 sigueabierto porvalidacionOS/dependenciasposteriores.
+
 # 6-B3: enrolamiento asistido y recuperacion controlada
 
 23dic2026 /0.47.0-alpha.3, experimental. Base aa44e83; rama
@@ -109,7 +111,7 @@ existente, no un ledger paralelo de negocio.
 | --- | --- |
 | Implementado y verificado previamente | Login/PIN/hash/rate limit/MFA/bloqueo, scopes y delegaciones, reloj/cuarentena, reautorizacion, recibos y runtime alpha.1/2 |
 | Implementado en alpha.3 | Enrolamiento asistido/aprobacion con factores, recuperacion, revocacion y MFA personal acotado; resultados dirigidos abajo |
-| Pendiente fisico | Confianza TLS y emparejamiento real6-B2; no declarar6-B2 ni6-B3 cerrados |
+| Implementado y verificado en alcance SamsungChrome | Confianza TLS y emparejamiento real6-B2 aceptados24dic2026;6-B3 no cerrado por las validaciones restantes |
 | Pendiente fisico | Reinicio real de Windows y aceptacion humana de factores/dispositivo; no equivalente al reinicio de procesos |
 | Pendiente comercial | Duracion definitiva y presupuestos offline; no adoptados desde limites de laboratorio |
 | Dependencia posterior | Aprovisionamiento remoto definitivo: raiz/firma/rotacion, manifiesto comercial6-B4 y autoridad6-B5; Sync/revocaciones remotas6-C |
