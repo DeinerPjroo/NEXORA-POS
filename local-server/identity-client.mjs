@@ -93,6 +93,11 @@ function jar(saved = {}) {
   };
 }
 assert.equal(control("connectivity").framework_outbound_blocked, true);
+if (process.argv.some((arg) => arg.startsWith("--final-"))) {
+  const { finalScenario } = await import("./final-scenario.mjs");
+  await finalScenario({ root, p, origin, ca, jar, control, WebSocket });
+  process.exit(0);
+}
 if (
   process.argv.includes("--prepare-reboot") ||
   process.argv.includes("--inspect-reboot") ||

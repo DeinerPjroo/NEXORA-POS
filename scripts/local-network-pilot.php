@@ -14,8 +14,9 @@ if (PHP_SAPI !== 'cli') {
     throw new LogicException('CLI only');
 }
 $root = NexoraEvaluationDatabaseIdentity::ROOT;
-$identityReboot = in_array('--identity-reboot', $argv, true);
-$marker = $root.($identityReboot ? '/local-identity-reboot-pilot.private.json' : '/local-network-pilot.private.json');
+$identityFinal = in_array('--identity-final', $argv, true);
+$identityReboot = $identityFinal || in_array('--identity-reboot', $argv, true);
+$marker = $root.($identityFinal ? '/local-identity-final-pilot.private.json' : ($identityReboot ? '/local-identity-reboot-pilot.private.json' : '/local-network-pilot.private.json'));
 $node = 'C:/Program Files/nodejs/node.exe';
 $repo = dirname(__DIR__);
 $run = function (array $args, int $timeout = 240) use ($repo) {

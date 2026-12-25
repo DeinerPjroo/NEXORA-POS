@@ -1,3 +1,5 @@
+25dic2026 /0.47.0-alpha.7:6-B3 COMPLETED en alcance experimental. Resultado vigente y limitaciones: [diagnostico y cierre](PHASE6_B3_CLOCK_DIAGNOSIS.md). Pilotos cerrados y3322 apagado; instrucciones inferiores son historia, no reactivar leases ni ejecutar el coordinador antiguo. No6-B4/merge/offlineLouis.
+
 # 6-B3: validación mediante reinicio real de Windows
 
 24 de diciembre de 2026 — 0.47.0-alpha.6, preparación completada; reinicio y validación posterior **pendientes**. 6-B2 aceptado exclusivamente en Samsung S25 Ultra/Chrome. No cerrar 6-B3, fusionar main, iniciar 6-B4 ni activar offline en Louis Pizza.

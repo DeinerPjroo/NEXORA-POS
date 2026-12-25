@@ -8,16 +8,24 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-export function systemBoot() {
-  return execFileSync(
+export function systemBoot(run = execFileSync) {
+  const observed = run(
     "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
     [
       "-NoProfile",
       "-Command",
-      "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')",
+      "$ErrorActionPreference='Stop'; $event=Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-Kernel-General';Id=12} -MaxEvents 1; $xml=[xml]$event.ToXml(); $start=@($xml.Event.EventData.Data | Where-Object {$_.Name -eq 'StartTime'}); if($start.Count -ne 1){throw 'Immutable OS boot evidence unavailable'}; [string]$start[0].'#text'",
     ],
     { encoding: "utf8", windowsHide: true, timeout: 15000 },
   ).trim();
+  // CIM LastBootUpTime can move after RTC/suspend adjustments without a reboot.
+  // Event 12 StartTime is captured at boot. Missing/cleared evidence fails closed.
+  if (
+    !/^\d{4}-\d{2}-\d{2}T.*Z$/.test(observed) ||
+    !Number.isFinite(Date.parse(observed))
+  )
+    throw Error("Immutable OS boot evidence unavailable");
+  return observed;
 }
 export function recoverBoot(root, p, observed = systemBoot()) {
   if (!Number.isFinite(Date.parse(observed)))

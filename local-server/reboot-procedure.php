@@ -91,15 +91,23 @@ return function (User $owner, array $input, string $action): array {
         }
     }
     if ($action === 'reboot-revalidate') {
-        $checkpointFile = base_path('../reboot-checkpoint.private.json');
-        abort_unless(is_file($checkpointFile) && hash_equals(trim(file_get_contents(base_path('../reboot-checkpoint.sha256'))), hash_file('sha256', $checkpointFile)), 409);
-        $checkpoint = json_decode(file_get_contents($checkpointFile), true, 512, JSON_THROW_ON_ERROR);
+        $initialReview = ($input['initial_time_review'] ?? false) === true;
         $runtimeBoot = json_decode(file_get_contents(base_path('../runtime-boot.private.json')), true, 512, JSON_THROW_ON_ERROR);
-        abort_unless($checkpoint['installation'] === config('local_server.installation') && ($input['previous_boot'] ?? '') === $checkpoint['boot']['boot'] && $runtimeBoot['boot'] === config('local_server.boot_uuid') && strtotime($runtimeBoot['osBoot']) >= strtotime($checkpoint['createdAt']) - 5, 403, 'A real OS boot after the checkpoint is required.');
-        abort_unless(($input['time_checked'] ?? false) === true && Str::isUuid($input['operation_uuid'] ?? '') && Str::isUuid($input['previous_boot'] ?? '') && $input['previous_boot'] !== config('local_server.boot_uuid'), 422, 'Explicit owner time confirmation and a different OS boot required.');
+        abort_unless($runtimeBoot['boot'] === config('local_server.boot_uuid'), 403);
+        if (! $initialReview) {
+            $checkpointFile = base_path('../reboot-checkpoint.private.json');
+            abort_unless(is_file($checkpointFile) && hash_equals(trim(file_get_contents(base_path('../reboot-checkpoint.sha256'))), hash_file('sha256', $checkpointFile)), 409);
+            $checkpoint = json_decode(file_get_contents($checkpointFile), true, 512, JSON_THROW_ON_ERROR);
+            $runtimeBoot = json_decode(file_get_contents(base_path('../runtime-boot.private.json')), true, 512, JSON_THROW_ON_ERROR);
+            $timeReview = ($input['time_review'] ?? false) === true;
+            abort_unless($checkpoint['installation'] === config('local_server.installation') && ($timeReview || ($input['previous_boot'] ?? '') === $checkpoint['boot']['boot']) && $runtimeBoot['boot'] === config('local_server.boot_uuid') && strtotime($runtimeBoot['osBoot']) >= strtotime($checkpoint['createdAt']) - 5, 403, 'A real OS boot after the checkpoint is required.');
+            abort_unless(($input['time_checked'] ?? false) === true && Str::isUuid($input['operation_uuid'] ?? '') && Str::isUuid($input['previous_boot'] ?? '') && ($timeReview ? ($input['expected_runtime_boot'] ?? '') === config('local_server.boot_uuid') : $input['previous_boot'] !== config('local_server.boot_uuid')), 422, 'Explicit owner time confirmation and valid boot required.');
+        } else {
+            abort_unless(($input['time_checked'] ?? false) === true && Str::isUuid($input['operation_uuid'] ?? '') && ($input['expected_runtime_boot'] ?? '') === config('local_server.boot_uuid'), 422, 'Explicit initial owner time confirmation required.');
+        }
         $hash = hash_hmac('sha256', json_encode($input, JSON_THROW_ON_ERROR), config('app.key'));
 
-        return DB::transaction(function () use ($owner, $input, $hash, $identity) {
+        return DB::transaction(function () use ($owner, $input, $hash, $identity, $initialReview) {
             Tenant::whereKey($owner->tenant_id)->lockForUpdate()->firstOrFail();
             $u = User::where('tenant_id', $owner->tenant_id)->lockForUpdate()->findOrFail($owner->id);
             $old = DB::table('audit_logs')->where('tenant_id', $owner->tenant_id)->where('action', 'local.boot_revalidated')->where('metadata->operation_uuid', $input['operation_uuid'])->first();
@@ -110,11 +118,11 @@ return function (User $owner, array $input, string $action): array {
                 return $metadata['result'];
             }
             $clock = DB::table('local_identity_clocks')->where('installation_uuid', config('local_server.installation'))->lockForUpdate()->first();
-            abort_unless($clock && $clock->quarantined && $clock->boot_uuid === $input['previous_boot'] && now()->timestamp >= $clock->last_wall && Hash::check($input['current_password'] ?? '', $u->password), 403, 'Previous quarantine, valid time and personal factors required.');
+            abort_unless(($initialReview ? $clock === null : ($clock && $clock->quarantined && $clock->boot_uuid === $input['previous_boot'] && now()->timestamp >= $clock->last_wall)) && Hash::check($input['current_password'] ?? '', $u->password), 403, 'Previous quarantine or new empty fixture, valid time and personal factors required.');
             app(MultiFactor::class)->verifyLocalFactor($u, 'recovery', $input['credential'] ?? '');
             $identity->anchor($u);
             $result = ['revalidated' => true, 'boot_uuid' => config('local_server.boot_uuid'), 'grant_deadlines_extended' => false];
-            Audit::record('local.boot_revalidated', 'Explicit synthetic owner/MFA/time revalidation after Windows restart.', $u, ['operation_uuid' => $input['operation_uuid'], 'request_hash' => $hash, 'previous_boot' => $input['previous_boot'], 'result' => $result]);
+            Audit::record('local.boot_revalidated', 'Explicit synthetic owner/MFA/time revalidation.', $u, ['operation_uuid' => $input['operation_uuid'], 'request_hash' => $hash, 'previous_boot' => $input['previous_boot'] ?? null, 'time_review' => $input['time_review'] ?? false, 'initial_time_review' => $initialReview, 'result' => $result]);
 
             return $result;
         });

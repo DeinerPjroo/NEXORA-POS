@@ -6,6 +6,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 // Local experimental grants only. Not a Cloud license, imported password or offline commercial manifest.
@@ -52,21 +53,29 @@ final class LocalIdentity
         // Commit quarantine outside an authorization rollback. Backwards time never extends a grant.
         config(['database.connections.local_identity_clock' => config('database.connections.mysql')]);
         $clock = DB::connection('local_identity_clock');
-        $ok = $clock->transaction(function () use ($clock) {
+        $evidence = null;
+        $ok = $clock->transaction(function () use ($clock, &$evidence) {
             $c = $clock->table('local_identity_clocks')->where('installation_uuid', config('local_server.installation'))->lockForUpdate()->first();
             if (! $c || $c->quarantined) {
                 return false;
             }
-            if ($c->boot_uuid !== config('local_server.boot_uuid') || now()->timestamp < $c->last_wall || hrtime(true) < $c->anchor_tick || abs(now()->timestamp - ($c->anchor_wall + intdiv(hrtime(true) - $c->anchor_tick, 1000000000))) > 5) {
+            // One sample pair under the same lock; integer seconds/nanoseconds.
+            $sample = LocalClockEvidence::sample($c, config('local_server.boot_uuid'), now()->timestamp, hrtime(true));
+            if ($sample['reason'] !== null) {
+                $evidence = $sample;
                 $clock->table('local_identity_clocks')->where('installation_uuid', $c->installation_uuid)->update(['quarantined' => true]);
                 $clock->table('local_identity_clock_events')->insert(['installation_uuid' => $c->installation_uuid, 'kind' => 'clock_quarantined', 'created_at' => now()]);
 
                 return false;
             }
-            $clock->table('local_identity_clocks')->where('installation_uuid', $c->installation_uuid)->update(['last_wall' => now()->timestamp]);
+            $clock->table('local_identity_clocks')->where('installation_uuid', $c->installation_uuid)->update(['last_wall' => $sample['observed_wall']]);
 
             return true;
         });
+        if ($evidence !== null) {
+            // After the independent quarantine commit; no credentials or request data.
+            Log::warning('local.clock_quarantined', ['installation' => config('local_server.installation'), ...$evidence]);
+        }
         abort_unless($ok, 423, 'Reloj local sin confianza; requiere revalidacion autorizada.');
     }
 
