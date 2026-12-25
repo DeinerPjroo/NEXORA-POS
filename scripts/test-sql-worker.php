@@ -21,6 +21,7 @@ use App\Domains\Identity\LocalProvisioning;
 use App\Domains\Identity\ManageEmployee;
 use App\Domains\Identity\ManagePosTerminal;
 use App\Domains\Identity\MultiFactor;
+use App\Domains\Identity\OfflineLicenseLedger;
 use App\Domains\Identity\PosTerminalBindings;
 use App\Domains\Inventory\InventoryCosts;
 use App\Domains\Inventory\InventoryOperations;
@@ -136,9 +137,18 @@ try {
         }
         usleep(10000);
     }
-    $input = json_decode(stream_get_contents(STDIN, 4096), true, 512, JSON_THROW_ON_ERROR);
+    $input = json_decode(stream_get_contents(STDIN, getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4' ? 131072 : 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if (in_array($operation, ['local.identity.issue', 'local.identity.authorize', 'local.provision.confirm', 'local.enrollment.complete'], true)) {
+    if ($operation === 'local.commercial.receive') {
+        if (getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') !== '6-B4') {
+            throw new LogicException('Registered commercial worker only.');
+        }
+        config($input['settings']);
+        $actor = User::findOrFail($input['actor_id']);
+        $keys = array_map(fn ($key) => base64_decode($key, true), $input['public_keys']);
+        $receipt = (new OfflineLicenseLedger($keys))->receive($actor, $input['manifest'], $input['operation_uuid']);
+        $result = ['accepted' => true, 'status' => 200, 'receipt' => $receipt];
+    } elseif (in_array($operation, ['local.identity.issue', 'local.identity.authorize', 'local.provision.confirm', 'local.enrollment.complete'], true)) {
         config($input['settings']);
         $actor = User::findOrFail($input['actor_id']);
         $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($actor, $input, $operation) {

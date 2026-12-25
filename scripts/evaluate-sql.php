@@ -41,33 +41,46 @@ if (($argv[1] ?? '') === '--migrate-stage') {
         $code = Artisan::call('migrate', ['--force' => true, '--path' => 'database/sandbox/identity']);
         echo Artisan::output();
     }
+    if ($code === 0 && getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4') {
+        $code = Artisan::call('migrate', ['--force' => true, '--path' => 'database/sandbox/commercial']);
+        echo Artisan::output();
+    }
     exit($code);
 }
 
 $option = $argv[1] ?? '';
-if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network', '--local-identity'], true)))) {
+if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network', '--local-identity', '--local-commercial'], true)))) {
     throw new LogicException('Usa --filter=casos dirigidos.');
 }
 $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
-$localIdentity = ($argv[2] ?? '') === '--local-identity';
+$localCommercial = ($argv[2] ?? '') === '--local-commercial';
+$localIdentity = ($argv[2] ?? '') === '--local-identity' || $localCommercial;
 $localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
-if ($localIdentity && ! preg_match('/\ALocalIdentity(?:EnrollmentTest(?:::test_[a-z_]+)?|RuntimeTest|ProvisioningTest(?:::test_[a-z_]+)?|Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
+if ($localCommercial && ! in_array($filter, ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once'], true)) {
+    throw new LogicException('Only registered6-B4 case');
+}
+if ($localCommercial && ! extension_loaded('sodium')) {
+    throw new LogicException('Use PHP -d extension=sodium for the6-B4 evaluator.');
+}
+if ($localIdentity && ! $localCommercial && ! preg_match('/\ALocalIdentity(?:EnrollmentTest(?:::test_[a-z_]+)?|RuntimeTest|ProvisioningTest(?:::test_[a-z_]+)?|Test(?:::test_[a-z_]+)?|ConcurrencyTest(?:::test_[a-z_]+)?)\z/', $filter)) {
     throw new LogicException('Only registered6-B3 case');
 }
 if ($localNetwork && ! $localIdentity && ! in_array($filter, ['LocalServerNetworkTest', 'LocalNetworkPolicyTest'], true)) {
     throw new LogicException('Only registered6-B2 case');
 }
-$protectedScope = $identitySandbox || preg_match('/backup|restor|simulat|identity/i', $filter) || getenv('NEXORA_KEEP_TEST_RUN') === '1';
+$protectedScope = $localCommercial || $identitySandbox || preg_match('/backup|restor|simulat|identity/i', $filter) || getenv('NEXORA_KEEP_TEST_RUN') === '1';
 $root = NexoraEvaluationDatabaseIdentity::ROOT;
 $credentials = json_decode(file_get_contents($root.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
 $admin = new PDO('mysql:host=127.0.0.1;port=3322;dbname=mysql;charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $identity = fn () => NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $admin->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC), true);
 $identity();
-$retentionSweep = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--sweep', '--port=3322', '--apply']);
-$retentionSweep->setTimeout(120)->run();
-if (! $retentionSweep->isSuccessful()) {
-    fwrite(STDERR, "Retencion previa pendiente; fixtures no verificados se conservan.\n");
+if (! $localCommercial) {
+    $retentionSweep = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--sweep', '--port=3322', '--apply']);
+    $retentionSweep->setTimeout(120)->run();
+    if (! $retentionSweep->isSuccessful()) {
+        fwrite(STDERR, "Retencion previa pendiente; fixtures no verificados se conservan.\n");
+    }
 }
 NexoraStorageBudget::require($root, 'evaluation-schema-and-tests', 1024 ** 3);
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
@@ -91,6 +104,8 @@ $environment = ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_URL' => 
 $environment['NEXORA_IDENTITY_SANDBOX'] = $identitySandbox ? '6-A3' : '';
 $environment['NEXORA_LAN_SANDBOX'] = $localNetwork ? '6-B2' : '';
 $environment['NEXORA_IDENTITY_LOCAL_SANDBOX'] = $localIdentity ? '6-B3' : '';
+$environment['NEXORA_COMMERCIAL_LOCAL_SANDBOX'] = $localCommercial ? '6-B4' : '';
+$manifest['local_commercial'] = $localCommercial;
 $manifest['local_identity'] = $localIdentity;
 $manifest['local_network'] = $localNetwork;
 $manifest['identity_sandbox'] = $identitySandbox;
@@ -102,6 +117,9 @@ try {
     $createdUser = true;
     $admin->exec('GRANT ALL PRIVILEGES ON `'.$database.'`.* TO '.$quotedUser);
     $base = [PHP_BINARY, '-d', 'sys_temp_dir='.$root.'/tmp', '-d', 'upload_tmp_dir='.$root.'/tmp'];
+    if ($localCommercial) {
+        $base = [...$base, '-d', 'extension=sodium'];
+    }
     $migration = new Process([...$base, __FILE__, '--migrate-stage'], dirname(__DIR__).'/backend', [...$environment, 'NEXORA_EVAL_STAGE' => 'migrate']);
     $start = microtime(true);
     $migration->setTimeout(240)->run();
@@ -114,7 +132,7 @@ try {
     $row = $run->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC);
     NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $row);
     $manifest['migrations'] = (int) $run->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
-    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0) + ($localIdentity ? count(glob(dirname(__DIR__).'/backend/database/sandbox/identity/*.php')) : 0)) {
+    if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0) + ($localIdentity ? count(glob(dirname(__DIR__).'/backend/database/sandbox/identity/*.php')) : 0) + ($localCommercial ? count(glob(dirname(__DIR__).'/backend/database/sandbox/commercial/*.php')) : 0)) {
         throw new RuntimeException('Migraciones incompletas.');
     }
     $manifest['phase'] = 'ready';

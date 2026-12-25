@@ -63,7 +63,8 @@ abstract class SqlConcurrencyTestCase extends TestCase
         $workers = [];
         try {
             foreach ($inputs as $index => $input) {
-                $worker = new Process([PHP_BINARY, base_path('../scripts/test-sql-worker.php')], base_path(), ['NEXORA_SQL_TEST_WORKER' => '1',
+                $command = getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4' ? [PHP_BINARY, '-d', 'extension=sodium'] : [PHP_BINARY];
+                $worker = new Process([...$command, base_path('../scripts/test-sql-worker.php')], base_path(), ['NEXORA_SQL_TEST_WORKER' => '1',
                     'NEXORA_SQL_BARRIER' => $barrier, 'NEXORA_SQL_PARTICIPANT' => (string) $index]);
                 $worker->setInput(json_encode($input, JSON_THROW_ON_ERROR))->setTimeout(30)->start();
                 $workers[] = $worker;
