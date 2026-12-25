@@ -3,6 +3,7 @@
 use App\Domains\Cash\CashOperations;
 use App\Domains\Cloud\CloudBilling;
 use App\Domains\Cloud\CloudMultiFactor;
+use App\Domains\Cloud\CloudOfflineAdministration;
 use App\Domains\Cloud\CommercialWebsite;
 use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveCoupon;
@@ -147,6 +148,20 @@ try {
         $actor = User::findOrFail($input['actor_id']);
         $keys = array_map(fn ($key) => base64_decode($key, true), $input['public_keys']);
         $receipt = (new OfflineLicenseLedger($keys))->receive($actor, $input['manifest'], $input['operation_uuid']);
+        $result = ['accepted' => true, 'status' => 200, 'receipt' => $receipt];
+    } elseif ($operation === 'cloud.offline.allocate') {
+        if (getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') !== '6-B4') {
+            throw new LogicException('Registered commercial worker only.');
+        }
+        config(['offline_commercial.custody_provider' => 'experimental_encrypted_db', 'local_server.identity_experiment' => false]);
+        $actor = CloudUser::findOrFail($input['actor_id']);
+        Auth::guard('cloud')->setUser($actor);
+        $r = Request::create('/api/v1/cloud/offline', 'POST');
+        $r->setLaravelSession(app('session')->driver('array'));
+        $r->session()->start();
+        $r->session()->put('cloud.auth_version', $actor->auth_version);
+        $r->session()->put('cloud.mfa_verified', $actor->auth_version);
+        $receipt = app(CloudOfflineAdministration::class)->execute($r, 'allocation.configure', $input['tenant_id'], $input['data']);
         $result = ['accepted' => true, 'status' => 200, 'receipt' => $receipt];
     } elseif (in_array($operation, ['local.identity.issue', 'local.identity.authorize', 'local.provision.confirm', 'local.enrollment.complete'], true)) {
         config($input['settings']);

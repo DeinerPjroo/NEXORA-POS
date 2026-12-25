@@ -67,6 +67,16 @@ final class CloudMultiFactor
         return $codes;
     }
 
+    // Caller holds the CloudUser lock and commits this with its sensitive action.
+    public function verifySensitive(CloudUser $u, #[\SensitiveParameter] array $data): void
+    {
+        abort_unless($u->mfa_enabled_at !== null, 403, 'Activa MFA de plataforma antes de continuar.');
+        if (! Hash::check($data['current_password'] ?? '', $u->password) || ! $this->verify($u, $data)) {
+            throw ValidationException::withMessages(['credential' => 'Contraseña o segundo factor no válidos.']);
+        }
+        $u->save();
+    }
+
     public function change(Request $r, string $action, array $d): array
     {
         $result = DB::transaction(function () use ($r, $action, $d) {

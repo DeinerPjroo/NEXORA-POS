@@ -10,6 +10,7 @@ use App\Http\Controllers\Cloud\CloudDashboardPortfolioController;
 use App\Http\Controllers\Cloud\CloudIdentityController;
 use App\Http\Controllers\Cloud\CloudLicenseExceptionController;
 use App\Http\Controllers\Cloud\CloudMfaController;
+use App\Http\Controllers\Cloud\CloudOfflineController;
 use App\Http\Controllers\Cloud\CloudPlanController;
 use App\Http\Controllers\Cloud\CloudSubscriptionController;
 use App\Http\Controllers\Cloud\CommercialLeadController;
@@ -41,6 +42,12 @@ Route::prefix('v1/cloud')->withoutMiddleware([EnsureFrontendRequestsAreStateful:
     Route::post('login', [CloudIdentityController::class, 'login'])->middleware('throttle:cloud-login');
     Route::post('mfa/challenge', [CloudIdentityController::class, 'challenge'])->middleware('throttle:6,1');
     Route::middleware(RequireCloudUser::class)->group(function () {
+        Route::get('offline/keys', [CloudOfflineController::class, 'keys'])->middleware(RequireCloudUser::class.':cloud.offline.view');
+        Route::post('offline/keys/{action}', [CloudOfflineController::class, 'keyAction'])->whereIn('action', ['bootstrap', 'rotate', 'revoke'])->middleware([RequireCloudUser::class.':cloud.offline.keys.manage', 'throttle:6,1']);
+        Route::get('companies/{company}/offline', [CloudOfflineController::class, 'index'])->whereNumber('company')->middleware(RequireCloudUser::class.':cloud.offline.view');
+        Route::get('companies/{company}/offline/{installation}/history', [CloudOfflineController::class, 'history'])->whereNumber('company')->whereUuid('installation')->middleware(RequireCloudUser::class.':cloud.offline.view');
+        Route::get('companies/{company}/offline/{installation}/manifests/{revision}', [CloudOfflineController::class, 'manifest'])->whereNumber(['company', 'revision'])->whereUuid('installation')->middleware(RequireCloudUser::class.':cloud.offline.view');
+        Route::post('companies/{company}/offline/actions/{action}', [CloudOfflineController::class, 'action'])->whereNumber('company')->whereIn('action', ['policy.configure', 'installation.register', 'allocation.configure', 'manifest.issue', 'manifest.revoke', 'revocation.receive', 'allocation.release'])->middleware([RequireCloudUser::class.':cloud.offline.manage', 'throttle:30,1']);
         Route::get('support/tickets', [SupportController::class, 'cloudIndex'])->middleware(RequireCloudUser::class.':cloud.support.view');
         Route::get('support/tickets/{ticket}/authorizations', [SupportAuthorizationController::class, 'cloudIndex'])->whereNumber('ticket')->middleware(RequireCloudUser::class.':cloud.support.view');
         Route::get('support/tickets/{ticket}/authorizations/{authorization}/diagnostics', [SupportAuthorizationController::class, 'diagnostics'])->whereNumber(['ticket', 'authorization'])->middleware([RequireCloudUser::class.':cloud.support.manage', 'throttle:15,1']);

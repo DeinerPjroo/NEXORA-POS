@@ -9,6 +9,12 @@ final class CloudAccess
     public static function permissions(string $role): array
     {
         $own = ['cloud.dashboard.view', 'cloud.sessions.view', 'cloud.sessions.revoke'];
+        if (in_array($role, ['owner', 'auditor'], true)) {
+            $own[] = 'cloud.offline.view';
+        }
+        if ($role === 'owner') {
+            $own = [...$own, 'cloud.offline.manage', 'cloud.offline.keys.manage', 'cloud.offline.release'];
+        }
         if (in_array($role, ['owner', 'operator'], true)) {
             $own = [...$own, 'cloud.support.view', 'cloud.support.manage'];
         }

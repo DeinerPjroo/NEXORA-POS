@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Domains\Cloud\CloudOfflineSigningCustody;
+use App\Domains\Cloud\ExperimentalCloudSigningCustody;
 use App\Domains\Development\HistoricalSimulation;
 use App\Domains\Dining\DiningRealtime;
 use App\Domains\Identity\Audit;
@@ -59,6 +61,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(CloudOfflineSigningCustody::class, function ($app) {
+            abort_unless(config('offline_commercial.custody_provider') === 'experimental_encrypted_db', 503, 'Selecciona una custodia offline explícita.');
+
+            return $app->make(ExperimentalCloudSigningCustody::class);
+        });
         $this->app->scoped(TenantContext::class);
         $this->app->scoped(BranchAccess::class);
     }

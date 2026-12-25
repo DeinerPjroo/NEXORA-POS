@@ -57,7 +57,7 @@ $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
 $localCommercial = ($argv[2] ?? '') === '--local-commercial';
 $localIdentity = ($argv[2] ?? '') === '--local-identity' || $localCommercial;
 $localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
-if ($localCommercial && ! in_array($filter, ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once'], true)) {
+if ($localCommercial && ! in_array($filter, ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true)) {
     throw new LogicException('Only registered6-B4 case');
 }
 if ($localCommercial && ! extension_loaded('sodium')) {

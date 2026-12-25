@@ -21,7 +21,7 @@ final class OfflineLicenseLedger
         abort_unless(PHP_SAPI === 'cli' && app()->environment('testing') && getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4', 503);
         app(LocalIdentity::class)->guard();
         $manifest = \NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
-        abort_unless(($manifest['local_commercial'] ?? false) && in_array($manifest['filter'], ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once'], true), 503);
+        abort_unless(($manifest['local_commercial'] ?? false) && in_array($manifest['filter'], ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineRecipientTest'], true), 503);
     }
 
     private function owner(User $actor): User
