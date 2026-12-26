@@ -1,4 +1,5 @@
 import { CloudCompanyBilling } from './CloudCompanyBilling'
+import { OfflineLicensePanel } from './OfflineLicensePanel'
 import { CloudCompanyLicense } from './CloudCompanyLicense'
 import { CloudCompanySubscription } from './CloudCompanySubscription'
 import { CloudCompanyOverview } from './CloudCompanyOverview'
@@ -240,6 +241,14 @@ export function CloudCompanies({
               )}
               {billingPermissions.includes('cloud.billing.view') && (
                 <CloudCompanyBilling
+                  companyId={company.id}
+                  userId={userId}
+                  permissions={billingPermissions}
+                />
+              )}
+              {billingPermissions.includes('cloud.offline.view') && (
+                <OfflineLicensePanel
+                  key={`offline-${company.id}-${userId}`}
                   companyId={company.id}
                   userId={userId}
                   permissions={billingPermissions}

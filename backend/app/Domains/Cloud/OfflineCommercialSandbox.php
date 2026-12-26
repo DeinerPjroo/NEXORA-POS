@@ -12,6 +12,6 @@ final class OfflineCommercialSandbox
         require_once base_path('../scripts/lib/NexoraEvaluationDatabaseIdentity.php');
         \NexoraEvaluationDatabaseIdentity::inspect(DB::connection());
         $m = \NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
-        abort_unless(($m['local_commercial'] ?? false) && in_array($m['filter'], ['CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineEnrollmentTest', 'CloudOfflineEnrollmentTest::test_signed_revocation_receipt_must_confirm_exact_delivery_operation', 'CloudCommercialExchangeTest', 'LocalCommercialRuntimeTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true), 503);
+        abort_unless(($m['local_commercial'] ?? false) && in_array($m['filter'], ['CloudOfflinePanelTest', 'CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineEnrollmentTest', 'CloudOfflineEnrollmentTest::test_signed_revocation_receipt_must_confirm_exact_delivery_operation', 'CloudCommercialExchangeTest', 'LocalCommercialRuntimeTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true), 503);
     }
 }

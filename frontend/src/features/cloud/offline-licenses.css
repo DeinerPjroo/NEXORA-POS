@@ -1,0 +1,224 @@
+.offline-admin {
+  --accent: #1769cb;
+  --on-accent: #fff;
+  --offline-blue: #1769cb;
+  border-top: 3px solid var(--offline-blue);
+  min-width: 0;
+  padding: 22px;
+  margin: 20px 0;
+}
+.offline-admin button {
+  border: 1px solid #c9ddf3;
+  background: #f5f9ff;
+  color: #154d8c;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.offline-admin button:hover:not(:disabled) {
+  background: #e4f0ff;
+  border-color: #1769cb;
+}
+.offline-admin button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.offline-admin button:focus-visible {
+  outline: 3px solid #1769cb;
+  outline-offset: 3px;
+}
+.offline-admin h3 {
+  margin: 22px 0 12px;
+}
+.offline-admin h4 {
+  margin: 18px 0 10px;
+}
+.offline-admin .offline-actions {
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 16px 0;
+}
+.offline-admin .offline-toolbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0;
+}
+.offline-admin header,
+.offline-admin nav,
+.offline-actions,
+.offline-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.offline-admin header h2 {
+  margin: 4px 0 12px;
+}
+.offline-admin .eyebrow {
+  color: var(--offline-blue);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.offline-note {
+  padding: 14px;
+  background: #edf5ff;
+  border-left: 3px solid #1769cb;
+  color: #143b65;
+  border-radius: 8px;
+}
+.offline-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.offline-grid article,
+.offline-budget {
+  padding: 12px;
+  background: #f4f8fc;
+  border: 1px solid #dce8f5;
+  border-radius: 10px;
+}
+.offline-budget {
+  display: grid;
+  gap: 8px;
+}
+.offline-budget span {
+  font-size: 12px;
+}
+.offline-budget progress {
+  width: 100%;
+  accent-color: #1769cb;
+}
+.offline-budget progress::-webkit-progress-value {
+  background: #1769cb;
+}
+.offline-budget progress::-moz-progress-bar {
+  background: #1769cb;
+}
+.offline-state {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eaf2fd;
+  color: #164b86;
+}
+.offline-state.state-active {
+  background: #e0f6ed;
+  color: #12624b;
+}
+.offline-state.state-expired,
+.offline-state.state-offline_expired,
+.offline-state.state-scheduled {
+  background: #fff1d6;
+  color: #7a510d;
+}
+.offline-state.state-revoked,
+.offline-state.state-revocation_received,
+.offline-state.state-revocation_issued {
+  background: #ffe6e8;
+  color: #952b3b;
+}
+.offline-state.state-quarantined {
+  background: #fff0dc;
+  color: #85440a;
+  border: 1px solid #c9862c;
+}
+.offline-state.state-restricted {
+  background: #e6eaf0;
+  color: #34465a;
+  border: 1px dashed #667c94;
+}
+.offline-table {
+  overflow-x: auto;
+}
+.offline-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.offline-table td,
+.offline-table th {
+  padding: 12px 9px;
+  text-align: left;
+  border-bottom: 1px solid #e0e8f2;
+}
+.offline-table small {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  margin-top: 6px;
+}
+.offline-toolbar > label {
+  flex: 1;
+  min-width: 150px;
+}
+.offline-detail {
+  border: 1px solid #b6d4f3;
+  padding: 16px;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.offline-identity,
+.offline-admin code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  display: block;
+}
+.offline-history {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid #dce7f3;
+}
+.offline-command {
+  --accent: #1769cb;
+  --on-accent: #fff;
+  width: min(880px, calc(100vw - 24px));
+}
+.offline-command fieldset {
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.offline-command input[type='checkbox'] {
+  width: auto;
+  margin-right: 8px;
+}
+.offline-admin details {
+  margin: 16px 0;
+}
+.offline-admin summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.offline-admin textarea {
+  width: 100%;
+  min-height: 100px;
+}
+@media (max-width: 600px) {
+  .offline-admin {
+    padding: 14px;
+  }
+  .offline-toolbar {
+    align-items: stretch;
+  }
+  .offline-admin .offline-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .offline-grid {
+    grid-template-columns: 1fr;
+  }
+  .offline-table th,
+  .offline-table td {
+    min-width: 110px;
+  }
+  .offline-actions button {
+    flex: 1 1 160px;
+  }
+}

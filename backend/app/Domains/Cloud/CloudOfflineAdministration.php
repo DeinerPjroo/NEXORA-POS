@@ -257,7 +257,7 @@ final class CloudOfflineAdministration
         }
         DB::table('cloud_offline_installations')->where('installation_uuid', $i->installation_uuid)->update(['revision' => $i->revision + 1, 'state' => 'revocation_received', 'revocation_received_at' => now()]);
 
-        return ['installation_uuid' => $i->installation_uuid, 'revision' => $i->revision + 1, 'state' => 'revocation_received', 'capacity_released' => false];
+        return ['installation_uuid' => $i->installation_uuid, 'revision' => $i->revision + 1, 'state' => 'revocation_received', 'capacity_released' => false, 'verified_receipt' => $d['receipt'], 'receipt_sha256' => hash('sha256', $d['receipt'])];
     }
 
     private function release(object $i, array $d, CloudUser $actor): array
@@ -290,10 +290,19 @@ final class CloudOfflineAdministration
 
                 $history = DB::table('cloud_offline_issuances')->where('tenant_id', $tenant)->where('installation_uuid', $installation);
 
-                return ['installation' => (array) $i, 'history_total' => (clone $history)->count(), 'history' => $history->orderByDesc('revision')->offset(($page - 1) * 100)->limit(100)->get(['revision', 'kid', 'digest', 'status', 'offline_deadline', 'created_at'])->map(fn ($v) => (array) $v)->all(), 'page' => $page, 'history_limit' => 100];
+                $receipts = DB::table('cloud_offline_operations')->where('tenant_id', $tenant)->where('action', 'revocation.receive')->where('result->installation_uuid', $installation)->orderByDesc('created_at')->limit(100)->get(['operation_uuid', 'result', 'created_at'])->map(fn ($v) => ['operation_uuid' => $v->operation_uuid, 'created_at' => $v->created_at, 'result' => json_decode($v->result, true, 512, JSON_THROW_ON_ERROR)])->all();
+
+                return ['installation' => (array) $i, 'receipts' => $receipts, 'history_total' => (clone $history)->count(), 'history' => $history->orderByDesc('revision')->offset(($page - 1) * 100)->limit(100)->get(['revision', 'kid', 'digest', 'status', 'offline_deadline', 'created_at'])->map(fn ($v) => (array) $v)->all(), 'page' => $page, 'history_limit' => 100];
             }
 
-            return ['policy' => (array) DB::table('cloud_offline_policies')->where('tenant_id', $tenant)->first(), 'held_budgets' => $this->held($tenant), 'installations_total' => (clone $q)->count(), 'page' => $page, 'installations_limit' => 100, 'installations' => $q->orderBy('installation_uuid')->offset(($page - 1) * 100)->limit(100)->get()->map(fn ($i) => (array) $i)->all(), 'financial_authority' => 'none'];
+            $license = CloudLicense::forCompany($tenant);
+
+            return ['policy' => (array) DB::table('cloud_offline_policies')->where('tenant_id', $tenant)->first(), 'held_budgets' => $this->held($tenant), 'commercial_revision' => $license['revision'], 'windows' => OfflineLicenseClaims::WINDOWS, 'limit_kinds' => OfflineLicenseClaims::limitKinds(), 'limits' => $license['terms']['limits'] ?? [], 'branches' => DB::table('branches')->where('tenant_id', $tenant)->get(['id', 'name'])->all(), 'installations_total' => (clone $q)->count(), 'page' => $page, 'installations_limit' => 100, 'installations' => $q->orderBy('installation_uuid')->offset(($page - 1) * 100)->limit(100)->get()->map(function ($i) use ($tenant) {
+                $last = DB::table('cloud_offline_issuances')->where('tenant_id', $tenant)->where('installation_uuid', $i->installation_uuid)->orderByDesc('revision')->first();
+                $claims = $last ? json_decode(OfflineManifestVerifier::decode64(explode('.', $last->compact)[1]), true, 512, JSON_THROW_ON_ERROR) : null;
+
+                return [...(array) $i, 'modality' => $claims['deployment'] ?? 'local_cloud', 'effective_state' => $i->state === 'active' && $claims && now()->timestamp >= $claims['expires_at'] ? 'expired' : ($i->state === 'active' && $last && now()->timestamp >= $last->offline_deadline ? 'offline_expired' : $i->state), 'last_issuance' => $last ? ['revision' => $last->revision, 'offline_deadline' => $last->offline_deadline, 'expires_at' => $claims['expires_at'], 'created_at' => $last->created_at] : null];
+            })->all(), 'financial_authority' => 'none'];
         });
     }
 

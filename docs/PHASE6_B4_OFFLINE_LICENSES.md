@@ -1,5 +1,41 @@
 # 6-B4 — derechos comerciales offline
 
+## Quinto incremento: almacenamiento y paneles — 0.48.0-alpha.5
+
+26dic2026, autorización exclusiva `6e54a857`, desde `2c3f274`, rama `wip/offline-license-b4-0481`. **6-B4 permanece IN_PROGRESS**; estabilización integral posterior. No6-B5/Sync/instalador/merge/offlineLouis. Sin nuevas migraciones, instancias permanentes, copias completas de runtime ni pruebas financieras generales.
+
+### Almacenamiento antes de las pruebas
+
+Inventario de solo lectura en [STORAGE_AUDIT_20261226.md](STORAGE_AUDIT_20261226.md); propuesta independiente **no ejecutada** en [STORAGE_CLEANUP_PROPOSAL_20261226.md](STORAGE_CLEANUP_PROPOSAL_20261226.md). Proyecto24.113GiB lógicos, runtime aproximadamente23.75GiB, laboratorio3322 5.390GiB, respaldos4.048GiB, runtimes1.162GiB. Pagefile externo22.853GiB, hibernación6.137GiB, temporal del usuario4.701GiB; no modificados. Libre inicial8.949GiB, posterior aproximado8.83GiB. El inventario actual no demuestra qué componente causó toda la caída histórica18.52→10.79→9.49GiB: faltan snapshots previos de bloques y consumidores externos. No atribuirla exclusivamente a MariaDB o Nexora.
+
+Solo fixtures pequeños nuevos, con identidad3322 verificada y retención protegida; cuentas temporales revocadas. No DROP/limpieza/compresión/traslado de recursos anteriores. No SQL ni nuevas verificaciones de conteos en3323; metadatos de sus archivos solo se contabilizaron en el inventario. Louis, XAMPP, original3318 y respaldos conservados.
+
+### Cloud
+
+Ruta existente `/cloud/empresas/:id`, sección **Licencias offline**. Reutiliza directorio empresarial, rutas `/api/v1/cloud/companies/{company}/offline`, historial/manifiestos/acciones y `/api/v1/cloud/offline/keys`. Consulta instalaciones y sucursales, modalidades/estados, vigencia, revisiones y presupuestos asignados/reservados. Filtros de sucursal/modalidad/estado aplicados a la página actual, indicado expresamente; paginación100 y empresa elegida desde el directorio. No anunciar filtros globales sobre páginas no cargadas.
+
+Formularios cerrados para ventana (cinco opciones, sin default), registro de instalación, asignación finita, emisión/renovación, revocación, preparación y confirmación de enrolamiento, recepción de acuse y liberación segura. Catálogo exclusivamente público; bootstrap/rotación/revocación comercial reutilizan permisos y factores existentes. Contraseña+MFA donde los exige el servidor, MFA de sesión para el resto; no se amplían permisos. Motivo y confirmación explícita. Reintento incierto conserva UUID y payload exactos solo en memoria del modal; no localStorage ni telemetría de factores. Errores definidos permiten corregir el formulario. Tras403 no se sigue mostrando la tabla previamente cacheada.
+
+El contrato de consulta se amplía con ventanas/cupos/sucursales/revisión y estado derivado del último manifiesto emitido. La fecha de vencimiento no sobrescribe estados persistidos. El catálogo añade únicamente `kid/public_key/state/created_at`, nunca material privado. Los nuevos acuses verificados se conservan en el resultado idempotente existente con firma pública y SHA256, auditados como antes. Los históricos que no guardaron el original se identifican como no conservados; no se reconstruyen firmas.
+
+### Local
+
+Ruta existente `/configuracion`, sección **Información comercial local**, visible únicamente en sesión local identificada y con permiso. Nuevo GET `/api/v1/local-commercial/status`: autenticación Sanctum, MFA de sesión, aislamiento empresarial, bloqueo de pantalla, permiso `branches.manage`, propietario activo/sucursal y guardas del runtime comercial experimental existentes. No endpoint de escritura ni acceso al token de supervisor. Reutiliza directamente `OfflineRuntimeLicense::operationalStatus` (el mismo servicio del control privado), no un proxy genérico de comandos.
+
+La consulta de diagnóstico del propietario queda fuera del middleware de autorización operativa local para poder representar cuarentena o pérdida de confianza; **no** crea una sesión local ni permite operaciones de negocio. El servicio conserva sus guardas3322/perfil/fixture. Fuera del runtime autorizado devuelve503; sin autenticación401, POST405. DTO explícito `LocalCommercialView` no propaga secretos aunque aparezcan en la fuente. Siempre presenta `financial_operations_enabled=false`.
+
+Muestra empresa/sucursal/instalación, plan/modalidad, vigencia contractual y offline, última recepción, revisión de manifiesto y comercial, módulos, cupos consumidos/restantes, confianza/cuarentena/restricciones y condiciones de continuidad. Diferencia vencimiento ordinario, revocación, cuarentena, evidencia no disponible y falta de autoridad financiera. Azul oficial#1769CB, controles con foco, tablas con desplazamiento interno, formularios compactos y diseño390px/escritorio; no cambios a Terminal/Caja/Kitchen.
+
+### Validación y límites
+
+SQL dirigido SOLO3322: proyección/renovación/acuse/historial/MFA/permisos/empresa/claves públicas **1prueba19aserciones**, fixture `nexora_test_ba0a68188bcd3608`; protección HTTP local401/503/405 y no token **1/4**, `nexora_test_ef4e6c46ef0df81b`. Unit sin SQL: DTO de seis estados sin secretos ni autoridad **1/30**. TotalPHP3/53. Mismas124 migraciones sandbox deD; ninguna migración operativa nueva. Pint aprobado.
+
+Chromium dirigido **2casos aprobados**, usando respuestas ficticias interceptadas y frontend real: Cloud formularios, MFA, validación de presupuesto422, confirmación, respuesta perdida/replay exacto, rechazo403 sin tabla cacheada, claves públicas; Local cuarentena/pérdida de confianza/vencimiento y autoridad deshabilitada. Escritorio y390px, sin desborde estable ni errores de página. TypeScript y build aprobados; aviso no bloqueante de chunk App aproximadamente500.72kB, no corregido mediante refactor ajeno al alcance.
+
+Capturas ficticias conservadas en `.runtime/b4-panel-{cloud,local}-{desktop,mobile}-*.png`; trazas por ejecución en `.runtime/b4-panel-browser-*`, sin reutilizar carpetas de resultados fallidos. Primer caso SQL falló por aserción array sobre DTO stdClass; segundo por fixture HTTP sin Origin (no se iniciaba sesión Sanctum); corregidos solo tests. Fallos `400c175d68337db6` y `a8cfb95eb024115d` conservados. La comprobación móvil inicial medía durante la transición de tamaño del shell; se corrigió esperando layout estable. No se omitió la comprobación de desborde.
+
+No se repitieron la ceremonia DPAPI/enrolamiento/TLS completa deC ni las suites financieras deD. El navegador valida representación/contratos con red sintética; no equivale a una nueva prueba física o end-to-end de un runtime instalado con licencia real. La ruta local positiva compone servicios ya verificados enC/D y el DTO probado; su validación integrada completa corresponde a la estabilización. No se afirma producción, resistencia absoluta a clonación/restauración coordinada ni custodia HSM. Pendientes: estabilización integral, filtros globales si el volumen exige superar la página actual, infraestructura/custodia productiva; fencing y autoridad financiera pertenecen a6-B5 y siguen sin iniciar.
+
 ## Cuarto incremento: integración operativa — 0.48.0-alpha.4
 
 26dic2026 desde `ac5dcf5`, autorización `1cedd033`, rama experimental sin merge. **6-B4 sigue IN_PROGRESS**. La matriz siguiente se redactó antes de integrar servicios. Esta entrega sustituye el pendiente de integración experimental de C, no habilita un escritor offline productivo.

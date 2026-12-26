@@ -38,6 +38,7 @@ use App\Http\Controllers\InventoryReportController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\KitchenRealtimeController;
 use App\Http\Controllers\KitchenStationController;
+use App\Http\Controllers\LocalCommercialController;
 use App\Http\Controllers\LocalEnrollmentController;
 use App\Http\Controllers\LocalNetworkController;
 use App\Http\Controllers\LoyaltyPolicyController;
@@ -92,6 +93,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    Route::get('local-commercial/status', [LocalCommercialController::class, 'show'])
+        ->middleware(['auth:sanctum', 'audit.denials', 'mfa.session', 'tenant', 'screen.unlocked', 'throttle:20,1']);
     if (config('local_server.network')) {
         if (config('local_server.identity_experiment')) {
             Route::post('local-network/enrollment/request', [LocalEnrollmentController::class, 'request'])->middleware('throttle:local-enrollment');

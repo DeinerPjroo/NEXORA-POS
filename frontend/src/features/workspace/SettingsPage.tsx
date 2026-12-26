@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LocalCommercialPanel } from './LocalCommercialPanel'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -59,6 +60,7 @@ export function SettingsPage() {
           )
         }
       />
+      {session?.local_identity && can('branches.manage') && <LocalCommercialPanel />}
       <div className="settings-layout">
         <form className="panel form-stack settings-form" onSubmit={submit}>
           <div className="panel-heading">
