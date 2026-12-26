@@ -1,6 +1,6 @@
 {
   "name": "nexora-local-server",
-  "version": "0.48.0-alpha.2",
+  "version": "0.48.0-alpha.3",
   "private": true,
   "type": "module",
   "engines": {

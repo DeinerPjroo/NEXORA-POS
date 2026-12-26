@@ -40,19 +40,21 @@ final class CloudOfflineAdministration
             'manifest.revoke' => ['installation_uuid', 'revision'],
             'revocation.receive' => ['installation_uuid', 'revision', 'receipt'],
             'allocation.release' => ['installation_uuid', 'revision', 'current_password', 'method', 'credential'],
+            'enrollment.prepare' => ['installation_uuid', 'revision', 'current_password', 'method', 'credential'],
+            'enrollment.confirm' => ['installation_uuid', 'revision', 'enrollment_uuid', 'proof'],
             default => abort(422, 'Acción comercial desconocida.'),
         };
         $this->fields($data, ['operation_id', 'reason', 'confirmed', ...$fields]);
         $rules = ['operation_id' => 'required|uuid', 'reason' => 'required|string|min:3|max:500', 'confirmed' => 'required|accepted'];
         foreach ($fields as $field) {
             $rules[$field] = match ($field) {
-                'installation_uuid', 'branch_uuid' => 'required|uuid',
+                'installation_uuid', 'branch_uuid', 'enrollment_uuid' => 'required|uuid',
                 'revision' => 'required|integer|min:0|max:2000000000',
                 'commercial_revision', 'policy_revision', 'branch_id' => 'required|integer|min:1',
                 'window_seconds', 'device_limit' => 'required|integer|min:1|max:3000000',
                 'target_kid' => 'present|nullable|string|max:64',
                 'receipt_public' => 'required|string|max:64',
-                'receipt' => 'required|string|max:10000',
+                'receipt', 'proof' => 'required|string|max:10000',
                 'budgets' => 'required|array',
                 'method' => 'required|in:totp,recovery',
                 default => 'required|string|max:500',
@@ -115,6 +117,8 @@ final class CloudOfflineAdministration
                     'manifest.issue', 'manifest.revoke' => $this->issue($i, $data, $action === 'manifest.revoke'),
                     'revocation.receive' => $this->acknowledge($i, $data),
                     'allocation.release' => $this->release($i, $data, $actor),
+                    'enrollment.prepare' => app(CloudOfflineEnrollment::class)->prepare($i, $data, $actor, $this->custody),
+                    'enrollment.confirm' => app(CloudOfflineEnrollment::class)->confirm($i, $data, $actor),
                 };
             }
             DB::table('cloud_offline_operations')->insert(['operation_uuid' => $data['operation_id'], 'cloud_user_id' => $actor->id, 'tenant_id' => $tenant, 'action' => $action, 'request_hash' => $hash, 'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => now()]);
@@ -218,6 +222,8 @@ final class CloudOfflineAdministration
         } else {
             $p = DB::table('cloud_offline_policies')->where('tenant_id', $i->tenant_id)->first();
             abort_unless($p, 409);
+            $enrollment = DB::table('cloud_offline_enrollments')->where('installation_uuid', $i->installation_uuid)->orderByDesc('expires_at')->first();
+            abort_if($enrollment && ! $enrollment->confirmed_at, 409, 'Enrollment proof not confirmed.');
             $license = CloudLicense::forCompany($i->tenant_id);
             abort_unless($license['revision'] === (int) $d['commercial_revision'], 409);
             $held = json_decode($i->held_budgets, true);
@@ -237,12 +243,18 @@ final class CloudOfflineAdministration
         abort_unless($i->state === 'revocation_issued', 409);
         try {
             $ack = OfflineSignedControl::verify($d['receipt'], OfflineSignedControl::RECEIPT, [$i->installation_uuid => OfflineManifestVerifier::decode64($i->receipt_public)]);
-            OfflineLicenseClaims::keys($ack, ['schema_version', 'installation_uuid', 'license_uuid', 'manifest_revision', 'digest', 'phase']);
+            OfflineLicenseClaims::keys($ack, ($ack['schema_version'] ?? null) === 2 ? ['schema_version', 'installation_uuid', 'tenant_uuid', 'branch_uuid', 'license_uuid', 'manifest_revision', 'digest', 'operation_uuid', 'phase'] : ['schema_version', 'installation_uuid', 'license_uuid', 'manifest_revision', 'digest', 'phase']);
         } catch (\InvalidArgumentException|\JsonException $e) {
             abort(422, 'Acuse firmado no válido.');
         }
         $manifest = DB::table('cloud_offline_issuances')->where('installation_uuid', $i->installation_uuid)->where('revision', $i->manifest_revision)->first();
-        abort_unless($ack['schema_version'] === 1 && $ack['installation_uuid'] === $i->installation_uuid && $ack['license_uuid'] === $i->license_uuid && $ack['manifest_revision'] === $i->manifest_revision && $ack['phase'] === 'revocation_received' && is_string($ack['digest']) && hash_equals($manifest->digest, $ack['digest']), 409);
+        $enrolled = DB::table('cloud_offline_enrollments')->where('installation_uuid', $i->installation_uuid)->whereNotNull('confirmed_at')->exists();
+        abort_unless(in_array($ack['schema_version'], [1, 2], true) && (! $enrolled || $ack['schema_version'] === 2) && $ack['installation_uuid'] === $i->installation_uuid && $ack['license_uuid'] === $i->license_uuid && $ack['manifest_revision'] === $i->manifest_revision && $ack['phase'] === 'revocation_received' && is_string($ack['digest']) && hash_equals($manifest->digest, $ack['digest']), 409);
+        if ($ack['schema_version'] === 2) {
+            abort_unless($ack['tenant_uuid'] === $i->tenant_uuid && $ack['branch_uuid'] === $i->branch_uuid && is_string($ack['operation_uuid']) && Str::isUuid($ack['operation_uuid']), 409);
+            $delivery = DB::table('cloud_offline_operations')->where('tenant_id', $i->tenant_id)->where('action', 'manifest.revoke')->where('result->digest', $manifest->digest)->value('operation_uuid');
+            abort_unless($delivery && hash_equals($delivery, $ack['operation_uuid']), 409, 'Receipt does not confirm the emitted delivery operation.');
+        }
         DB::table('cloud_offline_installations')->where('installation_uuid', $i->installation_uuid)->update(['revision' => $i->revision + 1, 'state' => 'revocation_received', 'revocation_received_at' => now()]);
 
         return ['installation_uuid' => $i->installation_uuid, 'revision' => $i->revision + 1, 'state' => 'revocation_received', 'capacity_released' => false];
@@ -292,7 +304,9 @@ final class CloudOfflineAdministration
             $m = DB::table('cloud_offline_issuances')->where('tenant_id', $tenant)->where('installation_uuid', $installation)->where('revision', $revision)->first();
             abort_unless($m, 404);
 
-            return ['revision' => $m->revision, 'digest' => $m->digest, 'compact' => $m->compact];
+            $operation = DB::table('cloud_offline_operations')->where('tenant_id', $tenant)->whereIn('action', ['manifest.issue', 'manifest.revoke'])->where('result->digest', $m->digest)->value('operation_uuid');
+
+            return ['revision' => $m->revision, 'digest' => $m->digest, 'compact' => $m->compact, 'operation_uuid' => $operation];
         });
     }
 }

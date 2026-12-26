@@ -11,9 +11,15 @@ final class OfflineSignedControl
 
     public const RECEIPT = 'nexora-offline-receipt+jws';
 
+    public const ENROLLMENT = 'nexora-offline-enrollment+jws';
+
+    public const PROOF = 'nexora-offline-enrollment-proof+jws';
+
+    private const TYPES = [self::KEYSET, self::RECEIPT, self::ENROLLMENT, self::PROOF];
+
     public static function sign(array $payload, string $type, string $kid, #[\SensitiveParameter] string $secret): string
     {
-        if (! extension_loaded('sodium') || ! in_array($type, [self::KEYSET, self::RECEIPT], true) || ! preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $kid) || strlen($secret) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
+        if (! extension_loaded('sodium') || ! in_array($type, self::TYPES, true) || ! preg_match('/\A[A-Za-z0-9_-]{1,64}\z/', $kid) || strlen($secret) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
             throw new InvalidArgumentException('Invalid control signing profile.');
         }
         $header = OfflineCanonicalJson::encode(['alg' => 'Ed25519', 'kid' => $kid, 'typ' => $type]);
@@ -24,7 +30,7 @@ final class OfflineSignedControl
 
     public static function verify(string $compact, string $type, array $trustedKeys): array
     {
-        if (! extension_loaded('sodium') || strlen($compact) > 100000 || ! in_array($type, [self::KEYSET, self::RECEIPT], true)) {
+        if (! extension_loaded('sodium') || strlen($compact) > 100000 || ! in_array($type, self::TYPES, true)) {
             throw new InvalidArgumentException('Invalid control envelope.');
         }
         $p = explode('.', $compact);

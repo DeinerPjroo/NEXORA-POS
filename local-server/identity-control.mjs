@@ -21,6 +21,13 @@ if (
     "reboot-snapshot",
     "reboot-clock",
     "reboot-revalidate",
+    "commercial-initialize",
+    "commercial-enroll",
+    "commercial-keys",
+    "commercial-receive",
+    "commercial-receive-interrupted",
+    "commercial-status",
+    "commercial-recovery-confirm",
   ].includes(action)
 )
   throw Error("Unknown local identity action");

@@ -5,6 +5,14 @@ export const INSTALLS = resolve(ROOT, ".runtime/local-server");
 export const PHP = resolve(ROOT, ".runtime/php-official-8.3.38/php.exe");
 export function validateEnvironment(p, env) {
   if (
+    p.commercialExperiment &&
+    (env.NEXORA_COMMERCIAL_LOCAL_SANDBOX !== "6-B4" ||
+      resolve(env.NEXORA_LOCAL_COMMERCIAL_ROOT ?? ".") !==
+        resolve(INSTALLS, p.installation) ||
+      env.NEXORA_BLOCK_EXTERNAL_HTTP !== "1")
+  )
+    throw Error("Commercial environment mismatch");
+  if (
     p.identityExperiment &&
     (!p.network ||
       env.NEXORA_LOCAL_IDENTITY !== "6-B3" ||
@@ -41,10 +49,13 @@ export function validateLease(m, database, token) {
       "LocalServerRuntimeTest",
       "LocalServerNetworkTest",
       "LocalIdentityRuntimeTest",
+      "LocalCommercialRuntimeTest",
     ].includes(m.filter) ||
     (m.filter === "LocalServerNetworkTest" && m.local_network !== true) ||
     (m.filter === "LocalIdentityRuntimeTest" &&
       (m.local_identity !== true || m.local_network !== true)) ||
+    (m.filter === "LocalCommercialRuntimeTest" &&
+      (!m.local_commercial || !m.local_identity || !m.local_network)) ||
     m.account_revoked === true ||
     (m.expires_at &&
       (!Number.isFinite(Date.parse(m.expires_at)) ||
@@ -70,9 +81,17 @@ export function fixtureLease(p, env) {
   if (
     p.identityExperiment &&
     (manifest.local_identity !== true ||
-      manifest.filter !== "LocalIdentityRuntimeTest")
+      !["LocalIdentityRuntimeTest", "LocalCommercialRuntimeTest"].includes(
+        manifest.filter,
+      ))
   )
     throw Error("Identity fixture not registered");
+  if (
+    p.commercialExperiment &&
+    (manifest.filter !== "LocalCommercialRuntimeTest" ||
+      !manifest.local_commercial)
+  )
+    throw Error("Commercial fixture not registered");
 }
 export function contained(root, path) {
   const result = resolve(root, path),
@@ -89,6 +108,11 @@ export function contained(root, path) {
   return result;
 }
 export function validateProfile(p) {
+  if (
+    p.commercialExperiment !== undefined &&
+    (p.commercialExperiment !== true || !p.identityExperiment)
+  )
+    throw Error("Invalid commercial profile");
   if (
     p.schema !== 1 ||
     !/^[a-f0-9-]{36}$/.test(p.installation) ||

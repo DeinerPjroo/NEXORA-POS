@@ -1,8 +1,64 @@
 # 6-B4 — derechos comerciales offline
 
-25 diciembre 2026. Rama `wip/offline-license-b4-0481`; incremento actual experimental0.48.0-alpha.2 desde `c304c70`. Autorización explícita de continuación para administración comercial, custodia y presupuestos, exclusivamente3322. B2/B3 aprobados conservados, sin merge main. **6-B4 IN_PROGRESS**. Las secciones del primer incremento conservan su alcance histórico; la actualización siguiente sustituye sus pendientes administrativos.
+26 diciembre 2026. Rama `wip/offline-license-b4-0481`; incremento actual experimental0.48.0-alpha.3 desde `6cf37fd`. Autorización del adjunto `53ec804d` exclusivamente para aprovisionamiento confiable e integración del runtime en3322. B2/B3 aprobados conservados, sin merge main. **6-B4 IN_PROGRESS**. Los apartados A/B conservan evidencia histórica; los pendientes vigentes se enumeran en C.
 
-## Segundo incremento: administración Cloud y custodia experimental
+## Tercer incremento: aprovisionamiento y runtime — verificado en laboratorio
+
+Alcance autorizado26dic2026 desde `6cf37fd`: exclusivamente laboratorio3322, datos ficticios y runtime6-B1/B2/B3. No integración financiera ni activación de Louis Pizza. C validado experimentalmente; no certificación productiva ni cierre6-B4.
+
+### Procedimiento de confianza
+
+1. El propietario local inicializa la identidad de recibos desde la consola privada del runtime. Se valida propietario activo, sucursal, permiso administrativo y contraseña; se exige el factor local existente cuando está configurado. Se genera una clave Ed25519 propia, protegida con DPAPI CurrentUser bajo la ACL privada de la instalación. No comparte claves con TLS ni con Cloud. Una identidad previa o un binding SQL existente impiden regenerarla silenciosamente.
+2. El administrador Cloud, con permisos propios y MFA, registra la instalación y su clave pública; prepara `enrollment.prepare` con contraseña y factor fresco. La autorización firmada dura300segundos y vincula instalación/empresa/sucursal/licencia/clave pública de recibos, nonce aleatorio, operación y huella de raíz. No es un bearer token: exige prueba firmada con la clave local. UUID, IP o hardware no sustituyen esa prueba.
+3. El operador obtiene la huella pública desde la consola Cloud autenticada y la verifica independientemente antes de introducir `expected_fingerprint` en `commercial-enroll`. **No debe copiar automáticamente la huella del mismo archivo de autorización recibido.** El catálogo se verifica con esa raíz y el grant con una hoja admitida; se comprueban identidad, vigencia y clave local. Una raíz sustituida no puede convertirse en confiable por incluirse en el paquete.
+4. La raíz y binding quedan sellados con DPAPI, junto al diario externo de catálogos. La instalación produce una prueba del digest exacto de la autorización y su operación; `enrollment.confirm` comprueba firma, actor/revisión, plazo y uso único. Replay de la misma solicitud Cloud devuelve el recibo original sin extender fechas. Nueva confirmación o nuevo enrolamiento sobre una instalación confirmada se rechazan. Si un enrolamiento ya fijado no se confirmó dentro del plazo, no se resetea: requiere intervención administrativa y, cuando no puede recuperarse la evidencia original, una instalación nueva conservando la anterior.
+
+### Recepción y consulta local
+
+Se reutilizan `OfflineLicenseLedger`, `OfflinePublicKeySet`, el supervisor y las guardas existentes. La consola privada `identity-control.mjs` admite `commercial-initialize`, `commercial-enroll`, `commercial-keys`, `commercial-receive`, `commercial-status` y `commercial-recovery-confirm`. No hay endpoint público ni panel visual nuevo; los comandos requieren un supervisor vivo, su token de control, perfil explícito `commercialExperiment`, lease vigente de `LocalCommercialRuntimeTest`, contexto local3322 y propietario autorizado. El perfil carga Sodium solo en su PHP privado. No se modifica PHP/XAMPP global.
+
+La confianza persiste fuera de SQL: raíz/binding sellados, catálogo firmado con revisión/digest y piso del último recibo comercial. Cambiar la raíz o restaurar un catálogo anterior no reinicia esos pisos. La rotación legítima conserva claves históricas para comprobar el diario, pero las hojas revocadas no autorizan nuevos manifiestos. Esa separación permite recibir una revocación nueva sin usar una clave comprometida como autoridad vigente.
+
+Cada emisión Cloud expone también el UUID de su operación de entrega, conservado en el registro idempotente existente. El recibo local versión2 firma instalación, empresa, sucursal, licencia, revisión, digest, operación durable y fase. Cloud rechaza incluso una firma de identidad válida si confirma otra operación. Para instalaciones enroladas no admite el recibo legado versión1. La firma se genera después del commit y de comprobar la fila durable correspondiente; el diario precede al commit. Un corte tras el commit y antes de firmar permite reintentar exactamente sin una segunda recepción ni nueva vigencia. El punto de fallo del ensayo existe solo en la consola del fixture registrado, nunca como opción de API/producto.
+
+`commercial-status` prepara el contrato del futuro panel: estado y restricciones, revisión, claims con plan/modalidad/presupuestos, última recepción validada, segundos offline restantes, confianza/huella/piso del catálogo, cuarentena y revocación. Consulta SQL y evidencia local sin solicitar Cloud. `financial_operations_enabled` permanece siempre falso; `can_start` describe únicamente la decisión comercial, no autoriza escrituras financieras ni salta permisos.
+
+### Recuperación y límites
+
+Restaurar SQL conservando la evidencia externa no devuelve revisiones antiguas. Pérdida/alteración del diario, claves o confianza produce restricción; no hay fallback, creación automática de claves ni limpieza para conseguir que pase. La recuperación administrativa verifica contraseña y factor local configurado, huella original, identidad sellada restaurada desde su respaldo y diario consistente. Registra auditoría y conserva el estado revocado/vencido; no cambia el reloj, la vigencia ni las revisiones. Si la identidad original no es recuperable, no se reconstruye a partir del UUID/IP: requiere nuevo enrolamiento de otra instalación y revisión administrativa de las reservas existentes.
+
+Los reinicios de PHP/consola y supervisor usan la identidad de arranque inmutable de6-B3. No se modifican el reloj monotónico, la tolerancia5segundos, la cuarentena ni la revalidación temporal con contraseña/MFA. No se reinicia Windows en este incremento. La reinstalación se evalúa mediante pérdida de identidad y rechazo de regeneración sobre el binding existente, junto a los controles de identidad; no se reinstala Windows ni se anuncia recuperación portable de DPAPI. Una reinstalación del sistema sin el contexto DPAPI original puede impedir descifrar el respaldo y exige el procedimiento de nueva instalación, sin reasignar automáticamente reservas anteriores. Restaurar coordinadamente SQL, diarios y todos los blobs DPAPI a un estado anterior, clonar íntegramente el contexto Windows o controlar su identidad de servicio excede la resistencia demostrada. DPAPI protege frente a otros contextos de usuario; no hace invulnerable al mismo usuario privilegiado. No se implementa fencing ni transferencia de autoridad6-B5.
+
+### Contrato de custodia productiva y clasificación
+
+`CloudOfflineSigningCustody` exige operaciones separadas para manifiestos, autorización de enrolamiento, catálogo público y ciclo de vida administrativo. Un proveedor HSM/KMS deberá preservar Ed25519/perfiles JWS/canonicalización y kid, usar identificadores opacos, impedir exportación de claves, controlar propósito/identidad de servicio, publicar una raíz autenticada, auditar de forma externa y soportar rotación, revocación y recuperación autorizadas. Debe gestionar plazos de indisponibilidad sin fallback a claves locales, respaldos/recuperación del proveedor y conservación de claves públicas históricas. No se contrata ni se configura infraestructura productiva.
+
+Validable en laboratorio: firmas e interoperabilidad, scopes/MFA, DPAPI/ACL del usuario de desarrollo, durabilidad, revisiones, reinicios de servicios, permisos SQL y separación de configuraciones. Requiere infraestructura productiva: aislamiento entre hosts/cuentas de servicio, custodia no exportable real, cadena de distribución/recuperación de raíz, almacenamiento/respaldos externos, supervisión/auditoría externa y operación ante compromiso de infraestructura. El proveedor cifrado experimental continúa explícito y no equivale a HSM.
+
+La prueba de separación utiliza dos procesos Laravel, dos esquemas/cuentas3322 y APP_KEY distintas; intercambia exclusivamente material público/autorizaciones/manifiestos/recibos. La cuenta local tiene DML solo sobre su esquema y no puede consultar la tabla de custodia Cloud. Comparten el computador y usuario Windows del laboratorio: esto no demuestra aislamiento frente a ese usuario o un administrador del host. La restauración dirigida afecta únicamente tablas comerciales sintéticas, nunca datos operativos principales.
+
+### Resultados dirigidos de C
+
+- Runtime local real:1test/39aserciones en `nexora_test_4ed72a5567fdd817`,517.897segundos. HTTPS con CA propia verificada, identidad DPAPI, huella incorrecta, firma alterada antes de persistir, corte simulado después del commit/antes de firmar, replay sin duplicados, reinicio real del supervisor/PHP/worker con boot estable, consulta sin Cloud, catálogo alterado/anterior, rotación y clave comprometida, revocación durable y recibos firmados.
+- Cloud separado:1test/4aserciones en `nexora_test_9beabefacf61c9fa`. Proceso/configuración/credenciales/APP_KEY distintos; recibe prueba real del cliente y acuse versión2 de la operación emitida. Reserva comercial conservada tras la revocación. El cliente no tiene acceso SQL a la custodia Cloud ni recibe sus claves privadas/APP_KEY.
+- Enrolamiento:1test/10aserciones en `nexora_test_12dc4d767dd48f42`; MFA,5min, prueba inválida, replay exacto, uso único, rechazo de nuevo enrolamiento sobre instalación confirmada y vencimiento con una prueba válida de otra instalación sintética.
+- Operación exacta del acuse:1test/3aserciones en `nexora_test_b70b54988f048b0d`; una firma válida para otra operación se rechaza y la correcta se admite sin liberar capacidad.
+- Confianza pura:1test/5aserciones; raíz sustituida, catálogo alterado, retroceso y catálogo diferente con igual revisión rechazados. Contratos Node6tests aprobados, incluidos lease comercial/identidad/red explícitos y guardas previas afectadas.
+
+Total vigente: **5 casos PHP únicos/61aserciones +6tests Node**. Migración122 exclusivamente sandbox;123 migraciones completas por fixture. Las cuentas de los ensayos quedaron revocadas; puertos5218/8038/5297/5468 sin listeners al finalizar. No nueva instancia SQL permanente. El checkpoint SQL de3599bytes, verificado SHA256 antes de restaurar, contiene únicamente las dos tablas comerciales de ese fixture: no es un respaldo completo del restaurante. La restauración anterior fue bloqueada incluso al retirar temporalmente los diarios recientes, conservando el piso DPAPI. Reaplicar exactamente la revocación recuperó la revisión3 sin devolver derechos. Pérdida de diario/identidad, intento de regeneración y recuperación administrativa mantuvieron la restricción/revocación. Los archivos originales retirados durante las pruebas se conservaron y repusieron, sin borrado de fixtures.
+
+Intentos conservados: `b7cb6408185f605f` fue rechazado correctamente por cuenta de fixture con DDL; se corrigió a DML exclusivo, sin relajar `probe.php`. `abaf1d52810d6c55` y su Cloud `47c3a728e6c9ecf4` detectaron código de salida cero en errores CLI: se añadió rechazo no-cero y error genérico, sin omitir validaciones. Ambos cerraron sus cuentas. Un ciclo intermedio `839a2b5ff32d084c`/`57434a085420bc7c` aprobó1/35 +1/4; se repitió únicamente la integración al añadir el piso sellado de recibos, el SQL restaurable y la operación de entrega exacta, no por rutina. La prueba inicial de enrolamiento1/9 fue sustituida por el caso ampliado1/10. Rechazos de consola se registran sin datos de entrada ni material privado. Pint/sintaxis/formato dirigidos aprobados; no UI, capturas, build ni suites generales por no cambiar interfaces.
+
+Espacio comprobado:19.77GiB antes del incremento y18.52GiB después. Principal3323 no consultada ni modificada en C; se conserva la referencia histórica de2712ventas/2921pagos, sin atribuir una nueva comprobación. Louis, XAMPP, original3318, respaldos, mapas y evidencia anterior intactos. No se realizó reinicio de Windows, corte eléctrico ni prueba física nueva de Samsung/iPhone. El intercambio Cloud/local del laboratorio usa archivos públicos en un directorio con ACL del usuario/SYSTEM, no un conector productivo a un dominio remoto. La huella tiene confirmación administrativa explícita; no se anuncia aprovisionamiento remoto automático sin esa ceremonia.
+
+### Pendientes vigentes después de C
+
+1. Próximo incremento: integración operativa y continuidad de obligaciones financieras existentes, con permisos/estados reales y pruebas específicas; no iniciado bajo esta autorización exclusiva de C.
+2. Panel administrativo y estabilización final de6-B4; no desarrollar aún toda la interfaz en este incremento.
+3. Despliegue/custodia productiva, distribución autenticada de raíces y recuperación entre identidades Windows/hosts, según la clasificación anterior. No afirmar validación HSM ni resistencia absoluta a restauración/clonación coordinada.
+4. Fencing, transferencia de autoridad y sincronización real corresponden a6-B5/posteriores y permanecen sin iniciar. No instalador definitivo, offlineLouis ni merge main.
+
+## Evidencia y alcance histórico del segundo incremento
 
 Servicios reales sobre los planes, contratos, excepciones y capacidades efectivos existentes: registro manual autorizado de instalación/sucursal, política explícita, reserva de presupuestos, emisión, renovación, revocación, acuse firmado y liberación controlada. No se crean suscripciones paralelas ni precios. Se conserva la proyección y el receptor de alpha.1. Las ventanas siguen siendo24h/72h/7d/15d/30d, sin duración predeterminada, limitadas por contrato; permanente continúa deshabilitado.
 
@@ -90,7 +146,7 @@ C:\xampp\php\php.exe -d extension=sodium scripts/evaluate-sql.php --filter=Offli
 C:\xampp\php\php.exe -d extension=sodium scripts/evaluate-sql.php --filter=OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once --local-commercial
 ```
 
-## Pendientes obligatorios para cerrar6-B4
+## Pendientes registrados en alpha.1 — históricos, actualizados por B/C
 
 1. Administración Cloud real de política, binding, asignaciones, emisión, renovaciones y revocaciones: permisos/MFA/auditoría y servicio de custodia de claves privadas. Sin condiciones definitivas de permanente.
 2. Canal confiable de claves públicas y rotación administrativa autorizada; las pruebas de este incremento solo cambian el keyring confiable del fixture.

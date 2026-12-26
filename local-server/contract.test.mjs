@@ -31,6 +31,25 @@ const base = {
   },
 };
 
+test("commercial runtime requires explicit commercial/identity/network lease", () => {
+  const token = "b".repeat(64),
+    m = {
+      database: base.sql.database,
+      phase: "ready",
+      filter: "LocalCommercialRuntimeTest",
+      local_identity: true,
+      local_network: true,
+      local_commercial: true,
+      token,
+    };
+  assert.doesNotThrow(() => validateLease(m, m.database, token));
+  for (const field of ["local_commercial", "local_identity", "local_network"])
+    assert.throws(() =>
+      validateLease({ ...m, [field]: false }, m.database, token),
+    );
+  assert.throws(() => validateProfile({ ...base, commercialExperiment: true }));
+});
+
 test("identity experiment requires registered fixture and exact environment scope", () => {
   const token = "a".repeat(64),
     m = {

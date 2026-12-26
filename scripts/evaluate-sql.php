@@ -57,7 +57,7 @@ $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
 $localCommercial = ($argv[2] ?? '') === '--local-commercial';
 $localIdentity = ($argv[2] ?? '') === '--local-identity' || $localCommercial;
 $localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
-if ($localCommercial && ! in_array($filter, ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true)) {
+if ($localCommercial && ! in_array($filter, ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineEnrollmentTest', 'CloudOfflineEnrollmentTest::test_signed_revocation_receipt_must_confirm_exact_delivery_operation', 'CloudCommercialExchangeTest', 'LocalCommercialRuntimeTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true)) {
     throw new LogicException('Only registered6-B4 case');
 }
 if ($localCommercial && ! extension_loaded('sodium')) {
@@ -140,7 +140,7 @@ try {
     echo 'Laboratorio11.4.14 SOLO3322: '.$database.PHP_EOL;
     $process = new Process([...$base, 'vendor/bin/phpunit', '--testdox', $option], dirname(__DIR__).'/backend', [...$environment, 'NEXORA_EVAL_STAGE' => 'test']);
     $start = microtime(true);
-    $status = $process->setTimeout(480)->run(fn ($type, $output) => print ($output));
+    $status = $process->setTimeout($filter === 'LocalCommercialRuntimeTest' ? 900 : 480)->run(fn ($type, $output) => print ($output));
     $manifest['test_seconds'] = round(microtime(true) - $start, 3);
     $manifest['exit_code'] = $status;
 } finally {

@@ -106,4 +106,18 @@ final class ExperimentalCloudSigningCustody implements CloudOfflineSigningCustod
 
         return ['provider' => 'experimental_encrypted_db', 'revision' => $v->revision, 'root_kid' => $v->root_kid, 'root_public' => $v->root_public, 'root_fingerprint' => hash('sha256', OfflineManifestVerifier::decode64($v->root_public)), 'bundle' => $v->published_bundle];
     }
+
+    public function enrollment(array $payload): string
+    {
+        $this->guard();
+        $v = DB::table('cloud_offline_vault')->where('id', 1)->first();
+        $k = DB::table('cloud_offline_keys')->where('kid', $v->active_kid)->where('state', 'active')->first();
+        abort_unless($k, 409);
+        $secret = $this->open($k->encrypted_secret, 'commercial-leaf', $k->kid, $k->public_key);
+        try {
+            return OfflineSignedControl::sign($payload, OfflineSignedControl::ENROLLMENT, $k->kid, $secret);
+        } finally {
+            sodium_memzero($secret);
+        }
+    }
 }

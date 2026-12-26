@@ -51,6 +51,7 @@ export async function install(input) {
     sql: input.sql,
     ...(input.network ? { network: input.network } : {}),
     ...(input.identityExperiment ? { identityExperiment: true } : {}),
+    ...(input.commercialExperiment ? { commercialExperiment: true } : {}),
   });
   if (p.network)
     Object.assign(input.environment, {
@@ -62,6 +63,12 @@ export async function install(input) {
     Object.assign(input.environment, {
       NEXORA_LOCAL_IDENTITY: "6-B3",
       NEXORA_IDENTITY_LOCAL_SANDBOX: "6-B3",
+    });
+  if (p.commercialExperiment)
+    Object.assign(input.environment, {
+      NEXORA_COMMERCIAL_LOCAL_SANDBOX: "6-B4",
+      NEXORA_LOCAL_COMMERCIAL_ROOT: root,
+      NEXORA_BLOCK_EXTERNAL_HTTP: "1",
     });
   validateEnvironment(p, input.environment ?? {});
   fixtureLease(p, input.environment);
@@ -171,6 +178,13 @@ export async function install(input) {
       input.environment.APP_KEY ??
       "base64:" + randomBytes(32).toString("base64"),
     NEXORA_LOCAL_INSTALLATION: id,
+    ...(p.commercialExperiment
+      ? {
+          NEXORA_COMMERCIAL_LOCAL_SANDBOX: "6-B4",
+          NEXORA_LOCAL_COMMERCIAL_ROOT: root,
+          NEXORA_COMMERCIAL_NODE: "C:/Program Files/nodejs/node.exe",
+        }
+      : {}),
     ...(p.identityExperiment
       ? {
           NEXORA_LOCAL_IDENTITY: "6-B3",
@@ -226,7 +240,7 @@ export async function install(input) {
   );
   writeFileSync(
     resolve(root, "php.ini"),
-    `extension_dir="${resolve(PHP, "../ext").replaceAll("\\", "/")}"\nextension=curl\nextension=fileinfo\nextension=gd\nextension=intl\nextension=mbstring\nextension=openssl\nextension=pdo_mysql\nextension=pdo_sqlite\nextension=sqlite3\nextension=zip\nexpose_php=Off\ndisplay_errors=Off\nlog_errors=On\nerror_log="${resolve(root, "php-errors.private.log").replaceAll("\\", "/")}"\nupload_tmp_dir="${resolve(root, "backend/storage/tmp").replaceAll("\\", "/")}"\npost_max_size=8M\nupload_max_filesize=6M\nmemory_limit=256M\n`,
+    `extension_dir="${resolve(PHP, "../ext").replaceAll("\\", "/")}"\n${p.commercialExperiment ? "extension=sodium\n" : ""}extension=curl\nextension=fileinfo\nextension=gd\nextension=intl\nextension=mbstring\nextension=openssl\nextension=pdo_mysql\nextension=pdo_sqlite\nextension=sqlite3\nextension=zip\nexpose_php=Off\ndisplay_errors=Off\nlog_errors=On\nerror_log="${resolve(root, "php-errors.private.log").replaceAll("\\", "/")}"\nupload_tmp_dir="${resolve(root, "backend/storage/tmp").replaceAll("\\", "/")}"\npost_max_size=8M\nupload_max_filesize=6M\nmemory_limit=256M\n`,
   );
   return root;
 }

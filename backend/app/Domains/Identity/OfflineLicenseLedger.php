@@ -14,10 +14,15 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 // subscription engine, business mutation or fallback to legacy entitlements.
 final class OfflineLicenseLedger
 {
-    public function __construct(private readonly array $trustedPublicKeys) {}
+    public function __construct(private readonly array $trustedPublicKeys, private readonly ?array $journalPublicKeys = null) {}
 
     private function guard(): void
     {
+        if (getenv('NEXORA_LOCAL_COMMERCIAL_ROOT')) {
+            RuntimeCommercialGuard::check();
+
+            return;
+        }
         abort_unless(PHP_SAPI === 'cli' && app()->environment('testing') && getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4', 503);
         app(LocalIdentity::class)->guard();
         $manifest = \NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
@@ -75,6 +80,10 @@ final class OfflineLicenseLedger
 
     private function directory(object $row): string
     {
+        if (getenv('NEXORA_LOCAL_COMMERCIAL_ROOT')) {
+            return RuntimeCommercialGuard::check().'/commercial/journal';
+        }
+
         return \NexoraEvaluationDatabaseIdentity::ROOT.'/runs/'.DB::getDatabaseName().'.commercial/'.$row->installation_uuid;
     }
 
@@ -108,7 +117,7 @@ final class OfflineLicenseLedger
         if (filesize($latest[0]) > 100000) {
             throw new DomainException('Commercial journal file too large.');
         }
-        $v = OfflineManifestVerifier::verify(file_get_contents($latest[0]), $this->trustedPublicKeys);
+        $v = OfflineManifestVerifier::verify(file_get_contents($latest[0]), $this->journalPublicKeys ?? $this->trustedPublicKeys);
         OfflineCommercialPolicy::assertBinding($v, $this->binding($row));
         if ($v->claims['revision'] !== $highest || ! hash_equals($v->digest, $latest[1]) || $highest < $row->revision || ($highest === $row->revision && ! hash_equals($v->digest, $row->digest))) {
             throw new DomainException('Commercial journal/database mismatch.');
