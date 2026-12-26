@@ -26,6 +26,9 @@ final class OfflineLicenseLedger
         abort_unless(PHP_SAPI === 'cli' && app()->environment('testing') && getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4', 503);
         app(LocalIdentity::class)->guard();
         $manifest = \NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
+        if (($manifest['local_financial'] ?? false) && getenv('NEXORA_OFFLINE_FINANCIAL_TEST') === '6-B4-D' && in_array($manifest['filter'], ['OfflineOperationalIntegrationTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency'], true)) {
+            return;
+        }
         abort_unless(($manifest['local_commercial'] ?? false) && in_array($manifest['filter'], ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineRecipientTest'], true), 503);
     }
 
@@ -210,8 +213,22 @@ final class OfflineLicenseLedger
 
     public function current(User $actor): array
     {
+        return $this->decision($actor, true);
+    }
+
+    public function authorizedSnapshot(User $actor): array
+    {
+        return $this->decision($actor, false);
+    }
+
+    private function decision(User $actor, bool $administrative): array
+    {
         $this->guard();
-        $actor = $this->owner($actor);
+        if ($administrative) {
+            $actor = $this->owner($actor);
+        } else {
+            abort_unless($actor->is_active && $actor->tenant_id === config('local_server.tenant') && $actor->canAccessBranch(config('local_server.branch')), 403);
+        }
         $trusted = true;
         try {
             app(LocalIdentity::class)->clock();

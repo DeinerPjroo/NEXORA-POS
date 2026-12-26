@@ -21,11 +21,16 @@ final class CommercialServiceContext
         $covered = in_array($license['coverage_state'], ['active', 'trial', 'grace'], true) && $license['terms'];
         $allowed = $license['mode'] === 'legacy' ? array_keys(CloudModules::AVAILABLE) : ($covered ? array_column($license['terms']['modules'], 'code') : []);
 
-        return ['allowed_payment_capabilities' => CloudPaymentCapabilities::codes($license), 'schema_version' => 1, 'captured_at' => $license['evaluated_at'], 'mode' => $license['mode'], 'revision' => $license['revision'], 'allowed_modules' => array_values(array_intersect($allowed, array_keys(CloudModules::AVAILABLE)))];
+        $context = ['allowed_payment_capabilities' => CloudPaymentCapabilities::codes($license), 'schema_version' => 1, 'captured_at' => $license['evaluated_at'], 'mode' => $license['mode'], 'revision' => $license['revision'], 'allowed_modules' => array_values(array_intersect($allowed, array_keys(CloudModules::AVAILABLE)))];
+
+        return isset($license['offline_local']) ? OfflineOperationAccess::serviceContext($context, $license['offline_local']) : $context;
     }
 
     public static function permits(?array $context, string $module): bool
     {
+        if (OfflineOperationalContext::requested() && (! isset($context['offline_admission']) || ! OfflineOperationAccess::valid($context['offline_admission']) || $context['offline_admission']['modules'] !== ($context['allowed_modules'] ?? null))) {
+            return false;
+        }
         if (! array_key_exists($module, CloudModules::AVAILABLE)) {
             throw new \LogicException('Modulo comercial desconocido.');
         }
@@ -36,6 +41,9 @@ final class CommercialServiceContext
 
     public static function inherit(int $tenantId, ?array $parent): ?array
     {
+        if (OfflineOperationalContext::requested()) {
+            return self::capture($tenantId);
+        }
         if ($parent === null) {
             return null;
         }

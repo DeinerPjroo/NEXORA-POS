@@ -27,6 +27,7 @@ if (
     "commercial-receive",
     "commercial-receive-interrupted",
     "commercial-status",
+    "commercial-operational-status",
     "commercial-recovery-confirm",
   ].includes(action)
 )

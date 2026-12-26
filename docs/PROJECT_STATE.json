@@ -4,12 +4,12 @@
   "reference_date": "2026-12-26",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
-  "version": "0.48.0-alpha.3",
+  "version": "0.48.0-alpha.4",
   "phase": 6,
-  "module": "6-B4-C trusted enrollment and isolated local runtime integration",
+  "module": "6-B4-D experimental operational rights and bounded financial continuity",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "6-B4-C verified experimentally; B4 remains open. Operational integration/financial continuity belong to the next increment.",
-  "last_completed_task": "6-B4-C",
+  "active_task": "6-B4-D verified only in synthetic3322; administrative interface and final stabilization remain pending. No production offline writer or B5.",
+  "last_completed_task": "6-B4-D",
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
   "recipe_commercial_verification": "3.3-B2/padreB COMPLETED: receta exacta por variante, reglas append-only por opcion con efectos add/remove/none por porcion. FK tenant/producto/version/variante/opcion/insumo, revisiones/UUID/Tenant lock/auditoria, no retiradas excesivas. Desglose actual de pedidos usa solo hojas reales vigentes y snapshots, exige recetas/pedidos/scopes/revision; no stock/dinero ni costo historico. Nativas5/100 y regresion7/105; SQL5/100 y carrera final1/13 en esquemas conservados; Chromium2/57.1s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista dirigidos. Migracion56 aplicada/DDL. SeguirC costos reales; D-F pendientes.",
@@ -42,7 +42,7 @@
     "assertions": 591,
     "playwright": 10
   },
-  "current_verification": "6-B4-C:5 unique PHP cases/61 assertions (runtime1/39, separate Cloud1/4, enrollment1/10, exact delivery1/3, trust unit1/5); Node contracts6 passed. All SQL3322/123 migrations. Real PHP+Node/TLS restart, separate schemas/credentials/APP_KEY, DPAPI, signed receipts, SQL checkpoint restore, missing evidence and revocation preserved. Earlier DDL fixture and CLI-exit failures retained/corrected; accounts revoked and lab ports closed. No UI/build/general suite/SQL3323. B4 still open.",
+  "current_verification": "6-B4-D: native integration6/57, concurrency1/13, online sales regression2/24, manifest unit5/58:14 tests/152 assertions passed. SQL only3322,124 sandbox migrations (online regression116); all temporary SQL accounts revoked, fixtures retained. Real expiry, mixed/partial payments, explicit tips/refunds, cash close, kitchen, supplier debt/payment and courier return; new debts, excess tips, old revisions, missing journal, revocation/quarantine and Web/permanent rejected. Pint and Node syntax passed; no UI/build/general suite/SQL3323. Financial authority exists only in explicit ephemeral CLI/testing scope, never production. B4 remains open.",
   "working_verification": "3.1-PREP COMPLETED: destinos por línea y cantidades pendientes, cuenta única de mesa, adiciones sin reenvío y correcciones trazables. Comandas por atención; recogidas takeaway y domicilios delivery con dirección/repartidor/estados reales separados de pagos. SQL6/115 cubiertos entre ejecuciones, nuevas pruebas nativas y dependencias2/52; Chromium2 cubiertos: flujo real1 aprobado2.1min y mesero sin cobro1 aprobado17.2s, trace=off, capturas KDS/domicilios revisadas y build/TS/Pint correctos. Handoff final SQL1/20 incluido. Migraciones31/32 aplicadas/DDL; sin fixtures en empresa real ni cambios al motor financiero. Seguir3.1-C.",
   "development_protocol": "Modo rápido: código funcional, contexto mínimo, solo pruebas indispensables por impacto; sin suites generales/Playwright/capturas rutinarias; continuidad resumida y commits por módulo. AGENTS.md prevalece.",
   "retained_test_schemas": [
@@ -988,7 +988,7 @@
   },
   "offline_commercial_b4": {
     "status": "IN_PROGRESS",
-    "authorization": "Foundation fab4a038;25Dec Cloud custody/budgets;26Dec attachment53ec804d exclusively trusted provisioning and runtime increment C",
+    "authorization": "Foundation fab4a038;25Dec Cloud custody/budgets;26Dec53ec804d incrementC;26Dec1cedd033 exclusively operational integration/financial continuity incrementD on3322",
     "foundation_status": "VERIFIED_EXPERIMENTAL_TESTING_ONLY",
     "administration_status": "VERIFIED_EXPERIMENTAL_TESTING_ONLY",
     "administration_base_commit": "c304c70",
@@ -1093,11 +1093,41 @@
     "free_before_gib": 22.37,
     "free_after_gib": 21.91,
     "operational_runtime_enabled": false,
+    "operational_integration_status": "VERIFIED_EXPERIMENTAL_SYNTHETIC_3322_ONLY",
+    "operational_base_commit": "ac5dcf5",
+    "operational_tests": {
+      "tests": 6,
+      "assertions": 57,
+      "schema": "nexora_test_1c7a59800e1a8132"
+    },
+    "operational_concurrency_tests": {
+      "tests": 1,
+      "assertions": 13,
+      "schema": "nexora_test_c386c30d9b6b256f"
+    },
+    "online_sales_regression": {
+      "tests": 2,
+      "assertions": 24,
+      "schema": "nexora_test_f032e7154a29d3d3"
+    },
+    "operational_manifest_regression": { "tests": 5, "assertions": 58 },
+    "operational_failed_schemas_retained": [
+      "nexora_test_ae3eda19026848fb",
+      "nexora_test_3af77a1682c7d689",
+      "nexora_test_978825d48a61b68a"
+    ],
+    "operational_migration": "sandbox/commercial/2026_12_26_000123_add_offline_admission_to_operation_receipts.php",
+    "operational_migrations_total": 124,
+    "operational_accounts_revoked": true,
+    "operational_free_before_gib": 10.79,
+    "operational_free_after_gib": 9.49,
+    "operational_financial_authority": "CLI/testing + real3322 identity + registered fixture/filter + explicit scoped900s monotonic grant; finally clears; absent in HTTP/production",
+    "operational_continuity": "Original scoped sealed receipt and existing domain permission/revision; fixed original financial ceiling; no new consumption or debt after expiry",
     "pending": [
       "Production custody HSM/KMS, independent key protection and recovery; controlled root rotation",
       "Production authenticated root distribution and deployment recovery across Windows identities/hosts",
-      "Operational integration with business-domain enforcement; no offline financial writer enabled",
-      "Existing financial obligation continuity integration",
+      "Production offline writer authority/fencing belongs to6-B5; no financial activation authorized",
+      "Additional operational scenarios and real-runtime end-to-end stabilization; current financial evidence is native synthetic SQL only",
       "Administrative interface and final runtime/security validation"
     ],
     "phase6_B5_started": false,

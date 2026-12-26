@@ -41,6 +41,7 @@ try {
                 'commercial-receive' => $service->receive($actor, $input['data']),
                 'commercial-receive-interrupted' => $service->receive($actor, $input['data'], static fn () => throw new RuntimeException('Laboratory interruption after durable receipt, before signing.')),
                 'commercial-status' => $service->status($actor),
+                'commercial-operational-status' => $service->operationalStatus($actor),
                 'commercial-recovery-confirm' => $service->confirmRecovery($actor, $input['data']),
                 default => throw new LogicException('Commercial command rejected'),
             };

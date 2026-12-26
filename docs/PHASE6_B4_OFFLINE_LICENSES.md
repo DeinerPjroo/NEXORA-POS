@@ -1,5 +1,59 @@
 # 6-B4 — derechos comerciales offline
 
+## Cuarto incremento: integración operativa — 0.48.0-alpha.4
+
+26dic2026 desde `ac5dcf5`, autorización `1cedd033`, rama experimental sin merge. **6-B4 sigue IN_PROGRESS**. La matriz siguiente se redactó antes de integrar servicios. Esta entrega sustituye el pendiente de integración experimental de C, no habilita un escritor offline productivo.
+
+### Implementación y alcance
+
+`OfflineOperationalContext` proyecta el manifiesto validado al DTO existente de `CloudLicense`; `CloudEntitlements`, capacidades Payments y contextos de continuidad conservan los servicios originales. `OfflineOperationAccess` clasifica comandos, exige módulos y presupuestos finitos y acota la continuidad a recibos originales sellados de la misma instalación/empresa/sucursal. Los comandos desconocidos fallan cerrados. Las consultas de módulos contratados se preservan tras vencimiento ordinario; los incidentes de seguridad bloquean el acceso operativo.
+
+Se integra el punto transaccional existente `IdempotentOperation`, con lock empresarial, controles originales de permisos y revisiones, comprobación de crecimiento de cupos y admisión en el recibo idempotente existente. La migración123 es **solo sandbox**, añade JSON nullable a ese recibo; no crea otro pedido, venta, pago o libro financiero. No se requiere esa columna para el flujo Web normal. El cupo de dispositivos se comprueba también al invitar en `LocalNetwork`; no se liberan presupuestos globales de Cloud por desconectar o revocar localmente.
+
+La continuidad admite únicamente referencias tipadas a pedidos/ventas, cajas, mesas, comandas, entregas, compras comprometidas, cuentas de proveedores, fondos de repartidor, verificaciones y consumos previos. Las cantidades, permisos, saldos y correcciones siguen validados por sus dominios. Se congela además el techo monetario original del pedido/venta/compra: un cobro o registro de deuda vencido no puede agregar propinas ni ampliar deuda. Las propinas registradas antes del vencimiento conservan su desglose explícito en pagos y devoluciones. Un contexto nulo o legado no acredita una obligación offline. Nuevos pedidos, adicionales, anticipos y modificaciones administrativas quedan rechazados tras vencimiento.
+
+El receptor incorpora consulta comercial de empleado autorizado sin privilegios de administrador; el diagnóstico administrativo privado `commercial-operational-status` añade cupos asignados/consumidos/restantes, módulos, restricciones y condiciones de continuidad, conservando estado de seguridad y vigencia. No se implementó todavía el panel visual completo.
+
+**Autoridad financiera:** exclusivamente ámbito efímero explícito de pruebas CLI/testing, identidad real3322, manifiesto de fixture y filtro registrados, duración técnica máxima900s medida monotónicamente y limpieza `finally`. No es una duración comercial ni fencing. Fuera de ese ámbito `financial_operations_enabled=false`; el middleware rechaza escrituras operativas ordinarias del runtime comercial sin autoridad. No hay activación offline de Louis Pizza ni de producción.
+
+### Evidencia dirigida
+
+| Caso | Resultado | Evidencia retenida |
+| --- | --- | --- |
+| Integración nativa: vencimiento real, pagos parciales/mixtos, propinas/devoluciones, cierre, renovación, permisos/empresa, cupos, revisión anterior, diario ausente, cuarentena/revocación, cocina, compras/proveedor, retorno de fondos; programada/ventana/Web/permanente | 6 pruebas /57 aserciones | `nexora_test_1c7a59800e1a8132` |
+| Dos procesos: misma UUID y dos intentos por saldo/revisión | 1 prueba /13 aserciones | `nexora_test_c386c30d9b6b256f` |
+| Regresión Web normal: replay y fallo de auditoría con rollback financiero completo | 2 pruebas /24 aserciones | `nexora_test_f032e7154a29d3d3` |
+| Perfil de manifiesto, firma y política | 5 pruebas /58 aserciones | PHPUnit dirigido sin SQL |
+
+Total14 pruebas/152 aserciones aprobadas; no suites generales. Integración y concurrencia usan124 migraciones exclusivamente3322; regresión Web116. Cuentas SQL temporales revocadas; esquemas, registros y evidencia retenidos. Pint y sintaxis Node aprobados. Sin cambio de interfaz: no build, capturas o pruebas visuales rutinarias.
+
+Importes **sintéticos**, no datos de Louis Pizza: caso de cobro conserva venta110, otra100 y devolución5; caja base1000 termina1165 más transferencia40 fuera del efectivo. La carrera deja una venta100, tres pagos que suman100 y caja1100, sin duplicar cobros. Compra comprometida10 recibe2 unidades y su pago deja caja90; devolución de fondo20 devuelve el saldo de repartidor a0 y caja100. Los escenarios se ejecutan en empresas separadas del fixture, no deben sumarse como un informe comercial.
+
+Intentos anteriores `ae3eda19026848fb`, `3af77a1682c7d689` y `978825d48a61b68a` conservados, no declarados aprobados: faltaban confirmación comercial/propinas, tenant del empleado, importe recibido no efectivo y confirmación de entrega en datos ficticios; el helper no capturaba `AuthorizationException`. Se corrigieron datos y aserciones, sin relajar validaciones. El runner omite retención automática en ámbitos protegidos. Un aviso inicial por nombre incorrecto de variable de esa omisión se corrigió; el registro de limpieza no muestra eliminaciones nuevas (última23dic).
+
+### Límites y continuidad
+
+Espacio real10.79GiB antes y9.49GiB después, menor al18.52GiB histórico; no copias completas ni limpieza de instancias/fixtures. No consultas ni modificaciones de3323 en este incremento; no se atribuyen nuevas verificaciones de sus conteos. Louis Pizza, XAMPP, original3318, respaldos y evidencias conservados.
+
+La evidencia financiera nueva es nativa SQL con firmas reales y servicios existentes, **no** certificación financiera del runtime desplegado o hardware. Se conserva la evidencia de procesos separados/DPAPI/TLS de C sin repetir copias completas; integración extremo a extremo y panel/estabilización quedan pendientes. Sin defensa absoluta contra administrador malicioso, clonación o restauración coordinada de todos los soportes; sellos locales no sustituyen custodia productiva ni autoridad/fencing de6-B5. No reloj Windows alterado, tolerancia5s intacta, sin nuevas revalidaciones o reactivación de licencias previas. Sin6-B5/Sync/instalador/merge ni contratación de infraestructura. Ventanas comerciales explícitas sin predeterminado, licencias permanentes deshabilitadas.
+
+## Incremento D: matriz previa a la integración (26dic2026)
+
+Autorización `1cedd033`: solo fixtures3322; sin copias completas nuevas, sin escritor financiero productivo ni6-B5. Antes de integrar servicios se fija esta matriz. Toda autorización comercial se intersecta con permisos reales, tenant/sucursal, identidad y seguridad. No sustituye validaciones monetarias, idempotencia ni controles de stock.
+
+| Contexto | Vigente | Programada/vencida/ventana agotada | Revocada, cuarentena o confianza perdida | Autoridad/presupuesto |
+| --- | --- | --- | --- | --- |
+| Nuevos pedidos mesa/recogida/domicilio; consumos adicionales | POS y canal contratados | Denegar, aunque exista mesa/pedido | Denegar | Solo autoridad experimental explícita; nunca productiva |
+| Cobrar/abonar/devolver sobre pedido/venta anterior | Módulos y permisos reales | Solo obligación acreditada en recibo comercial original, misma instalación/empresa/sucursal; límites del dominio | Denegar; no confundir con vencimiento ordinario | Caja/venta original, saldos y contexto de cierre exclusivo |
+| Comandas/entregas/cierre de mesa y caja existentes | Módulos y permisos reales | Solo finalización ligada al recurso anterior | Denegar | Sin añadir consumos ni abrir caja genérica |
+| Recepciones de compras comprometidas, cuentas de proveedores, fondos domiciliarios | Compras/cuentas/caja/domicilios contratados | Solo referencia original acreditada; cantidades/saldos pendientes del dominio | Denegar | No nuevas compras, anticipos ni ampliaciones de deuda |
+| Corrección de consumo de inventario | Inventario/recetas y permisos | Solo resolución explícita de consumo anterior y cantidades acotadas | Denegar | No movimientos/transferencias/recuentos genéricos |
+| Configuración, nuevas reservas/clientes/recetas/proveedores/empleados/terminales/Studio | Módulo correspondiente | Denegar nuevas modificaciones | Denegar | Recursos finitos locales; lock empresarial; no liberar reserva Cloud |
+| Consulta autorizada de información previa y Analytics | Módulo contratado y permiso de lectura | Consulta preservada según módulos originales; sin escrituras | Información comercial/revalidación permanece consultable; negocio restringido | Sin autoridad financiera implícita |
+| Modalidad Web o permanente deshabilitada | Sin escritor local | Sin escritor local | Sin escritor local | Ningún flag habilita producción; fencing pendiente6-B5 |
+
+Se reutilizarán `CloudOperationAccess`, `CloudLicense/Entitlements`, capacidades Payments, `CommercialServiceContext`, cierres exclusivos y recibos idempotentes. La admisión offline se registrará en el recibo idempotente existente, no en otra venta o cuenta. Un contexto nulo/legado no se inventará como prueba de obligación offline. La prueba financiera será CLI/testing + identidad3322 + lease y filtro registrados + ámbito efímero explícito; fuera de ese ámbito `financial_operations_enabled` continuará falso.
+
 26 diciembre 2026. Rama `wip/offline-license-b4-0481`; incremento actual experimental0.48.0-alpha.3 desde `6cf37fd`. Autorización del adjunto `53ec804d` exclusivamente para aprovisionamiento confiable e integración del runtime en3322. B2/B3 aprobados conservados, sin merge main. **6-B4 IN_PROGRESS**. Los apartados A/B conservan evidencia histórica; los pendientes vigentes se enumeran en C.
 
 ## Tercer incremento: aprovisionamiento y runtime — verificado en laboratorio
@@ -51,7 +105,7 @@ Intentos conservados: `b7cb6408185f605f` fue rechazado correctamente por cuenta 
 
 Espacio comprobado:19.77GiB antes del incremento y18.52GiB después. Principal3323 no consultada ni modificada en C; se conserva la referencia histórica de2712ventas/2921pagos, sin atribuir una nueva comprobación. Louis, XAMPP, original3318, respaldos, mapas y evidencia anterior intactos. No se realizó reinicio de Windows, corte eléctrico ni prueba física nueva de Samsung/iPhone. El intercambio Cloud/local del laboratorio usa archivos públicos en un directorio con ACL del usuario/SYSTEM, no un conector productivo a un dominio remoto. La huella tiene confirmación administrativa explícita; no se anuncia aprovisionamiento remoto automático sin esa ceremonia.
 
-### Pendientes vigentes después de C
+### Pendientes al cerrar C (histórico; ver incremento D arriba)
 
 1. Próximo incremento: integración operativa y continuidad de obligaciones financieras existentes, con permisos/estados reales y pruebas específicas; no iniciado bajo esta autorización exclusiva de C.
 2. Panel administrativo y estabilización final de6-B4; no desarrollar aún toda la interfaz en este incremento.

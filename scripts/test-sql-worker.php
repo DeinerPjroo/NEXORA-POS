@@ -5,6 +5,7 @@ use App\Domains\Cloud\CloudBilling;
 use App\Domains\Cloud\CloudMultiFactor;
 use App\Domains\Cloud\CloudOfflineAdministration;
 use App\Domains\Cloud\CommercialWebsite;
+use App\Domains\Cloud\OfflineOperationalContext;
 use App\Domains\Customers\Memberships;
 use App\Domains\Customers\SaveCoupon;
 use App\Domains\Customers\SaveLoyaltyPolicy;
@@ -140,7 +141,26 @@ try {
     }
     $input = json_decode(stream_get_contents(STDIN, getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4' ? 131072 : 4096), true, 512, JSON_THROW_ON_ERROR);
     $operation = $input['operation'] ?? 'mfa.challenge';
-    if ($operation === 'local.commercial.receive') {
+    if ($operation === 'offline.sale.payments') {
+        if (getenv('NEXORA_OFFLINE_FINANCIAL_TEST') !== '6-B4-D') {
+            throw new LogicException('No financial worker authority.');
+        }
+        config($input['settings']);
+        $manifest = NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
+        $pin = $manifest['financial_pins'][config('local_server.installation')] ?? null;
+        $public = base64_decode($input['public_key'], true);
+        if (! $pin || ! is_string($public) || ! hash_equals($pin['public_sha256'], hash('sha256', $public)) || $pin['tenant'] !== config('local_server.tenant') || $pin['branch'] !== config('local_server.branch') || $pin['boot'] !== config('local_server.boot_uuid')) {
+            throw new LogicException('Financial worker pin mismatch.');
+        }
+        $actor = User::findOrFail($input['actor_id']);
+        $ledger = new OfflineLicenseLedger(['financial-test-key' => $public]);
+        $result = app(TenantContext::class)->run($actor->tenant_id, function () use ($actor, $ledger, $input) {
+            Auth::guard('web')->setUser($actor);
+            $sale = OfflineOperationalContext::forTest($actor, $ledger, fn () => app(AddPayments::class)->execute($actor, Sale::findOrFail($input['resource_id']), $input['data']));
+
+            return ['accepted' => true, 'status' => 200, 'id' => $sale->id];
+        });
+    } elseif ($operation === 'local.commercial.receive') {
         if (getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') !== '6-B4') {
             throw new LogicException('Registered commercial worker only.');
         }

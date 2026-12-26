@@ -49,15 +49,19 @@ if (($argv[1] ?? '') === '--migrate-stage') {
 }
 
 $option = $argv[1] ?? '';
-if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network', '--local-identity', '--local-commercial'], true)))) {
+if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network', '--local-identity', '--local-commercial', '--local-financial'], true)))) {
     throw new LogicException('Usa --filter=casos dirigidos.');
 }
 $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
-$localCommercial = ($argv[2] ?? '') === '--local-commercial';
+$localFinancial = ($argv[2] ?? '') === '--local-financial';
+$localCommercial = ($argv[2] ?? '') === '--local-commercial' || $localFinancial;
+if ($localFinancial && ! in_array($filter, ['OfflineOperationalIntegrationTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency'], true)) {
+    throw new LogicException('Only registered6-B4-D financial cases.');
+}
 $localIdentity = ($argv[2] ?? '') === '--local-identity' || $localCommercial;
 $localNetwork = ($argv[2] ?? '') === '--local-network' || $localIdentity;
-if ($localCommercial && ! in_array($filter, ['OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineEnrollmentTest', 'CloudOfflineEnrollmentTest::test_signed_revocation_receipt_must_confirm_exact_delivery_operation', 'CloudCommercialExchangeTest', 'LocalCommercialRuntimeTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true)) {
+if ($localCommercial && ! in_array($filter, ['OfflineOperationalIntegrationTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency', 'OfflineCommercialLicenseTest', 'OfflineCommercialLicenseConcurrencyTest::test_replayed_signed_revision_is_applied_once', 'CloudOfflineAdministrationTest', 'CloudOfflineRecipientTest', 'CloudOfflineEnrollmentTest', 'CloudOfflineEnrollmentTest::test_signed_revocation_receipt_must_confirm_exact_delivery_operation', 'CloudCommercialExchangeTest', 'LocalCommercialRuntimeTest', 'CloudOfflineBudgetConcurrencyTest::test_parallel_assignments_do_not_overallocate'], true)) {
     throw new LogicException('Only registered6-B4 case');
 }
 if ($localCommercial && ! extension_loaded('sodium')) {
@@ -75,7 +79,7 @@ $credentials = json_decode(file_get_contents($root.'/admin.private.json'), true,
 $admin = new PDO('mysql:host=127.0.0.1;port=3322;dbname=mysql;charset=utf8mb4', $credentials['username'], $credentials['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $identity = fn () => NexoraEvaluationDatabaseIdentity::verify(['host' => '127.0.0.1', 'port' => 3322], $admin->query('SELECT @@port port,@@datadir datadir,@@innodb_force_recovery recovery,DATABASE() database_name,@@version version')->fetch(PDO::FETCH_ASSOC), true);
 $identity();
-if (! $localCommercial) {
+if (! $protectedScope) {
     $retentionSweep = new Process([PHP_BINARY, __DIR__.'/nexora-retention-sql.php', '--sweep', '--port=3322', '--apply']);
     $retentionSweep->setTimeout(120)->run();
     if (! $retentionSweep->isSuccessful()) {
@@ -105,6 +109,8 @@ $environment['NEXORA_IDENTITY_SANDBOX'] = $identitySandbox ? '6-A3' : '';
 $environment['NEXORA_LAN_SANDBOX'] = $localNetwork ? '6-B2' : '';
 $environment['NEXORA_IDENTITY_LOCAL_SANDBOX'] = $localIdentity ? '6-B3' : '';
 $environment['NEXORA_COMMERCIAL_LOCAL_SANDBOX'] = $localCommercial ? '6-B4' : '';
+$environment['NEXORA_OFFLINE_FINANCIAL_TEST'] = $localFinancial ? '6-B4-D' : '';
+$manifest['local_financial'] = $localFinancial;
 $manifest['local_commercial'] = $localCommercial;
 $manifest['local_identity'] = $localIdentity;
 $manifest['local_network'] = $localNetwork;

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity;
 
+use App\Domains\Cloud\OfflineOperationAccess;
 use App\Domains\Operations\IdempotentOperation;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\LocalNetworkLink;
@@ -68,6 +69,7 @@ final class LocalNetwork
         $link = app(IdempotentOperation::class)->run($actor, 'local.network.invite.'.config('local_server.installation'), $data, LocalNetworkLink::class, function () use ($actor) {
             $actor = User::where('tenant_id', $actor->tenant_id)->findOrFail($actor->id);
             $this->actor($actor);
+            OfflineOperationAccess::deviceCapacity($actor);
             abort_if($this->query()->whereIn('state', ['issued', 'pending'])->where('invite_expires_at', '>', now())->count() >= 20, 429, 'Demasiadas solicitudes pendientes.');
             $r = new LocalNetworkLink(['branch_id' => config('local_server.branch'), 'installation_uuid' => config('local_server.installation'), 'public_id' => (string) Str::uuid(), 'created_by' => $actor->id, 'issuer_mfa_version' => $actor->mfa_version, 'issuer_password_stamp' => app(MultiFactor::class)->passwordStamp($actor), 'created_at' => now(), 'invite_expires_at' => now()->addMinutes(2)]);
             $r->tenant_id = $actor->tenant_id;

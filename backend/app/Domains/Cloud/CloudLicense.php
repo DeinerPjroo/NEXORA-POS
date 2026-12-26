@@ -13,6 +13,9 @@ final class CloudLicense
 {
     public static function forCompany(int $tenantId): array
     {
+        if (OfflineOperationalContext::requested()) {
+            return OfflineOperationalContext::license($tenantId);
+        }
         if (HistoricalSimulation::requiresCommercialClock()) {
             return HistoricalSimulation::commercial($tenantId, fn () => self::forCompany($tenantId));
         }

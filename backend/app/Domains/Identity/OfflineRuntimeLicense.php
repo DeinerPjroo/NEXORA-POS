@@ -2,6 +2,7 @@
 
 namespace App\Domains\Identity;
 
+use App\Domains\Cloud\OfflineOperationAccess;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -137,9 +138,28 @@ final class OfflineRuntimeLicense
     public function status(User $u): array
     {
         $this->owner($u);
+
+        return $this->readState($u);
+    }
+
+    public function operationalStatus(User $u): array
+    {
+        return OfflineOperationAccess::summary($u, $this->status($u));
+    }
+
+    public function forEmployee(User $u): array
+    {
+        RuntimeCommercialGuard::check();
+        abort_unless($u->is_active && $u->tenant_id === config('local_server.tenant') && $u->canAccessBranch(config('local_server.branch')), 403);
+
+        return $this->readState($u);
+    }
+
+    private function readState(User $u): array
+    {
         try {
             [$s,$keys,$journalKeys,$identity] = $this->trust();
-            $state = (new OfflineLicenseLedger($keys, $journalKeys))->current($u);
+            $state = (new OfflineLicenseLedger($keys, $journalKeys))->authorizedSnapshot($u);
             $row = DB::table('offline_commercial_bindings')->where('installation_uuid', config('local_server.installation'))->first();
             abort_unless($row && (($identity['manifest_floor'] ?? 0) === 0 || ($row->revision >= ($identity['manifest_floor'] ?? 0) && ($row->revision !== ($identity['manifest_floor'] ?? 0) || hash_equals($identity['manifest_digest'], $row->digest)))), 423, 'SQL is older than sealed receipt floor.');
 
