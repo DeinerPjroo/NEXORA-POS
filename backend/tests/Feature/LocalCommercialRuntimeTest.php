@@ -98,7 +98,20 @@ final class LocalCommercialRuntimeTest extends TestCase
                 file_put_contents($dir.'/supervisor-'.time().'.log', $supervisor->getOutput().$supervisor->getErrorOutput());
             }
         };
-        $command = fn ($action, $data = [], $success = true) => $run(['local-server/identity-control.mjs', $action, $install], ['actor_id' => $owner->id, 'data' => $data], $success);
+        $command = function ($action, $data = [], $success = true) use ($run, $install, $owner) {
+            $file = $install.'/b4-local-mfa.private.json';
+            if (isset($data['current_password']) && ! isset($data['credential']) && is_file($file)) {
+                $factor = json_decode(file_get_contents($file), true, 16, JSON_THROW_ON_ERROR);
+                if (! $factor['remaining_codes']) {
+                    throw new \RuntimeException('No unused laboratory MFA factor');
+                }
+                $data['method'] = 'recovery';
+                $data['credential'] = array_shift($factor['remaining_codes']);
+                file_put_contents($file, json_encode($factor, JSON_THROW_ON_ERROR));
+            }
+
+            return $run(['local-server/identity-control.mjs', $action, $install], ['actor_id' => $owner->id, 'data' => $data], $success);
+        };
         $write = function ($name, $value) use ($dir) {
             file_put_contents($dir.'/'.$name.'.pending', json_encode($value));
             rename($dir.'/'.$name.'.pending', $dir.'/'.$name.'.json');

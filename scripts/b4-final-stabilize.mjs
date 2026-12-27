@@ -13,14 +13,18 @@ const dir = resolve(root, ".runtime/b4-final-20261226");
 const lock = resolve(dir, "coordinator.private.json");
 const retry = process.argv.includes("--after-tls-fix");
 const authorizedContinuation =
-  process.argv.includes("--attempt=3") || process.argv.includes("--attempt=4");
-const attempt = process.argv.includes("--attempt=4")
-  ? 4
-  : authorizedContinuation
-    ? 3
-    : retry
-      ? 2
-      : 1;
+  process.argv.includes("--attempt=3") ||
+  process.argv.includes("--attempt=4") ||
+  process.argv.includes("--attempt=5");
+const attempt = process.argv.includes("--attempt=5")
+  ? 5
+  : process.argv.includes("--attempt=4")
+    ? 4
+    : authorizedContinuation
+      ? 3
+      : retry
+        ? 2
+        : 1;
 if (existsSync(lock)) {
   const previous = JSON.parse(readFileSync(lock, "utf8"));
   const tls = JSON.parse(
@@ -63,9 +67,19 @@ if (attempt === 4) {
   )
     throw Error("Directed continuation budget not verified");
 }
+if (attempt === 5) {
+  const budget = JSON.parse(
+    readFileSync(resolve(dir, "budget-and-browser.json"), "utf8"),
+  );
+  const check = JSON.parse(
+    readFileSync(resolve(dir, "attempt5-prerequisites.json"), "utf8"),
+  );
+  if (budget.maximum_additional_bytes !== 1.375 * 1024 ** 3 || !check.passed)
+    throw Error("Attempt5 authorization and prerequisites required");
+}
 b4Budget(
   "two-schema-runtime-preflight",
-  (attempt === 4 ? 168 : attempt > 1 ? 240 : 450) * 1024 ** 2,
+  (attempt >= 4 ? 168 : attempt > 1 ? 240 : 450) * 1024 ** 2,
 );
 writeFileSync(
   lock,

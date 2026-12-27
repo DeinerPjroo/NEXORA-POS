@@ -1,3 +1,47 @@
+## Estado vigente: intento 5 detenido, sin cierre ni alpha.6
+
+La autorización más reciente elevó únicamente el presupuesto acumulado a **1,375 GiB (1.476.395.008 bytes)**, manteniendo 8 GiB físicos y la obligación de detenerse tras otro fallo integral. Base `7fea80b`, versión `0.48.0-alpha.5`, misma rama experimental. Las secciones inferiores conservan la cronología y sus límites anteriores; no son el estado vigente.
+
+Prerrequisitos ligeros aprobados: evidencia TLS y CSRF reutilizada, rutas MFA existentes, generación/verificación/rechazo de reutilización TOTP con la biblioteca actual, transporte HTTP sin marca de autoridad financiera y comprobación de que el paquete utiliza los guardas actuales. No se repitieron filtros nativos, TypeScript ni build. Estos prerrequisitos no cubrían la composición de identidad de la consola privada con el control de cupos; el intento expuso esa omisión.
+
+### Resultado real
+
+Único intento nuevo: **27/12/2026 14:19:00–14:26:06, Colombia**. Coordinador terminado con código 2. Caso Local: **1 prueba, 12 aserciones, 1 error**, 363,588 segundos. No se ejecutó un sexto intento ni se aplicaron correcciones funcionales tras el fallo.
+
+Cloud real: HTTPS con CA explícita y verificación TLS, contraseña y MFA, consulta paginada, objetivo fuera de los primeros 100 encontrado por filtro global, rechazo 419 de una petición sin token/origen válido y configuración de política por el panel con respuesta 200/revisión 2. Cero `pageerrors`; esto no equivale a ausencia de errores HTTP ni a aprobación de todos los criterios Cloud. Se conservan `browser-cloud-result.json` y capturas del panel completo en escritorio/móvil bajo el directorio privado del intento.
+
+Aprovisionamiento: prueba de posesión, raíz y manifiesto inicial recibidos; renovación/revisión 2 recibida antes del fallo. **No verificados en este intento:** panel Local, contraseña/MFA Local, consulta con Cloud detenido, vencimiento y continuidad financiera, acuse de revocación, liberación de presupuestos, reinicio final e invariantes financieras del recorrido completo. El código nuevo de MFA Local queda WIP, no verificado.
+
+### Causa primaria precisa: identidad CLI ausente
+
+La ejecución llegó a `lab-local-browser.mjs` y falló en `identity-control.mjs invite`, antes de autenticar al usuario local. El helper valida un propietario explícito y lo pasa a `LocalNetwork::invite`, pero no establece un usuario en el guard `Auth`. La invitación comprueba el presupuesto mediante `OfflineOperationAccess::deviceCapacity` → `security` → `OfflineOperationalContext::snapshot`.
+
+Valores: esquema `nexora_test_bd238c0a87575c2b`, puerto 3322; entorno del runtime `APP_ENV=local`, raíz comercial presente y **marca financiera ausente**. No hay ámbito financiero estático en ese proceso y `Auth::user()` es `null`. La condición exacta es `abort_unless($actor instanceof User && $actor->tenant_id === $tenant, 403)` en `snapshot`.
+
+Esperado: identidad de lectura comercial explícita, autorizada y limitada al propietario/empresa/sucursal, sin conceder escritura financiera. Observado: **403**, cero vínculos y cero grants locales. No es un rechazo por cupo agotado, MFA incorrecto, TLS o vencimiento; no se han desactivado esos controles. `scripts/b4-attempt5-diagnose.php` reproduce el 403 con el método real y un guard sin usuario, sin arrancar kernel, runtime ni conexión SQL.
+
+Siguiente corrección propuesta, **no implementada ni ensayada integralmente**: conectar la consola privada existente a un contexto de identidad autenticada y acotada, o reutilizar el flujo de vinculación autenticado ya existente; conservar validaciones de tenant/sucursal y restaurar el contexto en `finally`. No usar `forTest` financiero para emitir invitaciones ni eliminar la comprobación de cupo.
+
+### Causa secundaria: timeout de cierre
+
+El helper Cloud arranca con `setTimeout(null)`, pero al detenerlo ejecuta `setTimeout(60)->wait()`. Symfony mide ese límite desde el inicio total del proceso, no desde la solicitud de cierre. Un servidor que ya vivió más de 60 segundos provoca `ProcessTimedOutException` al drenar y oculta parcialmente la cancelación primaria.
+
+Recibo real conservado: PID 26008, `workers=0`, `orderly=true`, cierre `2026-12-27T19:26:04.536Z`. El diagnóstico sin SQL reproduce el defecto con un proceso PHP desechable de tres segundos: tras 1,2 segundos, configurar un límite total de un segundo lo declara vencido inmediatamente. La corrección futura debe medir por separado el plazo de drenaje, sin ampliar el plazo de autorización comercial ni interrumpir abruptamente servidores SQL.
+
+### Observación adicional del panel Cloud
+
+El registro contiene `/offline/undefined/history?page=1` después de guardar la política. `onSaved` llama incondicionalmente a `history.refetch()` sin instalación seleccionada; `enabled:false` no impide un `refetch` manual. No se presenta como un historial verificado ni se ha corregido o reconstruido el bundle en este intento. Debe condicionarse la consulta al identificador válido y agregarse una aserción dirigida sobre respuestas HTTP, además de `pageerrors`.
+
+### Cierre seguro, datos y almacenamiento
+
+Los dos fixtures nuevos, Local `bd238c0a87575c2b` y Cloud `765f3a5355ad4d59`, conservan 125 migraciones cada uno. SELECT dirigido exclusivamente a 3322 confirma **0 ventas, 0 pagos, 0 vínculos y 0 grants** en ambos; sus manifiestos registran cuentas temporales revocadas. No hay listeners propios en 5470/5468/5218/8038/5297. El supervisor Local terminó y conservó su log; no se detuvo MariaDB compartida con otros laboratorios. No se consultó ni modificó 3323 en este incremento.
+
+Censo conservador tras el intento, incluyendo los cinco intentos, diez esquemas, paquetes, perfiles, ZIP, registros y reserva de metadatos de 24 MiB: **1.255.886.848 bytes (1,170 GiB)**. Tope: **1.476.395.008 bytes**; remanente: **220.508.160 bytes (210,29 MiB)**. Espacio físico libre medido: **9.599.201.280 bytes (8,940 GiB)**. Todas las observaciones guardadas permanecen por encima del mínimo físico de 8 GiB. No se eliminó ningún archivo ni fixture. El remanente **no autoriza otro intento** tras este fallo.
+
+Evidencias: `.runtime/b4-final-20261226/{coordinator.private.json,attempt5-prerequisites.json,attempt5-diagnosis.json,attempt5-sql-read-only.json,budget-after-attempt5.json,integrated-attempt5.private.log}` y `.runtime/b4-exchange-ea86c7958bec3361/`, incluyendo recibo de cierre, checkpoint y errores originales. No publicar credenciales, perfiles ni configuraciones privadas. Principal 3323, Louis Pizza, XAMPP, original 3318 y respaldos fuera del alcance, sin intervención.
+
+**6-B4 permanece abierto.** Se mantiene alpha.5, sin autoridad financiera productiva, 6-B5, offline Louis ni merge con main. Dependencias productivas anteriores (KMS/HSM, distribución de confianza, recuperación y fencing) siguen pendientes.
+
 # 6-B4 — estabilización integrada, 27 de diciembre de 2026
 
 Estado vigente tras autorización de **1,125 GiB**: **BLOQUEADO PARA OTRA EJECUCIÓN INTEGRAL POR EL REMANENTE DEL PRESUPUESTO ACUMULADO**. Versión conservada `0.48.0-alpha.5`; sin cierre de 6-B4, 6-B5 u operación productiva offline. Los apartados inferiores conservan la cronología.

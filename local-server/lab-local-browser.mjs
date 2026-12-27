@@ -144,6 +144,92 @@ if (!offline) {
   await call("/sanctum/csrf-cookie");
   assert.equal((await call("/api/v1/auth/login", input.login)).status, 200);
   assert.equal((await call("/api/v1/auth/me")).status, 200);
+  const initialMfa = await call("/api/v1/auth/mfa");
+  assert.equal(initialMfa.status, 200);
+  const setup = await call("/api/v1/auth/mfa/setup", {
+    current_password: input.login.password,
+    revision: initialMfa.data.revision,
+  });
+  assert.equal(setup.status, 200);
+  const otp = execFileSync(
+    p.php,
+    [
+      "-c",
+      resolve(input.root, "php.ini"),
+      "-r",
+      'require $argv[1]."/backend/vendor/autoload.php";echo (new \\PragmaRX\\Google2FA\\Google2FA)->getCurrentOtp(trim(stream_get_contents(STDIN)));',
+      resolve(import.meta.dirname, ".."),
+    ],
+    {
+      input: setup.data.secret,
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 20000,
+    },
+  ).trim();
+  assert.match(otp, /^[0-9]{6}$/);
+  const enabled = await call("/api/v1/auth/mfa/enable", {
+    current_password: input.login.password,
+    revision: setup.data.revision,
+    pending_id: setup.data.pending_id,
+    credential: otp,
+  });
+  assert.equal(enabled.status, 200);
+  assert.equal(enabled.data.enabled, true);
+  assert.equal((await call("/api/v1/orders")).status, 403);
+  const renewed = control("prepare", {
+    data: {
+      operation_uuid: crypto.randomUUID(),
+      user_id: input.owner_id,
+      device_uuid: f.get("invite"),
+      expected_revision: 1,
+      permissions: [
+        "branches.manage",
+        "catalog.view",
+        "orders.view",
+        "orders.manage",
+        "cash.manage",
+        "sales.collect",
+      ],
+      seconds: 3600,
+    },
+  });
+  control("confirm", {
+    operation_uuid: renewed.operation_uuid,
+    payload_hash: renewed.payload_hash,
+  });
+  assert.equal((await call("/api/v1/auth/logout", {})).status, 204);
+  await call("/sanctum/csrf-cookie");
+  const challenge = await call("/api/v1/auth/login", input.login);
+  assert.equal(challenge.status, 202);
+  assert.equal(challenge.data.mfa_required, true);
+  await call("/sanctum/csrf-cookie");
+  assert.equal(
+    (
+      await call("/api/v1/auth/mfa/challenge", {
+        method: "recovery",
+        credential: "INVALID-TEST",
+      })
+    ).status,
+    422,
+  );
+  assert.equal(
+    (
+      await call("/api/v1/auth/mfa/challenge", {
+        method: "recovery",
+        credential: enabled.data.recovery_codes[0],
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await call("/api/v1/auth/me")).status, 200);
+  writeFileSync(
+    resolve(input.root, "b4-local-mfa.private.json"),
+    JSON.stringify({
+      remaining_codes: enabled.data.recovery_codes.slice(1),
+      enabled: true,
+    }),
+  );
   writeFileSync(
     resolve(input.root, "b4-browser-session.private.json"),
     JSON.stringify(cookies),
@@ -249,6 +335,7 @@ try {
     ),
     JSON.stringify({
       real_local_panel: true,
+      local_password_mfa_verified: true,
       unauthenticated_denied: true,
       ordinary_financial_http_denied: true,
       tls_verified: true,
