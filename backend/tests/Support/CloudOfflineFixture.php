@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 
 trait CloudOfflineFixture
 {
-    private function cloudFixture(bool $unlimited = false): array
+    private function cloudFixture(bool $unlimited = false, ?int $laboratorySeconds = null): array
     {
         config(['offline_commercial.custody_provider' => 'experimental_encrypted_db', 'local_server.identity_experiment' => false]);
         PermissionCatalog::seed();
@@ -29,9 +29,14 @@ trait CloudOfflineFixture
         $actor = CloudUser::create(['name' => 'Cloud ficticio', 'email' => Str::uuid().'@example.test', 'password' => 'Synthetic-Cloud-923!', 'role' => 'owner', 'is_active' => true, 'auth_version' => 1, 'mfa_revision' => 1, 'mfa_enabled_at' => now(), 'mfa_secret' => app(Totp::class)->secret(), 'mfa_recovery_hashes' => array_map(fn ($c) => hash('sha256', $c), $codes)]);
         $plan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $actor->id]);
         $conditions = ['name' => 'SIMULADO no oferta comercial', 'state' => 'active', 'visible' => false, 'currency' => 'COP', 'monthly_price' => '0.00', 'annual_price' => null, 'trial_days' => 0, 'branch_limit' => 2, 'branch_unlimited' => false, 'employee_limit' => $unlimited ? null : 3, 'employee_unlimited' => $unlimited, 'terminal_limit' => 2, 'terminal_unlimited' => false, 'modules' => ['pos', 'cash', 'employees', 'multi_branch']];
+        if ($laboratorySeconds !== null) {
+            abort_unless(getenv('NEXORA_B4_INTEGRATED') === '6-B4' && $laboratorySeconds === 300, 403);
+            $conditions['modules'][] = 'kitchen';
+            $conditions['modules'][] = 'pickup';
+        }
         $version = CloudPlanVersion::create(['cloud_plan_id' => $plan->id, 'revision' => 1, 'schema_version' => 1, 'conditions' => $conditions, 'reason' => 'Fixture explícito', 'created_by' => $actor->id, 'created_at' => now()]);
         $subscription = CloudSubscription::create(['tenant_id' => $owner->tenant_id, 'public_id' => (string) Str::uuid(), 'created_by' => $actor->id, 'created_at' => now()]);
-        CloudSubscriptionEvent::create(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $subscription->id, 'cloud_plan_id' => $plan->id, 'cloud_plan_version_id' => $version->id, 'revision' => 1, 'schema_version' => 1, 'kind' => 'assigned', 'cycle' => 'monthly', 'company_name' => 'SIMULADO Cloud offline', 'currency' => 'COP', 'amount' => '0.00', 'timezone' => 'America/Bogota', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(45), 'conditions' => $conditions, 'reason' => 'Fixture', 'created_by' => $actor->id, 'created_at' => now()]);
+        CloudSubscriptionEvent::create(['tenant_id' => $owner->tenant_id, 'cloud_subscription_id' => $subscription->id, 'cloud_plan_id' => $plan->id, 'cloud_plan_version_id' => $version->id, 'revision' => 1, 'schema_version' => 1, 'kind' => 'assigned', 'cycle' => 'monthly', 'company_name' => 'SIMULADO Cloud offline', 'currency' => 'COP', 'amount' => '0.00', 'timezone' => 'America/Bogota', 'starts_at' => now()->subDay(), 'ends_at' => $laboratorySeconds === null ? now()->addDays(45) : now()->addSeconds($laboratorySeconds), 'conditions' => $conditions, 'reason' => 'Fixture', 'created_by' => $actor->id, 'created_at' => now()]);
         $r = Request::create('/api/v1/cloud/offline', 'POST');
         $r->setLaravelSession(app('session')->driver('array'));
         $r->session()->start();

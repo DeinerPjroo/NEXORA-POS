@@ -1,0 +1,986 @@
+{
+  "schema_version": 1,
+  "authorization": "User explicit conditional deletion of exactly nine sealed manifest files; no further cleanup or stabilization authorized",
+  "manifest_sha256": "575b71decc42618a822df6a71c2682b079c00de2f02767ed8c270c2616096df5",
+  "manifest_path": "C:\\xampp\\htdocs\\NEXORA POS\\docs\\STORAGE_EXACT_CANDIDATES_20261226.json",
+  "phase": "complete",
+  "started_utc": "2026-12-26T18:59:55.616288+00:00",
+  "protected_hashes_before": {
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\@rolldown\\binding-win32-x64-msvc\\rolldown-binding.win32-x64-msvc.node": "e0a939498db49f5803a626f9d3bbeb4006d0d3f59b50d8f49ec2abc3654bf819",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\lightningcss-win32-x64-msvc\\lightningcss.win32-x64-msvc.node": "d043df0f0675e7fffed4cf8b8c33e28639ec9f21d445c21e7fe4985e4a9b5a91",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\typescript\\lib\\_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\typescript\\lib\\typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\rust-provenance.json": "b7be9353385f1f16a062215ac86d7b2d18164d4651ff54603b38220cc9ef9d33",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\rust-stable.toml": "5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-measurements.private.json": "7fd112e8135ec535afd4882c907e10d58e7e48d6e95d0581126c4f3e1182fbad",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-packaged-measurements.private.json": "f8535888d68102b40ce464b117570b7a023e47e0fa5e5e7a7e30bfb8263cafb7",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-pos-0.png": "57d2f6dfa883a066c826db9caa42c0b5fea59c5c5a1816d5d38657ea065e2fd6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tool-provenance.json": "6a5ea6503622c92f7ec9daa68da25b76224228880cc86b0076586e5141d5b3a6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\backend\\composer.lock": "15ae772a64c92349e8816efaf668478c7e54a8b2c509dfbb1c5917820668ea16",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\boot-history.private.jsonl": "9a496aee1ffb9336acfa9d71c11678fac477618c1f3036eadae3d23c87d0429d",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\identity.dpapi": "bc6748906deb6d14743eb4bef65cc71a959b3b6cc43eeacccc0bcebc7d78d796",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\journal\\1-16b24f26a1defc487df471b280398c776f81c68c8cf9572c2852169bf1d00eec.jws": "16b24f26a1defc487df471b280398c776f81c68c8cf9572c2852169bf1d00eec",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\journal\\2-75ece0d3c2e0af96a34e5a83b88f97bef00d3e79a5ca87839a3f672b8f37ac40.jws": "75ece0d3c2e0af96a34e5a83b88f97bef00d3e79a5ca87839a3f672b8f37ac40",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\journal\\3-473cfa56249a62bc51280e291f03b9ac097c89c2b636e3ca56cb3bb664a9ed07.jws": "473cfa56249a62bc51280e291f03b9ac097c89c2b636e3ca56cb3bb664a9ed07",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\trust-1-f35b89a18b7969763a91c5ca03e20c83f4721481686350a680608d0db908d8a2.dpapi": "201c4730cb62108ec67ab06a6ae2bd162b47f160919e55e3e1371379249ac636",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\trust-2-a5bb3fef4e203adcb2af1f5ca26d02cd2e390d2921c5f1376711850c3c46562c.dpapi": "dc3d595239dabcd7a3e1815c3c573c84cd8208060b345746d15fd5e7a71a52dc",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\trust-3-947d0f9d9c0d5a4f29fcb9841ba8540dedc182563a225ecffdd0f06c2b6bd159.dpapi": "a97bc85eb7a8bff3dd704f0ed8f8261eb49af8409da84511b39ea2a9b046ad86",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\control-token.private": "28323a2557a3efadad554cd61da6c68905c64ca6028ecbaa2c53f170ace13d6a",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\environment.private.json": "e4f187ffc16a270a055ae7d1389e07f61768718852b1712434b7eb4684cadec6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\events.private.jsonl": "d7d6717141384d084f27aeecbaed6b983a5301e90af90c09c1345190c4cbac47",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\package-manifest.private.json": "bc8841273f3a6c47fe99b10c42020b98e068dd2b4c95b1cf3c7a271b04c061c5",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\php.ini": "a918f3cdb6d6c817567d6c1849ed393c57f36d8fd4d5d44f40137ec8e1f075db",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\processes.private.log": "280dddecac0d5fb28ea70ef06ef17fefa9d158c352c6e87870ab4979f576e318",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\profile.private.json": "d46daed08867fa74e068ba6b0d04a508a56f149ff1247c205a503bfe5a8a8f2c",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\runtime-boot.private.json": "dad32a72ac8ca985a5c6ed59bfbb1066ec7e7e491a63727e3ae105234379eb8c",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\ca.cer": "e64699f64cc30099d9eb8001fa13c7b2a0a30db79ad1bd4437cc46d9cf7940d7",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\ca.pem": "99af485a71e975da1c5376837139699842db19450b04b0e8622b31e137db9b1f",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\keys-1.dpapi": "cb464b66bb0b162a9a11e9da17bae4767598d3fda97a702e0b816e75921ea8d0",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\revocations.pem": "1b32e509bfbf242ad895a7f3478082748fdbef1fad3960f690627944522187f8",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\server-1.pem": "94f139ba1329a3bd1f5aea890caa83728926f92abf8d75ee5a72254120e37558",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\server.pem": "94f139ba1329a3bd1f5aea890caa83728926f92abf8d75ee5a72254120e37558",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\state.private.json": "434c4ec2502ca971e883989d4a2cfa06ca1c90700089560298c9801ab7ae9028",
+    "C:\\xampp\\htdocs\\NEXORA POS\\backend\\composer.lock": "15ae772a64c92349e8816efaf668478c7e54a8b2c509dfbb1c5917820668ea16",
+    "C:\\xampp\\htdocs\\NEXORA POS\\backend\\vendor\\fakerphp\\faker\\src\\Faker\\Provider\\nl_BE\\Text.php": "5b3700cb568273ee253a1ab83044a6d32013700f782e8a7fa6a3f36a000b3e9c",
+    "C:\\xampp\\htdocs\\NEXORA POS\\backend\\vendor\\laravel\\pint\\builds\\pint": "0468895b063816b7f8bcc2f6a7fa3e992a225c8e94dfe69c23615083567fd046",
+    "C:\\xampp\\htdocs\\NEXORA POS\\docs\\PHASE6_A4_DESKTOP_EVALUATION.md": "2bb467abbdce868014072f2c01ca2372390efcc4ddccb2752049874c9c53a4a6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\docs\\STORAGE_EXACT_CANDIDATES_20261226.json": "575b71decc42618a822df6a71c2682b079c00de2f02767ed8c270c2616096df5",
+    "C:\\xampp\\htdocs\\NEXORA POS\\docs\\STORAGE_EXACT_CANDIDATES_20261226.md": "bb2f340e5108e5d5f431ec20048ef927a6af48ae9681d22e9ddb4cec54887704",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\@rolldown\\binding-win32-x64-msvc\\rolldown-binding.win32-x64-msvc.node": "e0a939498db49f5803a626f9d3bbeb4006d0d3f59b50d8f49ec2abc3654bf819",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\lightningcss-win32-x64-msvc\\lightningcss.win32-x64-msvc.node": "d043df0f0675e7fffed4cf8b8c33e28639ec9f21d445c21e7fe4985e4a9b5a91",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\typescript\\lib\\_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\typescript\\lib\\typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\package-lock.json": "bd87416f02365c6ea7d1ae97d08aa574ed6f2f0c9f8d21d9c70f121a73e05aa4",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\package.json": "6c4e1daf78db21d733e1ad70b6fdf918d40aa37806bb7b153d1013dfb1f95ef3"
+  },
+  "results": [
+    {
+      "id": "C05",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\backend\\vendor\\laravel\\pint\\builds\\pint",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T18:59:55.633078+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "retained_source_sha256": "0468895b063816b7f8bcc2f6a7fa3e992a225c8e94dfe69c23615083567fd046",
+      "actual_sha256": "0468895b063816b7f8bcc2f6a7fa3e992a225c8e94dfe69c23615083567fd046",
+      "actual_logical_bytes": 3812969,
+      "actual_allocated_bytes": 3813376,
+      "deleted_utc": "2026-12-26T18:59:59.018452+00:00"
+    },
+    {
+      "id": "C06",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\backend\\vendor\\fakerphp\\faker\\src\\Faker\\Provider\\nl_BE\\Text.php",
+      "status": "retained",
+      "checked_utc": "2026-12-26T18:59:59.023227+00:00",
+      "reason": "Process image unavailable"
+    },
+    {
+      "id": "A01",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\microsoft.windows.sdk.cpp.nupkg",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T19:00:01.694000+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "official_download_verified": true,
+      "actual_sha256": "1c8b332abba402808880ddba4d70e663f834ded44cf4771a2c191e9485e7cdcd",
+      "actual_logical_bytes": 160635998,
+      "actual_allocated_bytes": 160636928,
+      "deleted_utc": "2026-12-26T19:00:04.684635+00:00"
+    },
+    {
+      "id": "A02",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\microsoft.windows.sdk.cpp.x64.nupkg",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T19:00:04.689646+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "official_download_verified": true,
+      "actual_sha256": "52bd17c63d3b6d268f385c358f34d0eb595b9c1deb3273855abd2ec5c095d132",
+      "actual_logical_bytes": 52996057,
+      "actual_allocated_bytes": 52998144,
+      "deleted_utc": "2026-12-26T19:00:07.597990+00:00"
+    },
+    {
+      "id": "A03",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\rustc.tar.xz",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T19:00:07.603096+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "official_download_verified": true,
+      "actual_sha256": "89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c",
+      "actual_logical_bytes": 77822808,
+      "actual_allocated_bytes": 77824000,
+      "deleted_utc": "2026-12-26T19:00:10.473109+00:00"
+    },
+    {
+      "id": "A04",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\rust-std.tar.xz",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T19:00:10.478389+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "official_download_verified": true,
+      "actual_sha256": "d0c5ef973943cc926f5d57716ffbaec82f94f30557da4607a668ba9b09b922a6",
+      "actual_logical_bytes": 23408020,
+      "actual_allocated_bytes": 23408640,
+      "deleted_utc": "2026-12-26T19:00:13.233169+00:00"
+    },
+    {
+      "id": "A05",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\nsis.zip",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T19:00:13.240086+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "official_download_verified": true,
+      "actual_sha256": "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8",
+      "actual_logical_bytes": 2363925,
+      "actual_allocated_bytes": 2367488,
+      "deleted_utc": "2026-12-26T19:00:15.940531+00:00"
+    },
+    {
+      "id": "E01",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-pos-1.png",
+      "status": "retained",
+      "checked_utc": "2026-12-26T19:00:15.948295+00:00",
+      "reason": "Command '['powershell.exe', '-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name | ConvertTo-Json -Compress']' timed out after 20 seconds"
+    },
+    {
+      "id": "E02",
+      "path": "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-pos-2.png",
+      "status": "deleted",
+      "checked_utc": "2026-12-26T19:00:57.305474+00:00",
+      "processes": [
+        {
+          "pid": 16952,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "fc03203d56dfdd00a9277c8eba9835964fc8984987d2601d324898a13530d623",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 9652,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "37150a544a650fd321b9cd10dc18fe2233e4786b0b1f21a5e7fc6ace0d2dd58a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 19304,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "a45201604a28176f0e93f97d292c53ac533adbe159ff9a941f4afa7f20cca32a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20680,
+          "name": "powershell.exe",
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "command_sha256": "715bacf172b8a23a6168954fac69e389d3f37413a8cb678db81ba945dd5a0094",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 17768,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ab50591121514cc3562233feaefa615ed77984a9267c9b722be70c3013240ab5",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 22656,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "1d955358e803b1ee4bab7d81deb9e7b7b8861f0d9371a30f9524cac0df411b3a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 5300,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "75c1a3a633d09b3610af6d9e09cb06d75c8e9b1d44f401e2f04f1f3796ebf07b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 7004,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "ca7000d07a254643e07cf484b8112ff5cb9f19216535471e3ced4b76778b504b",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 25108,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "b3ef8033c5fda6a8badf48e61f79c8ec47471b5f5aed45c90c78276d2ac6cb7a",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 23092,
+          "name": "node.exe",
+          "image": "C:\\Program Files\\nodejs\\node.exe",
+          "command_sha256": "f504ebd197ca1fdf64058f8a2037fd223fbe7ba4c01c709ba96524fecb6113e3",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 20436,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "7a7e47383f00d51d6aba60e620965a571e671cd31d6b99e06b6e250fa659efda",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 16592,
+          "name": "cmd.exe",
+          "image": "C:\\Windows\\System32\\cmd.exe",
+          "command_sha256": "5615d9f97d1ca78e8c693a9f14391f14adb9f93ba86398ad6f816dd532c2e51d",
+          "references_a4": false,
+          "references_runtime": false
+        },
+        {
+          "pid": 24652,
+          "name": "php.exe",
+          "image": "C:\\xampp\\php\\php.exe",
+          "command_sha256": "ef10604fa9e37a7a936a39199dfaacc3da505e5f1d7bdb6198257e061516de86",
+          "references_a4": false,
+          "references_runtime": false
+        }
+      ],
+      "resource_users": [],
+      "retained_source_sha256": "57d2f6dfa883a066c826db9caa42c0b5fea59c5c5a1816d5d38657ea065e2fd6",
+      "actual_sha256": "57d2f6dfa883a066c826db9caa42c0b5fea59c5c5a1816d5d38657ea065e2fd6",
+      "actual_logical_bytes": 240718,
+      "actual_allocated_bytes": 241664,
+      "deleted_utc": "2026-12-26T19:01:00.551490+00:00"
+    }
+  ],
+  "free_before_bytes": 9476431872,
+  "sql_access_performed": false,
+  "unknown_processes_stopped": false,
+  "force_or_permission_changes": false,
+  "method": "Read-only Restart Manager queries + native image/command identity; exact-path exclusive handle; standard FileDispositionInfo deletion without force/POSIX flags. No RmShutdown.",
+  "protected_hashes_after": {
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\@rolldown\\binding-win32-x64-msvc\\rolldown-binding.win32-x64-msvc.node": "e0a939498db49f5803a626f9d3bbeb4006d0d3f59b50d8f49ec2abc3654bf819",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\lightningcss-win32-x64-msvc\\lightningcss.win32-x64-msvc.node": "d043df0f0675e7fffed4cf8b8c33e28639ec9f21d445c21e7fe4985e4a9b5a91",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\typescript\\lib\\_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\client\\node_modules\\typescript\\lib\\typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\rust-provenance.json": "b7be9353385f1f16a062215ac86d7b2d18164d4651ff54603b38220cc9ef9d33",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\rust-stable.toml": "5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-measurements.private.json": "7fd112e8135ec535afd4882c907e10d58e7e48d6e95d0581126c4f3e1182fbad",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-packaged-measurements.private.json": "f8535888d68102b40ce464b117570b7a023e47e0fa5e5e7a7e30bfb8263cafb7",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tauri-pos-0.png": "57d2f6dfa883a066c826db9caa42c0b5fea59c5c5a1816d5d38657ea065e2fd6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\a4\\tool-provenance.json": "6a5ea6503622c92f7ec9daa68da25b76224228880cc86b0076586e5141d5b3a6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\backend\\composer.lock": "15ae772a64c92349e8816efaf668478c7e54a8b2c509dfbb1c5917820668ea16",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\boot-history.private.jsonl": "9a496aee1ffb9336acfa9d71c11678fac477618c1f3036eadae3d23c87d0429d",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\identity.dpapi": "bc6748906deb6d14743eb4bef65cc71a959b3b6cc43eeacccc0bcebc7d78d796",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\journal\\1-16b24f26a1defc487df471b280398c776f81c68c8cf9572c2852169bf1d00eec.jws": "16b24f26a1defc487df471b280398c776f81c68c8cf9572c2852169bf1d00eec",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\journal\\2-75ece0d3c2e0af96a34e5a83b88f97bef00d3e79a5ca87839a3f672b8f37ac40.jws": "75ece0d3c2e0af96a34e5a83b88f97bef00d3e79a5ca87839a3f672b8f37ac40",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\journal\\3-473cfa56249a62bc51280e291f03b9ac097c89c2b636e3ca56cb3bb664a9ed07.jws": "473cfa56249a62bc51280e291f03b9ac097c89c2b636e3ca56cb3bb664a9ed07",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\trust-1-f35b89a18b7969763a91c5ca03e20c83f4721481686350a680608d0db908d8a2.dpapi": "201c4730cb62108ec67ab06a6ae2bd162b47f160919e55e3e1371379249ac636",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\trust-2-a5bb3fef4e203adcb2af1f5ca26d02cd2e390d2921c5f1376711850c3c46562c.dpapi": "dc3d595239dabcd7a3e1815c3c573c84cd8208060b345746d15fd5e7a71a52dc",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\commercial\\trust-3-947d0f9d9c0d5a4f29fcb9841ba8540dedc182563a225ecffdd0f06c2b6bd159.dpapi": "a97bc85eb7a8bff3dd704f0ed8f8261eb49af8409da84511b39ea2a9b046ad86",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\control-token.private": "28323a2557a3efadad554cd61da6c68905c64ca6028ecbaa2c53f170ace13d6a",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\environment.private.json": "e4f187ffc16a270a055ae7d1389e07f61768718852b1712434b7eb4684cadec6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\events.private.jsonl": "d7d6717141384d084f27aeecbaed6b983a5301e90af90c09c1345190c4cbac47",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\package-manifest.private.json": "bc8841273f3a6c47fe99b10c42020b98e068dd2b4c95b1cf3c7a271b04c061c5",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\php.ini": "a918f3cdb6d6c817567d6c1849ed393c57f36d8fd4d5d44f40137ec8e1f075db",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\processes.private.log": "280dddecac0d5fb28ea70ef06ef17fefa9d158c352c6e87870ab4979f576e318",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\profile.private.json": "d46daed08867fa74e068ba6b0d04a508a56f149ff1247c205a503bfe5a8a8f2c",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\runtime-boot.private.json": "dad32a72ac8ca985a5c6ed59bfbb1066ec7e7e491a63727e3ae105234379eb8c",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\ca.cer": "e64699f64cc30099d9eb8001fa13c7b2a0a30db79ad1bd4437cc46d9cf7940d7",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\ca.pem": "99af485a71e975da1c5376837139699842db19450b04b0e8622b31e137db9b1f",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\keys-1.dpapi": "cb464b66bb0b162a9a11e9da17bae4767598d3fda97a702e0b816e75921ea8d0",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\revocations.pem": "1b32e509bfbf242ad895a7f3478082748fdbef1fad3960f690627944522187f8",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\server-1.pem": "94f139ba1329a3bd1f5aea890caa83728926f92abf8d75ee5a72254120e37558",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\server.pem": "94f139ba1329a3bd1f5aea890caa83728926f92abf8d75ee5a72254120e37558",
+    "C:\\xampp\\htdocs\\NEXORA POS\\.runtime\\local-server\\4d14e4f1-2441-41ed-8e54-4213c4e60c4e\\tls\\state.private.json": "434c4ec2502ca971e883989d4a2cfa06ca1c90700089560298c9801ab7ae9028",
+    "C:\\xampp\\htdocs\\NEXORA POS\\backend\\composer.lock": "15ae772a64c92349e8816efaf668478c7e54a8b2c509dfbb1c5917820668ea16",
+    "C:\\xampp\\htdocs\\NEXORA POS\\backend\\vendor\\fakerphp\\faker\\src\\Faker\\Provider\\nl_BE\\Text.php": "5b3700cb568273ee253a1ab83044a6d32013700f782e8a7fa6a3f36a000b3e9c",
+    "C:\\xampp\\htdocs\\NEXORA POS\\backend\\vendor\\laravel\\pint\\builds\\pint": "0468895b063816b7f8bcc2f6a7fa3e992a225c8e94dfe69c23615083567fd046",
+    "C:\\xampp\\htdocs\\NEXORA POS\\docs\\PHASE6_A4_DESKTOP_EVALUATION.md": "2bb467abbdce868014072f2c01ca2372390efcc4ddccb2752049874c9c53a4a6",
+    "C:\\xampp\\htdocs\\NEXORA POS\\docs\\STORAGE_EXACT_CANDIDATES_20261226.json": "575b71decc42618a822df6a71c2682b079c00de2f02767ed8c270c2616096df5",
+    "C:\\xampp\\htdocs\\NEXORA POS\\docs\\STORAGE_EXACT_CANDIDATES_20261226.md": "bb2f340e5108e5d5f431ec20048ef927a6af48ae9681d22e9ddb4cec54887704",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\@rolldown\\binding-win32-x64-msvc\\rolldown-binding.win32-x64-msvc.node": "e0a939498db49f5803a626f9d3bbeb4006d0d3f59b50d8f49ec2abc3654bf819",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\lightningcss-win32-x64-msvc\\lightningcss.win32-x64-msvc.node": "d043df0f0675e7fffed4cf8b8c33e28639ec9f21d445c21e7fe4985e4a9b5a91",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\typescript\\lib\\_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\node_modules\\typescript\\lib\\typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\package-lock.json": "bd87416f02365c6ea7d1ae97d08aa574ed6f2f0c9f8d21d9c70f121a73e05aa4",
+    "C:\\xampp\\htdocs\\NEXORA POS\\frontend\\package.json": "6c4e1daf78db21d733e1ad70b6fdf918d40aa37806bb7b153d1013dfb1f95ef3"
+  },
+  "protected_unchanged": true,
+  "finished_utc": "2026-12-26T19:01:00.762664+00:00",
+  "deleted_count": 7,
+  "retained_count": 2,
+  "deleted_allocated_bytes": 321290240,
+  "free_after_bytes": 9795670016,
+  "observed_free_delta_bytes": 319238144,
+  "postcheck": {
+    "all_deleted_paths_absent": true,
+    "retained_candidates_original_hashes": true,
+    "proposal_seal_unchanged": true,
+    "frontend_exclusions": [
+      {
+        "id": "C01",
+        "hash_matches": true,
+        "still_same_canonical_file": true
+      },
+      {
+        "id": "C02",
+        "hash_matches": true,
+        "still_same_canonical_file": true
+      },
+      {
+        "id": "C03",
+        "hash_matches": true,
+        "still_same_canonical_file": true
+      },
+      {
+        "id": "C04",
+        "hash_matches": true,
+        "still_same_canonical_file": true
+      }
+    ],
+    "version_unchanged": true
+  }
+}

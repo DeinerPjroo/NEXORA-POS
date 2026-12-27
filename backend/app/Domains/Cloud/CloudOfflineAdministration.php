@@ -232,7 +232,7 @@ final class CloudOfflineAdministration
         }
         $signed = $this->custody->sign($c);
         $digest = hash('sha256', $signed['compact']);
-        DB::table('cloud_offline_issuances')->insert(['tenant_id' => $i->tenant_id, 'installation_uuid' => $i->installation_uuid, 'revision' => $revision, 'kid' => $signed['kid'], 'digest' => $digest, 'compact' => $signed['compact'], 'status' => $revoke ? 'revoked' : 'active', 'offline_deadline' => $c['offline_deadline'], 'created_at' => now()]);
+        DB::table('cloud_offline_issuances')->insert(['tenant_id' => $i->tenant_id, 'installation_uuid' => $i->installation_uuid, 'revision' => $revision, 'kid' => $signed['kid'], 'digest' => $digest, 'compact' => $signed['compact'], 'status' => $revoke ? 'revoked' : 'active', 'offline_deadline' => $c['offline_deadline'], ...CloudOfflineReadModel::columns($c), 'created_at' => now()]);
         DB::table('cloud_offline_installations')->where('installation_uuid', $i->installation_uuid)->update(['manifest_revision' => $revision, 'revision' => $i->revision + 1, 'state' => $revoke ? 'revocation_issued' : 'active']);
 
         return ['installation_uuid' => $i->installation_uuid, 'revision' => $i->revision + 1, 'manifest_revision' => $revision, 'digest' => $digest, 'kid' => $signed['kid'], 'offline_deadline' => $c['offline_deadline'], 'state' => $revoke ? 'revocation_issued' : 'active'];
@@ -297,12 +297,7 @@ final class CloudOfflineAdministration
 
             $license = CloudLicense::forCompany($tenant);
 
-            return ['policy' => (array) DB::table('cloud_offline_policies')->where('tenant_id', $tenant)->first(), 'held_budgets' => $this->held($tenant), 'commercial_revision' => $license['revision'], 'windows' => OfflineLicenseClaims::WINDOWS, 'limit_kinds' => OfflineLicenseClaims::limitKinds(), 'limits' => $license['terms']['limits'] ?? [], 'branches' => DB::table('branches')->where('tenant_id', $tenant)->get(['id', 'name'])->all(), 'installations_total' => (clone $q)->count(), 'page' => $page, 'installations_limit' => 100, 'installations' => $q->orderBy('installation_uuid')->offset(($page - 1) * 100)->limit(100)->get()->map(function ($i) use ($tenant) {
-                $last = DB::table('cloud_offline_issuances')->where('tenant_id', $tenant)->where('installation_uuid', $i->installation_uuid)->orderByDesc('revision')->first();
-                $claims = $last ? json_decode(OfflineManifestVerifier::decode64(explode('.', $last->compact)[1]), true, 512, JSON_THROW_ON_ERROR) : null;
-
-                return [...(array) $i, 'modality' => $claims['deployment'] ?? 'local_cloud', 'effective_state' => $i->state === 'active' && $claims && now()->timestamp >= $claims['expires_at'] ? 'expired' : ($i->state === 'active' && $last && now()->timestamp >= $last->offline_deadline ? 'offline_expired' : $i->state), 'last_issuance' => $last ? ['revision' => $last->revision, 'offline_deadline' => $last->offline_deadline, 'expires_at' => $claims['expires_at'], 'created_at' => $last->created_at] : null];
-            })->all(), 'financial_authority' => 'none'];
+            return [...CloudOfflineReadModel::page($tenant, $r->query()), 'policy' => (array) DB::table('cloud_offline_policies')->where('tenant_id', $tenant)->first(), 'held_budgets' => $this->held($tenant), 'commercial_revision' => $license['revision'], 'windows' => OfflineLicenseClaims::WINDOWS, 'limit_kinds' => OfflineLicenseClaims::limitKinds(), 'limits' => $license['terms']['limits'] ?? [], 'branches' => DB::table('branches')->where('tenant_id', $tenant)->get(['id', 'name'])->all(), 'financial_authority' => 'none'];
         });
     }
 

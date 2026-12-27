@@ -37,11 +37,17 @@ final class LocalCommercialRuntimeTest extends TestCase
         preg_match('/S-1-5-[0-9-]+/', $sidProcess->getOutput(), $sidMatch);
         (new Process(['C:/Windows/System32/icacls.exe', $dir, '/inheritance:r', '/grant:r', '*'.$sidMatch[0].':(OI)(CI)F', '*S-1-5-18:(OI)(CI)F']))->mustRun();
         $run = function (array $args, ?array $data = null, bool $success = true) use ($node, $root, $dir) {
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                if (is_file($root.'/.runtime/b4-final-20261226/stop.json')) {
+                    throw new \RuntimeException('Storage stop requested; preserve and drain');
+                }
+                (new Process([$node, 'scripts/lib/b4-stabilization-budget.mjs', $args[0]], $root))->mustRun();
+            }
             $p = new Process([$node, ...$args], $root);
             if ($data !== null) {
                 $p->setInput(json_encode($data, JSON_THROW_ON_ERROR));
             }
-            $p->setTimeout(120)->run();
+            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : 150)->run();
             if (! $success) {
                 $this->assertFalse($p->isSuccessful());
 
@@ -62,9 +68,12 @@ final class LocalCommercialRuntimeTest extends TestCase
         $profile = json_decode(file_get_contents($install.'/profile.private.json'), true);
         $supervisor = null;
         $cloud = null;
-        $wait = function (callable $f, int $seconds = 120) {
+        $wait = function (callable $f, int $seconds = 120, bool $draining = false) {
             $end = microtime(true) + $seconds;
             do {
+                if (! $draining && getenv('NEXORA_B4_INTEGRATED') === '6-B4' && is_file(base_path('../.runtime/b4-final-20261226/stop.json'))) {
+                    throw new \RuntimeException('Storage stop requested');
+                }
                 try {
                     if ($f()) {
                         return;
@@ -83,7 +92,7 @@ final class LocalCommercialRuntimeTest extends TestCase
         $stop = function () use ($install, $wait, &$supervisor, $dir) {
             $p = new Process(['C:/Program Files/nodejs/node.exe', 'local-server/control.mjs', 'stop', $install], realpath(base_path('..')));
             $p->setTimeout(20)->mustRun();
-            $wait(fn () => ! file_exists($install.'/supervisor.lock'), 70);
+            $wait(fn () => ! file_exists($install.'/supervisor.lock'), 70, true);
             if ($supervisor) {
                 $supervisor->wait();
                 file_put_contents($dir.'/supervisor-'.time().'.log', $supervisor->getOutput().$supervisor->getErrorOutput());
@@ -102,6 +111,10 @@ final class LocalCommercialRuntimeTest extends TestCase
         try {
             $start();
             $this->assertTrue($status()['network']['ready']);
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                $run(['local-server/lab-export-tls.mjs', $install, $dir]);
+                $write('transport', ['php' => $profile['php'], 'ini' => file_get_contents($install.'/php.ini'), 'ca' => $install.'/tls/ca.pem']);
+            }
             $this->assertTrue($run(['local-server/commercial-probe.mjs', $install])['tls']);
             $command('anchor');
             $key = $command('commercial-initialize', ['current_password' => $pass]);
@@ -126,6 +139,13 @@ final class LocalCommercialRuntimeTest extends TestCase
             $active = $command('commercial-status');
             $this->assertSame('active', $active['status']);
             $this->assertFalse($active['financial_operations_enabled']);
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                $browser = $read('cloud-browser.private');
+                $browser['role'] = 'cloud';
+                $browser['installation_uuid'] = $profile['installation'];
+                $write('browser-run.private', $browser);
+                $this->assertTrue($run(['local-server/lab-browser.mjs', $dir.'/browser-run.private.json'])['real_cloud_panel']);
+            }
             $snapshot = ['binding' => (array) DB::table('offline_commercial_bindings')->first(), 'receipt' => (array) DB::table('offline_commercial_receipts')->first()];
             file_put_contents($dir.'/commercial-sql-checkpoint.private.json', json_encode($snapshot));
             $pdo = DB::connection()->getPdo();
@@ -151,6 +171,16 @@ final class LocalCommercialRuntimeTest extends TestCase
             $command('commercial-keys', ['bundle' => $renew['keys']['bundle']]);
             $command('commercial-keys', ['bundle' => $a['public_set']['bundle']], false);
             $this->assertSame(2, $command('commercial-receive', ['compact' => $renew['manifest']['compact'], 'operation_uuid' => $renew['manifest']['operation_uuid']])['revision']);
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                $write('local-browser.private', ['root' => $install, 'owner_id' => $owner->id, 'login' => ['email' => $owner->email, 'password' => $pass]]);
+                $this->assertTrue($run(['local-server/lab-local-browser.mjs', $dir.'/local-browser.private.json'])['real_local_panel']);
+                $write('offline-request', []);
+                $this->assertTrue($read('offline-confirmed')['https_listener_closed']);
+                $this->assertTrue($run(['local-server/lab-local-browser.mjs', $dir.'/local-browser.private.json', '--offline'])['real_local_panel']);
+                $financial = $run(['local-server/lab-financial.mjs', $install, (string) $owner->id]);
+                $this->assertTrue($financial['passed']);
+                $write('financial-public-result', $financial);
+            }
             $write('revoke', []);
             $revoked = $read('revocation');
             $command('commercial-keys', ['bundle' => $revoked['keys']['bundle']]);
@@ -212,9 +242,16 @@ final class LocalCommercialRuntimeTest extends TestCase
             $recovery = $command('commercial-recovery-confirm', ['current_password' => $pass, 'expected_fingerprint' => $operatorPin['fingerprint']]);
             $this->assertTrue($recovery['recovery_verified']);
             $this->assertSame('revoked', $recovery['status']);
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                $sealedHash = hash_file('sha256', $install.'/commercial/identity.dpapi');
+                $stop();
+                $start();
+                $this->assertSame($sealedHash, hash_file('sha256', $install.'/commercial/identity.dpapi'));
+                $this->assertSame(3, $command('commercial-status')['revision']);
+            }
             $this->assertSame('revoked', $command('commercial-status')['status']);
-            $this->assertSame(0, DB::table('sales')->count());
-            $this->assertSame(0, DB::table('payments')->count());
+            $this->assertSame(getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 1 : 0, DB::table('sales')->count());
+            $this->assertSame(getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 3 : 0, DB::table('payments')->count());
         } finally {
             if (file_exists($install.'/supervisor.lock')) {
                 $stop();

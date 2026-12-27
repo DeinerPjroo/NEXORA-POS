@@ -56,7 +56,7 @@ $filter = $matches[1];
 $identitySandbox = ($argv[2] ?? '') === '--identity-sandbox';
 $localFinancial = ($argv[2] ?? '') === '--local-financial';
 $localCommercial = ($argv[2] ?? '') === '--local-commercial' || $localFinancial;
-if ($localFinancial && ! in_array($filter, ['OfflineOperationalIntegrationTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency'], true)) {
+if ($localFinancial && ! in_array($filter, ['LocalCommercialRuntimeTest', 'OfflineOperationalIntegrationTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency'], true)) {
     throw new LogicException('Only registered6-B4-D financial cases.');
 }
 $localIdentity = ($argv[2] ?? '') === '--local-identity' || $localCommercial;

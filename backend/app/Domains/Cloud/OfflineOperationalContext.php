@@ -28,7 +28,7 @@ final class OfflineOperationalContext
         require_once base_path('../scripts/lib/NexoraEvaluationDatabaseIdentity.php');
         \NexoraEvaluationDatabaseIdentity::inspect(DB::connection());
         $m = \NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
-        abort_unless(($m['local_financial'] ?? false) && in_array($m['filter'], ['OfflineOperationalIntegrationTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency'], true), 403);
+        abort_unless(($m['local_financial'] ?? false) && in_array($m['filter'], ['OfflineOperationalIntegrationTest', 'LocalCommercialRuntimeTest', 'OfflineOperationalConcurrencyTest::test_concurrent_expired_payments_preserve_balance_and_idempotency'], true), 403);
     }
 
     public static function forTest(User $actor, OfflineLicenseLedger $ledger, callable $fn): mixed

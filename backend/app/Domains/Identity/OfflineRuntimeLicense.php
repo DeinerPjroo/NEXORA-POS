@@ -3,6 +3,7 @@
 namespace App\Domains\Identity;
 
 use App\Domains\Cloud\OfflineOperationAccess;
+use App\Domains\Cloud\OfflineOperationalContext;
 use App\Domains\Tenancy\TenantContext;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,18 @@ use Symfony\Component\Process\Process;
 
 final class OfflineRuntimeLicense
 {
+    public function withLaboratoryFinancialScope(User $u, callable $fn): mixed
+    {
+        // Same ephemeral CLI/testing authority as B4-D, using the real sealed
+        // runtime catalog and journal instead of a parallel test signer.
+        RuntimeCommercialGuard::check();
+        abort_unless(PHP_SAPI === 'cli' && app()->environment('testing') && getenv('NEXORA_OFFLINE_FINANCIAL_TEST') === '6-B4-D', 403);
+        $this->owner($u);
+        [$state, $keys, $journalKeys] = $this->trust();
+
+        return OfflineOperationalContext::forTest($u, new OfflineLicenseLedger($keys, $journalKeys), $fn);
+    }
+
     private function owner(User $u): void
     {
         RuntimeCommercialGuard::check();

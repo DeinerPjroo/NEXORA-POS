@@ -21,8 +21,10 @@ import {
 import { provisionTLS } from "./tls.mjs";
 import { selectAddresses } from "./network.mjs";
 import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
+import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 
 export async function install(input) {
+  if (process.env.NEXORA_B4_INTEGRATED === "6-B4") b4Budget("local-package", 72 * 1024 ** 2);
   assertStorageBudget(ROOT, "local-server-private-package", 1024 ** 3);
   if (
     !existsSync(PHP) ||
@@ -106,6 +108,7 @@ export async function install(input) {
     { stdio: "pipe" },
   );
   const manifest = {};
+  let copied = 0;
   function copy(from, to) {
     mkdirSync(to, { recursive: true });
     for (const entry of readdirSync(from, { withFileTypes: true })) {
@@ -115,6 +118,7 @@ export async function install(input) {
       if (entry.isDirectory()) copy(source, dest);
       else {
         copyFileSync(source, dest);
+        if (process.env.NEXORA_B4_INTEGRATED === "6-B4" && ++copied % 64 === 0) b4Budget("local-package-copy");
         manifest[relative(root, dest).replaceAll("\\", "/")] = createHash(
           "sha256",
         )

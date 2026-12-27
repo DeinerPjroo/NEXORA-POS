@@ -1,0 +1,132 @@
+import { createServer } from "node:https";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { resolve, extname } from "node:path";
+
+// Loopback-only laboratory endpoint. Configuration and TLS private material are
+// supplied by the private coordinator, never by an HTTP request.
+const file = realpathSync(process.argv[2]);
+const c = JSON.parse(readFileSync(file, "utf8"));
+if (
+  c.role !== "b4-cloud-exchange" ||
+  c.host !== `127.0.0.1:${c.port}` ||
+  c.environment.DB_PORT !== "3322"
+)
+  throw Error("Cloud laboratory binding rejected");
+const workers = new Set();
+const server = createServer(
+  { key: c.tls.key, cert: c.tls.cert, minVersion: "TLSv1.2" },
+  (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (req.headers.host !== c.host) return res.writeHead(421).end();
+    if (req.url.startsWith("/api/")) {
+      let size = 0;
+      const chunks = [];
+      req.on("data", (b) => {
+        size += b.length;
+        if (size > 1048576) req.destroy();
+        else chunks.push(b);
+      });
+      req.on("end", () => {
+        if (size > 1048576) return;
+        const headers = { ...req.headers };
+        for (const key of Object.keys(headers))
+          if (key.startsWith("x-nexora-")) delete headers[key];
+        const child = spawn(
+          c.php,
+          [
+            "-c",
+            c.ini,
+            resolve(import.meta.dirname, "lab-cloud-http.php"),
+            file,
+          ],
+          {
+            cwd: c.backend,
+            env: {
+              SystemRoot: process.env.SystemRoot,
+              WINDIR: process.env.WINDIR,
+              PATH: resolve(c.php, "..") + ";C:/Windows/System32",
+            },
+            windowsHide: true,
+            stdio: ["pipe", "pipe", "pipe"],
+          },
+        );
+        workers.add(child);
+        let output = Buffer.alloc(0);
+        const timer = setTimeout(() => child.kill(), 45000);
+        child.stdout.on("data", (b) => {
+          output = Buffer.concat([output, b]);
+          if (output.length > 4194304) child.kill();
+        });
+        child.stderr.resume();
+        const fail = () => {
+          if (!res.headersSent) res.writeHead(503);
+          res.end();
+        };
+        child.on("error", fail);
+        child.on("close", (code) => {
+          workers.delete(child);
+          clearTimeout(timer);
+          try {
+            if (code !== 0) throw Error();
+            const r = JSON.parse(output);
+            res.writeHead(r.status, r.headers);
+            res.end(Buffer.from(r.body, "base64"));
+          } catch {
+            fail();
+          }
+        });
+        child.stdin.on("error", () => {});
+        child.stdin.end(
+          JSON.stringify({
+            method: req.method,
+            url: req.url,
+            headers,
+            body: Buffer.concat(chunks).toString("base64"),
+          }),
+        );
+      });
+      return;
+    }
+    if (!["GET", "HEAD"].includes(req.method)) return res.writeHead(405).end();
+    try {
+      const path = decodeURIComponent(req.url.split("?")[0]);
+      if (path.includes("..") || path.includes("\\") || path.includes("\0"))
+        throw Error();
+      let target = resolve(c.site, "." + path);
+      try {
+        if (!statSync(target).isFile()) target = resolve(c.site, "index.html");
+      } catch {
+        target = resolve(c.site, "index.html");
+      }
+      if (!realpathSync(target).startsWith(realpathSync(c.site) + "\\"))
+        throw Error();
+      res.setHeader(
+        "Content-Type",
+        {
+          ".html": "text/html",
+          ".js": "text/javascript",
+          ".css": "text/css",
+          ".svg": "image/svg+xml",
+        }[extname(target)] ?? "application/octet-stream",
+      );
+      res.end(req.method === "HEAD" ? undefined : readFileSync(target));
+    } catch {
+      res.writeHead(404).end();
+    }
+  },
+);
+server.listen(c.port, "127.0.0.1", () => process.stdout.write("ready\n"));
+async function stop() {
+  server.close();
+  const until = Date.now() + 50000;
+  while (workers.size && Date.now() < until)
+    await new Promise((r) => setTimeout(r, 100));
+  if (workers.size) throw Error("Cloud laboratory drain timeout");
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
+process.stdin.resume();
+process.stdin.on("data", (b) => {
+  if (b.toString().trim() === "stop") void stop().then(() => process.exit(0));
+});

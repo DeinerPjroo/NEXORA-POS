@@ -1,15 +1,48 @@
 {
   "schema_version": 1,
   "project": "Nexora POS",
-  "reference_date": "2026-12-26",
+  "reference_date": "2026-12-27",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
   "version": "0.48.0-alpha.5",
   "phase": 6,
-  "module": "6-B4-E storage read-only audit and experimental Cloud/Local license panels",
+  "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "6-B4-E panels verified experimentally; final integrated stabilization remains pending. No cleanup, production offline writer, B5 or main merge.",
+  "active_task": "BLOCKED: repeat integrated B4 validation needs251658240 bytes; remaining authorized budget171824709 bytes. TLS fix and cache path probe passed; real HTTP/MFA/financial integration pending.",
   "last_completed_task": "6-B4-E",
+  "selective_storage_cleanup": {
+    "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
+    "version_unchanged": "0.48.0-alpha.5",
+    "manifest_sha256": "575b71decc42618a822df6a71c2682b079c00de2f02767ed8c270c2616096df5",
+    "deleted_ids": [
+      "C05",
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "E02"
+    ],
+    "retained_ids": [
+      "C06",
+      "E01"
+    ],
+    "retained_reasons": [
+      "Process image unavailable during revalidation",
+      "Process inventory timed out after20s"
+    ],
+    "free_before_bytes": 9476431872,
+    "free_after_bytes": 9795670016,
+    "observed_free_delta_bytes": 319238144,
+    "deleted_allocated_bytes": 321290240,
+    "protected_hashes_unchanged": 46,
+    "sql_access_performed": false,
+    "stabilization_target_additional_gib": 0.968,
+    "stabilization_estimated_remaining_gib": 8.154783161,
+    "stabilization_executed": true,
+    "stabilization_authorization": "AUTHORIZED_CONDITIONAL_IN_PROGRESS",
+    "report": "docs/STORAGE_SELECTIVE_CLEANUP_20261226.md"
+  },
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
   "recipe_commercial_verification": "3.3-B2/padreB COMPLETED: receta exacta por variante, reglas append-only por opcion con efectos add/remove/none por porcion. FK tenant/producto/version/variante/opcion/insumo, revisiones/UUID/Tenant lock/auditoria, no retiradas excesivas. Desglose actual de pedidos usa solo hojas reales vigentes y snapshots, exige recetas/pedidos/scopes/revision; no stock/dinero ni costo historico. Nativas5/100 y regresion7/105; SQL5/100 y carrera final1/13 en esquemas conservados; Chromium2/57.1s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista dirigidos. Migracion56 aplicada/DDL. SeguirC costos reales; D-F pendientes.",
@@ -277,10 +310,17 @@
   "payments_next_scope": "PAY01..15 funcionales en alcance documentado; PAY05B conserva indefinidamente sin borrado automatico, exportacion privada y respaldo verificados en3320. PAY16 abierto por pruebas fisicas; no afirmar envio/recepcion ni iPhone probados. Luego retomar Cloud5-E4 segun roadmap.",
   "louis_payments_configuration": {
     "tenant_id": 1,
-    "methods": ["cash", "transfer", "card"],
+    "methods": [
+      "cash",
+      "transfer",
+      "card"
+    ],
     "advanced_capture_verification_pending": false,
     "no_month_simulation_generated": false,
-    "demo_instruments": ["LOUIS_DEMO_BANK", "LOUIS_DEMO_CARD"],
+    "demo_instruments": [
+      "LOUIS_DEMO_BANK",
+      "LOUIS_DEMO_CARD"
+    ],
     "instrument_selection": "optional",
     "evidence_requirement": "optional",
     "verification_requirement": "optional",
@@ -390,14 +430,19 @@
       "administrative_approval",
       "administrative_rejection"
     ],
-    "not_tested": ["physical_iphone"],
+    "not_tested": [
+      "physical_iphone"
+    ],
     "limitations": "Compatibilidad fisica iPhone pendiente externa; sin version de Chrome/Android proporcionada. PAY16 cerrado solo en alcance Samsung/Chrome confirmado por usuario.",
     "latest_feedback": {
       "reported_at": "2026-12-15",
       "general_working_report": true,
       "per_flow_results_not_itemized": true,
       "issue": "Intermittent reload after accepting camera photo",
-      "issue_modes": ["temporary_qr", "linked_phone"],
+      "issue_modes": [
+        "temporary_qr",
+        "linked_phone"
+      ],
       "fix_applied": "stable_capture_preview_without_hmr",
       "physical_retest_after_fix": "passed_user_report"
     }
@@ -443,7 +488,10 @@
     "sql_engine_port": 3320,
     "sql_tests": 1,
     "sql_assertions": 14,
-    "phone_ui_approve_and_reject": ["chromium", "webkit"],
+    "phone_ui_approve_and_reject": [
+      "chromium",
+      "webkit"
+    ],
     "real_camera_tested": false,
     "optical_qr_scan_tested": false,
     "production_logic_changed": false,
@@ -1041,7 +1089,10 @@
       "assertions": 3,
       "schema": "nexora_test_b70b54988f048b0d"
     },
-    "trust_unit_tests": { "tests": 1, "assertions": 5 },
+    "trust_unit_tests": {
+      "tests": 1,
+      "assertions": 5
+    },
     "node_runtime_contract_tests": 6,
     "runtime_failed_schemas_retained": [
       "nexora_test_b7cb6408185f605f",
@@ -1075,7 +1126,13 @@
     "migration": "sandbox/commercial/2026_12_25_000120_create_offline_commercial_ledger.php",
     "signing": "Ed25519 via libsodium; explicit experimental encrypted DB custody, root-signed public keyset, leaf rotation/revocation. Production provider pending.",
     "canonicalization": "Closed ASCII-key safe-integer UTF8 profile, not full JCS",
-    "commercial_windows_seconds": [86400, 259200, 604800, 1296000, 2592000],
+    "commercial_windows_seconds": [
+      86400,
+      259200,
+      604800,
+      1296000,
+      2592000
+    ],
     "commercial_default": null,
     "permanent_commercialization_enabled": false,
     "unit_tests": 5,
@@ -1110,7 +1167,10 @@
       "assertions": 24,
       "schema": "nexora_test_f032e7154a29d3d3"
     },
-    "operational_manifest_regression": { "tests": 5, "assertions": 58 },
+    "operational_manifest_regression": {
+      "tests": 5,
+      "assertions": 58
+    },
     "operational_failed_schemas_retained": [
       "nexora_test_ae3eda19026848fb",
       "nexora_test_3af77a1682c7d689",
@@ -1135,7 +1195,10 @@
       "assertions": 4,
       "schema": "nexora_test_ef4e6c46ef0df81b"
     },
-    "panel_local_projection_tests": { "tests": 1, "assertions": 30 },
+    "panel_local_projection_tests": {
+      "tests": 1,
+      "assertions": 30
+    },
     "panel_browser_tests": 2,
     "panel_browser_network": "Synthetic intercepted API responses; real React components, no restaurant/Cloud credentials or production data",
     "panel_failed_schemas_retained": [
@@ -1167,5 +1230,30 @@
     "phase6_B5_started": false,
     "main_merge_authorized": false,
     "docs": "docs/PHASE6_B4_OFFLINE_LICENSES.md"
+  },
+  "b4_integrated_stabilization": {
+    "status": "BLOCKED_AUTHORIZED_STORAGE_BUDGET",
+    "first_attempt": "failed_firefox_unknown_issuer",
+    "filter_assertions_passed": 14,
+    "local_assertions_before_failure": 11,
+    "tls_directed": "PASSED_EXPLICIT_PRIVATE_CA",
+    "production_financial_authority": false,
+    "report": "docs/PHASE6_B4_INTEGRATED_STABILIZATION_RESULTS_20261227.md",
+    "version_published": false,
+    "second_attempt": "failed_windows_cache_path_before_cloud_login",
+    "cache_paths_directed": "PASSED_NO_SQL",
+    "all_acceptance_criteria_met": false,
+    "temporary_accounts_revoked": 4,
+    "experimental_schemas_retained": 4,
+    "experimental_sales": 0,
+    "experimental_payments": 0,
+    "conservative_owned_bytes": 867557376,
+    "maximum_additional_bytes": 1039382085,
+    "remaining_authorized_bytes": 171824709,
+    "next_integrated_forecast_bytes": 251658240,
+    "proposed_cap_gib": 1.125,
+    "proposed_cap_authorized": false,
+    "financial_methods_verified": false,
+    "cloud_orderly_shutdown_proven": false
   }
 }

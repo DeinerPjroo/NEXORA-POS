@@ -92,6 +92,7 @@ export function fixtureLease(p, env) {
       !manifest.local_commercial)
   )
     throw Error("Commercial fixture not registered");
+  return manifest;
 }
 export function contained(root, path) {
   const result = resolve(root, path),

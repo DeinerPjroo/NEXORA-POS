@@ -6,6 +6,8 @@ import { cloudApi } from './cloud-api'
 import './offline-licenses.css'
 
 export const offlineStates: Record<string, string> = {
+  unissued: 'Sin emisión',
+  unverified: 'Proyección no verificada',
   registered: 'Registrada',
   allocated: 'Presupuesto asignado',
   active: 'Licencia vigente',
@@ -348,16 +350,25 @@ export function OfflineLicensePanel({
   const [branch, setBranch] = useState('')
   const [state, setState] = useState('')
   const [mode, setMode] = useState('')
+  const [installationState, setInstallationState] = useState('')
+  const changeFilter = (setter: (value: string) => void, value: string) => {
+    setter(value)
+    setPage(1)
+    setSelected(undefined)
+  }
   const [selected, setSelected] = useState<Installation>()
   const [action, setAction] = useState('')
   const [result, setResult] = useState<unknown>(null)
   const [readError, setReadError] = useState<unknown>(null)
   const [historyPage, setHistoryPage] = useState(1)
   const query = useQuery({
-    queryKey: ['cloud', 'offline', companyId, userId, page],
+    queryKey: ['cloud', 'offline', companyId, userId, page, branch, state, mode, installationState],
     enabled: open,
     queryFn: ({ signal }) =>
-      cloudApi<{ data: Context }>(`companies/${companyId}/offline?page=${page}`, { signal }),
+      cloudApi<{ data: Context }>(
+        `companies/${companyId}/offline?${new URLSearchParams({ page: String(page), ...(branch ? { branch_id: branch } : {}), ...(state ? { commercial_state: state } : {}), ...(mode ? { modality: mode } : {}), ...(installationState ? { installation_state: installationState } : {}) })}`,
+        { signal },
+      ),
   })
   const keyQuery = useQuery({
     queryKey: ['cloud', 'offline-keys', userId],
@@ -431,7 +442,10 @@ export function OfflineLicensePanel({
               <>
                 <div className="offline-toolbar">
                   <Field label="Sucursal">
-                    <select value={branch} onChange={(e) => setBranch(e.target.value)}>
+                    <select
+                      value={branch}
+                      onChange={(e) => changeFilter(setBranch, e.target.value)}
+                    >
                       <option value="">Todas</option>
                       {c.branches.map((b) => (
                         <option value={b.id} key={b.id}>
@@ -440,18 +454,53 @@ export function OfflineLicensePanel({
                       ))}
                     </select>
                   </Field>
-                  <Field label="Estado">
-                    <select value={state} onChange={(e) => setState(e.target.value)}>
+                  <Field label="Estado comercial">
+                    <select value={state} onChange={(e) => changeFilter(setState, e.target.value)}>
                       <option value="">Todos</option>
-                      {Object.entries(offlineStates).map(([v, l]) => (
-                        <option value={v} key={v}>
-                          {l}
+                      {Object.entries(offlineStates)
+                        .filter(([v]) =>
+                          [
+                            'active',
+                            'expired',
+                            'offline_expired',
+                            'scheduled',
+                            'revoked',
+                            'restricted',
+                            'web_only',
+                            'permanent_not_enabled',
+                            'unissued',
+                            'unverified',
+                          ].includes(v),
+                        )
+                        .map(([v, l]) => (
+                          <option value={v} key={v}>
+                            {l}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                  <Field label="Estado de instalación">
+                    <select
+                      value={installationState}
+                      onChange={(e) => changeFilter(setInstallationState, e.target.value)}
+                    >
+                      <option value="">Todos</option>
+                      {[
+                        'registered',
+                        'allocated',
+                        'active',
+                        'revocation_issued',
+                        'revocation_received',
+                        'released',
+                      ].map((v) => (
+                        <option key={v} value={v}>
+                          {offlineStates[v] ?? v}
                         </option>
                       ))}
                     </select>
                   </Field>
                   <Field label="Modalidad">
-                    <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                    <select value={mode} onChange={(e) => changeFilter(setMode, e.target.value)}>
                       <option value="">Todas</option>
                       <option value="local_cloud">Local + Cloud</option>
                       <option value="web">Web</option>
@@ -459,8 +508,8 @@ export function OfflineLicensePanel({
                   </Field>
                 </div>
                 <p className="muted">
-                  Filtros de esta página · {c.installations_total} instalaciones registradas.
-                  Empresa seleccionada desde el directorio Cloud.
+                  Filtros globales · {c.installations_total} instalaciones registradas. Empresa
+                  seleccionada desde el directorio Cloud. Máximo 100 resultados por página.
                 </p>
                 {can('cloud.offline.manage') && (
                   <div className="offline-actions">
@@ -484,45 +533,36 @@ export function OfflineLicensePanel({
                       </tr>
                     </thead>
                     <tbody>
-                      {c.installations
-                        .filter(
-                          (i) =>
-                            (!branch || String(i.branch_id) === branch) &&
-                            (!state || i.effective_state === state) &&
-                            (!mode || i.modality === mode),
-                        )
-                        .map((i) => (
-                          <tr key={i.installation_uuid}>
-                            <td>
-                              <strong>
-                                {c.branches.find((b) => b.id === i.branch_id)?.name ?? i.branch_id}
-                              </strong>
-                              <small>{i.installation_uuid}</small>
-                            </td>
-                            <td>
-                              <OfflineState state={i.effective_state} />
-                              {i.security_hold && <p>Retención de seguridad</p>}
-                            </td>
-                            <td>
-                              {i.last_issuance
-                                ? new Date(i.last_issuance.expires_at * 1000).toLocaleString(
-                                    'es-CO',
-                                  )
-                                : 'Sin emisión'}
-                            </td>
-                            <td>{i.manifest_revision}</td>
-                            <td>
-                              <button
-                                onClick={() => {
-                                  setSelected(i)
-                                  setHistoryPage(1)
-                                }}
-                              >
-                                Consultar
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                      {c.installations.map((i) => (
+                        <tr key={i.installation_uuid}>
+                          <td>
+                            <strong>
+                              {c.branches.find((b) => b.id === i.branch_id)?.name ?? i.branch_id}
+                            </strong>
+                            <small>{i.installation_uuid}</small>
+                          </td>
+                          <td>
+                            <OfflineState state={i.effective_state} />
+                            {i.security_hold && <p>Retención de seguridad</p>}
+                          </td>
+                          <td>
+                            {i.last_issuance
+                              ? new Date(i.last_issuance.expires_at * 1000).toLocaleString('es-CO')
+                              : 'Sin emisión'}
+                          </td>
+                          <td>{i.manifest_revision}</td>
+                          <td>
+                            <button
+                              onClick={() => {
+                                setSelected(i)
+                                setHistoryPage(1)
+                              }}
+                            >
+                              Consultar
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

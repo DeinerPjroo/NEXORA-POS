@@ -1,0 +1,50 @@
+{
+  "purpose": "Read-only streamed verification of authorized official downloads; no payload saved",
+  "results": [
+    {
+      "id": "A01",
+      "verified": true,
+      "bytes": 160635998,
+      "sha256": "1c8b332abba402808880ddba4d70e663f834ded44cf4771a2c191e9485e7cdcd",
+      "https": true,
+      "source_url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp/10.0.26100.9457/microsoft.windows.sdk.cpp.10.0.26100.9457.nupkg",
+      "seconds": 14.553
+    },
+    {
+      "id": "A02",
+      "verified": true,
+      "bytes": 52996057,
+      "sha256": "52bd17c63d3b6d268f385c358f34d0eb595b9c1deb3273855abd2ec5c095d132",
+      "https": true,
+      "source_url": "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.cpp.x64/10.0.26100.9457/microsoft.windows.sdk.cpp.x64.10.0.26100.9457.nupkg",
+      "seconds": 7.524
+    },
+    {
+      "id": "A03",
+      "verified": true,
+      "bytes": 77822808,
+      "sha256": "89d7f3846c892f5c025dfbb8b9a0291895cf51c80441b9e9e4a1139b7218ea6c",
+      "https": true,
+      "source_url": "https://static.rust-lang.org/dist/2026-11-27/rustc-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+      "seconds": 7.005
+    },
+    {
+      "id": "A04",
+      "verified": true,
+      "bytes": 23408020,
+      "sha256": "d0c5ef973943cc926f5d57716ffbaec82f94f30557da4607a668ba9b09b922a6",
+      "https": true,
+      "source_url": "https://static.rust-lang.org/dist/2026-11-27/rust-std-1.100.1-x86_64-pc-windows-msvc.tar.xz",
+      "seconds": 8.296
+    },
+    {
+      "id": "A05",
+      "verified": true,
+      "bytes": 2363925,
+      "sha256": "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8",
+      "https": true,
+      "source_url": "https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip",
+      "seconds": 0.829
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+27dic2026 / 0.48.0-alpha.5: 6-B4 BLOQUEADO por tope adicional autorizado, no por falta de disco fisico. TLS privado y cache Windows dirigidos aprobados; integracion HTTP/MFA/finanzas pendiente. Cuatro cuentas revocadas, cuatro fixtures conservados/125 migraciones/0ventas0pagos en3322. Remanente163.87MiB < proxima proyeccion240MiB. Propuesta1.125GiB NO autorizada; no tercer intento ni limpieza. No alpha.6/cierre/B5/merge/offlineLouis. Ver PHASE6_B4_INTEGRATED_STABILIZATION_RESULTS_20261227.md.
+
 # 6-B4 — derechos comerciales offline
 
 ## Quinto incremento: almacenamiento y paneles — 0.48.0-alpha.5

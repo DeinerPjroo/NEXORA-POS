@@ -21,6 +21,7 @@ import {
 } from "./contract.mjs";
 import { recoverBoot } from "./boot.mjs";
 import { gateway } from "./gateway.mjs";
+import { laboratoryHttp } from "./lab-http.mjs";
 import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 
 export async function serve(path) {
@@ -334,6 +335,11 @@ export async function serve(path) {
       };
       res.on("finish", finish);
       res.on("close", finish);
+      if (p.commercialExperiment && process.env.NEXORA_B4_HTTP === "6-B4") {
+        try { laboratoryHttp({ root, p, env, req, res }); }
+        catch { res.writeHead(503).end(); }
+        return;
+      }
       const proxy = request(
         {
           host: "127.0.0.1",

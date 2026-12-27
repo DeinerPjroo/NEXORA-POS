@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { LocalCommercialPanel } from './LocalCommercialPanel'
+import { lazy, Suspense, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +8,10 @@ import type { Company } from '../../lib/types'
 import { businessTypes } from '../../lib/types'
 import { ErrorNotice, Field, PageTitle, Submit, useToast } from '../../components/ui'
 import { useCan, useSession } from '../auth/SessionProvider'
+
+const LocalCommercialPanel = lazy(() =>
+  import('./LocalCommercialPanel').then((m) => ({ default: m.LocalCommercialPanel })),
+)
 
 type DeviceSession = {
   current: boolean
@@ -60,7 +63,11 @@ export function SettingsPage() {
           )
         }
       />
-      {session?.local_identity && can('branches.manage') && <LocalCommercialPanel />}
+      {session?.local_identity && can('branches.manage') && (
+        <Suspense fallback={<p role="status">Consultando información comercial…</p>}>
+          <LocalCommercialPanel />
+        </Suspense>
+      )}
       <div className="settings-layout">
         <form className="panel form-stack settings-form" onSubmit={submit}>
           <div className="panel-heading">

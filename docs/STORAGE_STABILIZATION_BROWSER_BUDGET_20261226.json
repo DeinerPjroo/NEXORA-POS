@@ -1,0 +1,10 @@
+{
+  "url": "https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1572/firefox-win64.zip",
+  "installed_or_full_downloaded": false,
+  "archive_bytes": 132237406,
+  "files": 62,
+  "uncompressed_bytes": 370295015,
+  "estimated_cluster_allocation_bytes": 370429952,
+  "zip_plus_extracted_peak_bytes": 502667358,
+  "metadata_bytes_read": 65557
+}

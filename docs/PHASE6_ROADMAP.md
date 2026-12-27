@@ -1,3 +1,5 @@
+27dic2026 / 0.48.0-alpha.5: 6-B4 BLOQUEADO por tope adicional autorizado, no por falta de disco fisico. TLS privado y cache Windows dirigidos aprobados; integracion HTTP/MFA/finanzas pendiente. Cuatro cuentas revocadas, cuatro fixtures conservados/125 migraciones/0ventas0pagos en3322. Remanente163.87MiB < proxima proyeccion240MiB. Propuesta1.125GiB NO autorizada; no tercer intento ni limpieza. No alpha.6/cierre/B5/merge/offlineLouis. Ver PHASE6_B4_INTEGRATED_STABILIZATION_RESULTS_20261227.md.
+
 25dic2026 /0.48.0-alpha.1:6-B4 autorizado SOLO3322. A/fundacion manifiesto y recibos verificado; B4 IN_PROGRESS. Pendientes politica/custodiaCloud, runtime/cupos/continuidad/UI/estabilizacion; NO6-B5/merge/offlineLouis. Ver PHASE6_B4_OFFLINE_LICENSES.md.
 
 25dic2026:6-B3 COMPLETED SOLO alcance experimental; ver PHASE6_B3_CLOCK_DIAGNOSIS.md. ReinicioWindows real/identidad estable/tiempo/MFA/TLS/WSS/revocacion/cierre verificados3322. DETENER antes6-B4 y merge main; no offlineLouis.
