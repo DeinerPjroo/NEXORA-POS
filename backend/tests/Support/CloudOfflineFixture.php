@@ -30,7 +30,7 @@ trait CloudOfflineFixture
         $plan = CloudPlan::create(['public_id' => (string) Str::uuid(), 'revision' => 1, 'created_by' => $actor->id]);
         $conditions = ['name' => 'SIMULADO no oferta comercial', 'state' => 'active', 'visible' => false, 'currency' => 'COP', 'monthly_price' => '0.00', 'annual_price' => null, 'trial_days' => 0, 'branch_limit' => 2, 'branch_unlimited' => false, 'employee_limit' => $unlimited ? null : 3, 'employee_unlimited' => $unlimited, 'terminal_limit' => 2, 'terminal_unlimited' => false, 'modules' => ['pos', 'cash', 'employees', 'multi_branch']];
         if ($laboratorySeconds !== null) {
-            abort_unless(getenv('NEXORA_B4_INTEGRATED') === '6-B4' && $laboratorySeconds === 300, 403);
+            abort_unless(getenv('NEXORA_B4_INTEGRATED') === '6-B4' && in_array($laboratorySeconds, [300, 600], true), 403);
             $conditions['modules'][] = 'kitchen';
             $conditions['modules'][] = 'pickup';
         }

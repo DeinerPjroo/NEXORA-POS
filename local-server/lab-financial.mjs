@@ -1,8 +1,22 @@
-import { installation, fixtureLease } from "./contract.mjs";
+import { installation, fixtureLease, ROOT } from "./contract.mjs";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 const { root, p } = installation(process.argv[2]);
+for (const file of [
+  "backend/app/Domains/Cloud/OfflineOperationalContext.php",
+  "backend/app/Domains/Identity/OfflineRuntimeLicense.php",
+]) {
+  const digest = (path) =>
+    createHash("sha256").update(readFileSync(path)).digest("hex");
+  if (digest(resolve(root, file)) !== digest(resolve(ROOT, file)))
+    throw Error(
+      "Current guards require a newly packaged fixture; installed source is preserved",
+    );
+}
+const { b4Budget } = await import("../scripts/lib/b4-stabilization-budget.mjs");
+b4Budget("before-financial-scope");
 const env = JSON.parse(
   readFileSync(resolve(root, "environment.private.json"), "utf8"),
 );

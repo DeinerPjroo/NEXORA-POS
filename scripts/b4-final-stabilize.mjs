@@ -12,13 +12,22 @@ const root = resolve(import.meta.dirname, "..");
 const dir = resolve(root, ".runtime/b4-final-20261226");
 const lock = resolve(dir, "coordinator.private.json");
 const retry = process.argv.includes("--after-tls-fix");
+const authorizedContinuation =
+  process.argv.includes("--attempt=3") || process.argv.includes("--attempt=4");
+const attempt = process.argv.includes("--attempt=4")
+  ? 4
+  : authorizedContinuation
+    ? 3
+    : retry
+      ? 2
+      : 1;
 if (existsSync(lock)) {
   const previous = JSON.parse(readFileSync(lock, "utf8"));
   const tls = JSON.parse(
     readFileSync(resolve(dir, "tls-directed-result.json"), "utf8"),
   );
   if (
-    !retry ||
+    !(retry || authorizedContinuation) ||
     previous.state !== "failed" ||
     previous.exit_code !== 2 ||
     !tls.passed
@@ -30,19 +39,45 @@ if (existsSync(lock)) {
   } catch (e) {
     if (e.code !== "ESRCH") throw e;
   }
-  copyFileSync(lock, resolve(dir, "coordinator-attempt1.private.json"), 1);
+  copyFileSync(
+    lock,
+    resolve(dir, `coordinator-attempt${attempt - 1}.private.json`),
+    1,
+  );
 }
-b4Budget("two-schema-runtime-preflight", (retry ? 240 : 450) * 1024 ** 2);
+if (
+  authorizedContinuation &&
+  JSON.parse(readFileSync(resolve(dir, "budget-and-browser.json"), "utf8"))
+    .maximum_additional_bytes <
+    1.125 * 1024 ** 3
+)
+  throw Error("Updated storage authorization required");
+if (attempt === 4) {
+  const p = JSON.parse(
+    readFileSync(resolve(dir, "attempt4-budget-proposal.json"), "utf8"),
+  );
+  if (
+    !p.can_continue ||
+    p.reuse_browser_profile !== "profile-tls-check" ||
+    p.forecast_bytes !== 168 * 1024 ** 2
+  )
+    throw Error("Directed continuation budget not verified");
+}
+b4Budget(
+  "two-schema-runtime-preflight",
+  (attempt === 4 ? 168 : attempt > 1 ? 240 : 450) * 1024 ** 2,
+);
 writeFileSync(
   lock,
   JSON.stringify({
     pid: process.pid,
+    attempt,
     started: new Date().toISOString(),
     state: "running",
     phase: "integrated",
     sql_port: 3322,
   }),
-  { flag: retry ? "w" : "wx" },
+  { flag: attempt > 1 ? "w" : "wx" },
 );
 const child = spawn(
   "C:/xampp/php/php.exe",
@@ -62,12 +97,15 @@ const child = spawn(
       NEXORA_B4_INTEGRATED: "6-B4",
       NEXORA_B4_HTTP: "6-B4",
       NEXORA_KEEP_TEST_RUN: "1",
+      NEXORA_B4_REUSE_APPROVED_FILTERS: authorizedContinuation ? "1" : "",
     },
   },
 );
 const output = resolve(
   dir,
-  retry ? "integrated-attempt2.private.log" : "integrated.private.log",
+  attempt > 1
+    ? `integrated-attempt${attempt}.private.log`
+    : "integrated.private.log",
 );
 for (const stream of [child.stdout, child.stderr])
   stream.on("data", (b) => appendFileSync(output, b));

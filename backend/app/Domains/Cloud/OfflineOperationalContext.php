@@ -65,6 +65,12 @@ final class OfflineOperationalContext
             abort_unless(self::$actor->tenant_id === $tenant && self::financialAuthority(), 403);
 
             try {
+                if (getenv('NEXORA_LOCAL_COMMERCIAL_ROOT')) {
+                    // Keep the runtime's sealed receipt floor and live key trust
+                    // on every operation, including the ephemeral CLI scope.
+                    return app(OfflineRuntimeLicense::class)->forEmployee(self::$actor);
+                }
+
                 return self::$ledger->authorizedSnapshot(self::$actor);
             } catch (\DomainException|\InvalidArgumentException $e) {
                 return ['status' => 'restricted', 'can_start' => false];

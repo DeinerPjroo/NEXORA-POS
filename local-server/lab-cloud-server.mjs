@@ -1,5 +1,5 @@
 import { createServer } from "node:https";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { resolve, extname } from "node:path";
 
@@ -123,6 +123,15 @@ async function stop() {
   while (workers.size && Date.now() < until)
     await new Promise((r) => setTimeout(r, 100));
   if (workers.size) throw Error("Cloud laboratory drain timeout");
+  writeFileSync(
+    file + ".closed.json",
+    JSON.stringify({
+      pid: process.pid,
+      workers: workers.size,
+      drained_at: new Date().toISOString(),
+      orderly: true,
+    }),
+  );
 }
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);

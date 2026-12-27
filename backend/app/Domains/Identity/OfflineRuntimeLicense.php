@@ -21,6 +21,8 @@ final class OfflineRuntimeLicense
         RuntimeCommercialGuard::check();
         abort_unless(PHP_SAPI === 'cli' && app()->environment('testing') && getenv('NEXORA_OFFLINE_FINANCIAL_TEST') === '6-B4-D', 403);
         $this->owner($u);
+        $current = $this->forEmployee($u);
+        abort_unless(isset($current['claims']) && ! in_array($current['status'], ['revoked', 'quarantined', 'restricted', 'pending_or_interrupted', 'web_only', 'permanent_not_enabled'], true), 423);
         [$state, $keys, $journalKeys] = $this->trust();
 
         return OfflineOperationalContext::forTest($u, new OfflineLicenseLedger($keys, $journalKeys), $fn);

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Cash\CashOperations;
+use App\Domains\Cloud\OfflineOperationAccess;
 use App\Domains\Cloud\OfflineOperationalContext;
 use App\Domains\Identity\OfflineRuntimeLicense;
 use App\Domains\Identity\RuntimeCommercialGuard;
@@ -38,6 +39,7 @@ RuntimeCommercialGuard::check();
 $u = User::where('tenant_id', config('local_server.tenant'))->findOrFail((int) $argv[2]);
 Auth::setUser($u);
 $check = static function (bool $ok, string $label): void {
+    file_put_contents($GLOBALS['root'].'/financial-checks.private.jsonl', json_encode(['at' => gmdate('c'), 'check' => $label, 'passed' => $ok])."\n", FILE_APPEND);
     if (! $ok) {
         throw new RuntimeException('Financial invariant: '.$label);
     }
@@ -105,6 +107,25 @@ try {
         $closed = app(CashOperations::class)->close($u, $cash, $key(['revision' => $cash->revision, 'counted_amount' => '1065', 'closing_note' => 'SIMULADO cierre B4']));
         $check(bccomp($closed->difference, '0', 4) === 0, 'cash close');
         $check(DB::table('sales')->count() === 1 && DB::table('payments')->count() === 3, 'final row counts');
+        // The ephemeral CLI scope must not fall back to its earlier in-memory
+        // public keys when the live sealed runtime identity becomes unavailable.
+        $identity = $GLOBALS['root'].'/commercial/identity.dpapi';
+        $held = $identity.'.financial-evidence-held';
+        $digest = hash_file('sha256', $identity);
+        if (file_exists($held) || ! rename($identity, $held)) {
+            throw new RuntimeException('Preserve identity evidence');
+        }
+        try {
+            try {
+                OfflineOperationAccess::security($u, true);
+                throw new RuntimeException('CLI scope ignored missing runtime trust');
+            } catch (HttpExceptionInterface $e) {
+                $check($e->getStatusCode() === 423, 'live runtime trust required inside financial scope');
+            }
+        } finally {
+            rename($held, $identity);
+        }
+        $check(hash_equals($digest, hash_file('sha256', $identity)), 'sealed identity restored unchanged');
 
         return ['passed' => true, 'sales' => 1, 'payments' => 3, 'gross' => '110.00', 'refunds' => '5.00', 'net_paid' => '105.00', 'tip_documented' => '10.00', 'tip_refunded' => '1.00', 'cash_close' => '1065.00', 'cash_difference' => '0.00', 'kitchen' => 'delivered', 'expires_at' => $deadline];
     }));

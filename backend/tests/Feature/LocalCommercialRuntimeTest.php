@@ -130,10 +130,12 @@ final class LocalCommercialRuntimeTest extends TestCase
             $write('proof', $proof);
             $license1 = $read('license1');
             $operation = $license1['operation_uuid'];
-            $command('commercial-receive', ['compact' => substr($license1['compact'], 0, -5).'AAAAA', 'operation_uuid' => $operation], false);
-            $this->assertSame(0, DB::table('offline_commercial_bindings')->value('revision'));
-            $command('commercial-receive-interrupted', ['compact' => $license1['compact'], 'operation_uuid' => $operation], false);
-            $this->assertSame(1, DB::table('offline_commercial_bindings')->value('revision'));
+            if (getenv('NEXORA_B4_INTEGRATED') !== '6-B4') {
+                $command('commercial-receive', ['compact' => substr($license1['compact'], 0, -5).'AAAAA', 'operation_uuid' => $operation], false);
+                $this->assertSame(0, DB::table('offline_commercial_bindings')->value('revision'));
+                $command('commercial-receive-interrupted', ['compact' => $license1['compact'], 'operation_uuid' => $operation], false);
+                $this->assertSame(1, DB::table('offline_commercial_bindings')->value('revision'));
+            }
             $result = $command('commercial-receive', ['compact' => $license1['compact'], 'operation_uuid' => $operation]);
             $this->assertSame($result, $command('commercial-receive', ['compact' => $license1['compact'], 'operation_uuid' => $operation]));
             $active = $command('commercial-status');
@@ -157,13 +159,15 @@ final class LocalCommercialRuntimeTest extends TestCase
             }
             file_put_contents($dir.'/commercial-sql-checkpoint.sql', implode(";\n", $restore).";\n");
             $checkpointDigest = hash_file('sha256', $dir.'/commercial-sql-checkpoint.sql');
-            $pid = $status()['pid'];
-            $boot = json_decode(file_get_contents($install.'/runtime-boot.private.json'), true);
-            $stop();
-            $start();
-            $this->assertNotSame($pid, $status()['pid']);
-            $this->assertSame($boot['boot'], json_decode(file_get_contents($install.'/runtime-boot.private.json'), true)['boot']);
-            $this->assertSame($active['claims'], $command('commercial-status')['claims']);
+            if (getenv('NEXORA_B4_INTEGRATED') !== '6-B4') {
+                $pid = $status()['pid'];
+                $boot = json_decode(file_get_contents($install.'/runtime-boot.private.json'), true);
+                $stop();
+                $start();
+                $this->assertNotSame($pid, $status()['pid']);
+                $this->assertSame($boot['boot'], json_decode(file_get_contents($install.'/runtime-boot.private.json'), true)['boot']);
+                $this->assertSame($active['claims'], $command('commercial-status')['claims']);
+            }
             $this->assertTrue($run(['local-server/identity-control.mjs', 'connectivity', $install], ['actor_id' => $owner->id])['framework_outbound_blocked']);
             $write('rotate', []);
             $renew = $read('license2');

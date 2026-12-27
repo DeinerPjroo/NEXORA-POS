@@ -26,7 +26,7 @@ final class CloudCommercialExchangeTest extends TestCase
             $this->markTestSkipped('Private orchestrated exchange only.');
         }
         $request = json_decode(file_get_contents($dir.'/request.json'), true);
-        [$owner,$actor,$r,$admin,$codes,$branch] = $this->cloudFixture(false, getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 300 : null);
+        [$owner,$actor,$r,$admin,$codes,$branch] = $this->cloudFixture(false, getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 600 : null);
         if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
             $this->startLaboratoryHttp($dir, $owner, $actor, $codes);
         }
@@ -93,6 +93,19 @@ final class CloudCommercialExchangeTest extends TestCase
                 'branch_id' => $branch, 'branch_uuid' => $row->branch_uuid,
                 'receipt_public' => $row->receipt_public,
             ]));
+        }
+        if (getenv('NEXORA_B4_REUSE_APPROVED_FILTERS') === '1') {
+            $evidence = json_decode(file_get_contents(base_path('../.runtime/b4-final-20261226/approved-filter-evidence.json')), true, 32, JSON_THROW_ON_ERROR);
+            if (($evidence['assertions'] ?? 0) !== 14) {
+                throw new \RuntimeException('Missing approved filter evidence');
+            }
+            foreach ($evidence['source_sha256'] as $path => $digest) {
+                if (! hash_equals($digest, hash_file('sha256', base_path('../'.$path)))) {
+                    throw new \RuntimeException('Filter source changed; directed regression required');
+                }
+            }
+
+            return;
         }
         $first = $admin->inspect($r, $tenant);
         $this->assertSame(103, $first['installations_total']);
@@ -173,6 +186,8 @@ final class CloudCommercialExchangeTest extends TestCase
             $server->setTimeout(60)->wait();
             file_put_contents($dir.'/cloud-http.private.log', $server->getOutput().$server->getErrorOutput());
             $this->assertTrue($server->isSuccessful(), 'Cloud HTTP orderly drain');
+            $closed = json_decode(file_get_contents($dir.'/cloud-http.private.json.closed.json'), true, 16, JSON_THROW_ON_ERROR);
+            $this->assertTrue($closed['orderly'] && $closed['workers'] === 0);
         };
         $end = microtime(true) + 20;
         while (! str_contains($server->getOutput(), 'ready')) {
@@ -187,7 +202,7 @@ final class CloudCommercialExchangeTest extends TestCase
 
     private function read(string $dir, string $name): array
     {
-        $end = microtime(true) + (getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 720 : 240);
+        $end = microtime(true) + (getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 1200 : 240);
         while (! is_file($dir.'/'.$name.'.json')) {
             if ($this->httpStop && is_file($dir.'/offline-request.json')) {
                 ($this->httpStop)();

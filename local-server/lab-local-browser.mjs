@@ -93,7 +93,7 @@ function call(path, body, csrf = true) {
 }
 if (!offline) {
   assert.equal((await call("/sanctum/csrf-cookie")).status, 204);
-  assert.equal((await call("/api/v1/local-commercial/status")).status, 401);
+  assert.equal((await call("/api/v1/local-commercial/status")).status, 403);
   const invitation = control("invite", { operation_uuid: crypto.randomUUID() });
   const f = new URLSearchParams(new URL(invitation.url).hash.slice(1));
   const claim = await call("/api/v1/local-network/request", {
@@ -182,7 +182,9 @@ writeFileSync(
   }),
 );
 const context = await firefox.launchPersistentContext(
-  resolve(base, "profile-local"),
+  // Closed TLS-only profile has no earlier business credentials. Cloud keeps
+  // its independent profile; reuse avoids another complete Firefox profile.
+  resolve(base, "profile-tls-check"),
   {
     executablePath: resolve(base, "browser/firefox/firefox.exe"),
     env: {
@@ -224,14 +226,14 @@ try {
     .getByRole("button", { name: /Informaci.n comercial local/ })
     .click();
   await page.getByText("Vigencia comercial", { exact: true }).waitFor();
-  await page.screenshot({
+  await page.locator("section.offline-admin").screenshot({
     path: resolve(
       base,
       offline ? "local-offline-desktop.png" : "local-real-desktop.png",
     ),
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({
+  await page.locator("section.offline-admin").screenshot({
     path: resolve(
       base,
       offline ? "local-offline-mobile.png" : "local-real-mobile.png",

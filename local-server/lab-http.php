@@ -16,8 +16,6 @@ if (! $root || ! is_file($root.'/profile.private.json')) {
 require $root.'/backend/vendor/autoload.php';
 $app = require $root.'/backend/bootstrap/app.php';
 $kernel = $app->make(Kernel::class);
-$kernel->bootstrap();
-RuntimeCommercialGuard::check();
 $input = json_decode(stream_get_contents(STDIN, 1500000), true, 32, JSON_THROW_ON_ERROR);
 if (! in_array($input['method'] ?? '', ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], true)
     || ! preg_match('~\A/(?:api/|sanctum/|up(?:\?|$))~', $input['url'] ?? '')
@@ -49,6 +47,9 @@ if ($body === false || strlen($body) > 1048576) {
     exit(1);
 }
 $request = Request::create('https://'.$headers['host'].$input['url'], $input['method'], [], $cookies, [], $server, $body);
+$app->instance('request', $request);
+$kernel->bootstrap();
+RuntimeCommercialGuard::check();
 $response = $kernel->handle($request);
 $publicHeaders = $response->headers->all();
 unset($publicHeaders['connection'], $publicHeaders['transfer-encoding'], $publicHeaders['content-length']);

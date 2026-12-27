@@ -25,12 +25,6 @@ require $config['backend'].'/vendor/autoload.php';
 $app = require $config['backend'].'/bootstrap/app.php';
 $app->useStoragePath($config['storage']);
 $kernel = $app->make(Kernel::class);
-$kernel->bootstrap();
-OfflineCommercialSandbox::guard();
-$manifest = NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
-if ($manifest['filter'] !== 'CloudCommercialExchangeTest') {
-    exit(1);
-}
 $input = json_decode(stream_get_contents(STDIN, 1500000), true, 32, JSON_THROW_ON_ERROR);
 if (! preg_match('~\A/api/v1/cloud/[a-zA-Z0-9/?&=._%:-]+\z~', $input['url'] ?? '') || ! in_array($input['method'] ?? '', ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'HEAD', 'OPTIONS'], true)) {
     exit(1);
@@ -59,6 +53,13 @@ if ($body === false || strlen($body) > 1048576) {
     exit(1);
 }
 $request = Request::create('https://'.$config['host'].$input['url'], $input['method'], [], $cookies, [], $server, $body);
+$app->instance('request', $request);
+$kernel->bootstrap();
+OfflineCommercialSandbox::guard();
+$manifest = NexoraEvaluationDatabaseIdentity::runManifest(DB::getDatabaseName(), true);
+if ($manifest['filter'] !== 'CloudCommercialExchangeTest') {
+    exit(1);
+}
 $response = $kernel->handle($request);
 $h = $response->headers->all();
 unset($h['connection'], $h['transfer-encoding'], $h['content-length']);

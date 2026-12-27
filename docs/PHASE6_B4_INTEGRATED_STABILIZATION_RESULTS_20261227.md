@@ -1,6 +1,6 @@
 # 6-B4 — estabilización integrada, 27 de diciembre de 2026
 
-Estado: **BLOQUEADO PARA OTRA EJECUCIÓN INTEGRAL POR EL TOPE ADICIONAL AUTORIZADO**, versión conservada `0.48.0-alpha.5`. No cierre de 6-B4, no 6-B5 ni operación productiva offline.
+Estado vigente tras autorización de **1,125 GiB**: **BLOQUEADO PARA OTRA EJECUCIÓN INTEGRAL POR EL REMANENTE DEL PRESUPUESTO ACUMULADO**. Versión conservada `0.48.0-alpha.5`; sin cierre de 6-B4, 6-B5 u operación productiva offline. Los apartados inferiores conservan la cronología.
 
 ## Evidencia recuperada
 
@@ -49,3 +49,29 @@ Nuevo censo conservador de archivos de ambos intentos, incluyendo ZIP, Firefox/p
 Propuesta pendiente de autorización: elevar el máximo adicional total a **1,125 GiB**, manteniendo mínimo 8 GiB, todas las evidencias y controles. Es una previsión con margen, no una garantía de consumo ni autorización implícita. Antes de cualquier continuación se deben medir nuevamente los artefactos y comprobar que no haya procesos vivos; conservar las autorizaciones previas y crear un contexto nuevo. Revisar también la duración de la cobertura ficticia frente a los tiempos reales del hardware, sin extender autorizaciones ya emitidas ni cambiar ventanas comerciales o el reloj.
 
 El código queda como avance experimental WIP, sin release alpha.6 ni declaración de cierre. Los métodos financieros nuevos siguen pendientes de ejecución dirigida dentro de la integración; no se anuncian verificados.
+
+## Autorización de 1,125 GiB: intentos 3 y 4
+
+Se aplicó exclusivamente el nuevo tope, sin cambiar mínimo físico, guardas, ventanas comerciales o recursos protegidos. Preflight: 9,393 GiB libres, 867.569.664 bytes de consumo conservador anterior y previsión de 251.658.240 bytes. Las fuentes de filtros se compararon con WIP `619604b`; sus 14 aserciones se reutilizaron mediante evidencia privada con hashes, sin volver a ejecutar esa regresión. Se conservaron TLS, TypeScript y build aprobados.
+
+**Intento 3:** Cloud real sobre esquema propio de 3322, acceso real con contraseña y MFA, consulta y filtro paginado desde Firefox con CA explícita; objetivo fuera de los primeros 100 encontrado. Cero errores JavaScript en ese flujo. Se conservaron capturas reales de empresa/Cloud con datos ficticios en `docs/assets/b4-lab-20261227-cloud-{desktop,mobile}.png`; son capturas parciales, y el recorte móvil no demuestra por sí solo la distribución completa del panel de licencias. El panel Local se detuvo antes de autenticar por una expectativa incorrecta: un dispositivo no vinculado debe recibir **403** del guard de red, no **401**. Se corrigió solamente la aserción; servidor, permisos y vínculos no se relajaron.
+
+**Intento 4:** se reutilizó el perfil privado del sondeo TLS, independiente del perfil Cloud, evitando otra copia de Firefox. Previsión documentada reducida a 168 MiB: paquete Local, dos esquemas pequeños, incremento de perfiles ya existentes, registros y reserva de metadatos. Cloud volvió a arrancar por HTTPS. La prueba negativa nueva esperaba 419 de un `fetch` del mismo origen sin token; recibió 200 y se detuvo antes de Local y finanzas.
+
+**Diagnóstico corregido de CSRF:** no existe evidencia de una omisión por `testing`. `CloudRequestForgery::runningUnitTests()` ya devuelve `false`. El middleware Laravel `PreventRequestForgery` permite `Sec-Fetch-Site: same-origin` como defensa válida; por eso el navegador autorizado pudo confirmar la misma política explícita sin cambiar sus condiciones. Se conserva esa operación real de laboratorio; no se revierte ni se presenta como ataque. La aserción era incorrecta. Se cambió el cliente negativo preparado para usar HTTPS real con CA explícita, sesión del actor y ausencia de token/metadatos válidos. Esa comprobación HTTP corregida todavía no se ejecutó.
+
+Prueba dirigida del middleware Cloud **sin SQL**: cuatro casos aprobados — origen cruzado sin token 419, cliente sin metadatos ni token 419, navegador `same-origin` 200 y token de sesión válido 200. Middleware de producción sin modificaciones. No se ignoraron certificados ni se cambió la confianza de Windows.
+
+### Guarda financiera reforzada, todavía pendiente de integración
+
+La vía CLI preparada consulta ahora el estado real del runtime y su piso sellado en cada operación, en lugar de usar únicamente el catálogo retenido al abrir el ámbito. El adaptador comprueba además que el código instalado coincida con las guardas actuales; si no coincide exige un fixture nuevo, sin editar el manifiesto del paquete instalado. El borrador de actualización en caliente **no se ejecutó** y no se conserva como mecanismo ejecutable del repositorio. No se modificó el código de ningún runtime ya instalado, sus identidades, certificados o diarios.
+
+Se preparó una regresión que comprueba pérdida de confianza durante el ámbito financiero y restauración intacta de la identidad de ese fixture; **no ejecutada**. No se declara verificada la continuidad financiera, el panel Local ni el cierre integral. Autoridad ordinaria/productiva deshabilitada; plazo efímero 900 s y tolerancia temporal de cinco segundos conservados. Los límites superiores del runner y del intercambio son tiempos de espera de prueba, no extensiones de autorización comercial. Las nuevas coberturas ficticias fueron de diez minutos; ninguna autorización anterior se extendió.
+
+### Cierre y presupuesto final de esta continuación
+
+Ocho esquemas sintéticos retenidos en 3322, 125 migraciones cada uno, ocho cuentas temporales revocadas. Consulta final de solo lectura: **0 ventas y 0 pagos en los ocho**. Los servidores Cloud de los intentos 3 y 4 dejaron recibos `orderly:true`, `workers:0`; no hay listeners propios en 5470/5468/5218/8038/5297. No se intervino el motor SQL ni servidores ajenos.
+
+Censo conservador acumulado: **1.126.113.280 bytes**, incluyendo anteriores intentos y reserva de metadatos de 24 MiB. Tope vigente: **1.207.959.552 bytes (1,125 GiB)**. Remanente: **81.846.272 bytes (78,05 MiB)**; otra integración optimizada requiere **176.160.768 bytes (168 MiB)**. Faltan aproximadamente **89,95 MiB** dentro del presupuesto. Espacio físico observado: aproximadamente **9,11 GiB**, superior al mínimo, pero no autoriza exceder el tope acumulado.
+
+No se inició un quinto intento, no se efectuaron limpiezas y no se reactivaron cuentas o autorizaciones cerradas. Propuesta revisable, **no autorizada**: máximo acumulado **1,375 GiB**, conservando mínimo 8 GiB y todas las evidencias; permitiría la previsión de 168 MiB y unos 166 MiB de margen. Revalidar de nuevo antes de cualquier ejecución. WIP permanece en alpha.5; no release alpha.6, cierre de 6-B4, B5, merge ni offline Louis Pizza.

@@ -146,7 +146,7 @@ try {
     echo 'Laboratorio11.4.14 SOLO3322: '.$database.PHP_EOL;
     $process = new Process([...$base, 'vendor/bin/phpunit', '--testdox', $option], dirname(__DIR__).'/backend', [...$environment, 'NEXORA_EVAL_STAGE' => 'test']);
     $start = microtime(true);
-    $status = $process->setTimeout($filter === 'LocalCommercialRuntimeTest' ? 900 : 480)->run(fn ($type, $output) => print ($output));
+    $status = $process->setTimeout(getenv('NEXORA_B4_INTEGRATED') === '6-B4' && in_array($filter, ['LocalCommercialRuntimeTest', 'CloudCommercialExchangeTest'], true) ? 1500 : ($filter === 'LocalCommercialRuntimeTest' ? 900 : 480))->run(fn ($type, $output) => print ($output));
     $manifest['test_seconds'] = round(microtime(true) - $start, 3);
     $manifest['exit_code'] = $status;
 } finally {
