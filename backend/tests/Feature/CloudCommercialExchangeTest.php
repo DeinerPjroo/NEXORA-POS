@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 use Tests\Support\CloudOfflineFixture;
+use Tests\Support\MonotonicProcessDrain;
 use Tests\TestCase;
 
 // Separate process, schema, credentials and APP_KEY. Exchanges public material only.
@@ -27,10 +28,11 @@ final class CloudCommercialExchangeTest extends TestCase
         }
         $request = json_decode(file_get_contents($dir.'/request.json'), true);
         [$owner,$actor,$r,$admin,$codes,$branch] = $this->cloudFixture(false, getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 600 : null);
-        if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
-            $this->startLaboratoryHttp($dir, $owner, $actor, $codes);
-        }
+        $primaryError = null;
         try {
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                $this->startLaboratoryHttp($dir, $owner, $actor, $codes);
+            }
             Tenant::whereKey($owner->tenant_id)->update(['public_id' => $request['tenant_uuid']]);
             $owner->unsetRelation('tenant');
             $admin->execute($r, 'key.bootstrap', null, $this->command(['revision' => 0, 'target_kid' => null, ...$this->factor($codes[0])]));
@@ -68,9 +70,14 @@ final class CloudCommercialExchangeTest extends TestCase
             $this->assertSame(0, DB::table('sales')->count());
             $this->assertSame(0, DB::table('payments')->count());
             $this->write($dir, 'finished', ['confirmed' => true, 'database' => DB::getDatabaseName(), 'application_key_digest' => hash('sha256', config('app.key')), 'sales' => 0, 'payments' => 0]);
+        } catch (\Throwable $error) {
+            $primaryError = $error;
+            throw $error;
         } finally {
             if ($this->httpStop) {
-                ($this->httpStop)();
+                MonotonicProcessDrain::preserving($primaryError, $this->httpStop, function (\Throwable $error) use ($dir) {
+                    file_put_contents($dir.'/cloud-drain.failure.json', json_encode(['type' => get_class($error), 'message' => $error->getMessage(), 'primary_preserved' => true], JSON_THROW_ON_ERROR));
+                });
             }
         }
     }
@@ -181,12 +188,9 @@ final class CloudCommercialExchangeTest extends TestCase
         $server->setInput($input)->setTimeout(null)->start();
         $this->httpStop = function () use ($server, $input, $dir) {
             $this->httpStop = null;
-            $input->write("stop\n");
-            $input->close();
-            $server->setTimeout(60)->wait();
+            $closed = MonotonicProcessDrain::stop($server, $input, $dir.'/cloud-http.private.json.closed.json');
             file_put_contents($dir.'/cloud-http.private.log', $server->getOutput().$server->getErrorOutput());
             $this->assertTrue($server->isSuccessful(), 'Cloud HTTP orderly drain');
-            $closed = json_decode(file_get_contents($dir.'/cloud-http.private.json.closed.json'), true, 16, JSON_THROW_ON_ERROR);
             $this->assertTrue($closed['orderly'] && $closed['workers'] === 0);
         };
         $end = microtime(true) + 20;

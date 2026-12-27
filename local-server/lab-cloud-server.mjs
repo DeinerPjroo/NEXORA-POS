@@ -116,7 +116,11 @@ const server = createServer(
     }
   },
 );
-server.listen(c.port, "127.0.0.1", () => process.stdout.write("ready\n"));
+server.listen(c.port, "127.0.0.1", () =>
+  process.stdout.write(
+    JSON.stringify({ ready: true, pid: process.pid }) + "\n",
+  ),
+);
 async function stop() {
   server.close();
   const until = Date.now() + 50000;

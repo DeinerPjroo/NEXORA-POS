@@ -13,6 +13,7 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -20,6 +21,37 @@ use Illuminate\Support\Str;
 final class LocalNetwork
 {
     public const COOKIE = 'NEXORA-LAN-DEVICE';
+
+    // Private runtime console only; never an HTTP impersonation endpoint.
+    public function console(User $owner, string $action, array $data): array
+    {
+        abort_unless(in_array($action, ['invite', 'approve'], true), 403);
+
+        return $this->withConsoleOwner($owner, fn () => match ($action) {
+            'invite' => $this->invite($owner, ['idempotency_key' => $data['operation_uuid']]),
+            'approve' => $this->change($owner, ['id' => $data['device_uuid'], 'revision' => $data['revision'], 'action' => 'approve', 'idempotency_key' => $data['operation_uuid']])->only('public_id', 'state', 'revision'),
+        });
+    }
+
+    private function withConsoleOwner(User $owner, callable $operation): mixed
+    {
+        app(LocalIdentity::class)->guard();
+        abort_unless(PHP_SAPI === 'cli' && Str::isUuid(config('local_server.installation')) && $owner->role?->is_owner, 403);
+        $this->actor($owner);
+        $guard = Auth::guard();
+        $previous = $guard->user();
+        try {
+            $guard->setUser($owner);
+
+            return $operation();
+        } finally {
+            if ($previous) {
+                $guard->setUser($previous);
+            } else {
+                $guard->forgetUser();
+            }
+        }
+    }
 
     private function query()
     {

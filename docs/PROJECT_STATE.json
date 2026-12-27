@@ -8,7 +8,7 @@
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "STOPPED_AFTER_B4_ATTEMPT5: Local invite403 caused by missing CLI Auth identity; secondary total-lifetime shutdown timeout and undefined history refetch diagnosed. No further integrated attempt.",
+  "active_task": "6-B4 directed corrections verified without real SQL; attempt6 NOT authorized. Await authorization after resolving future fixture permissions, evidence binding and cleanup preconditions.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -37,11 +37,12 @@
     "deleted_allocated_bytes": 321290240,
     "protected_hashes_unchanged": 46,
     "sql_access_performed": false,
-    "stabilization_target_additional_gib": 0.968,
-    "stabilization_estimated_remaining_gib": 8.154783161,
+    "stabilization_target_additional_gib": 1.375,
+    "stabilization_estimated_remaining_gib": 8.702190399169922,
     "stabilization_executed": true,
-    "stabilization_authorization": "AUTHORIZED_CONDITIONAL_IN_PROGRESS",
-    "report": "docs/STORAGE_SELECTIVE_CLEANUP_20261226.md"
+    "stabilization_authorization": "DIRECTED_FIXES_ONLY; ATTEMPT6_NOT_AUTHORIZED",
+    "report": "docs/STORAGE_SELECTIVE_CLEANUP_20261226.md",
+    "stabilization_initial_target_additional_gib": 0.968
   },
   "ingredient_profitability_verification": "3.3-C2/padreC COMPLETED: panel inicial de margen/Food Cost estimado sobre ingreso neto persistido, sin impuestos/tip/envio; CentAllocation conserva base/centavos y combos solo hojas reales. Muestra20 ventas paid/saldo0 sin devoluciones, ranking/totales de pagina explicitos. Recetas actuales/costos de fecha elegida, desconocido!=cero, margenes negativos y sin porcentaje al ingreso0; no utilidad neta/costo historico. Lectura transaccional sin write lock ni mutacion, permisos recetas/costos/ventas/pedidos y scopes. Nativas7 cubiertas dirigidas + regresion5/85; SQL7/210 en nexora_test_26287d66e870c396; Chromium1/34s, build/TS/Pint/Prettier/vista aprobados, runner interrumpido esperando cierre. Sin migracion/datos reales. D-F pendientes.",
   "ingredient_costs_verification": "3.3-C1 COMPLETED: costos manuales por unidad base/sucursal con vigencia/fuente/autor, historia append-only, revisiones/UUID/Tenant lock/auditoria y catalog.costs protegido. Cero distinto de desconocido; sin fallback de sucursal. Recetas/pedidos estimados con cantidades actuales y costos vigentes: total null si incompleto, suma BCMath16 redondeada globalmente. No valoracion ni costo historico preparado. Nativas5/85 + regresion5/100; SQL6/96 con carreras en nexora_test_5564b41e7dc90e72; Chromium1/32.3s aprobado, runner interrumpido esperando cierre; build/TS/Pint/Prettier/vista. Migracion57 aplicada/DDL; sin costos operativos reales creados. C2/D-F pendientes.",
@@ -52,7 +53,7 @@
   "studio_verification": "STUDIO-A/B COMPLETED: esquema1/registro cerrado de cuatro paneles, tokens acotados y JSON validado; borrador/publicado separados con permisos view/edit/publish, revisiones/UUID/Tenant lock/auditoría. Terminal aplica publicado sin recrear componentes ni alterar DTO/finanzas; fallback seguro y estructura compacta original. Editor Admin con OrderComposer real inert, selección, arrastre/flechas, resize de pedido y propiedades permitidas. Publicación básica integrada; versiones históricas/undo quedan en C. Nativas4/53 y SQL6/67 con carreras save/publish, permisos/tenant/rollback/XSS; Chromium final1/~1.2min: preview sin pedidos, drag/resize, guardado incierto exacto, borrador aislado, persistencia/publicación y cobro único/caja18000 con teclado accesible1024×600. Caso ok; runner interrumpido al cerrar servicios. Build/TS/Pint/Prettier y vista correctos; migración36 aplicada/DDL actualizado. Sin catálogo/pedidos reales modificados. Fase3/Domicilios/Kitchen conservan pendientes.",
   "delivery_item_changes_verification": "3.DEL-2B y padre3.DEL-2 COMPLETED: corregir cantidad/notas o retirar productos guardados desde detalle. Ledger append-only, líneas vigentes únicas para cálculo, originales intactos y combos retirados completos. Sin venta/salida, permisos/revisiones/UUID/motivo y auditoría atómica; tarifa/snapshots conservados. Cocina actualiza solo línea afectada, marca originales NO PREPARAR y muestra cambios30min/historial permanente. Última retirada cancela domicilio. Nativas4/76 y sucursales1/17, SQL41/748 con impuestos/tarifa/combos/carreras/regresiones; Chromium final1/47.9s con reintento exacto, KDS y retiro final, pantalla compacta1024×600. Build/TS/Pint/Prettier y vista correctos; caso ok, runner interrumpido al cerrar servicios. Migración35 aplicada y DDL actualizado. Domicilios sigue IN_PROGRESS: repartidores/incidencias, custodia/rendiciones e indicadores pendientes.",
   "delivery_additions_verification": "3.DEL-2A COMPLETED: Añadir productos desde detalle reutiliza OrderComposer/CreateOrder sobre el mismo domicilio, solo pending/assigned y sin venta. Revisiones de pedido/entrega, UUID exacto, auditoría/eventos atómicos y tarifa congelada; cocina solo despacha adiciones. Conflicto requiere actualización explícita conservando borrador. Pruebas nativas dirigidas; SQL14/215 incluidas carreras de UUID/revisión/cobro y regresión de mesa; Chromium1/52.8s con respuesta perdida, conflicto y cocina incremental. Build/TS/Pint/Prettier aprobados. Caso Chromium ok; runner interrumpido esperando cierre de servicios. Sin migración ni datos reales. Correcciones/cancelaciones de líneas registradas siguen pendientes en3.DEL-2.",
-  "next_task": "Review precise attempt5 diagnosis before authorizing another integrated execution. Keep alpha.5 and6-B4 open; no6-B5, production financial authority, offlineLouis or main merge.",
+  "next_task": "Wait for user authorization; no new fixture or attempt6. Keep alpha.5 and B4 open. Before any future run: settings.view in new fictitious grants, reviewed filter evidence hash, Local cleanup primary error preservation and tight storage preflight.",
   "baseline_commit": "87489dd",
   "remote": "https://github.com/DeinerPjroo/NEXORA-POS",
   "branch": "wip/offline-license-b4-0481",
@@ -1220,11 +1221,13 @@
     "storage_cleanup_proposal": "docs/STORAGE_CLEANUP_PROPOSAL_20261226.md",
     "storage_cleanup_authorized_or_executed": false,
     "pending": [
-      "Integrated Local panel, password/MFA, offline query and CLI/testing finance acceptance",
-      "Fix and target-test private console identity composition without financial authority",
-      "Fix drain deadline accounting and guard Cloud history refetch before another integral attempt",
-      "Natural expiry, continuity, revocation receipt, final restart and integrated financial invariants",
-      "Production custody HSM/KMS, root distribution/recovery and6-B5 writer/fencing dependencies"
+      "User authorization required before any new SQL fixture or sixth integrated attempt",
+      "Next fixture needs existing settings.view in both new owner grants; old grants unchanged",
+      "Bind preserved filter evidence to reviewed changed panel source; backend/filter segments unchanged",
+      "Review Local supervisor cleanup to preserve primary failure and cancel Cloud on stop error",
+      "Real Local panel/MFA/cookies, offline query, natural expiry, CLI finance, signed revocation receipt and final restart acceptance",
+      "Tight storage: forecast168MiB leaves1.82MiB outside projection; revalidate before any run",
+      "Production KMS/HSM, trust distribution/recovery and6-B5 writer/fencing remain deferred"
     ],
     "phase6_B5_started": false,
     "main_merge_authorized": false,
@@ -1242,7 +1245,7 @@
     }
   },
   "b4_integrated_stabilization": {
-    "status": "STOPPED_AFTER_ATTEMPT5_FAILURE",
+    "status": "DIRECTED_FIXES_VERIFIED_AWAITING_AUTHORIZATION",
     "first_attempt": "failed_firefox_unknown_issuer",
     "filter_assertions_passed": 14,
     "local_assertions_before_failure": 12,
@@ -1257,7 +1260,7 @@
     "experimental_schemas_retained": 10,
     "experimental_sales": 0,
     "experimental_payments": 0,
-    "conservative_owned_bytes": 1255886848,
+    "conservative_owned_bytes": 1298321408,
     "maximum_additional_bytes": 1476395008,
     "next_integrated_forecast_bytes": 176160768,
     "proposed_cap_gib": 1.375,
@@ -1276,8 +1279,8 @@
     "csrf_production_middleware_modified": false,
     "runtime_source_refresh_executed": false,
     "light_prerequisites_passed": true,
-    "remaining_authorized_bytes": 220508160,
-    "free_bytes": 9599201280,
+    "remaining_authorized_bytes": 178073600,
+    "free_bytes": 9520066560,
     "real_cloud_administrative_write": true,
     "real_cloud_panel_all_criteria_met": false,
     "cloud_missing_csrf_rejected": true,
@@ -1298,6 +1301,40 @@
       "process_total_lifetime_timeout_reproduced": true
     },
     "new_attempts_after_failure": 0,
-    "production_guards_modified": false
+    "production_guards_modified": false,
+    "forecast_external_margin_bytes": 1912832,
+    "attempt6_authorized": false,
+    "attempt6_executed": false,
+    "directed_corrections": {
+      "base_commit": "887ed2b",
+      "version": "0.48.0-alpha.5",
+      "status": "VERIFIED_WITH_EXPLICIT_UNIT_BOUNDARIES",
+      "console_checks": 15,
+      "drain_checks": 8,
+      "ui_http_contract_tests": 3,
+      "ui_final_seconds": 17.1,
+      "typescript": "passed",
+      "build": "passed",
+      "pint": "passed",
+      "sql_executed": false,
+      "new_fixtures": 0,
+      "new_runtime_copies": 0,
+      "prior_evidence_retained": true,
+      "real_local_runtime_validation": "pending",
+      "ordinary_financial_guard_403_verified": true,
+      "process_age_seconds": 61.0388699,
+      "drain_seconds": 0.5762402,
+      "new_fixture_settings_view_missing": true,
+      "filter_whole_file_evidence_rebinding_pending": true,
+      "local_cleanup_primary_error_review_pending": true,
+      "unit_doubles": [
+        "SQL queries",
+        "commercial license projection",
+        "frontend HTTP responses"
+      ],
+      "storage_report": ".runtime/b4-final-20261226/budget-directed-fixes-final.json"
+    },
+    "primary_failure_resolution": "Scoped existing owner identity for invite/approve; finally restores previous guard; unit verified, real SQL composition pending",
+    "secondary_failure_resolution": "Monotonic drain with owned child stdout identity and shutdown receipt; disposable processes verified"
   }
 }

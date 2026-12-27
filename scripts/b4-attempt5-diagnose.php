@@ -47,4 +47,5 @@ try {
 if (! $lifetimeTimeout) {
     throw new RuntimeException('Expected total-lifetime timeout.');
 }
-echo json_encode(['passed' => true, 'database_connections' => 0, 'runtime_started' => false, 'null_authenticated_cli_actor_snapshot_status' => 403, 'set_timeout_counts_total_process_lifetime' => true, 'production_guards_modified' => false], JSON_THROW_ON_ERROR).PHP_EOL;
+$console = (require __DIR__.'/lib/b4-console-directed.php')($app);
+echo json_encode(['passed' => true, 'database_connections' => 0, 'runtime_started' => false, 'null_authenticated_cli_actor_snapshot_status' => 403, 'set_timeout_counts_total_process_lifetime' => true, 'console_correction' => $console], JSON_THROW_ON_ERROR).PHP_EOL;

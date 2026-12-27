@@ -75,8 +75,7 @@ try {
 
                 return ['revoked' => true];
             })(),
-            'invite' => $network->invite($actor, ['idempotency_key' => $input['operation_uuid']]),
-            'approve' => $network->change($actor, ['id' => $input['device_uuid'], 'revision' => $input['revision'], 'action' => 'approve', 'idempotency_key' => $input['operation_uuid']])->only('public_id', 'state', 'revision'),
+            'invite', 'approve' => $network->console($actor, $action, $input),
             default => throw new LogicException('Action rejected'),
         };
     });

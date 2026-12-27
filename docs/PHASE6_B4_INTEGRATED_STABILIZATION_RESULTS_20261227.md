@@ -1,4 +1,43 @@
-## Estado vigente: intento 5 detenido, sin cierre ni alpha.6
+## Estado vigente: tres correcciones dirigidas, sexto intento no autorizado
+
+Autorización `0d449b12`, base WIP `887ed2b`, misma rama y **0.48.0-alpha.5**. Solo correcciones y pruebas dirigidas. **Cero SQL real, cero fixtures nuevos, cero copias nuevas de runtime y ningún sexto intento** en este incremento. No se modificaron 3323, Louis Pizza, XAMPP, 3318, respaldos, reloj, tolerancia temporal, firewall ni confianza global de Windows.
+
+| Defecto | Corrección | Evidencia dirigida |
+| --- | --- | --- |
+| La consola pasa un propietario pero `Auth::user()` es null | `LocalNetwork::console` admite exclusivamente `invite`/`approve`. Reutiliza guard de identidad, propietario, tenant, sucursal, instalación y permiso; establece el usuario únicamente durante la operación y restaura el anterior en `finally`. La entrada CLI conserva su consulta y validación del propietario. No se crea sesión ni se usa `forTest`; cupos y guardas comerciales permanecen. | `scripts/b4-attempt5-diagnose.php` conserva la reproducción del 403 y ejecuta 15 comprobaciones del contexto corregido. Los dobles de consulta y proyección comercial están explícitamente identificados; **no equivalen a probar una invitación SQL real**. |
+| El timeout de Symfony mide la vida total del proceso | `Tests\Support\MonotonicProcessDrain` mide un plazo propio con `hrtime(true)` desde el apagado. Verifica salida satisfactoria y recibo de hijo/`orderly`/workers. El caso Cloud conserva el error primario y registra un fallo secundario de drenaje. | 8 comprobaciones sin SQL: proceso vivo 61,039 s, drenaje 0,576 s, plazo excedido, workers no cero, listeners cerrados y conservación/propagación de errores. |
+| `history.refetch()` solicita `undefined` | UUID válido y selección presente en la página autorizada; guarda de consulta independiente, invalidación sin refetch al guardar, limpieza de selección desaparecida y validación del DTO. Empresa/usuario siguen en las claves. | **3 casos Firefox aprobados en 17,1 s**, con contratos HTTP controlados: guardar con/sin selección, cambiar, cerrar, perder por filtro o eliminación, UUID inválido, HTTP 503 y cuerpo 200 malformado. Cero solicitudes de historial inválidas y cero `pageerrors`. |
+
+Las 15 comprobaciones de consola incluyen propietario/cupo autorizado, identidad ausente, otra empresa, sucursal incorrecta, permiso ausente, no propietario, cupo agotado, licencia revocada (proyección doble), instalación inválida, restauración tras éxito/excepción, identidad no reutilizable y ausencia de autoridad financiera. Se comprobó además el **403 del guarda de escritura financiera** dentro del contexto autenticado. La prueba con contexto previo comprueba su restauración exacta. El callback autenticado es privado, no una API genérica de suplantación.
+
+Se detectó durante las pruebas una particularidad Windows: el PID de Symfony puede ser el del lanzador. El hijo anuncia su PID en stdout privado y el recibo debe coincidir con esa identidad; no se omite la validación. El primer ensayo desechable fallido conserva su recibo. Los primeros errores de enlace de dobles unitarios no abrieron SQL; sus resultados no se presentan como aprobados. El primer ensayo UI falló al usar `web_only` en vez de la opción existente `web`; se conservó la traza y se corrigió el selector. Se repitieron únicamente casos afectados por cambios posteriores. Las futuras trazas son opt-in para evitar otros 40 MiB por contratos pequeños; la evidencia ya generada se conserva.
+
+TypeScript y build finales aprobados, App 497,93 kB, sin ampliar el umbral del bundle. Pint y sintaxis de archivos afectados verificados. Filtros backend, consulta global, reinicio de paginación y navegación de páginas comparados con la base: segmentos idénticos; no se repitieron las regresiones SQL de filtros ni TLS.
+
+### Archivos y revisión preventiva
+
+Implementación: `LocalNetwork.php`, `identity-entry.php`, `CloudCommercialExchangeTest.php`, nuevo `MonotonicProcessDrain.php`, `lab-cloud-server.mjs` y `OfflineLicensePanel.tsx`. Ensayos: `b4-attempt5-diagnose.php`, nuevos `scripts/lib/b4-console-directed.php`, `scripts/b4-drain-directed.php`, `frontend/e2e/offline-history-fixes.spec.ts` y configuración Playwright exclusivamente frontend (sin Laravel/SQL).
+
+Antes de un sexto intento quedan estos prerrequisitos concretos:
+
+- **Configuración del próximo grant ficticio:** `/configuracion` exige `settings.view`; los dos grants previstos por `lab-local-browser.mjs` no lo incluyen. `branches.manage` sí está. La revisión contrastó `App.tsx`, `PermissionBoundary`, `useCan`, `SettingsPage` y `AuthController::me`: la intersección del grant bloquearía la vista. No se ampliaron grants ni permisos. Resolver este dato en el próximo fixture expresamente autorizado, sin conceder derechos a usuarios reales.
+- **Evidencia de filtros:** el hash completo del panel cambió legítimamente. Se conservó intacto `approved-filter-evidence.json`; `directed-fixes-preparation.json` prueba que backend, filtros y paginación siguen idénticos y registra el nuevo hash. Antes de crear otro fixture debe revisarse/vincularse esa evidencia derivada; el runner actual rechazará correctamente el hash antiguo. No se debilitó su guarda.
+- **Identidad y MFA reales:** pairing → grant inicial → contraseña → setup/enable → rechazo del grant obsoleto → nuevo aprovisionamiento → desafío MFA y cookies/CSRF renovadas. Se revisaron rutas y contratos, pero el recorrido real **sigue pendiente**. No reutilizar ni extender grants anteriores.
+- **Operación real pendiente:** panel Local online/offline, cierre HTTPS Cloud real con helper corregido, vencimiento natural del contrato ficticio nuevo, autoridad CLI/testing efímera de 900 s, pagos/caja, acuses firmados, liberación de presupuesto y reinicio/DPAPI/revisiones. Los dobles de esta entrega no sustituyen estos criterios.
+- **Paquete nuevo:** `LocalNetwork.php` cambió. No modificar paquetes históricos ni sus hashes; hace falta un fixture registrado nuevo cuando se autorice. Mantener el rechazo de versiones instaladas antiguas, fuentes obsoletas y autoridad financiera HTTP.
+- **Errores de limpieza Local:** revisar antes del próximo intento que un eventual fallo de `$stop()` del supervisor Local no oculte el error original ni impida cancelar el par Cloud. La corrección de preservación aquí validada corresponde al cierre Cloud; no se ensayó otro runtime ni se afirma validado su cierre completo.
+
+Evidencias privadas nuevas: `console-directed-final.json`, `drain-directed-*.json` y recibos desechables, `ui-directed-fixes-final.json`, directorios `ui-directed-*`, `directed-fixes-preparation.json` y `budget-directed-fixes-final.json`. Toda evidencia del quinto intento permanece intacta.
+
+### Presupuesto y decisión de continuación
+
+Censo del 27/12 a las 18:09 Colombia: **1.298.321.408 bytes (1,209 GiB)** acumulados frente a **1.476.395.008 bytes (1,375 GiB)**. Remanente **178.073.600 bytes (169,82 MiB)**. Libres físicos **9.520.066.560 bytes (8,866 GiB)**, superiores a 8 GiB. Incluye todos los intentos/fixtures anteriores, trazas y recibos; cuenta conservadoramente todo el `dist` existente y reserva 24 MiB para metadatos, código y documentación. Ninguna limpieza.
+
+El espacio libre fluctuó sin una línea base externa que permita atribuir la causa. Se conservó la configuración anterior y se volvió a medir el conjunto exacto retenido antes de actualizar la referencia de medición; no se redujo el consumo acumulado ni se cambiaron tope o mínimo físico.
+
+Previsión del sexto intento: **168 MiB (176.160.768 bytes)**, reutilizando el binario y perfiles cerrados, dos esquemas pequeños y un paquete nuevo. Cabe aritméticamente, pero dejaría apenas **1.912.832 bytes (1,82 MiB)** adicionales fuera de la previsión, aunque el margen físico sería de unos 8,70 GiB. **Es un margen presupuestario ajustado, no una garantía ni autorización de ejecución.** Antes de aprobarlo deben resolverse los prerrequisitos anteriores y revalidarse presupuesto y pico; no se pide ni aplica otra ampliación y no se ejecuta el sexto intento.
+
+## Resultado anterior: intento 5 detenido, sin cierre ni alpha.6
 
 La autorización más reciente elevó únicamente el presupuesto acumulado a **1,375 GiB (1.476.395.008 bytes)**, manteniendo 8 GiB físicos y la obligación de detenerse tras otro fallo integral. Base `7fea80b`, versión `0.48.0-alpha.5`, misma rama experimental. Las secciones inferiores conservan la cronología y sus límites anteriores; no son el estado vigente.
 

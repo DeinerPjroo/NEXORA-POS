@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorNotice, Field, Loading, Modal } from '../../components/ui'
 import { ApiError } from '../../lib/api'
 import { cloudApi } from './cloud-api'
@@ -357,6 +357,8 @@ export function OfflineLicensePanel({
     setSelected(undefined)
   }
   const [selected, setSelected] = useState<Installation>()
+  const queryClient = useQueryClient()
+  const installationId = selected?.installation_uuid
   const [action, setAction] = useState('')
   const [result, setResult] = useState<unknown>(null)
   const [readError, setReadError] = useState<unknown>(null)
@@ -375,21 +377,60 @@ export function OfflineLicensePanel({
     enabled: open,
     queryFn: ({ signal }) => cloudApi<{ data: Keys }>('offline/keys', { signal }),
   })
+  const selectedIsAvailable =
+    query.isSuccess &&
+    query.data.data.installations.some((i) => i.installation_uuid === installationId)
+  const validInstallationId =
+    selectedIsAvailable &&
+    typeof installationId === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      installationId,
+    )
+      ? installationId
+      : undefined
+  useEffect(() => {
+    if (selected && query.isSuccess && !selectedIsAvailable) {
+      setSelected(undefined)
+      setHistoryPage(1)
+    }
+  }, [selected, query.isSuccess, selectedIsAvailable])
   const history = useQuery({
-    queryKey: [
-      'cloud',
-      'offline-history',
-      companyId,
-      userId,
-      selected?.installation_uuid,
-      historyPage,
-    ],
-    enabled: open && !!selected,
-    queryFn: ({ signal }) =>
-      cloudApi<{ data: History }>(
-        `companies/${companyId}/offline/${selected?.installation_uuid}/history?page=${historyPage}`,
+    queryKey: ['cloud', 'offline-history', companyId, userId, validInstallationId, historyPage],
+    enabled: open && !!validInstallationId,
+    queryFn: async ({ signal }) => {
+      if (!validInstallationId) throw new Error('Selecciona una instalación válida.')
+      const response = await cloudApi<{ data: History }>(
+        `companies/${companyId}/offline/${validInstallationId}/history?page=${historyPage}`,
         { signal },
-      ),
+      )
+      const data = response.data
+      if (
+        !Array.isArray(data?.history) ||
+        !Array.isArray(data?.receipts) ||
+        !Number.isSafeInteger(data?.history_total) ||
+        data.history_total < 0 ||
+        !data.history.every(
+          (h) =>
+            h &&
+            Number.isSafeInteger(h.revision) &&
+            ['kid', 'status', 'digest', 'created_at'].every(
+              (k) => typeof h[k as keyof typeof h] === 'string',
+            ),
+        ) ||
+        !data.receipts.every(
+          (r) =>
+            r &&
+            typeof r.operation_uuid === 'string' &&
+            typeof r.created_at === 'string' &&
+            r.result &&
+            [r.result.receipt_sha256, r.result.verified_receipt].every(
+              (v) => v === undefined || typeof v === 'string',
+            ),
+        )
+      )
+        throw new Error('El servidor devolvió un historial comercial inválido.')
+      return response
+    },
   })
   const c = query.data?.data
   const keys = keyQuery.isError ? undefined : keyQuery.data?.data
@@ -397,10 +438,12 @@ export function OfflineLicensePanel({
   const read = async (revision: number) => {
     setReadError(null)
     try {
+      if (!validInstallationId || !Number.isSafeInteger(revision) || revision < 1)
+        throw new Error('Selecciona una instalación y revisión válidas.')
       setResult(
         (
           await cloudApi<{ data: unknown }>(
-            `companies/${companyId}/offline/${selected?.installation_uuid}/manifests/${revision}`,
+            `companies/${companyId}/offline/${validInstallationId}/manifests/${revision}`,
           )
         ).data,
       )
@@ -604,7 +647,10 @@ export function OfflineLicensePanel({
                     </article>
                   ))}
                 </div>
-                {selected && (
+                {selected && !validInstallationId && (
+                  <ErrorNotice error={new Error('Selecciona una instalación válida.')} />
+                )}
+                {selected && validInstallationId && (
                   <section className="offline-detail">
                     <h3>Instalación seleccionada</h3>
                     <p className="offline-identity">{selected.installation_uuid}</p>
@@ -765,7 +811,11 @@ export function OfflineLicensePanel({
                 setResult(value)
                 void query.refetch()
                 void keyQuery.refetch()
-                void history.refetch()
+                if (validInstallationId)
+                  void queryClient.invalidateQueries({
+                    queryKey: ['cloud', 'offline-history', companyId, userId, validInstallationId],
+                    refetchType: 'none',
+                  })
                 setSelected(undefined)
               }}
             />
