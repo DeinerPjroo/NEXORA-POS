@@ -1,3 +1,7 @@
+import {
+  assertSupervised,
+  supervisionEnvironment,
+} from "../scripts/lib/b4-supervision.mjs";
 import { createServer } from "node:https";
 import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
@@ -13,10 +17,18 @@ if (
   c.environment.DB_PORT !== "3322"
 )
   throw Error("Cloud laboratory binding rejected");
+assertSupervised("cloud-https");
 const workers = new Set();
+let supervisionBlocked = false;
 const server = createServer(
   { key: c.tls.key, cert: c.tls.cert, minVersion: "TLSv1.2" },
   (req, res) => {
+    try {
+      assertSupervised("cloud-https-request");
+    } catch {
+      res.writeHead(503).end();
+      return;
+    }
     res.setHeader("Cache-Control", "no-store");
     if (req.headers.host !== c.host) return res.writeHead(421).end();
     if (req.url.startsWith("/api/")) {
@@ -43,6 +55,7 @@ const server = createServer(
           {
             cwd: c.backend,
             env: {
+              ...supervisionEnvironment(),
               SystemRoot: process.env.SystemRoot,
               WINDIR: process.env.WINDIR,
               PATH: resolve(c.php, "..") + ";C:/Windows/System32",
@@ -121,7 +134,16 @@ server.listen(c.port, "127.0.0.1", () =>
     JSON.stringify({ ready: true, pid: process.pid }) + "\n",
   ),
 );
+const supervisionWatch = setInterval(() => {
+  try {
+    assertSupervised("cloud-https-watch");
+  } catch {
+    if (!supervisionBlocked) server.close();
+    supervisionBlocked = true;
+  }
+}, 1000);
 async function stop() {
+  clearInterval(supervisionWatch);
   server.close();
   const until = Date.now() + 50000;
   while (workers.size && Date.now() < until)

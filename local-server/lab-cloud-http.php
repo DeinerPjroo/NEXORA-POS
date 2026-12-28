@@ -21,6 +21,8 @@ foreach ($config['environment'] as $name => $value) {
 if (getenv('APP_ENV') !== 'testing' || getenv('DB_PORT') !== '3322' || getenv('NEXORA_OFFLINE_FINANCIAL_TEST') || getenv('NEXORA_LOCAL_COMMERCIAL_ROOT')) {
     exit(1);
 }
+require_once __DIR__.'/../scripts/lib/B4Supervision.php';
+B4Supervision::assertRunning('cloud-http-php');
 require $config['backend'].'/vendor/autoload.php';
 $app = require $config['backend'].'/bootstrap/app.php';
 $app->useStoragePath($config['storage']);

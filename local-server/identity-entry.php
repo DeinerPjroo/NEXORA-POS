@@ -1,5 +1,10 @@
 <?php
 
+if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+    require_once __DIR__.'/../scripts/lib/B4Supervision.php';
+    B4Supervision::assertRunning('identity-php');
+}
+
 use App\Domains\Identity\LocalIdentity;
 use App\Domains\Identity\LocalNetwork;
 use App\Domains\Identity\LocalProvisioning;

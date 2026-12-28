@@ -14,7 +14,7 @@ const origin = `https://127.0.0.1:${p.network.port}`,
   ca = readFileSync(resolve(input.root, "tls/ca.pem"));
 const offline = process.argv.includes("--offline");
 const userId = input.user_id ?? input.owner_id;
-if (input.attempt === 7) assert.notEqual(input.owner_id, userId);
+if ([7, 8, 9].includes(input.attempt)) assert.notEqual(input.owner_id, userId);
 const securityStage = (check, value = true) =>
   appendFileSync(
     resolve(input.root, "b4-security-stages.private.jsonl"),
@@ -153,7 +153,7 @@ if (!offline) {
   assert.equal((await call("/api/v1/auth/me")).status, 200);
   securityStage("initial_login_and_grant");
   let probe;
-  if (input.attempt === 7) {
+  if ([7, 8, 9].includes(input.attempt)) {
     const invitation = control(
       "invite",
       { operation_uuid: crypto.randomUUID() },
@@ -256,7 +256,7 @@ if (!offline) {
   securityStage("operator_mfa_enabled");
   const stale = await call("/api/v1/orders");
   assert.equal(stale.status, 403);
-  if (input.attempt === 7) {
+  if ([7, 8, 9].includes(input.attempt)) {
     assert.match(stale.data.message, /credenciales o permisos cambiaron/i);
     const main = await call("/api/v1/local-network/status", {
       id: f.get("invite"),
@@ -354,7 +354,7 @@ if (!offline) {
   );
   assert.equal((await call("/api/v1/auth/me")).status, 200);
   securityStage("mfa_challenge_accepted_and_session_loaded");
-  if (input.attempt === 7) {
+  if ([7, 8, 9].includes(input.attempt)) {
     assert.equal((await call("/api/v1/local-network/whoami")).status, 200);
     const replay = control("confirm", {
       operation_uuid: proposal.operation_uuid,

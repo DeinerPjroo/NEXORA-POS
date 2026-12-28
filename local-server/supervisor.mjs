@@ -44,6 +44,12 @@ export async function serve(path) {
   };
   validateEnvironment(p, env);
   fixtureLease(p, env);
+  let supervised = null;
+  if (process.env.NEXORA_B4_INTEGRATED === "6-B4") {
+    supervised = await import("../scripts/lib/b4-supervision.mjs");
+    supervised.assertSupervised("local-supervisor");
+    Object.assign(env, supervised.supervisionEnvironment());
+  }
   const phpArgs = ["-c", resolve(root, "php.ini")],
     cwd = resolve(root, "backend");
   const php = (args, timeout = 20000) =>
@@ -193,6 +199,14 @@ export async function serve(path) {
   }
   async function readiness() {
     if (stopping || checking || state === "failed") return;
+    if (supervised) {
+      try {
+        supervised.assertSupervised("local-supervisor-watch");
+      } catch {
+        await stop();
+        return;
+      }
+    }
     checking = true;
     try {
       fixtureLease(p, env);
@@ -336,8 +350,11 @@ export async function serve(path) {
       res.on("finish", finish);
       res.on("close", finish);
       if (p.commercialExperiment && process.env.NEXORA_B4_HTTP === "6-B4") {
-        try { laboratoryHttp({ root, p, env, req, res }); }
-        catch { res.writeHead(503).end(); }
+        try {
+          laboratoryHttp({ root, p, env, req, res });
+        } catch {
+          res.writeHead(503).end();
+        }
         return;
       }
       const proxy = request(

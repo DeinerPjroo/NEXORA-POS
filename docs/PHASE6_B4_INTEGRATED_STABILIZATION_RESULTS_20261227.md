@@ -1,3 +1,9 @@
+## Estado vigente: octavo intento fallido, detenido sin noveno
+
+28dic2026 /0.48.0-alpha.5 desde0118ec5: intento8 UNICO ejecutado FALLIDO/DETENIDO; no9. 26originales protegidos verificados (punteros budget/coordinator archivados),19checks reutilizados, SQL3322 solo. CloudHTTPS/MFA/CSRF/panel/renovacion yLocal grant/dispositivo separados/MFA202->200/panel online+Cloudapagado/HTTPfin403 aprobados por evidencia. Falla helperfinanciero: lab-financial.php:74 consulta stop.json historico de7, no stop-attempt8.json. Preflight omitio consumidorPHP; sinfix/reintento. Local1/15/1error507.289s;Cloud1/2/1errorcancel300.920s. Ficticio1venta110/1abono40/tip4/saldo70/cajaabierta1040/0refunds, replay sin duplicados; financiero incompleto. AmbosSQLaccountrevoked;125migraciones cadauno;15fixtures retenidos. Cloudorderly/workers0,Localstop.complete; sinlisteners propios. Acumulado conservador1616547840<2147483648bytes,libre10807504896/min10793660416>8GiB;571muestras0rechazos. Sinlimpieza/SQL3323/Louis/XAMPP/3318/Windows/alpha6/cierreB4/B5/Sync/merge. Ver docs/PHASE6_B4_ATTEMPT8_RESULTS_20261228.md. Esperar autorizacion; no9automatico.
+
+---
+
 ## Estado vigente: septimo intento detenido por almacenamiento (28/12/2026)
 
 Version 0.48.0-alpha.5; base65c13a9; rama experimental conservada. 6-B4 permanece abierto. No octavo intento, alpha.6, B5 ni merge.

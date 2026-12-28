@@ -24,7 +24,7 @@ final class LocalCommercialRuntimeTest extends TestCase
         $branch = (int) DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
         $operator = $owner;
         $operatorPass = $pass;
-        if (getenv('NEXORA_B4_ATTEMPT') === '7') {
+        if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true)) {
             $operatorPass = bin2hex(random_bytes(20));
             $operator = new User;
             $operator->forceFill(['tenant_id' => $owner->tenant_id, 'role_id' => $owner->role_id, 'name' => 'SIMULADO operador MFA independiente', 'email' => Str::uuid().'@example.test', 'password' => $operatorPass, 'is_active' => true, 'all_branches' => true]);
@@ -48,16 +48,15 @@ final class LocalCommercialRuntimeTest extends TestCase
         (new Process(['C:/Windows/System32/icacls.exe', $dir, '/inheritance:r', '/grant:r', '*'.$sidMatch[0].':(OI)(CI)F', '*S-1-5-18:(OI)(CI)F']))->mustRun();
         $run = function (array $args, ?array $data = null, bool $success = true) use ($node, $root, $dir) {
             if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
-                if (is_file($root.'/.runtime/b4-final-20261226/stop.json')) {
-                    throw new \RuntimeException('Storage stop requested; preserve and drain');
-                }
+                require_once $root.'/scripts/lib/B4Supervision.php';
+                \B4Supervision::assertRunning('local-test-step');
                 (new Process([$node, 'scripts/lib/b4-stabilization-budget.mjs', $args[0]], $root))->mustRun();
             }
             $p = new Process([$node, ...$args], $root);
             if ($data !== null) {
                 $p->setInput(json_encode($data, JSON_THROW_ON_ERROR));
             }
-            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : (str_ends_with($args[0], 'lab-local-browser.mjs') && getenv('NEXORA_B4_ATTEMPT') === '7' ? 240 : 150))->run();
+            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : (str_ends_with($args[0], 'lab-local-browser.mjs') && in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true) ? 240 : 150))->run();
             if (! $success) {
                 $this->assertFalse($p->isSuccessful());
 
@@ -78,11 +77,12 @@ final class LocalCommercialRuntimeTest extends TestCase
         $profile = json_decode(file_get_contents($install.'/profile.private.json'), true);
         $supervisor = null;
         $cloud = null;
-        $wait = function (callable $f, int $seconds = 120, bool $draining = false) {
+        $wait = function (callable $f, int $seconds = 120, bool $draining = false) use ($root) {
             $end = microtime(true) + $seconds;
             do {
-                if (! $draining && getenv('NEXORA_B4_INTEGRATED') === '6-B4' && is_file(base_path('../.runtime/b4-final-20261226/stop.json'))) {
-                    throw new \RuntimeException('Storage stop requested');
+                if (! $draining && getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                    require_once $root.'/scripts/lib/B4Supervision.php';
+                    \B4Supervision::assertRunning('local-test-wait');
                 }
                 try {
                     if ($f()) {

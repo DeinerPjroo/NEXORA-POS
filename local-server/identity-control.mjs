@@ -1,3 +1,7 @@
+import {
+  assertSupervised,
+  supervisionEnvironment,
+} from "../scripts/lib/b4-supervision.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -58,6 +62,10 @@ if (
 )
   throw Error("Runtime boot identity mismatch");
 const input = readFileSync(0, "utf8");
+const supervisedEnvironment =
+  process.env.NEXORA_B4_INTEGRATED === "6-B4" ? supervisionEnvironment() : {};
+if (process.env.NEXORA_B4_INTEGRATED === "6-B4")
+  assertSupervised("identity-node");
 const output = execFileSync(
   p.php,
   [
@@ -73,6 +81,7 @@ const output = execFileSync(
       SystemRoot: process.env.SystemRoot,
       WINDIR: process.env.WINDIR,
       ...env,
+      ...supervisedEnvironment,
       NEXORA_LOCAL_BOOT: boot.boot,
     },
     input,

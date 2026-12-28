@@ -45,7 +45,7 @@ final class CloudCommercialExchangeTest extends TestCase
             $admin->execute($r, 'enrollment.confirm', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'enrollment_uuid' => $proof['enrollment_uuid'], 'proof' => $proof['proof']]));
             $admin->execute($r, 'policy.configure', $owner->tenant_id, $this->command(['revision' => 0, 'window_seconds' => 86400, 'device_limit' => 2]));
             $budgets = $this->budgets(2);
-            if (getenv('NEXORA_B4_ATTEMPT') === '7') {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true)) {
                 $budgets['device'] = 2;
             }
             $admin->execute($r, 'allocation.configure', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'policy_revision' => 1, 'commercial_revision' => 1, 'budgets' => $budgets]));
@@ -59,7 +59,7 @@ final class CloudCommercialExchangeTest extends TestCase
             $admin->execute($r, 'manifest.issue', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 3, 'commercial_revision' => 1]));
             $this->write($dir, 'license2', ['keys' => $admin->inspect($r), 'manifest' => $admin->manifest($r, $owner->tenant_id, $i['installation_uuid'], 2)]);
             $this->read($dir, 'revoke');
-            if (getenv('NEXORA_B4_ATTEMPT') === '7') {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true)) {
                 // Ordinary commercial revocation can release capacity after
                 // acknowledgement/deadline. Compromised-key security_hold is
                 // separately covered and must never be cleared for this test.
@@ -113,7 +113,7 @@ final class CloudCommercialExchangeTest extends TestCase
             ]));
         }
         if (getenv('NEXORA_B4_REUSE_APPROVED_FILTERS') === '1') {
-            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['6', '7'], true)) {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['6', '7', '8', '9'], true)) {
                 B4FilterEvidence::verify(realpath(base_path('..')), json_decode(file_get_contents(base_path('../.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json')), true, 32, JSON_THROW_ON_ERROR));
 
                 return;
@@ -197,6 +197,9 @@ final class CloudCommercialExchangeTest extends TestCase
             'php' => $t['php'], 'ini' => $ini, 'environment' => $environment,
             'tls' => json_decode(file_get_contents($dir.'/cloud-tls.private.json'), true),
         ];
+        foreach (['NEXORA_B4_ATTEMPT', 'NEXORA_B4_INTEGRATED', 'NEXORA_B4_SUPERVISION_FILE', 'NEXORA_B4_SUPERVISION_ID', 'NEXORA_B4_SUPERVISION_SHA256'] as $key) {
+            $config['environment'][$key] = getenv($key);
+        }
         $file = $dir.'/cloud-http.private.json';
         file_put_contents($file, json_encode($config, JSON_THROW_ON_ERROR));
         $server = new Process(['C:/Program Files/nodejs/node.exe', 'local-server/lab-cloud-server.mjs', $file], realpath(base_path('..')));
@@ -224,6 +227,10 @@ final class CloudCommercialExchangeTest extends TestCase
     {
         $end = microtime(true) + (getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 1200 : 240);
         while (! is_file($dir.'/'.$name.'.json')) {
+            if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+                require_once base_path('../scripts/lib/B4Supervision.php');
+                \B4Supervision::assertRunning('cloud-test-wait');
+            }
             if ($this->httpStop && is_file($dir.'/offline-request.json')) {
                 ($this->httpStop)();
                 $this->write($dir, 'offline-confirmed', ['https_listener_closed' => true]);

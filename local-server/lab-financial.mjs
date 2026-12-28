@@ -1,9 +1,15 @@
+import {
+  assertSupervised,
+  supervisionEnvironment,
+} from "../scripts/lib/b4-supervision.mjs";
 import { installation, fixtureLease, ROOT } from "./contract.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 const { root, p } = installation(process.argv[2]);
+if (assertSupervised("financial-node").kind !== "integrated")
+  throw Error("Integrated financial supervision required");
 for (const file of [
   "backend/app/Domains/Cloud/OfflineOperationalContext.php",
   "backend/app/Domains/Identity/OfflineRuntimeLicense.php",
@@ -49,6 +55,7 @@ const result = spawnSync(
       WINDIR: process.env.WINDIR,
       PATH: resolve(p.php, "..") + ";C:/Windows/System32",
       ...env,
+      ...supervisionEnvironment(),
       APP_ENV: "testing",
       NEXORA_LOCAL_BOOT: boot,
       NEXORA_OFFLINE_FINANCIAL_TEST: "6-B4-D",

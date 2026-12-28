@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 if (PHP_SAPI !== 'cli' || getenv('NEXORA_LAB_HTTP') !== '6-B4' || getenv('NEXORA_OFFLINE_FINANCIAL_TEST')) {
     exit(1);
 }
+require_once __DIR__.'/../scripts/lib/B4Supervision.php';
+B4Supervision::assertRunning('local-http-php');
 $root = realpath($argv[1] ?? '');
 if (! $root || ! is_file($root.'/profile.private.json')) {
     exit(1);

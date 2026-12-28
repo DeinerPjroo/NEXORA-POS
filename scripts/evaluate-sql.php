@@ -11,6 +11,11 @@ require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraEvaluationDatabaseIdentity.php';
 require __DIR__.'/lib/NexoraStorageBudget.php';
 require __DIR__.'/lib/NexoraRetentionEvidence.php';
+if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+    require_once __DIR__.'/lib/B4Supervision.php';
+    B4Supervision::assertRunning('sql-evaluator');
+    B4Supervision::assertStorage();
+}
 if (PHP_SAPI !== 'cli') {
     throw new LogicException('Solo consola.');
 }
@@ -87,6 +92,9 @@ if (! $protectedScope) {
     }
 }
 NexoraStorageBudget::require($root, 'evaluation-schema-and-tests', 1024 ** 3);
+if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+    B4Supervision::assertRunning('sql-before-fixture');
+}
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
 $user = 'nx_eval_'.bin2hex(random_bytes(8));
 $password = bin2hex(random_bytes(24));

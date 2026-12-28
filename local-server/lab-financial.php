@@ -31,6 +31,11 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 if (PHP_SAPI !== 'cli' || getenv('NEXORA_OFFLINE_FINANCIAL_TEST') !== '6-B4-D') {
     exit(1);
 }
+require_once __DIR__.'/../scripts/lib/B4Supervision.php';
+if ((B4Supervision::assertRunning('financial-php')['kind'] ?? '') !== 'integrated') {
+    throw new RuntimeException('Integrated financial supervision required');
+}
+B4Supervision::assertStorage();
 $root = realpath($argv[1]);
 require $root.'/backend/vendor/autoload.php';
 $app = require $root.'/backend/bootstrap/app.php';
@@ -71,9 +76,7 @@ try {
         $deadline = $initial['claims']['expires_at'];
         file_put_contents($GLOBALS['root'].'/financial-stage.private.json', json_encode(['phase' => 'waiting_natural_expiry', 'expires_at' => $deadline, 'sale' => $sale->id]));
         while (time() < $deadline) {
-            if (is_file(__DIR__.'/../.runtime/b4-final-20261226/stop.json')) {
-                throw new RuntimeException('Storage stop requested; current transactions completed');
-            }
+            B4Supervision::assertStorage();
             usleep(250000);
         }
         $check(app(OfflineRuntimeLicense::class)->status($u)['status'] === 'expired', 'natural expiry without clock manipulation');

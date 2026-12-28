@@ -1,3 +1,4 @@
+import { assertSupervised } from "../scripts/lib/b4-supervision.mjs";
 import {
   readFileSync,
   writeFileSync,
@@ -26,6 +27,8 @@ import {
   validateEnvironment,
 } from "./contract.mjs";
 
+if (process.env.NEXORA_B4_INTEGRATED === "6-B4")
+  assertSupervised("commercial-vault");
 // Private owner-console bridge; never returns private signing material.
 const [path, action] = process.argv.slice(2);
 const { root, p } = installation(path);
