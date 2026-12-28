@@ -8,6 +8,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
+use Tests\Support\MonotonicProcessDrain;
 use Tests\TestCase;
 
 final class LocalCommercialRuntimeTest extends TestCase
@@ -121,6 +122,7 @@ final class LocalCommercialRuntimeTest extends TestCase
 
             return json_decode(file_get_contents($dir.'/'.$name.'.json'), true);
         };
+        $primaryError = null;
         try {
             $start();
             $this->assertTrue($status()['network']['ready']);
@@ -269,15 +271,26 @@ final class LocalCommercialRuntimeTest extends TestCase
             $this->assertSame('revoked', $command('commercial-status')['status']);
             $this->assertSame(getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 1 : 0, DB::table('sales')->count());
             $this->assertSame(getenv('NEXORA_B4_INTEGRATED') === '6-B4' ? 3 : 0, DB::table('payments')->count());
+        } catch (\Throwable $error) {
+            $primaryError = $error;
+            throw $error;
         } finally {
-            if (file_exists($install.'/supervisor.lock')) {
-                $stop();
-            }
-            if ($cloud && $cloud->isRunning()) {
-                $write('abort', []);
-                $cloud->setTimeout(null)->wait();
-                file_put_contents($dir.'/cloud-cancelled.log', $cloud->getOutput().$cloud->getErrorOutput());
-            }
+            MonotonicProcessDrain::cleanup($primaryError, [
+                'local' => function () use ($install, $stop) {
+                    if (file_exists($install.'/supervisor.lock')) {
+                        $stop();
+                    }
+                },
+                'cloud' => function () use (&$cloud, $write, $dir) {
+                    if ($cloud && $cloud->isRunning()) {
+                        $write('abort', []);
+                        $cloud->setTimeout(null)->wait();
+                        file_put_contents($dir.'/cloud-cancelled.log', $cloud->getOutput().$cloud->getErrorOutput());
+                    }
+                },
+            ], function ($name, \Throwable $error) use ($dir) {
+                file_put_contents($dir.'/cleanup-secondary.private.jsonl', json_encode(['component' => $name, 'type' => get_class($error), 'message' => $error->getMessage()], JSON_THROW_ON_ERROR)."\n", FILE_APPEND);
+            });
         }
     }
 }

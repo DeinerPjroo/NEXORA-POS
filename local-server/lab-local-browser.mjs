@@ -128,6 +128,7 @@ if (!offline) {
       expected_revision: 0,
       permissions: [
         "branches.manage",
+        "settings.view",
         "catalog.view",
         "orders.view",
         "orders.manage",
@@ -185,6 +186,7 @@ if (!offline) {
       expected_revision: 1,
       permissions: [
         "branches.manage",
+        "settings.view",
         "catalog.view",
         "orders.view",
         "orders.manage",

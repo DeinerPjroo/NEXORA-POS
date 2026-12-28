@@ -9,6 +9,25 @@ use Throwable;
 
 final class MonotonicProcessDrain
 {
+    public static function cleanup(?Throwable $primary, array $actions, callable $record): void
+    {
+        $first = null;
+        foreach ($actions as $name => $action) {
+            try {
+                $action();
+            } catch (Throwable $error) {
+                $first ??= $error;
+                try {
+                    $record($name, $error);
+                } catch (Throwable) {
+                }
+            }
+        }
+        if (! $primary && $first) {
+            throw $first;
+        }
+    }
+
     public static function stop(Process $process, InputStream $input, string $receipt, float $seconds = 60): array
     {
         if ($seconds <= 0) {

@@ -1,4 +1,49 @@
-## Estado vigente: tres correcciones dirigidas, sexto intento no autorizado
+## Estado vigente: sexto intento fallido, detenido sin séptimo
+
+Autorización del usuario desde `1d1c2c2425cd1826abc20e5aca57b9967125f7a5`: un único sexto intento, tope acumulado **1,5 GiB (1.610.612.736 bytes)**, mínimo físico 8 GiB. **Se mantiene 0.48.0-alpha.5 y 6-B4 abierto. No alpha.6, 6-B5, sincronización, offline Louis ni merge.** El resultado es un WIP con diagnóstico, no una entrega estabilizada.
+
+### Prerrequisitos resueltos antes de crear fixtures
+
+- `settings.view` añadido a los **dos grants ficticios nuevos**, manteniendo `branches.manage` y las demás restricciones. Ningún usuario real ni grant histórico modificado.
+- `approved-filter-evidence.json` conservado byte por byte. Nueva evidencia derivada exige su SHA256, fuente base exacta de Git, los tres hashes backend originales, hash del panel actualizado, igualdad de segmentos de filtros/paginación y resultado de los tres contratos UI previos. La prueba ligera rechazó un hash alterado. El proceso Cloud real aceptó esta vinculación; no se omitieron ni debilitaron comprobaciones.
+- Limpieza Local ejecuta ambas acciones aunque falle la primera, registra el error secundario y conserva el primario. Pruebas ligeras sin SQL: fallo Local no impide cancelar Cloud, error aislado no se silencia y orden exitoso conservado. No se repitieron las pruebas ya aprobadas de identidad, drenaje e historial.
+- Autoload de ambos helpers, permisos previstos, sintaxis, Pint, retención protegida, identidad MariaDB 11.4.14/3322 y ausencia de listeners duplicados comprobados. Los artefactos estándar del intento 5 se archivaron con SHA256 antes de regenerarlos. Sin limpiezas.
+
+Preflight: acumulado conservador **1.298.374.656 bytes**, libres **9.219.502.080 bytes**, previsión **176.160.768 bytes (168 MiB)**. Ambas condiciones de almacenamiento permitían comenzar.
+
+### Ejecución y alcance realmente comprobado
+
+Coordinador PID 12352: **27/12/2026 19:23:24–19:32:40 Colombia**, código 2. Local: **1 prueba /12 aserciones /1 error**, 420,325 s; Cloud: **1 prueba /2 aserciones /1 error por cancelación**, 240,866 s. Los conteos no representan una suite aprobada.
+
+Cloud real: HTTPS con CA privada verificada, login/MFA, panel conectado al backend, filtro global sobre el objetivo fuera de los primeros 100, política por HTTP 200/revisión 2 y negativo CSRF 419. Aprovisionamiento, recepción del manifiesto inicial, rotación y renovación/revisión 2 avanzaron. El archivo `browser-cloud-result.json` y sus capturas contienen únicamente la empresa ficticia.
+
+Local real: invitación, solicitud/aprobación/claim del dispositivo, grant inicial, login con contraseña, `/auth/me`, setup y activación MFA HTTP 200, nuevo aprovisionamiento confirmado y logout HTTP 204. El siguiente POST de login devolvió **403**, mientras el ensayo esperaba **202/mfa_required**. No se cambió esa expectativa ni se repitió la solicitud.
+
+**No comprobados integralmente:** desafío MFA Local, panel Local, consulta con Cloud detenido, rechazo aislado por sello del grant obsoleto, vencimiento/continuidad financiera, pagos/devoluciones/cocina/caja, revocación comercial/acuses/liberación y reinicio final. La autoridad financiera efímera nunca se abrió en este intento; no hay invariantes financieras nuevas aprobadas.
+
+### Causa raíz confirmada por SELECT y código
+
+El mismo propietario ficticio es **emisor del vínculo del dispositivo y usuario que activa MFA**. El vínculo conserva `issuer_mfa_version=1`; el usuario pasó a **`mfa_version=2`**, `security_revision=3`. El sello de contraseña coincide y la contraseña del ensayo continúa válida. Usuario activo, tenant 1, acceso a todas las sucursales; vínculo `claimed`, revisión 2, vencimiento `2026-12-28 19:31:39`. Reloj local: `quarantined=0`.
+
+Condición exacta: `LocalNetwork::issuer()` exige `(int)$u->mfa_version === (int)$r->issuer_mfa_version`. **Esperado 1=1; observado 2≠1.** Por tanto `currentDevice()` es falso y `device()` devuelve null. `AuthController::login()` exige ese dispositivo antes de crear el desafío MFA y devuelve 403. No es un fallo de contraseña, espacio, TLS ni cuarentena temporal. El cuerpo del 403 no se guardó en el harness; no se inventa una traza HTTP adicional ni se reproduce el POST para obtenerla. La desigualdad persistida y la ruta del guard demuestran la barrera efectiva.
+
+Se confirmaron **dos recibos de aprovisionamiento** y un grant actual en **revisión 2**, usuario/emisor 1, sin revocación explícita. Esto **no actualiza el sello de confianza del dispositivo**. `LocalProvisioning::prepare/confirm` comprueban estado `claimed` y plazo, pero no aplican la misma validación `currentDevice()` del login; el reprovisionamiento pudo confirmar un grant sobre un vínculo ya ineficaz.
+
+El GET de pedidos que devolvió 403 justo después de activar MFA tampoco demuestra por sí solo el rechazo del sello del grant: `LocalIdentity::authorize()` valida primero el dispositivo. La prueba futura debe distinguir ambas barreras, sin contar una como evidencia de la otra.
+
+**No se implementó una corrección posterior al fallo.** Conservar `issuer()` y la invalidación por MFA. Alternativas para revisar bajo nueva autorización: separar al aprobador ficticio estable del usuario que ejercita MFA, o realizar un nuevo emparejamiento explícito con revocación y cupos correctos; alinear además la admisibilidad del dispositivo en el aprovisionamiento. No actualizar silenciosamente el sello antiguo, reactivar vínculos ni extender vigencias.
+
+### Cierre, conservación y consumo
+
+El error original Local quedó visible. Cloud recibió cancelación y cerró por el helper corregido: stdout y recibo PID **25744**, `workers=0`, `orderly=true`, cierre `2026-12-28T00:32:36.619Z`. No apareció un error de timeout de drenaje ni un archivo de errores secundarios. Supervisor Local detenido y log conservado; sin listeners propios 5470/5468/5218/8038/5297. El motor compartido 3322 no se detuvo.
+
+Fixtures nuevos retenidos: `nexora_test_c9035d6b60933788` (Local) y `nexora_test_7631ce1a7cc67c18` (Cloud), **125 migraciones cada uno**, cuentas temporales SQL revocadas. SELECT confirma **0 ventas y 0 pagos** en ambos; Local contiene un vínculo y un grant, Cloud ninguno. La revocación de cuentas SQL no se presenta como revocación comercial de la licencia o del grant. Doce fixtures acumulados conservados; principal 3323, Louis Pizza, XAMPP, 3318 y respaldos no intervenidos ni consultados.
+
+Consumo conservador final **1.428.492.288 bytes (1,330 GiB)** de 1,5 GiB; remanente **182.120.448 bytes (173,68 MiB)**. Libres físicos medidos **9.074.413.568 bytes (8,451 GiB)**. Mínimo observado durante el sexto intento **9.067.794.432 bytes (8,445 GiB)**; todas las muestras del monitor permitidas. El máximo conservador por descenso de espacio libre del monitor fue **1.450.082.304 bytes**, también inferior al tope. El presupuesto incluye los seis intentos, paquetes, doce esquemas, perfiles, artefactos y reserva de metadatos. No fue un bloqueo de almacenamiento.
+
+Evidencias en `.runtime/b4-final-20261226/`: `attempt6-prerequisites.json`, `derived-filter-evidence-attempt6.json`, fuente base exacta, `artifacts-attempt5/`, `coordinator.private.json`, `integrated-attempt6.private.log`, `attempt6-diagnosis-read-only.json`, `budget-after-attempt6.json`, capturas y resultado Cloud. Intercambio completo en `.runtime/b4-exchange-1a73deb0501f0343/`; paquete nuevo `.runtime/local-server/45210871-f076-44af-b198-89c7661cd659`. Todo conservado; **ningún séptimo intento autorizado o ejecutado**.
+
+## Antecedente: tres correcciones dirigidas antes de autorizar el sexto intento
 
 Autorización `0d449b12`, base WIP `887ed2b`, misma rama y **0.48.0-alpha.5**. Solo correcciones y pruebas dirigidas. **Cero SQL real, cero fixtures nuevos, cero copias nuevas de runtime y ningún sexto intento** en este incremento. No se modificaron 3323, Louis Pizza, XAMPP, 3318, respaldos, reloj, tolerancia temporal, firewall ni confianza global de Windows.
 

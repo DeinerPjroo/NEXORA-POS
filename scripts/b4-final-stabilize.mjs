@@ -15,16 +15,19 @@ const retry = process.argv.includes("--after-tls-fix");
 const authorizedContinuation =
   process.argv.includes("--attempt=3") ||
   process.argv.includes("--attempt=4") ||
-  process.argv.includes("--attempt=5");
-const attempt = process.argv.includes("--attempt=5")
-  ? 5
-  : process.argv.includes("--attempt=4")
-    ? 4
-    : authorizedContinuation
-      ? 3
-      : retry
-        ? 2
-        : 1;
+  process.argv.includes("--attempt=5") ||
+  process.argv.includes("--attempt=6");
+const attempt = process.argv.includes("--attempt=6")
+  ? 6
+  : process.argv.includes("--attempt=5")
+    ? 5
+    : process.argv.includes("--attempt=4")
+      ? 4
+      : authorizedContinuation
+        ? 3
+        : retry
+          ? 2
+          : 1;
 if (existsSync(lock)) {
   const previous = JSON.parse(readFileSync(lock, "utf8"));
   const tls = JSON.parse(
@@ -77,6 +80,20 @@ if (attempt === 5) {
   if (budget.maximum_additional_bytes !== 1.375 * 1024 ** 3 || !check.passed)
     throw Error("Attempt5 authorization and prerequisites required");
 }
+if (attempt === 6) {
+  const budget = JSON.parse(
+    readFileSync(resolve(dir, "budget-and-browser.json"), "utf8"),
+  );
+  const check = JSON.parse(
+    readFileSync(resolve(dir, "attempt6-prerequisites.json"), "utf8"),
+  );
+  if (
+    budget.maximum_additional_bytes !== 1.5 * 1024 ** 3 ||
+    !check.passed ||
+    check.attempt !== 6
+  )
+    throw Error("Attempt6 authorization and prerequisites required");
+}
 b4Budget(
   "two-schema-runtime-preflight",
   (attempt >= 4 ? 168 : attempt > 1 ? 240 : 450) * 1024 ** 2,
@@ -112,6 +129,7 @@ const child = spawn(
       NEXORA_B4_HTTP: "6-B4",
       NEXORA_KEEP_TEST_RUN: "1",
       NEXORA_B4_REUSE_APPROVED_FILTERS: authorizedContinuation ? "1" : "",
+      NEXORA_B4_ATTEMPT: String(attempt),
     },
   },
 );

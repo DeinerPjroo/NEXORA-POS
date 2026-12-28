@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
+use Tests\Support\B4FilterEvidence;
 use Tests\Support\CloudOfflineFixture;
 use Tests\Support\MonotonicProcessDrain;
 use Tests\TestCase;
@@ -102,6 +103,11 @@ final class CloudCommercialExchangeTest extends TestCase
             ]));
         }
         if (getenv('NEXORA_B4_REUSE_APPROVED_FILTERS') === '1') {
+            if (getenv('NEXORA_B4_ATTEMPT') === '6') {
+                B4FilterEvidence::verify(realpath(base_path('..')), json_decode(file_get_contents(base_path('../.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json')), true, 32, JSON_THROW_ON_ERROR));
+
+                return;
+            }
             $evidence = json_decode(file_get_contents(base_path('../.runtime/b4-final-20261226/approved-filter-evidence.json')), true, 32, JSON_THROW_ON_ERROR);
             if (($evidence['assertions'] ?? 0) !== 14) {
                 throw new \RuntimeException('Missing approved filter evidence');
