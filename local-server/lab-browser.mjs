@@ -1,3 +1,5 @@
+import { assertCloudMfaLogin, writeLabDiagnostic } from "./lab-diagnostics.mjs";
+import { supervision } from "../scripts/lib/b4-supervision.mjs";
 import { firefox } from "../frontend/node_modules/playwright/index.mjs";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -43,6 +45,19 @@ const context = await firefox.launchPersistentContext(
     viewport: { width: 1440, height: 1000 },
   },
 );
+const diagnosticFile = supervision().file.replace(
+  /\.json$/,
+  ".browser-diagnostics.jsonl",
+);
+const began = performance.now();
+let stage = "navigation";
+const diagnostic = (fields = {}) =>
+  writeLabDiagnostic(diagnosticFile, {
+    version: 1,
+    stage,
+    elapsed_ms: Math.round(performance.now() - began),
+    ...fields,
+  });
 const errors = [],
   requests = [];
 const page = await context.newPage();
@@ -52,14 +67,35 @@ page.on("request", (r) => {
     requests.push(new URL(r.url()).pathname + new URL(r.url()).search);
 });
 try {
+  diagnostic();
   await page.goto(input.origin + "/cloud/ingresar");
+  stage = "login_form";
+  diagnostic();
   await page.getByLabel("Correo de plataforma").fill(input.email);
   await page.getByLabel("Contrasena de plataforma").fill(input.password);
-  await page
-    .getByRole("button", { name: "Entrar a Nexora Cloud", exact: true })
-    .click();
+  stage = "login_submit";
+  diagnostic();
+  // Worker limit45s +5s transport margin; overall150s is unchanged.
+  const [login] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api/v1/cloud/login" &&
+        r.request().method() === "POST",
+      { timeout: 50000 },
+    ),
+    page
+      .getByRole("button", { name: "Entrar a Nexora Cloud", exact: true })
+      .click(),
+  ]);
+  stage = "login_response";
+  diagnostic({ http_status: login.status() });
+  assertCloudMfaLogin(login.status(), await login.json().catch(() => null));
+  stage = "mfa_form";
+  diagnostic();
   await page.getByLabel("Metodo de verificacion").selectOption("recovery");
   await page.getByLabel("Codigo MFA de plataforma").fill(input.mfa_code);
+  stage = "mfa_submit";
+  diagnostic();
   await page
     .getByRole("button", { name: "Verificar acceso", exact: true })
     .click();
@@ -213,6 +249,9 @@ try {
     }),
   );
 } catch (error) {
+  diagnostic({
+    error_class: /^[A-Za-z]+$/.test(error.name ?? "") ? error.name : "Error",
+  });
   await page
     .screenshot({
       path: resolve(base, "cloud-failure-private.png"),

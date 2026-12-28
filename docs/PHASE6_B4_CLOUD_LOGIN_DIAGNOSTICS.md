@@ -1,0 +1,69 @@
+# 6-B4: continuidad y diagnostico dirigido de login Cloud
+
+Estado28/12/2026: **0.48.0-alpha.5, B4 abierto; no decimo intento**.
+
+## Continuidad recuperada
+
+HEAD inicial419a1610da841f3c3f4ca9c8956c458f3a196116, confirmado tambien en remoto. Al iniciar solo existia la linea vacia previa del usuario en PHASE6_B2_LOCAL_NETWORK.md; no se toco. AGENTS,PROJECT_STATE,HANDOFF,roadmap y rutas recientes de evidencia seguian en el diagnostico publicado del9. No constan resultados posteriores de los dos prompts mencionados (diagnostico dirigido y actualizacion tras liberacion manual); no se presumen completados ni se revirtio trabajo. Las correcciones actuales son nuevas en esta revision.
+
+La medicion de disco actual confirma el margen informado por el usuario. Se registra como liberacion manual externa, no ahorro de esta tarea y no descuento del consumo de estabilizacion. Sin auditoria extensa ni limpieza.
+
+## Causa confirmada y causa pendiente
+
+Confirmado del9: helperCloud agotado a150s, ultima ruta /cloud/ingresar yPOST/api/v1/cloud/login; UIerroroperacion, sinJavaScriptErrors ni solicitudMFA. El transporte descartaba stderrPHP y no guardaba status/duracion/respuesta por etapa. Por ello **codigoHTTP, duracion del login y excepcionPHP originales no son recuperables de los artefactos disponibles**.150s es el limite global del helper, no una duracion demostrada del request. La causa interna de autenticacion sigue pendiente; no se etiqueta como password,CSRF,MFA,TLS o supervision sin evidencia.
+
+No se realizo replay contra los17fixtures ni se reabrieron cuentas. Los ultimos resultados de venta/abono8 siguen siendo los verificados al terminar9; esta tarea no conectoSQL ni vuelve a afirmar una verificacion financiera nueva.
+
+## Correcciones dirigidas implementadas
+
+- PHPCLI emite marcadores con etapa,tiempo monotono,clase/codigo de excepcion,SQLSTATE si existe yestadoHTTP. Captura errores antes del kernel ycallbacks Laravel reportable/renderable que delegan el comportamiento normal. Mensajes, argumentos, trazas,queries,headers,cookies ybodies no se registran.
+- Node conserva solo marcadores de esquema cerrado desde un bufferstderr acotado16KiB. Correlaciona requestID, ruta clasificada sin parametros/IDs, statusHTTP externo yPHP, duracion,exitcode,senal ycausa de transporte (timeout/protocolo/spawn/limite/cierre). Registra finish oclose una vez; fallo de logging no sustituye el error original. No modifica headers/sesiones/CSRF ni convierte errores de worker en respuestas exitosas.
+- Browser registra etapas sanitizadas ycomprueba login antes de buscarMFA. **Cloud devuelve200+mfa_required=true; Local usa202**. El limite global150s yworkerPHP45s no cambian; la espera de respuesta se acota a50s(45s+5s de transporte), con ambas promesas observadas para conservar el errorprimario. No se amplian timeouts para aprobar.
+
+Instrumentacion exclusivamente del laboratorio existente, sin ruta publica ni cambios de autenticacion/roles/finanzas de la aplicacion.
+
+## Pruebas ejecutadas
+
+8casos nuevos aprobados: stderr no marcado/malformado descartado; allowlist sin secretos; errorprimario conservado frenteasecundario; excepcionPHPnativa sanitizada; stdoutJSON limpio; respuesta200 seguida de fallo terminate distinguible; contratoCloud200 vsLocal202; rutas sinqueries/IDs.0conexionesSQL,0fixturesSQL,0loginreal reproducido. Sintaxis Node/PHP yformato solo afectados. No suites generales,TS/build,Playwright ni19/12checks anteriores repetidos.
+
+El primer probe usaba php-r y devolvio255 sin pasar por el handler en este entorno. Se cambio el arnes para ejecutar archivosPHP como el transporte real, conservando las mismas aserciones: luego aprobaron8/8. No fue reproduccion del falloCloud9 ni correccion demostrada de ese login. Artefactos nativos minimos conservados en runtime; no eliminados.
+
+## Revision preventiva del recorrido pendiente
+
+| Componente | Revision dirigida y riesgo |
+| --- | --- |
+| Sesion/CSRFCloud | Cookie/table/guard propios,CSRF antes dePOST; no mezclarlos conterminal. Falta validar respuesta real conSQLautorizado |
+| MFACloud/Local | ContratosHTTP diferentes200/202; issuerMFAinvalida dispositivo, grantobsoleto se comprueba separado |
+| Aprovisionamiento | Reutiliza currentDevice yrecibos; no se rehacen correcciones ya publicadas |
+| PanelconCloudapagado | ClienteLocal persiste sesion/grant, Cloud debe quedar cerrado conrecibo; requiere repetir solo dentro de futura aceptacion integral |
+| Supervision | Contextoexplicito validado ypropagado; senal9cerrada no reutilizable. No fallbackhistorico |
+| Tiempo/finanzas | Contrato sintetico600s, proceso financiero720s,autoridad900s; comparar vigencia restante antes de autorizar nuevo recorrido. No tocar reloj/5s |
+| Pagos/devoluciones/caja | Abono40+mixtos30/40,refund5 ytip1; objetivos110/105/caja1065 son expectativas del test, NO resultados nuevos |
+| Cocina | Ticket se crea antes deexpiry; transiciones existentes soncontinuidad, no nueva deuda; pendiente en integral |
+| Revocacion/acuse | operation_uuid de emision ya se usa enacuse; revision/digest/tenant/sucursal deben coincidir. No generarnuevoUUID aleatorio |
+| Liberacion | Exigeacuse,deadline yMFA, ysecurity_hold=false. Rotacionordinaria esta separada de compromiso; no se elimina elhold |
+| Reinicio/persistencia | IdentidadDPAPI yjournal/revisiones deben sobrevivir; no restaurar/renovar autorizaciones viejas para aprobar |
+| Apagado | Preservar errorprimario ydrain; cierre no depende de conceder nuevos derechos operativos |
+| Proximo intento | Runner/registro/selecciones de escenario admiten solo9. Habilitar10 sin revisar TODAS las selecciones reintroduciria emisor=usuarioMFA o presupuestos incorrectos. No se habilito10 |
+
+Esto es revision de codigo/contratos y reutilizacion de evidencia, no nuevas pruebas integrales aprobadas. No se encontro una nueva inconsistencia de negocio confirmada que justifique modificar pagos/caja/cocina.
+
+## Almacenamiento y presupuesto
+
+MuestraUTC2026-12-28T22:42:59.439465+00:00: libre18327986176bytes (17.069GiB). Los17directoriosSQLhistoricos siguen presentes; solo metadatos, sin consultar tablas ni manipular datos. Evidencia19SHA original intacta.
+
+Historico conservador1.771.167.744bytes; crecimiento positivo de raiz36864; reserva correccion/evidencia4194304 ypublicacion16777216. Total conservador conreservas **1.792.176.128bytes**, limite2.147.483.648 yremanente **355.307.520bytes (338.85MiB)**. No se reinicia contabilidad ni se descuenta espacio liberado manualmente. Piso fisico8GiB; recomendado9GiB antes de cualquier reproduccion/integracion autorizada.
+
+## Propuesta minima que requiere autorizacion
+
+Para confirmar el login: **1fixtureSQL nuevo en3322 (seria el18), hasta64MiB adicionales**, datos ficticios, cuenta temporal conDDLsolo para migraciones yDMLdespues, contexto nuevo exclusivo de diagnostico. No se reutilizan los17, laidentidad9cerrada ni la autorizacion de integracion. Usar los guardas existentes del laboratorio yregistrar el diagnostico de forma explicita; no ampliar una whitelist para admitir datos reales.
+
+Recorrido: transporte NodeHTTPS->PHP real, CA validada porclienteHTTPS, cookiejar nuevo, me/CSRF/login/MFA ynegativoCSRF acotado. Capturar solo status/duracion/etapa/excepcion sanitizada. Sin Firefox al inicio, sin paqueteLocal ni pedidos/finanzas ni revocaciones comerciales. Reutilizarbinarios/componentes; TLSloopbacktemporal, sinconfianzaWindows/firewallglobal. CuentaSQL se revoca yservicios se drenan; fixture/evidencia se conservan.
+
+Prevision64MiB: esquema/migraciones26 +sesiones/cache/logs8 +TLS/config2 +contingencia28. La viabilidad del aprovisionamiento yregistro se confirma antes de crear el fixture. Remanente proyectado tras esta propuesta:288.198.656bytes(274.85MiB); no esta gastado ni autorizado todavia. Si no cabe se detieneantes, sinampliar tope. No es decimo intento integral yno lo autoriza.
+
+**Preparacion real para10: NOlisto.** Bloqueos: falta respuesta/exception real del login; aprobacion del diagnosticoSQL minimo; registro explicito de otra ejecucion yrevision completa de sus selectores antes de una futura autorizacion integral. El presupuesto restante por si solo no autoriza ejecutar.
+
+## Verificacion de conservacion antes de publicar
+
+Manifiesto protegido de26entradas:24coinciden en su ruta original; budget-and-browser.json ycoordinator.private.json cambiaron durante los intentos posteriores ya documentados yconservan copias historicas exactas porSHA256 enartifacts-attempt7-before8. No se sobrescribio el manifiesto ni se presenta26/26coincidente enlasrutas actuales. El cambio previoB2 permanece excluido.

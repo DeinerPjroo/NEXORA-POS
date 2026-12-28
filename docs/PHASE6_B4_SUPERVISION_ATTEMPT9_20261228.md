@@ -1,3 +1,7 @@
+## Actualizacion dirigida posterior (sin nueva integracion)
+
+Ver [diagnostico/continuidad](PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md): instrumentacion sanitizada y8casos sinSQL aprobados; causaHTTPoriginal pendiente de reproduccionSQLautorizada. Sin10 ni reapertura del9.
+
 # Resultado vigente: noveno intento fallido y detenido
 
 **0.48.0-alpha.5; 6-B4 sigue abierto. No alpha.6 ni decimo intento.** WIP de correccion publicado antes de ejecutar:82bb669a94eb85b7e6ca585656923f9f507cfabc. A continuacion, resultado real del UNICO9; mas abajo se conserva la revision WIP previa como historia.

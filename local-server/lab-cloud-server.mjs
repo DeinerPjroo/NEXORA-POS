@@ -1,4 +1,10 @@
 import {
+  phpDiagnostic,
+  cloudRoute,
+  writeLabDiagnostic,
+} from "./lab-diagnostics.mjs";
+import { randomUUID } from "node:crypto";
+import {
   assertSupervised,
   supervisionEnvironment,
 } from "../scripts/lib/b4-supervision.mjs";
@@ -32,6 +38,45 @@ const server = createServer(
     res.setHeader("Cache-Control", "no-store");
     if (req.headers.host !== c.host) return res.writeHead(421).end();
     if (req.url.startsWith("/api/")) {
+      const requestId = randomUUID();
+      const began = process.hrtime.bigint();
+      let workerCode = null,
+        workerSignal = null,
+        stderr = "",
+        stderrBytes = 0,
+        transportError = null;
+      let recorded = false;
+      const finishDiagnostic = () => {
+        if (recorded) return;
+        recorded = true;
+        if (!res.writableFinished) transportError ??= "connection_closed";
+        writeLabDiagnostic(file + ".diagnostics.jsonl", {
+          version: 1,
+          request_id: requestId,
+          supervision_id: process.env.NEXORA_B4_SUPERVISION_ID,
+          route: cloudRoute(req.url),
+          method: [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS",
+          ].includes(req.method)
+            ? req.method
+            : "other",
+          http_status: res.headersSent ? res.statusCode : null,
+          elapsed_ms: Number((process.hrtime.bigint() - began) / 1000000n),
+          worker_exit_code: workerCode,
+          worker_signal: workerSignal,
+          transport_error: transportError,
+          stderr_truncated: stderrBytes > 16384,
+          ...phpDiagnostic(stderr),
+        });
+      };
+      res.once("finish", finishDiagnostic);
+      res.once("close", finishDiagnostic);
       let size = 0;
       const chunks = [];
       req.on("data", (b) => {
@@ -66,26 +111,45 @@ const server = createServer(
         );
         workers.add(child);
         let output = Buffer.alloc(0);
-        const timer = setTimeout(() => child.kill(), 45000);
+        const timer = setTimeout(() => {
+          transportError = "worker_timeout";
+          child.kill();
+        }, 45000);
         child.stdout.on("data", (b) => {
           output = Buffer.concat([output, b]);
-          if (output.length > 4194304) child.kill();
+          if (output.length > 4194304) {
+            transportError = "output_limit";
+            child.kill();
+          }
         });
-        child.stderr.resume();
+        child.stderr.on("data", (b) => {
+          if (stderrBytes < 16384)
+            stderr += b.subarray(0, 16384 - stderrBytes).toString("utf8");
+          stderrBytes += b.length;
+        });
         const fail = () => {
           if (!res.headersSent) res.writeHead(503);
           res.end();
         };
-        child.on("error", fail);
-        child.on("close", (code) => {
+        child.on("error", () => {
+          transportError = "spawn_error";
+          fail();
+        });
+        child.on("close", (code, signal) => {
+          workerCode = code;
+          workerSignal = signal;
           workers.delete(child);
           clearTimeout(timer);
           try {
-            if (code !== 0) throw Error();
+            if (code !== 0) {
+              transportError ??= "worker_exit";
+              throw Error();
+            }
             const r = JSON.parse(output);
             res.writeHead(r.status, r.headers);
             res.end(Buffer.from(r.body, "base64"));
           } catch {
+            transportError ??= "response_protocol";
             fail();
           }
         });
