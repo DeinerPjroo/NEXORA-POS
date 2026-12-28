@@ -1,3 +1,33 @@
+## Estado vigente: septimo intento detenido por almacenamiento (28/12/2026)
+
+Version 0.48.0-alpha.5; base65c13a9; rama experimental conservada. 6-B4 permanece abierto. No octavo intento, alpha.6, B5 ni merge.
+
+### Correcciones y evidencia previa
+
+Provisioning prepare/confirm exige confianza efectiva mediante LocalNetwork::currentDevice, con rechazo403/409 respectivamente. LocalNetwork::issuer permanece intacto; no se modifican sellos ni reactivan vinculos. Fixture nuevo separa emisor estable A y operador MFA B; prueba independiente de dispositivo invalidado y grant obsoleto, con mensajes diferenciados y cookies independientes. Dos dispositivos caben en presupuesto ficticio explicito. Renovacion positiva usa rotacion ordinaria: compromiso de claves conserva security_hold y no se mezcla con liberacion positiva. Ventanas900s y tolerancia5s intactas.
+
+19 comprobaciones ligeras aprobadas, con dobles explicitamente identificados y sin SQL. Sintaxis Node/PHP y Pint dirigidos aprobados. Evidencias anteriores de filtros/TLS/CSRF/historial/apagado conservadas, sin repetir suites ni build. Los nuevos flujos reales de MFA/provisioning NO quedan verificados por estas comprobaciones.
+
+### Intento y causa exacta
+
+Coordinador22272, 28/12/2026 02:31:14-02:33:41 Colombia, exit2 storage_stopped. Una prueba nativa, cero aserciones, un error,7.870s tras migraciones. Antes de network.mjs la guarda exigia >=8.589.934.592bytes; observo8.385.495.040. Ultima muestra permitida8.975.847.424: descenso590.352.384bytes en unos0.6s. No se creo paquete Local ni proceso Cloud, ni se ejercito vinculacion/MFA/finanzas/reinicio.
+
+Solo nuevo fixture3322 nexora_test_cc9ef61f80631c82:125migraciones,2usuarios ficticios,0pedidos/ventas/pagos/cajas/vinculos/grants. SELECT posterior confirma cuenta SQL temporal revocada. Trece fixtures conservados; motor compartido3322 no detenido. No intervencion en3323/Louis/XAMPP/3318/respaldos ni Windows.
+
+### Almacenamiento y propuesta
+
+Antes: acumulado1.428.742.144bytes; libre9.002.143.744; prevision176.160.768(168MiB); margen presupuestario tras prevision5.709.824. Condiciones permitian empezar. Despues: recursos propios conservadores1.451.474.944; crecimiento22.732.800; remanente159.137.792(151.77MiB). Minimo observado8.385.421.312; libre posterior8.316.628.992 y ultima lectura8.299.524.096, inferiores a8GiB. Se conservo stop.json y toda evidencia. El monitor tambien contabiliza conservadoramente el descenso global; no se debilito esa guarda.
+
+Pagefile actual23.964MiB frente a referencia historica aproximada23.401MiB: diferencia563MiB compatible con el descenso observado563MiB+4KiB. Sin baseline inmediato por archivo no demuestra causalidad exclusiva. ibdata140MiB y redo96MiB coinciden con tamanos historicos; no se modificaron configuraciones Windows ni archivos del motor.
+
+No ejecutar otra prueba. Una futura prevision168MiB excede el remanente en16.24MiB. Propuesta pendiente: recuperar espacio por medios expresamente autorizados, recomendar >=9GiB libres antes de repetir (minimo8GiB+caida observada+168MiB+256MiB de margen), y demostrar reduccion de pico >=16.24MiB o solicitar presupuesto explicito. Ninguna limpieza ni ampliacion ejecutada; no borrar fixtures, respaldos ni pagefile. Un octavo intento requiere autorizacion.
+
+Evidencia privada: attempt7-prerequisites.json, attempt7-budget-preflight.json, budget-after-attempt7.json, attempt7-read-only.json, storage-observations.jsonl, coordinator.private.json e integrated-attempt7.private.log en .runtime/b4-final-20261226. Evidencia original y archivos del intento6 intactos. Publicacion bloqueada mientras no se respete minimo fisico8GiB; cambios y continuidad conservados localmente, sin declarar entrega estable.
+
+---
+
+## Historia: sexto intento
+
 ## Estado vigente: sexto intento fallido, detenido sin séptimo
 
 Autorización del usuario desde `1d1c2c2425cd1826abc20e5aca57b9967125f7a5`: un único sexto intento, tope acumulado **1,5 GiB (1.610.612.736 bytes)**, mínimo físico 8 GiB. **Se mantiene 0.48.0-alpha.5 y 6-B4 abierto. No alpha.6, 6-B5, sincronización, offline Louis ni merge.** El resultado es un WIP con diagnóstico, no una entrega estabilizada.

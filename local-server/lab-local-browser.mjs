@@ -1,5 +1,5 @@
 import { firefox } from "../frontend/node_modules/playwright/index.mjs";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { request } from "node:https";
@@ -13,6 +13,13 @@ const p = JSON.parse(
 const origin = `https://127.0.0.1:${p.network.port}`,
   ca = readFileSync(resolve(input.root, "tls/ca.pem"));
 const offline = process.argv.includes("--offline");
+const userId = input.user_id ?? input.owner_id;
+if (input.attempt === 7) assert.notEqual(input.owner_id, userId);
+const securityStage = (check, value = true) =>
+  appendFileSync(
+    resolve(input.root, "b4-security-stages.private.jsonl"),
+    JSON.stringify({ at: new Date().toISOString(), check, value }) + "\n",
+  );
 const cookies = offline
   ? JSON.parse(
       readFileSync(
@@ -21,7 +28,7 @@ const cookies = offline
       ),
     )
   : {};
-const control = (action, data = {}) =>
+const control = (action, data = {}, actorId = input.owner_id) =>
   JSON.parse(
     execFileSync(
       process.execPath,
@@ -31,14 +38,14 @@ const control = (action, data = {}) =>
         input.root,
       ],
       {
-        input: JSON.stringify({ actor_id: input.owner_id, ...data }),
+        input: JSON.stringify({ actor_id: actorId, ...data }),
         encoding: "utf8",
         timeout: 45000,
         windowsHide: true,
       },
     ),
   );
-function call(path, body, csrf = true) {
+function call(path, body, csrf = true, jar = cookies) {
   return new Promise((yes, no) => {
     const q = request(
       origin + path,
@@ -49,7 +56,7 @@ function call(path, body, csrf = true) {
         headers: {
           Accept: "application/json",
           Origin: origin,
-          Cookie: Object.entries(cookies)
+          Cookie: Object.entries(jar)
             .map(([k, v]) => k + "=" + v)
             .join("; "),
           ...(body
@@ -58,7 +65,7 @@ function call(path, body, csrf = true) {
                 ...(csrf
                   ? {
                       "X-XSRF-TOKEN": decodeURIComponent(
-                        cookies["XSRF-TOKEN"] ?? "",
+                        jar["XSRF-TOKEN"] ?? "",
                       ),
                     }
                   : {}),
@@ -70,7 +77,7 @@ function call(path, body, csrf = true) {
         for (const c of r.headers["set-cookie"] ?? []) {
           const pair = c.split(";")[0],
             i = pair.indexOf("=");
-          cookies[pair.slice(0, i)] = pair.slice(i + 1);
+          jar[pair.slice(0, i)] = pair.slice(i + 1);
         }
         let text = "";
         r.on("data", (b) => (text += b));
@@ -120,31 +127,100 @@ if (!offline) {
     ).status,
     200,
   );
-  const proposal = control("prepare", {
-    data: {
-      operation_uuid: crypto.randomUUID(),
-      user_id: input.owner_id,
-      device_uuid: f.get("invite"),
-      expected_revision: 0,
-      permissions: [
-        "branches.manage",
-        "settings.view",
-        "catalog.view",
-        "orders.view",
-        "orders.manage",
-        "cash.manage",
-        "sales.collect",
-      ],
-      seconds: 3600,
-    },
-  });
-  control("confirm", {
+  const grantData = {
+    operation_uuid: crypto.randomUUID(),
+    user_id: userId,
+    device_uuid: f.get("invite"),
+    expected_revision: 0,
+    permissions: [
+      "branches.manage",
+      "settings.view",
+      "catalog.view",
+      "orders.view",
+      "orders.manage",
+      "cash.manage",
+      "sales.collect",
+    ],
+    seconds: 3600,
+  };
+  const proposal = control("prepare", { data: grantData });
+  const initialConfirmation = control("confirm", {
     operation_uuid: proposal.operation_uuid,
     payload_hash: proposal.payload_hash,
   });
   await call("/sanctum/csrf-cookie");
   assert.equal((await call("/api/v1/auth/login", input.login)).status, 200);
   assert.equal((await call("/api/v1/auth/me")).status, 200);
+  securityStage("initial_login_and_grant");
+  let probe;
+  if (input.attempt === 7) {
+    const invitation = control(
+      "invite",
+      { operation_uuid: crypto.randomUUID() },
+      userId,
+    );
+    const fields = new URLSearchParams(new URL(invitation.url).hash.slice(1));
+    const jar = {};
+    assert.equal(
+      (await call("/sanctum/csrf-cookie", undefined, true, jar)).status,
+      204,
+    );
+    const request = await call(
+      "/api/v1/local-network/request",
+      {
+        id: fields.get("invite"),
+        installation: p.installation,
+        secret: fields.get("secret"),
+        request_key: crypto.randomUUID(),
+        device_uuid: crypto.randomUUID(),
+        name: "SIMULADO dispositivo negativo MFA",
+      },
+      true,
+      jar,
+    );
+    assert.equal(request.status, 200);
+    const approved = control(
+      "approve",
+      {
+        device_uuid: fields.get("invite"),
+        revision: 1,
+        operation_uuid: crypto.randomUUID(),
+      },
+      userId,
+    );
+    assert.equal(
+      (
+        await call(
+          "/api/v1/local-network/complete",
+          {
+            id: fields.get("invite"),
+            installation: p.installation,
+            claim_secret: request.data.claim_secret,
+          },
+          true,
+          jar,
+        )
+      ).status,
+      200,
+    );
+    const data = {
+      operation_uuid: crypto.randomUUID(),
+      user_id: input.owner_id,
+      device_uuid: fields.get("invite"),
+      expected_revision: 0,
+      permissions: ["branches.manage", "settings.view"],
+      seconds: 3600,
+    };
+    const prepared = control("prepare", { data });
+    probe = {
+      id: fields.get("invite"),
+      revision: approved.revision,
+      jar,
+      data,
+      prepared,
+    };
+    securityStage("separate_device_valid_proposal");
+  }
   const initialMfa = await call("/api/v1/auth/mfa");
   assert.equal(initialMfa.status, 200);
   const setup = await call("/api/v1/auth/mfa/setup", {
@@ -177,11 +253,60 @@ if (!offline) {
   });
   assert.equal(enabled.status, 200);
   assert.equal(enabled.data.enabled, true);
-  assert.equal((await call("/api/v1/orders")).status, 403);
+  securityStage("operator_mfa_enabled");
+  const stale = await call("/api/v1/orders");
+  assert.equal(stale.status, 403);
+  if (input.attempt === 7) {
+    assert.match(stale.data.message, /credenciales o permisos cambiaron/i);
+    const main = await call("/api/v1/local-network/status", {
+      id: f.get("invite"),
+      installation: p.installation,
+      claim_secret: claim.data.claim_secret,
+    });
+    assert.equal(main.status, 200);
+    assert.equal(main.data.state, "claimed");
+    securityStage("stale_grant_rejected_with_main_device_issuer_valid");
+    assert.equal(
+      (await call("/api/v1/auth/login", input.login, true, probe.jar)).status,
+      403,
+    );
+    securityStage("separate_mfa_invalid_device_login_rejected");
+    for (const [action, data, expected] of [
+      [
+        "prepare",
+        { data: { ...probe.data, operation_uuid: crypto.randomUUID() } },
+        403,
+      ],
+      [
+        "confirm",
+        {
+          operation_uuid: probe.prepared.operation_uuid,
+          payload_hash: probe.prepared.payload_hash,
+        },
+        409,
+      ],
+    ]) {
+      let rejected = false;
+      try {
+        control(action, data);
+      } catch (error) {
+        rejected = String(error.stderr ?? error.message).includes(
+          "status " + expected,
+        );
+      }
+      assert(rejected, "Invalid device must reject " + action);
+      securityStage("invalid_device_" + action + "_rejected", expected);
+    }
+    assert.equal(
+      control("prepare", { data: probe.data }).payload_hash,
+      probe.prepared.payload_hash,
+    );
+    securityStage("pending_replay_preserves_hash_without_grant");
+  }
   const renewed = control("prepare", {
     data: {
       operation_uuid: crypto.randomUUID(),
-      user_id: input.owner_id,
+      user_id: userId,
       device_uuid: f.get("invite"),
       expected_revision: 1,
       permissions: [
@@ -196,15 +321,18 @@ if (!offline) {
       seconds: 3600,
     },
   });
-  control("confirm", {
+  const refreshed = control("confirm", {
     operation_uuid: renewed.operation_uuid,
     payload_hash: renewed.payload_hash,
   });
+  assert.equal(refreshed.result.revision, 2);
+  securityStage("new_grant_revision", refreshed.result.revision);
   assert.equal((await call("/api/v1/auth/logout", {})).status, 204);
   await call("/sanctum/csrf-cookie");
   const challenge = await call("/api/v1/auth/login", input.login);
   assert.equal(challenge.status, 202);
   assert.equal(challenge.data.mfa_required, true);
+  securityStage("mfa_challenge_requested");
   await call("/sanctum/csrf-cookie");
   assert.equal(
     (
@@ -225,11 +353,36 @@ if (!offline) {
     200,
   );
   assert.equal((await call("/api/v1/auth/me")).status, 200);
+  securityStage("mfa_challenge_accepted_and_session_loaded");
+  if (input.attempt === 7) {
+    assert.equal((await call("/api/v1/local-network/whoami")).status, 200);
+    const replay = control("confirm", {
+      operation_uuid: proposal.operation_uuid,
+      payload_hash: proposal.payload_hash,
+    });
+    assert.deepEqual(replay.result, initialConfirmation.result);
+    assert.equal(
+      control("prepare", { data: grantData }).payload_hash,
+      proposal.payload_hash,
+    );
+    const revoked = await call("/api/v1/local-network/change", {
+      id: probe.id,
+      revision: probe.revision,
+      action: "revoke",
+      idempotency_key: crypto.randomUUID(),
+    });
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.data.state, "revoked");
+    securityStage("independent_mfa_challenge_and_current_device");
+    securityStage("completed_replay_no_reissue");
+    securityStage("negative_device_explicitly_revoked");
+  }
   writeFileSync(
     resolve(input.root, "b4-local-mfa.private.json"),
     JSON.stringify({
       remaining_codes: enabled.data.recovery_codes.slice(1),
       enabled: true,
+      actor_id: userId,
     }),
   );
   writeFileSync(

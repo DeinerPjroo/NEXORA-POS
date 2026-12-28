@@ -31,6 +31,11 @@ final class LocalProvisioning
         return hash_hmac('sha256', 'local-provisioning:v1:'.$hash, config('app.key'));
     }
 
+    private function operationalDevice(?object $device, int $status): void
+    {
+        abort_unless($device && app(LocalNetwork::class)->currentDevice($device), $status, 'Dispositivo sin confianza vigente; requiere un nuevo emparejamiento autorizado.');
+    }
+
     public function prepare(User $actor, array $d): array
     {
         abort_unless(PHP_SAPI === 'cli', 403);
@@ -56,7 +61,8 @@ final class LocalProvisioning
             app(LocalIdentity::class)->clock();
             $employee = User::where('tenant_id', $actor->tenant_id)->findOrFail($d['user_id']);
             $device = DB::table('local_network_links')->where('tenant_id', $actor->tenant_id)->where('branch_id', config('local_server.branch'))->where('installation_uuid', config('local_server.installation'))->where('public_id', $d['device_uuid'])->lockForUpdate()->first();
-            abort_unless($device && $device->state === 'claimed' && CarbonImmutable::parse($device->device_expires_at)->isFuture() && $employee->is_active && $employee->canAccessBranch(config('local_server.branch')), 403);
+            $this->operationalDevice($device, 403);
+            abort_unless($employee->is_active && $employee->canAccessBranch(config('local_server.branch')), 403);
             abort_unless($d['permissions'] && ! array_diff($d['permissions'], $employee->role->permissions->pluck('key')->all()), 403);
             $old = DB::table('local_identity_grants')->where('installation_uuid', config('local_server.installation'))->where('user_id', $employee->id)->where('device_link_id', $device->id)->first();
             abort_unless(($old?->revision ?? 0) === $d['expected_revision'], 409);
@@ -92,7 +98,8 @@ final class LocalProvisioning
             abort_unless($p['installation'] === config('local_server.installation') && $p['tenant_id'] === $actor->tenant_id && $p['branch_id'] === config('local_server.branch') && CarbonImmutable::parse($p['expires_at'])->isFuture(), 409, 'La autorizacion no pertenece a esta instalacion o vencio.');
             $u = User::where('tenant_id', $actor->tenant_id)->lockForUpdate()->findOrFail($p['user_id']);
             $device = DB::table('local_network_links')->where('id', $p['device_link_id'])->lockForUpdate()->first();
-            abort_unless($device && $device->state === 'claimed' && CarbonImmutable::parse($device->device_expires_at)->isFuture() && $u->is_active && $u->canAccessBranch($p['branch_id']) && hash_equals($p['credential_stamp'], app(LocalIdentity::class)->stamp($u)) && hash_equals($p['issuer_stamp'], app(LocalIdentity::class)->stamp($actor)), 409, 'Credenciales, dispositivo o permisos cambiaron.');
+            $this->operationalDevice($device, 409);
+            abort_unless($u->is_active && $u->canAccessBranch($p['branch_id']) && hash_equals($p['credential_stamp'], app(LocalIdentity::class)->stamp($u)) && hash_equals($p['issuer_stamp'], app(LocalIdentity::class)->stamp($actor)), 409, 'Credenciales, dispositivo o permisos cambiaron.');
             $g = app(LocalIdentity::class)->installConfirmed($actor, $p);
             $result = json_encode(['grant_uuid' => $g->public_id, 'revision' => $g->revision, 'expires_at' => $g->expires_at], JSON_THROW_ON_ERROR);
             $this->query()->where('operation_uuid', $uuid)->update(['confirmed_at' => now(), 'result' => $result]);

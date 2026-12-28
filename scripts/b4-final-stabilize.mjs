@@ -16,18 +16,21 @@ const authorizedContinuation =
   process.argv.includes("--attempt=3") ||
   process.argv.includes("--attempt=4") ||
   process.argv.includes("--attempt=5") ||
-  process.argv.includes("--attempt=6");
-const attempt = process.argv.includes("--attempt=6")
-  ? 6
-  : process.argv.includes("--attempt=5")
-    ? 5
-    : process.argv.includes("--attempt=4")
-      ? 4
-      : authorizedContinuation
-        ? 3
-        : retry
-          ? 2
-          : 1;
+  process.argv.includes("--attempt=6") ||
+  process.argv.includes("--attempt=7");
+const attempt = process.argv.includes("--attempt=7")
+  ? 7
+  : process.argv.includes("--attempt=6")
+    ? 6
+    : process.argv.includes("--attempt=5")
+      ? 5
+      : process.argv.includes("--attempt=4")
+        ? 4
+        : authorizedContinuation
+          ? 3
+          : retry
+            ? 2
+            : 1;
 if (existsSync(lock)) {
   const previous = JSON.parse(readFileSync(lock, "utf8"));
   const tls = JSON.parse(
@@ -93,6 +96,21 @@ if (attempt === 6) {
     check.attempt !== 6
   )
     throw Error("Attempt6 authorization and prerequisites required");
+}
+if (attempt === 7) {
+  const budget = JSON.parse(
+    readFileSync(resolve(dir, "budget-and-browser.json"), "utf8"),
+  );
+  const check = JSON.parse(
+    readFileSync(resolve(dir, "attempt7-prerequisites.json"), "utf8"),
+  );
+  if (
+    budget.maximum_additional_bytes !== 1.5 * 1024 ** 3 ||
+    !check.passed ||
+    check.attempt !== 7 ||
+    check.sql_executed !== false
+  )
+    throw Error("Attempt7 authorization and directed prerequisites required");
 }
 b4Budget(
   "two-schema-runtime-preflight",

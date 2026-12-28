@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domains\Identity\PermissionCatalog;
 use App\Domains\Identity\RegisterCompany;
+use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,6 +22,14 @@ final class LocalCommercialRuntimeTest extends TestCase
         $pass = bin2hex(random_bytes(20));
         $owner = app(RegisterCompany::class)->execute(['company_name' => 'SIMULADO B4 local', 'business_type' => 'restaurant', 'branch_name' => 'Lab', 'name' => 'Owner ficticio', 'email' => Str::uuid().'@example.test', 'password' => $pass]);
         $branch = (int) DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
+        $operator = $owner;
+        $operatorPass = $pass;
+        if (getenv('NEXORA_B4_ATTEMPT') === '7') {
+            $operatorPass = bin2hex(random_bytes(20));
+            $operator = new User;
+            $operator->forceFill(['tenant_id' => $owner->tenant_id, 'role_id' => $owner->role_id, 'name' => 'SIMULADO operador MFA independiente', 'email' => Str::uuid().'@example.test', 'password' => $operatorPass, 'is_active' => true, 'all_branches' => true]);
+            $operator->save();
+        }
         $sql = config('database.connections.mysql');
         $credentials = json_decode(file_get_contents($root.'/.runtime/sql-eval6a2-11.4.14-3322/admin.private.json'), true);
         $adminSql = new \PDO('mysql:host=127.0.0.1;port=3322;dbname=mysql', $credentials['username'], $credentials['password'], [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
@@ -48,7 +57,7 @@ final class LocalCommercialRuntimeTest extends TestCase
             if ($data !== null) {
                 $p->setInput(json_encode($data, JSON_THROW_ON_ERROR));
             }
-            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : 150)->run();
+            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : (str_ends_with($args[0], 'lab-local-browser.mjs') && getenv('NEXORA_B4_ATTEMPT') === '7' ? 240 : 150))->run();
             if (! $success) {
                 $this->assertFalse($p->isSuccessful());
 
@@ -103,6 +112,9 @@ final class LocalCommercialRuntimeTest extends TestCase
             $file = $install.'/b4-local-mfa.private.json';
             if (isset($data['current_password']) && ! isset($data['credential']) && is_file($file)) {
                 $factor = json_decode(file_get_contents($file), true, 16, JSON_THROW_ON_ERROR);
+                if (($factor['actor_id'] ?? $owner->id) !== $owner->id) {
+                    return $run(['local-server/identity-control.mjs', $action, $install], ['actor_id' => $owner->id, 'data' => $data], $success);
+                }
                 if (! $factor['remaining_codes']) {
                     throw new \RuntimeException('No unused laboratory MFA factor');
                 }
@@ -191,7 +203,7 @@ final class LocalCommercialRuntimeTest extends TestCase
             $command('commercial-keys', ['bundle' => $a['public_set']['bundle']], false);
             $this->assertSame(2, $command('commercial-receive', ['compact' => $renew['manifest']['compact'], 'operation_uuid' => $renew['manifest']['operation_uuid']])['revision']);
             if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
-                $write('local-browser.private', ['root' => $install, 'owner_id' => $owner->id, 'login' => ['email' => $owner->email, 'password' => $pass]]);
+                $write('local-browser.private', ['root' => $install, 'owner_id' => $owner->id, 'user_id' => $operator->id, 'attempt' => (int) getenv('NEXORA_B4_ATTEMPT'), 'login' => ['email' => $operator->email, 'password' => $operatorPass]]);
                 $this->assertTrue($run(['local-server/lab-local-browser.mjs', $dir.'/local-browser.private.json'])['real_local_panel']);
                 $write('offline-request', []);
                 $this->assertTrue($read('offline-confirmed')['https_listener_closed']);

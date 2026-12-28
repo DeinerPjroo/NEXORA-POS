@@ -44,7 +44,11 @@ final class CloudCommercialExchangeTest extends TestCase
             $proof = $this->read($dir, 'proof');
             $admin->execute($r, 'enrollment.confirm', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'enrollment_uuid' => $proof['enrollment_uuid'], 'proof' => $proof['proof']]));
             $admin->execute($r, 'policy.configure', $owner->tenant_id, $this->command(['revision' => 0, 'window_seconds' => 86400, 'device_limit' => 2]));
-            $admin->execute($r, 'allocation.configure', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'policy_revision' => 1, 'commercial_revision' => 1, 'budgets' => $this->budgets(2)]));
+            $budgets = $this->budgets(2);
+            if (getenv('NEXORA_B4_ATTEMPT') === '7') {
+                $budgets['device'] = 2;
+            }
+            $admin->execute($r, 'allocation.configure', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'policy_revision' => 1, 'commercial_revision' => 1, 'budgets' => $budgets]));
             $issued = $admin->execute($r, 'manifest.issue', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 2, 'commercial_revision' => 1]));
             if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
                 $this->verifyGlobalFilters($admin, $r, $owner, $branch, $i);
@@ -55,9 +59,15 @@ final class CloudCommercialExchangeTest extends TestCase
             $admin->execute($r, 'manifest.issue', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 3, 'commercial_revision' => 1]));
             $this->write($dir, 'license2', ['keys' => $admin->inspect($r), 'manifest' => $admin->manifest($r, $owner->tenant_id, $i['installation_uuid'], 2)]);
             $this->read($dir, 'revoke');
-            $pub = $admin->inspect($r);
-            $vault = DB::table('cloud_offline_vault')->first();
-            $admin->execute($r, 'key.revoke', null, $this->command(['revision' => 2, 'target_kid' => $vault->active_kid, ...$this->factor($codes[3])]));
+            if (getenv('NEXORA_B4_ATTEMPT') === '7') {
+                // Ordinary commercial revocation can release capacity after
+                // acknowledgement/deadline. Compromised-key security_hold is
+                // separately covered and must never be cleared for this test.
+                $admin->execute($r, 'key.rotate', null, $this->command(['revision' => 2, 'target_kid' => null, ...$this->factor($codes[3])]));
+            } else {
+                $vault = DB::table('cloud_offline_vault')->first();
+                $admin->execute($r, 'key.revoke', null, $this->command(['revision' => 2, 'target_kid' => $vault->active_kid, ...$this->factor($codes[3])]));
+            }
             $admin->execute($r, 'manifest.revoke', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 4]));
             $this->write($dir, 'revocation', ['keys' => $admin->inspect($r), 'manifest' => $admin->manifest($r, $owner->tenant_id, $i['installation_uuid'], 3)]);
             $ack = $this->read($dir, 'ack');
@@ -103,7 +113,7 @@ final class CloudCommercialExchangeTest extends TestCase
             ]));
         }
         if (getenv('NEXORA_B4_REUSE_APPROVED_FILTERS') === '1') {
-            if (getenv('NEXORA_B4_ATTEMPT') === '6') {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['6', '7'], true)) {
                 B4FilterEvidence::verify(realpath(base_path('..')), json_decode(file_get_contents(base_path('../.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json')), true, 32, JSON_THROW_ON_ERROR));
 
                 return;
