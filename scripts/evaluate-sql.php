@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Events\MigrationEnded;
@@ -48,16 +47,18 @@ if (($argv[1] ?? '') === '--migrate-stage') {
             $ddl->before('migration:'.$event->name);
         });
         Event::listen(MigrationEnded::class, static fn ($event) => $ddl->after('migration:'.$event->name));
-        Event::listen(CommandStarting::class, static function ($event) use ($ddl) {
-            if ($event->command === 'migrate:install') {
-                $ddl->before('repository:install');
+        require_once __DIR__.'/lib/B4MigrationPreparation.php';
+        $repository = $app->make('migration.repository');
+        B4MigrationPreparation::repository(
+            static fn () => $repository->repositoryExists(),
+            static fn ($unit, $operation) => $ddl->unit($unit, $operation),
+            static function () {
+                $code = Artisan::call('migrate:install');
+                echo Artisan::output();
+
+                return $code;
             }
-        });
-        Event::listen(CommandFinished::class, static function ($event) use ($ddl) {
-            if ($event->command === 'migrate:install' && $event->exitCode === 0) {
-                $ddl->after('repository:install');
-            }
-        });
+        );
     }
     $code = Artisan::call('migrate', ['--force' => true]);
     echo Artisan::output();

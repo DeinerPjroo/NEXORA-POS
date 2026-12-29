@@ -19,12 +19,13 @@ import {
   DdlCoordinator,
   initializeDdlControl,
 } from "./lib/b4-ddl-coordinator.mjs";
+import { checkSlotInstallerInput } from "./lib/b4-preparation-contracts.mjs";
 import { loadTLS } from "../local-server/tls.mjs";
 
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-94845.json");
+  prepared = resolve(BASE, "attempt10-prepared-0878.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -32,7 +33,7 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-94845-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-0878-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
@@ -40,7 +41,7 @@ const fs = statfsSync(ROOT),
 if (
   free < 9 * 1024 ** 3 ||
   free - 209715200 < 8 * 1024 ** 3 ||
-  1979215872 + 209715200 > 2684354560
+  2051854336 + 209715200 > 2684354560
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -93,22 +94,21 @@ const native = JSON.parse(
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
 const coordination = JSON.parse(
-  readFileSync(resolve(BASE, "ddl-coordination-approved-94845.json"), "utf8"),
+  readFileSync(resolve(BASE, "contracts-approved-0878.json"), "utf8"),
 );
 if (
   !coordination.passed ||
-  coordination.filesystem_cases !== 8 ||
-  coordination.php_protocol_cases !== 1 ||
-  coordination.sql_fixtures !== 0
+  coordination.sql_fixtures !== 0 ||
+  coordination.contract_cases < 20
 )
-  throw Error("Coordinated DDL prerequisites missing");
+  throw Error("Preparation contract prerequisites missing");
 for (const [path, sha] of Object.entries(coordination.source_sha256))
   if (
     createHash("sha256")
       .update(readFileSync(resolve(ROOT, path)))
       .digest("hex") !== sha
   )
-    throw Error("Coordinated DDL evidence source changed");
+    throw Error("Contract evidence source changed");
 if (process.argv[2] === "--check") {
   console.log(
     JSON.stringify({
@@ -146,9 +146,9 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "94845ae7-integral10",
-  historical_floor: 1979215872,
-  coordination_version: 1,
+  authorization: "0878cfbd-integral10",
+  historical_floor: 2051854336,
+  coordination_version: 2,
   maximum_additional: 209715200,
   cumulative_maximum: 2684354560,
   anchor_free: free,
@@ -181,7 +181,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-94845-consumed.json"),
+  resolve(BASE, "attempt10-preparation-0878-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -249,7 +249,7 @@ try {
   };
   for (const unit of ["provider:create", "provider:finalize"])
     admit(unit, "scripts/lib/B4Attempt10Fixtures.php");
-  admit("repository:install", "scripts/evaluate-sql.php");
+  admit("repository:install", "scripts/lib/B4MigrationPreparation.php");
   for (const dir of [
     "backend/database/migrations",
     "backend/database/sandbox/network",
@@ -278,7 +278,83 @@ try {
       "scripts/b4-attempt10-prepare.php",
       slot,
     ]);
-    ddl.requireHealthyIdle(); // No second fixture until the first DDL is measured.
+    ddl.requireHealthyIdle();
+    const descriptorFiles = readdirSync(resolve(run_root, "ddl/channels"));
+    const workerIds = descriptorFiles.filter((id) => {
+      const cfg = JSON.parse(
+        Buffer.from(
+          JSON.parse(
+            readFileSync(
+              resolve(run_root, "ddl/channels", id, "descriptor.private.json"),
+            ),
+          ).payload,
+          "base64",
+        ),
+      );
+      return cfg.slot === slot && cfg.kind === "migrator";
+    });
+    const checkpoints = readFileSync(
+      resolve(run_root, "ddl/checkpoints.jsonl"),
+      "utf8",
+    )
+      .trim()
+      .split("\n")
+      .map(JSON.parse)
+      .filter((x) => workerIds.includes(x.worker_id) && x.approved);
+    if (
+      workerIds.length !== 1 ||
+      checkpoints.filter((x) => x.unit === "repository:install").length !== 1 ||
+      checkpoints.filter((x) => x.unit.startsWith("migration:")).length !== 125
+    )
+      throw Error(
+        "Repository and125 migration checkpoints required before next fixture",
+      );
+    await command("verify-" + slot, [
+      "C:/xampp/php/php.exe",
+      "scripts/b4-attempt10-prepare.php",
+      "verify-" + slot,
+    ]);
+    const s = JSON.parse(
+        readFileSync(resolve(run_root, "slot-" + slot + ".private.json")),
+      ),
+      m = JSON.parse(readFileSync(s.manifest));
+    checkSlotInstallerInput(
+      slot,
+      {
+        tenant: 1,
+        branch: 1,
+        mode: "isolated-test",
+        http: 5218,
+        backend: 8038,
+        control: 5297,
+        network: {
+          version: 1,
+          interfaces: ["loopback"],
+          port: 5468,
+          discovery: false,
+        },
+        sql: {
+          ...sql,
+          database: s.database,
+          host: "127.0.0.1",
+          recovery: Number(sql.recovery),
+        },
+        environment: s.environment,
+      },
+      m,
+      randomUUID(),
+      sid,
+    );
+    writeFileSync(
+      resolve(run_root, "slot-" + slot + "-prerequisites.json"),
+      JSON.stringify({
+        repository_checkpoints: 1,
+        migration_checkpoints: 125,
+        dml_verified: true,
+        installer_contract:
+          slot === "local" ? "verified" : "not_applicable_cloud",
+      }),
+    );
   }
   ddl.close();
   ddl = null;
@@ -378,6 +454,8 @@ try {
     "scripts/lib/B4Attempt10.php",
     "scripts/lib/B4Attempt10Fixtures.php",
     "scripts/lib/B4DdlClient.php",
+    "scripts/lib/B4MigrationPreparation.php",
+    "scripts/lib/b4-preparation-contracts.mjs",
     "scripts/lib/b4-ddl-coordinator.mjs",
     "scripts/lib/b4-stabilization-budget.mjs",
     "scripts/lib/b4-storage-measurement.mjs",

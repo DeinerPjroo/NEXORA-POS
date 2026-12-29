@@ -17,6 +17,11 @@ require_once __DIR__.'/NexoraRetentionEvidence.php';
 // No historical schema lookup, reset, wipe, drop or retention sweep.
 final class B4Attempt10Fixtures
 {
+    public static function identifiers(): array
+    {
+        return ['database' => 'nexora_test_'.bin2hex(random_bytes(8)), 'user' => 'nx_eval_'.bin2hex(random_bytes(8))];
+    }
+
     public static function admin(): PDO
     {
         $s = json_decode(file_get_contents(NexoraEvaluationDatabaseIdentity::ROOT.'/admin.private.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -60,8 +65,7 @@ final class B4Attempt10Fixtures
             throw new RuntimeException('Fixture slot already consumed');
         }
         $p = self::admin();
-        $db = 'nexora_test_'.bin2hex(random_bytes(8));
-        $user = 'nx_eval10_'.bin2hex(random_bytes(8));
+        ['database' => $db, 'user' => $user] = self::identifiers();
         $password = bin2hex(random_bytes(24));
         $token = bin2hex(random_bytes(32));
         $root = NexoraEvaluationDatabaseIdentity::ROOT;
@@ -127,11 +131,11 @@ final class B4Attempt10Fixtures
         }
     }
 
-    public static function verify(): void
+    public static function verify(?string $only = null): void
     {
         $c = B4Attempt10::assertRunning('fixture-verify');
         $slots = [];
-        foreach (['local', 'cloud'] as $slot) {
+        foreach ($only === null ? ['local', 'cloud'] : [$only] as $slot) {
             $s = self::load($slot);
             $e = $s['environment'];
             $p = new PDO('mysql:host=127.0.0.1;port=3322;dbname='.$s['database'].';charset=utf8mb4', $e['DB_USERNAME'], $e['DB_PASSWORD'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -143,6 +147,11 @@ final class B4Attempt10Fixtures
                 }
             }
             $slots[$slot] = ['database' => $s['database'], 'migrations' => (int) $p->query('SELECT COUNT(*) FROM migrations')->fetchColumn(), 'authenticated' => true, 'dml_only' => true];
+        }
+        if ($only !== null) {
+            file_put_contents($c['run_root'].'/fixture-verification-'.$only.'.json', json_encode($slots, JSON_THROW_ON_ERROR));
+
+            return;
         }
         $local = self::load('local');
         $cloud = self::load('cloud');
