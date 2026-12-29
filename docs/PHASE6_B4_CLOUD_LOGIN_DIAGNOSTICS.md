@@ -79,3 +79,33 @@ Pruebas nuevas:6 comprobaciones del contexto Node/PHP sinSQL (identidad comparti
 Preflight sinSQL confirma5470 libre y42193424384bytes fisicos libres (39.296GiB), por encima de9/8GiB. Sin limpieza propia; variacion global no atribuida al proyecto. Maximo nuevo64MiB permanece vigente e incluye20MiB de reserva de codigo/evidencia/publicacion, fixture/sesiones/TLS y margen restante. El guard cuenta tamano asignado estimado de fixture propio/artefactos y caida positiva del libre, sin descontar liberaciones externas. Base historica1792176128, cap2147483648; remanente previo355307520 y tras reservar el maximo completo288198656bytes. Reservas no son un resultado de consumoSQL; cifras finales requieren la ejecucion autorizada.
 
 Runner: scripts/b4-cloud-login-diagnose.mjs --check no conectaSQL ni consume la ejecucion. --run no arranca motores, exige identidadSQL3322 autenticada, usa marcador exclusivo para impedir repetir la reproduccion y conserva cierre/evidencias. Solo se utilizara despues de resolver la identificacion de proceso por el iniciador seguro. Ningun fixture ni contexto integral historico se reabre.
+
+## 29/12/2026: unica reproduccion minima ejecutada y detenida antes de HTTP
+
+El usuario confirmo desde PowerShell administrador la identidad3322/datadir privado/MariaDB11.4.14/recovery0. HEADbase850aca7 ysoloB2usuario pendiente. Preflight5470libre;42035580928bytes libres (>9GiB). Contexto nuevo0219905f-021c-44fc-b22d-fe8963250e20, fixture nuevo nexora_test_b49325a25c5aa2a5; no contexto9 ni reuso de los17 historicos. Marcador consumido, no reintento.
+
+| Paso | Resultado real |
+| --- | --- |
+| SQL |125migraciones normales en106.917s; cuenta reducida aDML y revocada enfinally |
+| TLS |CA/certificado de laboratorio generados conDPAPI/ACL; ninguna conexionHTTPS, no confianza validada en esta ejecucion |
+| HTTPS/CSRF/login/MFA |NOejecutados;0requests, sin codigoHTTP ni duracionHTTP |
+| Test |1caso/0aserciones/1error,46.344s; salida2 |
+| ErrorPHP |RuntimeException: Login diagnostic role or state rejected, B4LoginSupervision.php:40; rol valido, contexto ya detenido |
+| Operaciones |Lectura exclusiva del fixture confirma0orders/sales/payments/cash_sessions/cloud_users/cloud_sessions/cloud_audit_logs |
+| Cierre |CuentaSQLrevocada registrada,0listener5470; no procesoCloudHTTP creado ni paqueteLocal;3322 compartido no detenido |
+
+La senal storage_guard se creo a2026-12-29T06:25:52.424079Z, duranteDDL: identidadfixture escrita06:24:37.347054Z y migracion termino06:26:30.662568Z. La senal existia antes de entrar en runCloudLoginDiagnostic. Eso explica de forma precisa el rechazoPHP posterior; **no es un fallo de loginCloud, CSRF oMFA**.
+
+El monitor tenia uncatch que convertia CUALQUIER excepcion (medicion o limite) enstorage_guard, descartando clase/codigo y ultima muestra. Este defecto de observabilidad esta confirmado. La excepcion original ya no puede recuperarse de los artefactos guardados; no se afirma una causa exacta inexistente. Ultima muestra aprobada43692032bytes adicionales; medicion final43696128 (<67108864), con owned22724608 y caida global30433280. No se puede excluir un pico transitorio solo por la medicion final. Una carrera readdir/stat duranteDDL es una hipotesis compatible con el codigo/horarios, no una causa historica demostrada.
+
+Correccion minima SOLOinstrumentacion: clasificar storage_limit frente storage_measurement_error; conservar clase/codigo sanitizados, primera falla y ultima muestra aprobada; registrar muestras y evitar que una segunda medicionfallida o fallo de escritura oculte el errorprimario. Medir archivo desaparecido sigue fallando cerrado: no se omite ni cuenta cero. Limites64MiB/2GiB, piso8GiB, TLS/MFA y guardas no cambian. Ningun cambio de autenticacion o negocio.
+
+Pruebas nuevas sinSQL:5aserciones de redondeo asignado, carrera simuladaENOENT, clasificacion de limites, ausencia de mensajes/rutassecretas y rechazo de symlink. No sustituyen un recorrido real ni prueban la hipotesis historica. No se repitieron8/12/19/6 ni se reejecuto la reproduccion. SintaxisNode/formato afectados aprobados.
+
+Presupuesto actualizado al consolidar: base1792176128 +adicionalconservador49188864 =1841364992bytes; restante306118656bytes (291.94MiB) del cap2GiB. Adicional observado incluye caida positiva global del libre, mayor que el tamano asignado estimado del fixture/evidencia22732800+reserva20971520. Libre41985159168bytes (39.10GiB). No se atribuye toda variacion global al proyecto ni se descuenta actividad externa/liberaciones. Dentro del maximo64MiB; fuente de evidencias es privada, no se publican TLS/config/cookies/tokens.
+
+Evidencias conservadas: .runtime/b4-login-0219905f-021c-44fc-b22d-fe8963250e20/{outcome.json,diagnosis.json,evaluation.private.log,fixture-identity.json,verify-closed.php,tls/}; contexto/senal nueva en supervision/, manifiesto/migraciones del nuevo esquema en runs/. La senal historica y outcome originales NOreescritos con la correccion. El cambio B2usuario conservaSHA original.
+
+**6-B4 abierto,alpha.5. LoginCloudoriginal sigue sin causa confirmada porque no se alcanzo.** Prerrequisitos para10: resolver la medicion concurrente con evidencia suficiente y autorizar una nueva reproduccion real minima; validar HTTPS/CSRF/login/MFA, luego registrar/aprobar cualquier recorrido integral por separado. No se activa10,alpha6,B5,Sync,merge ni finanzas. No se reabre el contexto cerrado ni se crea otrofixture. Esperar autorizacion para continuar.
+
+Prepublicacion posterior: adicionalconservador51298304bytes, acumulado1843474432, remanente304009216; reserva de publicacion1MiB dentro del maximo64MiB deja302960640bytes conservadores. Libre41983049728bytes. Guardas aprobadas; sin nuevas ejecuciones ni limpiezas.

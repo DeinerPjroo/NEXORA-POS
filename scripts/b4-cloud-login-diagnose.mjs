@@ -4,6 +4,7 @@ import {
   mkdirSync,
   existsSync,
   statfsSync,
+  appendFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -11,6 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { provisionTLS } from "../local-server/tls.mjs";
 import { loginBudget } from "./lib/b4-login-supervision.mjs";
+import { storageFailure } from "./lib/b4-storage-measurement.mjs";
 
 const root = resolve(import.meta.dirname, ".."),
   base = resolve(root, ".runtime/b4-final-20261226/supervision");
@@ -141,6 +143,27 @@ let child,
   status = 1,
   highest = 0,
   failure = null;
+let lastBudget = null;
+function recordStorageFailure(error) {
+  const detail = storageFailure(error);
+  failure ??= detail.reason;
+  const path = resolve(directory, "storage-failure.json");
+  try {
+    if (!existsSync(path))
+      writeFileSync(
+        path,
+        JSON.stringify({
+          ...detail,
+          at: new Date().toISOString(),
+          last_successful_budget: lastBudget,
+        }),
+        { flag: "wx" },
+      );
+  } catch {
+    /* Evidence errors must not replace the primary failure. */
+  }
+  return detail;
+}
 try {
   const tls = await provisionTLS(directory, { installation: id }, [
     "127.0.0.1",
@@ -164,7 +187,7 @@ try {
       tls: { key: tls.key.toString(), cert: tls.cert.toString() },
     }),
   );
-  loginBudget(c, true);
+  lastBudget = loginBudget(c, true);
   child = spawn(
     "C:/xampp/php/php.exe",
     [
@@ -182,13 +205,18 @@ try {
   monitor = setInterval(() => {
     try {
       const b = loginBudget(c);
+      lastBudget = b;
       highest = Math.max(highest, b.conservative_additional);
-    } catch {
-      failure = "storage_guard";
+      appendFileSync(
+        resolve(directory, "storage-observations.jsonl"),
+        JSON.stringify({ at: new Date().toISOString(), ...b }) + "\n",
+      );
+    } catch (error) {
+      const detail = recordStorageFailure(error);
       if (!existsSync(c.stop_file))
         writeFileSync(
           c.stop_file,
-          JSON.stringify({ id, reason: "storage_guard" }),
+          JSON.stringify({ id, reason: detail.reason }),
           { flag: "wx" },
         );
     }
@@ -216,7 +244,13 @@ try {
       }),
       { flag: "wx" },
     );
-  const budget = loginBudget(c);
+  let budget = lastBudget;
+  let budgetError = null;
+  try {
+    budget = loginBudget(c);
+  } catch (error) {
+    budgetError = recordStorageFailure(error);
+  }
   writeFileSync(
     resolve(directory, "outcome.json"),
     JSON.stringify(
@@ -225,6 +259,7 @@ try {
         status,
         failure,
         budget,
+        budget_error: budgetError,
         highest_observed_additional: highest,
         finished_at: new Date().toISOString(),
       },

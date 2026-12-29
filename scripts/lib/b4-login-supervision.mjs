@@ -5,11 +5,11 @@ import {
   existsSync,
   appendFileSync,
   statfsSync,
-  readdirSync,
   statSync,
 } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createHash } from "node:crypto";
+import { allocatedTreeBytes } from "./b4-storage-measurement.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const base = resolve(root, ".runtime/b4-final-20261226/supervision");
@@ -74,15 +74,7 @@ export function loginGuard(role, env = process.env) {
 export function loginBudget(c, initial = false) {
   const fs = statfsSync(root),
     free = fs.bavail * fs.bsize;
-  const size = (p) =>
-    readdirSync(p, { withFileTypes: true }).reduce((n, e) => {
-      const q = resolve(p, e.name);
-      if (e.isSymbolicLink()) throw Error("Redirected diagnostic evidence");
-      return (
-        n +
-        (e.isDirectory() ? size(q) : Math.ceil(statSync(q).size / 4096) * 4096)
-      );
-    }, 0);
+  const size = allocatedTreeBytes;
   let sqlOwned = 0;
   const marker = resolve(c.directory, "fixture-identity.json");
   if (existsSync(marker)) {
