@@ -27,7 +27,8 @@ final class B4LoginSupervision
         $stop = dirname($file).'/cloud-login-'.$id.'.stop.json';
         $legacy = ($c['version'] ?? null) === 1 && ($c['maximum_bytes'] ?? 0) === 67108864 && ($c['historical_floor'] ?? 0) === 1792176128;
         $current = ($c['version'] ?? null) === 2 && ($c['authorization'] ?? '') === 'cloud-login-96-6ccbcb0' && ($c['maximum_bytes'] ?? 0) === 100663296 && ($c['historical_floor'] ?? 0) === 1845706752 && ($c['cumulative_maximum'] ?? 0) === 2684354560;
-        if ((! $legacy && ! $current) || ($c['id'] ?? '') !== $id || ($c['attempt'] ?? '') !== 'cloud-login' || ($c['purpose'] ?? '') !== 'cloud-auth-only' || $norm($c['stop_file'] ?? '') !== $norm($stop) || $norm($c['directory'] ?? '') !== $norm($root.'/.runtime/b4-login-'.$id)) {
+        $third = ($c['version'] ?? null) === 3 && ($c['authorization'] ?? '') === 'cloud-login-third-ff02c04' && ($c['maximum_bytes'] ?? 0) === 100663296 && ($c['historical_floor'] ?? 0) === 1890545664 && ($c['cumulative_maximum'] ?? 0) === 2684354560;
+        if ((! $legacy && ! $current && ! $third) || ($c['id'] ?? '') !== $id || ($c['attempt'] ?? '') !== 'cloud-login' || ($c['purpose'] ?? '') !== 'cloud-auth-only' || $norm($c['stop_file'] ?? '') !== $norm($stop) || $norm($c['directory'] ?? '') !== $norm($root.'/.runtime/b4-login-'.$id)) {
             throw new RuntimeException('Mismatched login diagnostic manifest');
         }
         $c['stop_file'] = $stop;

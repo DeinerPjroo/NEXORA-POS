@@ -59,6 +59,11 @@ export function loginContext(env = process.env) {
         c.authorization === "cloud-login-96-6ccbcb0" &&
         c.maximum_bytes === 100663296 &&
         c.historical_floor === 1845706752 &&
+        c.cumulative_maximum === 2684354560) ||
+      (c.version === 3 &&
+        c.authorization === "cloud-login-third-ff02c04" &&
+        c.maximum_bytes === 100663296 &&
+        c.historical_floor === 1890545664 &&
         c.cumulative_maximum === 2684354560)
     ) ||
     c.id !== id ||

@@ -129,3 +129,43 @@ Presupuesto de consolidacion: adicionalconservador43782144bytes, acumulado188948
 Evidencias privadas conservadas: b4-monitor-8b21e8ea-53ab-428f-b4f4-c10f3a43f9d8 (7casos iniciales), b4-monitor-7e819750-2d75-4cea-a4b7-78e6d6c8efc4 (8preSQL), b4-fixed-allocation-45376aba-f33b-4a86-bedd-54f05f0c6205 (antes), b4-fixed-allocation-5429dca7-d9c4-4d15-997d-b878fd31857d (despues), b4-monitor-bff151fd-dd60-44ac-8abd-cd4a95dfb04e (8regresiones finales); runtime b4-login-0c7ab08a-b49b-4401-98b1-eca538a51a2a guarda muestra/senal/falla/manifiestoSQL/verificacion/diagnosis. No material privado enGit.
 
 Ultimo preflight de publicacion96MiB: adicional43790336/acumulado1889497088/restante794857472bytes,libre41944813568; publicacion1MiB cabe en96MiB y2.5GiB. Maximos anteriores conservados en la comparacion.
+
+## 29/12: tercera reproduccion minima COMPLETADA (sin decimo intento)
+
+Baseff02c04, alpha.5 conservada. Nuevo perfil3 cloud-login-third-ff02c04/contexto91d6ed5f-4398-494c-a932-318d3398bdef, sello nuevo con hashes de codigo/instrumentacion/evidencia. Se reutilizaron8regresiones nativas: hash del medidor coincide con el validado despues del fix. Solo3controles nuevos Node/PHP (perfil/hash/cierre), sinSQL. No se repitieron suites8/12/19 ni se cambio el criterio de estabilidad a mtime/ctime. Cuota96MiB/cap2.5GiB ypisos9/8GiB intactos; piso1890545664 = acumuladoanterior1889497088 +reserva anterior de publicacion1048576, sin reset ni descuento.
+
+**Fixture20 NUEVO nexora_test_09acc5ad4ed0a5eb, SOLO3322/MariaDB11.4.14/recovery0.**125migraciones67.211s; cuenta limitada al esquema duranteDDL yDMLdespues, revocada al finalizar. PHPunit1test/4aserciones/0errores, tiempo18.938s (runner21.131s). ClienteHTTPScompleto14.925s; cadenaCA/IP verificada realmente porNode conrejectUnauthorized=true, sin confianza global niFirefox.
+
+| Etapa | HTTP | Cliente ms | Correlacion servidor |
+| --- | --- | --- | --- |
+| Me anonimo/inicializacion |401|6961|0023361d-1aeb-4dd6-94cf-6b2951961af7|
+| CSRF |204|901|69dbd456-f2a8-4252-9fe2-f48de718f86b|
+| Login; contrato mfa_required=true comprobado |200|3122|ace3dada-2b1b-4b9a-b7d7-711851dd25bb|
+| CSRF tras login |204|823|4d522ed3-4349-480d-bcb8-6c0d319b9be4|
+| Desafio MFA/recovery valido |200|1039|6f0c4779-2034-4809-b054-7478c2bbde4e|
+| Me autenticado |200|862|0886349f-b7c4-4508-8f9e-6dd6fc8c819e|
+| POST sinCSRF |419|944|39705bd9-8827-4d0f-b203-db5f56366c72|
+
+Todos los workersPHP salieron0, transport_error=null ysin stderr truncado. Login/MFA sin excepcionesPHP. Las HttpException de401/419 en kernel_handle son los rechazos esperados; no se registraron mensajes/query/headers/cookies/password/MFA. Correlacion por requestUUID yorden de las siete solicitudes, no captura de cuerpos.
+
+**Monitor real durante migraciones:**175muestras validas;16muestras recuperaron inestabilidad antes de completarse. PrimeraexcepcionENOENT conservada; se reinicio la medicion completa ysolo se continuo tras dos grafos coincidentes.0fallos terminales de medicion/limite. Maximo observado43794432bytes conservadores; ultima muestra conowned22822912,free41926369280. Minimo fisico observado41926369280 (>8GiB). Maximo12recorridos AGREGADOS por muestra entre las fuentes, no12porfuente: cada medicion conserva limite8/250ms. No archivos omitidos/contadoscero ni cambios de reloj/ventanas/autoridad. La correccion de asignacion deff02c04 queda validada en este recorridoDDL real.
+
+**Cierre:**recibo NodePID8436/orderly=true/workers0, sinlistener5470; cuentaSQLrevocada. Verificacion de solo lectura nueva:0orders/sales/payments/cash_sessions;1CloudUserficticio/2cloud_sessions/3cloud_audit_logs. No paqueteLocal ni finanzas. Los19fixtures previos yventa/abono8 no se reutilizaron ni modificaron; ahora20B4retenidos. B2usuario se conserva fuera del commit.
+
+**Causa original:**NOse reprodujo el fallo de login9 yno se identifica una causa raiz historica. Se demostro el recorrido nativo actual, no el frontendFirefox ni el panelCloud. Diferencias pendientes: cookiejar nuevo enmemoria frenteperfilFirefox persistente, fetch/document.cookie/DOM/assets frenteclienteNode, confianzaFirefox porpolicies frenteCAexplicitaNode,1actorCloudaislado frentefixturecomercial/103instalaciones yCloud/Localconcurrentes, session/caches/APP_KEY propios ysin carga de panel. Elcodigo frontendusaCSRFantesdePOST/credentialsinclude ycontratoCloud200; no se modifico. Las diferencias son hipotesis de cobertura, no causas probadas. El9 no guardoHTTP/PHP original yno se reconstruye retrospectivamente.
+
+### Preparacion estatica del decimo: sin habilitar ni ejecutar
+
+- b4-final-stabilize acepta SOLO--attempt=9 ymarcador9consumido. SupervisionNode/PHP exige9 para integral; scope3 diagnostico NOhabilita roles financieros. Registrar futuro10/UUID/manifestSHA/stop/recibos/nuevoonce, sin tocar anteriores, requiereautorizacion.
+- LocalCommercialRuntimeTest yCloudCommercialExchangeTest usan selectores7/8/9; lab-local-browser repite ese selector en separacion emisor/operadorMFA, dispositivos ygrantobsoleto. Futuro10 debe conservar todos esos escenarios, settings.view, dosdispositivos, rechazo independiente de confianzainvalida/grantobsoleto yrevocacion ordinaria sin eliminar security_hold.
+- Helpers presupuesto integral/coordinador/B4Supervision::assertStorage aun fijan2GiB yledgerhistorico. Antesde10 deben registrar el capvigente2.5GiB con nuevo piso/anchor, reutilizar medidorcorregido ypropagar contexto a todos los consumidores Node/PHP/worker/financiero. No se cambiaron esos guardas en esta tarea.
+- Contrato sintetico600s/helperfinanciero720s/autoridad900s/reloj5s: medir vigencia restante antes de cada fase, sin extender autorizaciones ni alterar reloj. Drenaje, acuses UUID/revisiones/DPAPI yseguridad de liberacion de cupos conservan criterios pendientes de integral.
+- Reutilizar filtros/TLS/TS/build solo si sus fuentes/hashes continuan iguales; paqueteLocal debera incluir codigoactual yrevisiones verificadas. No se creo paquete ni se abrioFirefox ni un segundo fixture en esta tarea.
+
+Presupuesto futuro SOLOpropuesto: referenciahistorica168MiB; sugerencia200MiB (48MiB dosfixtures,104MiB paqueteLocal,24MiB navegador/TLS/evidencia,24MiB cambios/reserva). No es una medicion final ni una reserva consumida: verificar metadata ycodigo exactos antesde una autorizacion integral. Con el saldo actual cabe conservadoramente ydejaria alrededor515MiB, con pico fisico >38GiB; no autoriza10. Riesgos restantes: condicionesFirefox/UI/concurrencia, selectores/supervision/cupos/tiempos ycriterios financieros/revocacion/reinicio aun no completados.
+
+Presupuesto actual de consolidacion: adicional43814912/acumulado1934360576/restante749993984bytes; libre41925398528 (~39.05GiB). Incluye20MiB de reserva propia depreparacion/evidencia/publicacion; dentro de96MiB y2.5GiB. Evidencias nuevas privadas enb4-login-91d6ed5f-4398-494c-a932-318d3398bdef: diagnosis.json,client-result.json,monitor-summary.json,storage-observations.jsonl,first-measurement-exception.json,recibocierre,verification.json ymanifiestoSQL nuevo. Prerrequisitos/once de los3diagnosticos intactos. No limpieza ni intervencion3323/Louis/XAMPP/3318/respaldos/Windows.
+
+**Gate minimo Cloud completado;6-B4 sigue abierto/alpha.5. Esperar autorizacion para preparar/ejecutar integral10;noalpha6/B5/Sync/main.**
+
+Prepublicacion tercera: adicional43823104/acumulado1934368768/restante749985792bytes,libre41925062656. Publicacion1MiB cabe en cuota96MiB; propuesta200MiB para futura integral dejaria540270592bytes, sin reservarlos ni ejecutarlos.

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "project": "Nexora POS",
-  "reference_date": "2026-12-28",
+  "reference_date": "2026-12-29",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
   "version": "0.48.0-alpha.5",
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "B4 monitor allocation consistency corrected with native before/after evidence; single96MiB Cloud reproduction stopped before HTTP. Await fresh real reproduction authorization; no attempt10.",
+  "active_task": "Third minimal Cloud diagnostic COMPLETED: real corrected monitor,125migrations,HTTPS/CA,CSRF,login200+MFA,negative419. Original9 failure not reproduced. Static10 preparation only; await authorization, no enablement.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -1243,7 +1243,7 @@
     }
   },
   "b4_integrated_stabilization": {
-    "status": "BLOCKED_96M_DIAGNOSTIC_STOPPED_BEFORE_HTTP_MONITOR_NATIVE_FIX_ONLY",
+    "status": "MINIMAL_CLOUD_GATE_COMPLETED_INTEGRAL10_NOT_AUTHORIZED",
     "first_attempt": "failed_firefox_unknown_issuer",
     "filter_assertions_passed": 14,
     "local_assertions_before_failure": 12,
@@ -1277,8 +1277,8 @@
     "csrf_production_middleware_modified": false,
     "runtime_source_refresh_executed": false,
     "light_prerequisites_passed": true,
-    "remaining_authorized_bytes": 794857472,
-    "free_bytes": 41944813568,
+    "remaining_authorized_bytes": 749985792,
+    "free_bytes": 41925062656,
     "real_cloud_administrative_write": false,
     "real_cloud_panel_all_criteria_met": false,
     "cloud_missing_csrf_rejected": true,
@@ -1435,7 +1435,7 @@
     "attempt10_executed": false,
     "last_verified_local_mfa_attempt": 8,
     "last_verified_real_cloud_mfa_attempt": 8,
-    "current_conservative_consumed_with_reserves_bytes": 1889497088
+    "current_conservative_consumed_with_reserves_bytes": 1934368768
   },
   "attempt7_final": {
     "status": "FAILED_STORAGE_STOPPED",
@@ -1771,5 +1771,196 @@
     "requires_new_real_authorization": true,
     "report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md",
     "publication_forecast_bytes": 1048576
+  },
+  "minimal_cloud_login_reproduction_third": {
+    "status": "COMPLETED_MINIMAL_THIRD_ONLY",
+    "id": "91d6ed5f-4398-494c-a932-318d3398bdef",
+    "fixture": "nexora_test_09acc5ad4ed0a5eb",
+    "version": "0.48.0-alpha.5",
+    "source_commit": "ff02c04",
+    "http_requests": [
+      {
+        "stage": "anonymous_me",
+        "http_status": 401,
+        "elapsed_ms": 6961,
+        "tls_authorized": true,
+        "request_id": "0023361d-1aeb-4dd6-94cf-6b2951961af7",
+        "route": "cloud.me",
+        "server_elapsed_ms": 6913,
+        "php_response_status": 401,
+        "php_exception": {
+          "event": "exception",
+          "stage": "kernel_handle",
+          "elapsed_ms": 3479,
+          "exception_class": "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+          "exception_code": "0"
+        },
+        "transport_error": null,
+        "worker_exit_code": 0
+      },
+      {
+        "stage": "csrf",
+        "http_status": 204,
+        "elapsed_ms": 901,
+        "tls_authorized": true,
+        "request_id": "69dbd456-f2a8-4252-9fe2-f48de718f86b",
+        "route": "cloud.csrf",
+        "server_elapsed_ms": 895,
+        "php_response_status": 204,
+        "php_exception": null,
+        "transport_error": null,
+        "worker_exit_code": 0
+      },
+      {
+        "stage": "login",
+        "http_status": 200,
+        "elapsed_ms": 3122,
+        "tls_authorized": true,
+        "request_id": "ace3dada-2b1b-4b9a-b7d7-711851dd25bb",
+        "route": "cloud.login",
+        "server_elapsed_ms": 3115,
+        "php_response_status": 200,
+        "php_exception": null,
+        "transport_error": null,
+        "worker_exit_code": 0
+      },
+      {
+        "stage": "csrf_after_login",
+        "http_status": 204,
+        "elapsed_ms": 823,
+        "tls_authorized": true,
+        "request_id": "4d522ed3-4349-480d-bcb8-6c0d319b9be4",
+        "route": "cloud.csrf",
+        "server_elapsed_ms": 817,
+        "php_response_status": 204,
+        "php_exception": null,
+        "transport_error": null,
+        "worker_exit_code": 0
+      },
+      {
+        "stage": "mfa_challenge",
+        "http_status": 200,
+        "elapsed_ms": 1039,
+        "tls_authorized": true,
+        "request_id": "6f0c4779-2034-4809-b054-7478c2bbde4e",
+        "route": "cloud.mfa.challenge",
+        "server_elapsed_ms": 1034,
+        "php_response_status": 200,
+        "php_exception": null,
+        "transport_error": null,
+        "worker_exit_code": 0
+      },
+      {
+        "stage": "authenticated_me",
+        "http_status": 200,
+        "elapsed_ms": 862,
+        "tls_authorized": true,
+        "request_id": "0886349f-b7c4-4508-8f9e-6dd6fc8c819e",
+        "route": "cloud.me",
+        "server_elapsed_ms": 857,
+        "php_response_status": 200,
+        "php_exception": null,
+        "transport_error": null,
+        "worker_exit_code": 0
+      },
+      {
+        "stage": "csrf_negative",
+        "http_status": 419,
+        "elapsed_ms": 944,
+        "tls_authorized": true,
+        "request_id": "39705bd9-8827-4d0f-b203-db5f56366c72",
+        "route": "cloud.mfa.challenge",
+        "server_elapsed_ms": 937,
+        "php_response_status": 419,
+        "php_exception": {
+          "event": "exception",
+          "stage": "kernel_handle",
+          "elapsed_ms": 700,
+          "exception_class": "Symfony\\Component\\HttpKernel\\Exception\\HttpException",
+          "exception_code": "0"
+        },
+        "transport_error": null,
+        "worker_exit_code": 0
+      }
+    ],
+    "client_success": true,
+    "client_elapsed_ms": 14925,
+    "original_attempt9_failure_reproduced": false,
+    "original_attempt9_root_cause_confirmed": false,
+    "sql_migrations": 125,
+    "migration_seconds": 67.211,
+    "phpunit_cases": 1,
+    "phpunit_assertions": 4,
+    "phpunit_errors": 0,
+    "monitor": {
+      "samples": 175,
+      "recovered_samples": 16,
+      "maximum_conservative_additional": 43794432,
+      "minimum_free": 41926369280,
+      "maximum_scans_in_sample": 12,
+      "first_exception": {
+        "reason": "storage_measurement_error",
+        "error_class": "Error",
+        "error_code": "ENOENT"
+      },
+      "last_approved": {
+        "at": "2026-12-29T07:04:14.737Z",
+        "free": 41926369280,
+        "owned": 22822912,
+        "observed": 28655616,
+        "conservative_additional": 43794432,
+        "remaining": 750014464,
+        "measurement_scans": 8,
+        "first_measurement_error": null
+      },
+      "terminal_storage_failure_exists": false
+    },
+    "verification": {
+      "port": 3322,
+      "counts": {
+        "orders": 0,
+        "sales": 0,
+        "payments": 0,
+        "cloud_users": 1,
+        "cloud_sessions": 2,
+        "cloud_audit_logs": 3,
+        "cash_sessions": 0
+      },
+      "migrations": 125,
+      "account_revoked": true,
+      "dml_only_after_migrations": true
+    },
+    "shutdown": {
+      "pid": 8436,
+      "workers": 0,
+      "drained_at": "2026-12-29T07:04:14.057Z",
+      "orderly": true
+    },
+    "latest_budget": {
+      "free": 41925062656,
+      "owned": 22851584,
+      "observed": 29962240,
+      "conservative_additional": 43823104,
+      "remaining": 749985792,
+      "measurement_scans": 8,
+      "first_measurement_error": null
+    },
+    "historical_floor": 1890545664,
+    "cumulative_conservative_bytes": 1934368768,
+    "maximum_additional": 100663296,
+    "cumulative_maximum": 2684354560,
+    "integral10_enabled": false,
+    "integral10_executed": false,
+    "future_integral_reference_forecast_bytes": 176160768,
+    "future_integral_proposed_forecast_bytes": 209715200,
+    "future_forecast_authorized": false,
+    "execution_authorized_and_consumed": true,
+    "sql_account_revoked": true,
+    "historical_fixture_count_before": 19,
+    "retained_b4_fixture_count_after": 20,
+    "real_retries": 0,
+    "report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md",
+    "future_selectors_reviewed_statically": true,
+    "future_integral_remaining_after_200MiB_forecast_bytes": 540270592
   }
 }

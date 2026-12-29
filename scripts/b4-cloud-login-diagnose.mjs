@@ -26,17 +26,20 @@ const fs = statfsSync(root),
 if (
   free < 9 * 1024 ** 3 ||
   free - 100663296 < 8 * 1024 ** 3 ||
-  1845706752 + 100663296 > 2684354560
+  1890545664 + 100663296 > 2684354560
 )
   throw Error("Diagnostic forecast exceeds storage limits");
 const prerequisites = JSON.parse(
-  readFileSync(resolve(base, "monitor96-prerequisites.json"), "utf8"),
+  readFileSync(
+    resolve(base, "monitor-third-ff02c04-prerequisites.json"),
+    "utf8",
+  ),
 );
 if (
   !prerequisites.passed ||
   prerequisites.native_monitor_cases !== 8 ||
-  prerequisites.context_cases !== 6 ||
-  prerequisites.historical_floor !== 1845706752 ||
+  prerequisites.context_cases !== 3 ||
+  prerequisites.historical_floor !== 1890545664 ||
   prerequisites.maximum_additional !== 100663296 ||
   prerequisites.cumulative_maximum !== 2684354560
 )
@@ -61,7 +64,7 @@ if (
   !existsSync(transportTemplate.php)
 )
   throw Error("Unexpected native PHP transport");
-const once = resolve(base, "cloud-login-6ccbcb0-96m-consumed.json");
+const once = resolve(base, "cloud-login-third-ff02c04-consumed.json");
 if (existsSync(once))
   throw Error("Authorized diagnostic consumed; no automatic real retry");
 const available = createServer();
@@ -79,7 +82,7 @@ if (process.argv[2] === "--check") {
       port5470_free: true,
       free,
       maximum_additional: 100663296,
-      historical_floor: 1845706752,
+      historical_floor: 1890545664,
       requires_operator_confirmed_safe_3322_identity: true,
     }),
   );
@@ -119,14 +122,14 @@ execFileSync(
   { stdio: "pipe", windowsHide: true },
 );
 const c = {
-  version: 2,
-  authorization: "cloud-login-96-6ccbcb0",
+  version: 3,
+  authorization: "cloud-login-third-ff02c04",
   cumulative_maximum: 2684354560,
   id,
   attempt: "cloud-login",
   purpose: "cloud-auth-only",
   maximum_bytes: 100663296,
-  historical_floor: 1845706752,
+  historical_floor: 1890545664,
   anchor_free: free,
   directory,
   stop_file: resolve(base, `cloud-login-${id}.stop.json`),
@@ -139,7 +142,7 @@ writeFileSync(
   JSON.stringify({
     id,
     directory,
-    authorized_by: "user single 96MiB reproduction after6ccbcb0",
+    authorized_by: "user single third96MiB reproduction afterff02c04",
     at: new Date().toISOString(),
   }),
   { flag: "wx" },
