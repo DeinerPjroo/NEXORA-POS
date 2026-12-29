@@ -46,10 +46,15 @@ export function attempt10Context(env = process.env) {
     c.id !== id ||
     c.attempt !== 10 ||
     !["integrated", "directed"].includes(c.kind) ||
-    c.authorization !== "713aba44-integral10" ||
+    !(
+      (c.authorization === "713aba44-integral10" &&
+        c.historical_floor === 1935421440) ||
+      (c.authorization === "94845ae7-integral10" &&
+        c.historical_floor === 1979215872 &&
+        c.coordination_version === 1)
+    ) ||
     c.maximum_additional !== 209715200 ||
     c.cumulative_maximum !== 2684354560 ||
-    c.historical_floor !== 1935421440 ||
     c.stop_file !== resolve(BASE, `attempt10-${id}.stop.json`) ||
     norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
   )

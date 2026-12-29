@@ -9,6 +9,7 @@ use Symfony\Component\Process\Process;
 use Tests\Support\MonotonicProcessDrain;
 
 require_once __DIR__.'/B4Attempt10.php';
+require_once __DIR__.'/B4DdlClient.php';
 require_once __DIR__.'/NexoraEvaluationDatabaseIdentity.php';
 require_once __DIR__.'/NexoraRetentionEvidence.php';
 
@@ -74,18 +75,25 @@ final class B4Attempt10Fixtures
         B4Attempt10::registerResource($manifest);
         $q = $p->quote($user)."@'127.0.0.1'";
         $created = false;
+        $log = $root.'/runs/'.$db.'.migration.log';
+        file_put_contents($log, '');
+        B4Attempt10::registerResource($log);
+        $channel = B4DdlClient::issue($c, 'provider', $slot, $db);
+        $ddl = B4DdlClient::connect($channel, $p);
         try {
+            $ddl->before('provider:create');
             $p->exec('CREATE DATABASE `'.$db.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
             B4Attempt10::registerResource($root.'/data/'.$db);
             $p->exec('CREATE USER '.$q.' IDENTIFIED BY '.$p->quote($password));
             $created = true;
             $p->exec('GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,REFERENCES,DROP ON `'.$db.'`.* TO '.$q);
-            $migration = new Process([PHP_BINARY, '-d', 'extension=sodium', dirname(__DIR__).'/evaluate-sql.php', '--migrate-stage'], dirname(__DIR__, 2).'/backend', [...$env, 'NEXORA_EVAL_STAGE' => 'migrate']);
+            $ddl->after('provider:create');
+            $ddl->finish();
+            $migrationChannel = B4DdlClient::issue($c, 'migrator', $slot, $db);
+            $migration = new Process([PHP_BINARY, '-d', 'extension=sodium', dirname(__DIR__).'/evaluate-sql.php', '--migrate-stage'], dirname(__DIR__, 2).'/backend', [...$env, 'NEXORA_EVAL_STAGE' => 'migrate', 'NEXORA_B4_DDL_CHANNEL' => $migrationChannel]);
             $start = microtime(true);
             $migration->setTimeout(240)->run();
-            $log = $root.'/runs/'.$db.'.migration.log';
             file_put_contents($log, $migration->getOutput().$migration->getErrorOutput());
-            B4Attempt10::registerResource($log);
             if (! $migration->isSuccessful()) {
                 throw new RuntimeException('Attempt10 preparation migration failed');
             }
@@ -93,8 +101,14 @@ final class B4Attempt10Fixtures
             if ($n !== 125) {
                 throw new RuntimeException('Expected125 migrations');
             }
+            B4Attempt10::assertRunning('fixture-finalize');
+            $finalChannel = B4DdlClient::issue($c, 'provider', $slot, $db);
+            $finalDdl = B4DdlClient::connect($finalChannel, $p);
+            $finalDdl->before('provider:finalize');
             $p->exec('REVOKE ALL PRIVILEGES ON `'.$db.'`.* FROM '.$q);
             $p->exec('GRANT SELECT,INSERT,UPDATE,DELETE ON `'.$db.'`.* TO '.$q);
+            $finalDdl->after('provider:finalize');
+            $finalDdl->finish();
             $m['phase'] = 'ready';
             $m['migrations'] = $n;
             $m['migration_seconds'] = round(microtime(true) - $start, 3);
@@ -102,8 +116,12 @@ final class B4Attempt10Fixtures
             file_put_contents($manifest, json_encode($m, JSON_THROW_ON_ERROR));
         } catch (Throwable $e) {
             if ($created) {
-                $p->exec('DROP USER '.$q);
-                $m['account_revoked'] = true;
+                try {
+                    $p->exec('DROP USER '.$q);
+                    $m['account_revoked'] = true;
+                } catch (Throwable $secondary) {
+                    file_put_contents($c['run_root'].'/fixture-cleanup-secondary.jsonl', json_encode(['component' => 'account', 'error_class' => get_class($secondary)], JSON_THROW_ON_ERROR)."\n", FILE_APPEND);
+                }
             }file_put_contents($manifest, json_encode($m, JSON_THROW_ON_ERROR));
             throw $e;
         }

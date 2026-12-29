@@ -1,7 +1,10 @@
 <?php
 
+use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Database\Events\MigrationEnded;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -34,6 +37,28 @@ if (($argv[1] ?? '') === '--migrate-stage') {
             throw new LogicException('Solo migrate normal e instalacion de su tabla en esquema recien creado.');
         }
     });
+    $ddl = null;
+    if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+        require_once __DIR__.'/lib/B4DdlClient.php';
+        $ddl = B4DdlClient::connect((string) getenv('NEXORA_B4_DDL_CHANNEL'), DB::connection()->getPdo());
+        Event::listen(MigrationStarted::class, static function ($event) use ($ddl) {
+            if ($event->method !== 'up') {
+                throw new LogicException('Only new fixture migrations');
+            }
+            $ddl->before('migration:'.$event->name);
+        });
+        Event::listen(MigrationEnded::class, static fn ($event) => $ddl->after('migration:'.$event->name));
+        Event::listen(CommandStarting::class, static function ($event) use ($ddl) {
+            if ($event->command === 'migrate:install') {
+                $ddl->before('repository:install');
+            }
+        });
+        Event::listen(CommandFinished::class, static function ($event) use ($ddl) {
+            if ($event->command === 'migrate:install' && $event->exitCode === 0) {
+                $ddl->after('repository:install');
+            }
+        });
+    }
     $code = Artisan::call('migrate', ['--force' => true]);
     echo Artisan::output();
     if ($code === 0 && getenv('NEXORA_IDENTITY_SANDBOX') === '6-A3') {
@@ -51,6 +76,9 @@ if (($argv[1] ?? '') === '--migrate-stage') {
     if ($code === 0 && getenv('NEXORA_COMMERCIAL_LOCAL_SANDBOX') === '6-B4') {
         $code = Artisan::call('migrate', ['--force' => true, '--path' => 'database/sandbox/commercial']);
         echo Artisan::output();
+    }
+    if ($ddl !== null && $code === 0) {
+        $ddl->finish();
     }
     exit($code);
 }

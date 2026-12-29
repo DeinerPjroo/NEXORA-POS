@@ -8,7 +8,7 @@
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "Attempt10 authorized but prerequisite preparation STOPPED by consistent storage measurement before execution marker; one new3322 fixture retained/account revoked, no integral tests. Await user decision; no automatic repeat.",
+  "active_task": "STOPPED new coordinated attempt10 preparation: SQL username prefix violates installer contract; repository-install checkpoint coverage also missing. Context closed, two temporary accounts revoked; no integral marker. Await authorization; no retry.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -1428,14 +1428,14 @@
       "supervision_closed_after_drain": true
     },
     "current_authorized_cap_bytes": 2684354560,
-    "current_report": "docs/PHASE6_B4_ATTEMPT10_PREREQUISITES_20261229.md",
+    "current_report": "docs/PHASE6_B4_DDL_COORDINATION_20261229.md",
     "minimum_observed_attempt8_free_bytes": 10793660416,
-    "current_conservative_consumed_including_monitor_bytes": 1771167744,
+    "current_conservative_consumed_including_monitor_bytes": 2051854336,
     "attempt10_authorized": true,
     "attempt10_executed": false,
     "last_verified_local_mfa_attempt": 8,
     "last_verified_real_cloud_mfa_attempt": 8,
-    "current_conservative_consumed_with_reserves_bytes": 1979215872
+    "current_conservative_consumed_with_reserves_bytes": 2051854336
   },
   "attempt7_final": {
     "status": "FAILED_STORAGE_STOPPED",
@@ -2063,5 +2063,42 @@
       "temporary_account_revoked": true
     },
     "account_revoked_verified_sql": true
+  },
+  "attempt10_ddl_coordination": {
+    "status": "BLOCKED_PACKAGE_CONTRACT_AND_REPOSITORY_COVERAGE",
+    "authorization": "94845ae7",
+    "base_commit": "a5ceea1",
+    "context_id": "540b2556-ddb7-467b-8f71-15e4c3bf0bbc",
+    "context_closed": true,
+    "native_cases_passed": 8,
+    "php_interoperability_cases_passed": 1,
+    "classification_cases_passed": 2,
+    "new_sql_fixtures": 2,
+    "previous_fixtures_preserved": 21,
+    "retained_b4_fixtures": 23,
+    "migrations_each": 125,
+    "approved_checkpoints": 254,
+    "migration_checkpoints": 250,
+    "provider_checkpoints": 4,
+    "repository_checkpoints": 0,
+    "physical_samples": 1665,
+    "reserved_ddl_samples": 1339,
+    "complete_samples": 715,
+    "terminal_storage_failures": 0,
+    "temporary_accounts_revoked_verified_sql": true,
+    "orders_sales_payments": 0,
+    "package_created": false,
+    "integral_marker_consumed": false,
+    "integral_executed": false,
+    "historical_floor_bytes": 1979215872,
+    "additional_conservative_bytes": 72638464,
+    "cumulative_conservative_bytes": 2051854336,
+    "remaining_global_bytes": 632500224,
+    "free_bytes": 41645580288,
+    "minimum_observed_free_bytes": 41644789760,
+    "maximum_additional_bytes": 209715200,
+    "maximum_cumulative_bytes": 2684354560,
+    "requires_new_authorization": true,
+    "report": "docs/PHASE6_B4_DDL_COORDINATION_20261229.md"
   }
 }

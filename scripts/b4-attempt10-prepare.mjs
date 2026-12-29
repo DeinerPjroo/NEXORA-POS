@@ -4,6 +4,7 @@ import {
   mkdirSync,
   existsSync,
   statfsSync,
+  readdirSync,
 } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
@@ -14,12 +15,16 @@ import {
   attempt10Context,
   attempt10StorageFailure,
 } from "./lib/b4-attempt10.mjs";
+import {
+  DdlCoordinator,
+  initializeDdlControl,
+} from "./lib/b4-ddl-coordinator.mjs";
 import { loadTLS } from "../local-server/tls.mjs";
 
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared.json");
+  prepared = resolve(BASE, "attempt10-prepared-94845.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -27,7 +32,7 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-94845-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
@@ -35,7 +40,7 @@ const fs = statfsSync(ROOT),
 if (
   free < 9 * 1024 ** 3 ||
   free - 209715200 < 8 * 1024 ** 3 ||
-  1935421440 + 209715200 > 2684354560
+  1979215872 + 209715200 > 2684354560
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -87,6 +92,23 @@ const native = JSON.parse(
 );
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
+const coordination = JSON.parse(
+  readFileSync(resolve(BASE, "ddl-coordination-approved-94845.json"), "utf8"),
+);
+if (
+  !coordination.passed ||
+  coordination.filesystem_cases !== 8 ||
+  coordination.php_protocol_cases !== 1 ||
+  coordination.sql_fixtures !== 0
+)
+  throw Error("Coordinated DDL prerequisites missing");
+for (const [path, sha] of Object.entries(coordination.source_sha256))
+  if (
+    createHash("sha256")
+      .update(readFileSync(resolve(ROOT, path)))
+      .digest("hex") !== sha
+  )
+    throw Error("Coordinated DDL evidence source changed");
 if (process.argv[2] === "--check") {
   console.log(
     JSON.stringify({
@@ -124,8 +146,9 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "713aba44-integral10",
-  historical_floor: 1935421440,
+  authorization: "94845ae7-integral10",
+  historical_floor: 1979215872,
+  coordination_version: 1,
   maximum_additional: 209715200,
   cumulative_maximum: 2684354560,
   anchor_free: free,
@@ -158,32 +181,38 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-consumed.json"),
+  resolve(BASE, "attempt10-preparation-94845-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
 let timer = null,
   last = null,
   primary = null;
+let ddl = null;
+function stopPreparation(error) {
+  if (!primary) primary = error;
+  attempt10StorageFailure(error, c, last);
+  if (!existsSync(c.stop_file))
+    writeFileSync(
+      c.stop_file,
+      JSON.stringify({
+        id,
+        attempt: 10,
+        reason: "coordinated_preparation_guard",
+      }),
+      { flag: "wx" },
+    );
+}
 function watch() {
   timer = setInterval(() => {
     try {
       last = attempt10Budget("attempt10-monitor");
     } catch (e) {
-      attempt10StorageFailure(e, c, last);
-      if (!existsSync(c.stop_file))
-        writeFileSync(
-          c.stop_file,
-          JSON.stringify({
-            id,
-            attempt: 10,
-            reason: "preparation_storage_guard",
-          }),
-          { flag: "wx" },
-        );
+      stopPreparation(e);
     }
   }, 500);
 }
+
 async function command(name, args, input = null) {
   const p = spawn(args[0], args.slice(1), {
     cwd: ROOT,
@@ -210,8 +239,38 @@ async function command(name, args, input = null) {
 }
 try {
   last = attempt10Budget("attempt10-initial");
-  watch();
-  for (const slot of ["local", "cloud"])
+  const sourceMap = {},
+    sourcePaths = {};
+  const admit = (unit, path) => {
+    sourcePaths[unit] = resolve(ROOT, path);
+    sourceMap[unit] = createHash("sha256")
+      .update(readFileSync(sourcePaths[unit]))
+      .digest("hex");
+  };
+  for (const unit of ["provider:create", "provider:finalize"])
+    admit(unit, "scripts/lib/B4Attempt10Fixtures.php");
+  admit("repository:install", "scripts/evaluate-sql.php");
+  for (const dir of [
+    "backend/database/migrations",
+    "backend/database/sandbox/network",
+    "backend/database/sandbox/identity",
+    "backend/database/sandbox/commercial",
+  ])
+    for (const f of readdirSync(resolve(ROOT, dir)).filter((f) =>
+      f.endsWith(".php"),
+    ))
+      admit("migration:" + f.slice(0, -4), dir + "/" + f);
+  const control = initializeDdlControl({ ...c, sha }, sourceMap, sourcePaths);
+  ddl = new DdlCoordinator({ ...c, sha }, control, {
+    checkContext: () => {
+      attempt10Context();
+      if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
+    },
+    measure: (forecast) =>
+      (last = attempt10Budget("attempt10-monitor", forecast)),
+    onStop: stopPreparation,
+  }).start();
+  for (const slot of ["local", "cloud"]) {
     await command("prepare-" + slot, [
       "C:/xampp/php/php.exe",
       "-d",
@@ -219,6 +278,11 @@ try {
       "scripts/b4-attempt10-prepare.php",
       slot,
     ]);
+    ddl.requireHealthyIdle(); // No second fixture until the first DDL is measured.
+  }
+  ddl.close();
+  ddl = null;
+  watch();
   await command("verify-fixtures", [
     "C:/xampp/php/php.exe",
     "scripts/b4-attempt10-prepare.php",
@@ -313,6 +377,8 @@ try {
     "scripts/lib/b4-attempt10.mjs",
     "scripts/lib/B4Attempt10.php",
     "scripts/lib/B4Attempt10Fixtures.php",
+    "scripts/lib/B4DdlClient.php",
+    "scripts/lib/b4-ddl-coordinator.mjs",
     "scripts/lib/b4-stabilization-budget.mjs",
     "scripts/lib/b4-storage-measurement.mjs",
     "scripts/evaluate-sql.php",
@@ -354,7 +420,7 @@ try {
     }),
   );
 } catch (e) {
-  primary = e;
+  primary ??= e;
   writeFileSync(
     resolve(run_root, "preparation-failure.json"),
     JSON.stringify({ error_class: e.name, message: e.message }),
@@ -372,5 +438,6 @@ try {
   console.log(JSON.stringify({ prepared: false, id, error: e.message }));
   process.exitCode = 1;
 } finally {
+  ddl?.close();
   clearInterval(timer);
 }

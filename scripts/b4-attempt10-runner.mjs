@@ -22,7 +22,7 @@ export async function runAttempt10() {
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, "attempt10-prepared.json"), "utf8"),
+      readFileSync(resolve(base, "attempt10-prepared-94845.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",
