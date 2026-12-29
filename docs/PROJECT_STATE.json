@@ -8,7 +8,7 @@
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "Third minimal Cloud diagnostic COMPLETED: real corrected monitor,125migrations,HTTPS/CA,CSRF,login200+MFA,negative419. Original9 failure not reproduced. Static10 preparation only; await authorization, no enablement.",
+  "active_task": "Attempt10 authorized but prerequisite preparation STOPPED by consistent storage measurement before execution marker; one new3322 fixture retained/account revoked, no integral tests. Await user decision; no automatic repeat.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -1243,7 +1243,7 @@
     }
   },
   "b4_integrated_stabilization": {
-    "status": "MINIMAL_CLOUD_GATE_COMPLETED_INTEGRAL10_NOT_AUTHORIZED",
+    "status": "BLOCKED_ATTEMPT10_PREREQUISITE_MEASUREMENT",
     "first_attempt": "failed_firefox_unknown_issuer",
     "filter_assertions_passed": 14,
     "local_assertions_before_failure": 12,
@@ -1277,8 +1277,8 @@
     "csrf_production_middleware_modified": false,
     "runtime_source_refresh_executed": false,
     "light_prerequisites_passed": true,
-    "remaining_authorized_bytes": 749985792,
-    "free_bytes": 41925062656,
+    "remaining_authorized_bytes": 705138688,
+    "free_bytes": 41888714752,
     "real_cloud_administrative_write": false,
     "real_cloud_panel_all_criteria_met": false,
     "cloud_missing_csrf_rejected": true,
@@ -1428,14 +1428,14 @@
       "supervision_closed_after_drain": true
     },
     "current_authorized_cap_bytes": 2684354560,
-    "current_report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md",
+    "current_report": "docs/PHASE6_B4_ATTEMPT10_PREREQUISITES_20261229.md",
     "minimum_observed_attempt8_free_bytes": 10793660416,
     "current_conservative_consumed_including_monitor_bytes": 1771167744,
-    "attempt10_authorized": false,
+    "attempt10_authorized": true,
     "attempt10_executed": false,
     "last_verified_local_mfa_attempt": 8,
     "last_verified_real_cloud_mfa_attempt": 8,
-    "current_conservative_consumed_with_reserves_bytes": 1934368768
+    "current_conservative_consumed_with_reserves_bytes": 1979215872
   },
   "attempt7_final": {
     "status": "FAILED_STORAGE_STOPPED",
@@ -1962,5 +1962,106 @@
     "report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md",
     "future_selectors_reviewed_statically": true,
     "future_integral_remaining_after_200MiB_forecast_bytes": 540270592
+  },
+  "attempt10_preparation": {
+    "base_commit": "6a43edc",
+    "status": "BLOCKED_PREREQUISITE_MEASUREMENT",
+    "authorization": "713aba44",
+    "context_id": "156eb676-06fa-4899-a81a-cd18368cd369",
+    "context_closed": true,
+    "maximum_additional_bytes": 209715200,
+    "maximum_cumulative_bytes": 2684354560,
+    "historical_floor_bytes": 1935421440,
+    "directed_cases_passed": 12,
+    "created_sql_fixtures": 1,
+    "fixture": "nexora_test_c2e21fc3a054bb6c",
+    "historical_b4_fixtures_preserved": 20,
+    "retained_b4_fixtures": 21,
+    "migrations_observed_readonly": 125,
+    "manifest_phase": "migrating",
+    "account_revoked": true,
+    "storage": {
+      "valid_samples": 26,
+      "maximum_additional": 27414528,
+      "minimum_free": 41908609024,
+      "last_approved": {
+        "at": "2026-12-29T17:45:29.752Z",
+        "id": "156eb676-06fa-4899-a81a-cd18368cd369",
+        "stage": "attempt10-monitor",
+        "free": 41908609024,
+        "owned": 6443008,
+        "observed": 7254016,
+        "conservative_additional": 27414528,
+        "remaining": 721518592,
+        "forecast": 0,
+        "first_measurement_error": null,
+        "measurement_scans": 8
+      },
+      "first_failure": {
+        "reason": "storage_measurement_error",
+        "error_class": "Error",
+        "error_code": "MEASUREMENT_UNSTABLE",
+        "first_scan_exception": {
+          "reason": "storage_measurement_error",
+          "error_class": "Error",
+          "error_code": "ENOENT"
+        },
+        "at": "2026-12-29T17:45:30.287Z",
+        "last_successful_budget": {
+          "at": "2026-12-29T17:45:29.752Z",
+          "id": "156eb676-06fa-4899-a81a-cd18368cd369",
+          "stage": "attempt10-monitor",
+          "free": 41908609024,
+          "owned": 6443008,
+          "observed": 7254016,
+          "conservative_additional": 27414528,
+          "remaining": 721518592,
+          "forecast": 0,
+          "first_measurement_error": null,
+          "measurement_scans": 8
+        }
+      },
+      "integral_marker_consumed": false,
+      "cloud_slot_created": false,
+      "package_created": false
+    },
+    "latest_budget": {
+      "budget": {
+        "free": 41896787968,
+        "owned": 22794240,
+        "observed": 19075072,
+        "conservative_additional": 43765760,
+        "remaining": 705167360
+      },
+      "cumulative": 1979187200,
+      "preparation_closed": true,
+      "integral_marker_consumed": false
+    },
+    "cloud_fixture_created": false,
+    "package_created": false,
+    "firefox_started": false,
+    "integral_marker_consumed": false,
+    "integral_cases": 0,
+    "integral_assertions": 0,
+    "financial_operations": 0,
+    "preparation_retries": 0,
+    "requires_user_decision": true,
+    "report": "docs/PHASE6_B4_ATTEMPT10_PREREQUISITES_20261229.md",
+    "final_budget": {
+      "historical_floor": 1935421440,
+      "budget": {
+        "free": 41888714752,
+        "owned": 22822912,
+        "observed": 27148288,
+        "conservative_additional": 43794432,
+        "remaining": 705138688
+      },
+      "cumulative_conservative": 1979215872,
+      "additional_cap": 209715200,
+      "cumulative_cap": 2684354560,
+      "integral_marker_consumed": false,
+      "temporary_account_revoked": true
+    },
+    "account_revoked_verified_sql": true
   }
 }

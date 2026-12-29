@@ -1,0 +1,195 @@
+import {
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  lstatSync,
+  realpathSync,
+  readdirSync,
+  appendFileSync,
+  statfsSync,
+  mkdirSync,
+  renameSync,
+} from "node:fs";
+import { resolve, dirname, relative } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  consistentAllocatedBytes,
+  conservativeStorageSample,
+  recordFirstStorageFault,
+} from "./b4-storage-measurement.mjs";
+const ROOT = resolve(import.meta.dirname, "../.."),
+  BASE = resolve(ROOT, ".runtime/b4-final-20261226/supervision"),
+  norm = (p) => resolve(p).toLowerCase();
+export function attempt10Context(env = process.env) {
+  const id = env.NEXORA_B4_SUPERVISION_ID;
+  if (
+    env.NEXORA_B4_ATTEMPT !== "10" ||
+    env.NEXORA_B4_INTEGRATED !== "6-B4" ||
+    env.NEXORA_B4_DIAGNOSTIC ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
+      id ?? "",
+    )
+  )
+    throw Error("Invalid attempt10 identity");
+  const file = resolve(BASE, `attempt10-${id}.json`);
+  if (norm(env.NEXORA_B4_SUPERVISION_FILE ?? "") !== norm(file))
+    throw Error("Invalid attempt10 path");
+  for (let p = file; norm(p) !== norm(ROOT); p = dirname(p))
+    if (lstatSync(p).isSymbolicLink()) throw Error("Redirected attempt10 path");
+  const bytes = readFileSync(file),
+    sha = createHash("sha256").update(bytes).digest("hex"),
+    c = JSON.parse(bytes);
+  if (
+    norm(realpathSync(file)) !== norm(file) ||
+    sha !== env.NEXORA_B4_SUPERVISION_SHA256 ||
+    c.version !== 1 ||
+    c.id !== id ||
+    c.attempt !== 10 ||
+    !["integrated", "directed"].includes(c.kind) ||
+    c.authorization !== "713aba44-integral10" ||
+    c.maximum_additional !== 209715200 ||
+    c.cumulative_maximum !== 2684354560 ||
+    c.historical_floor !== 1935421440 ||
+    c.stop_file !== resolve(BASE, `attempt10-${id}.stop.json`) ||
+    norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
+  )
+    throw Error("Changed attempt10 manifest");
+  return { ...c, file, sha };
+}
+export function attempt10Running(role, env = process.env) {
+  const c = attempt10Context(env);
+  if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
+  appendFileSync(
+    resolve(c.run_root, "supervision.jsonl"),
+    JSON.stringify({
+      at: new Date().toISOString(),
+      id: c.id,
+      attempt: 10,
+      role,
+      pid: process.pid,
+      language: "node",
+    }) + "\n",
+  );
+  return c;
+}
+export function registerAttempt10Resource(path, env = process.env) {
+  const c = attempt10Running("resource-register", env),
+    p = resolve(path),
+    rel = relative(ROOT, p).replaceAll("\\", "/");
+  if (
+    !/^\.runtime\/(?:local-server\/[a-f0-9-]{36}|b4-exchange-[a-f0-9]{16}|sql-eval6a2-11\.4\.14-3322\/(?:data\/nexora_test_[a-f0-9]{16}|runs\/nexora_test_[a-f0-9]{16}\.[a-z.]+))$/.test(
+      rel,
+    )
+  )
+    throw Error("Unregistered attempt10 resource class");
+  const dir = resolve(c.run_root, "resources");
+  mkdirSync(dir, { recursive: true });
+  const f = resolve(
+    dir,
+    createHash("sha256").update(p).digest("hex") + ".json",
+  );
+  if (!existsSync(f)) {
+    const tmp = f + "." + randomUUID() + ".pending";
+    writeFileSync(tmp, JSON.stringify({ id: c.id, path: p }));
+    renameSync(tmp, f);
+  }
+  return p;
+}
+const peaks = new Map();
+export function attempt10Budget(stage, forecast = 0, env = process.env) {
+  const c = attempt10Running("budget:" + stage, env),
+    fs = statfsSync(ROOT),
+    free = fs.bavail * fs.bsize;
+  const peakDir = resolve(c.run_root, "budget-peaks");
+  mkdirSync(peakDir, { recursive: true });
+  let previous = peaks.get(c.id) ?? 0;
+  for (const e of readdirSync(peakDir)) {
+    if (!e.endsWith(".json")) continue;
+    const j = JSON.parse(readFileSync(resolve(peakDir, e)));
+    if (j.id !== c.id || !Number.isSafeInteger(j.additional))
+      throw Error("Invalid attempt10 peak");
+    previous = Math.max(previous, j.additional);
+  }
+  const samples = [];
+  const size = (p) => {
+    const s = consistentAllocatedBytes(p);
+    samples.push(s);
+    return s.bytes;
+  };
+  let owned = size(c.run_root);
+  const registry = resolve(c.run_root, "resources");
+  if (existsSync(registry))
+    for (const entry of readdirSync(registry).filter((f) =>
+      f.endsWith(".json"),
+    )) {
+      const r = JSON.parse(readFileSync(resolve(registry, entry)));
+      if (r.id !== c.id || typeof r.path !== "string")
+        throw Error("Foreign resource");
+      const rel = relative(ROOT, resolve(r.path)).replaceAll("\\", "/");
+      if (
+        !/^\.runtime\/(?:local-server\/[a-f0-9-]{36}|b4-exchange-[a-f0-9]{16}|sql-eval6a2-11\.4\.14-3322\/(?:data\/nexora_test_[a-f0-9]{16}|runs\/nexora_test_[a-f0-9]{16}\.[a-z.]+))$/.test(
+          rel,
+        )
+      )
+        throw Error("Foreign resource path");
+      if (existsSync(r.path)) owned += size(r.path);
+    }
+  const b = conservativeStorageSample({
+    free,
+    anchorFree: c.anchor_free,
+    owned,
+    previousAdditional: previous,
+    reserve: 20971520,
+    maximum: c.maximum_additional - forecast,
+    floor: c.historical_floor,
+    cumulativeMaximum: c.cumulative_maximum - forecast,
+  });
+  peaks.set(c.id, b.conservative_additional);
+  const first = samples.find((s) => s.first_error)?.first_error ?? null;
+  if (first) {
+    try {
+      writeFileSync(
+        resolve(c.run_root, "first-measurement-exception.json"),
+        JSON.stringify(first),
+        { flag: "wx" },
+      );
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
+  const record = {
+    at: new Date().toISOString(),
+    id: c.id,
+    stage,
+    ...b,
+    forecast,
+    first_measurement_error: first,
+    measurement_scans: samples.reduce((n, s) => n + s.scans, 0),
+  };
+  const key = createHash("sha256").update(stage).digest("hex"),
+    target = resolve(peakDir, key + ".json"),
+    temp = target + "." + randomUUID() + ".pending";
+  writeFileSync(
+    temp,
+    JSON.stringify({ id: c.id, additional: b.conservative_additional }),
+  );
+  renameSync(temp, target);
+  appendFileSync(
+    resolve(c.run_root, "storage-observations.jsonl"),
+    JSON.stringify(record) + "\n",
+  );
+  if (stage === "attempt10-monitor" || stage === "attempt10-initial") {
+    const t = resolve(c.run_root, "storage-latest.json"),
+      tmp = t + ".pending";
+    writeFileSync(tmp, JSON.stringify(record));
+    renameSync(tmp, t);
+  }
+  return record;
+}
+export function attempt10StorageFailure(error, c, last) {
+  return recordFirstStorageFault(
+    resolve(c.run_root, "storage-failure.json"),
+    error,
+    last,
+  );
+}

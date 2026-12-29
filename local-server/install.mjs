@@ -1,3 +1,4 @@
+import { registerAttempt10Resource } from "../scripts/lib/b4-attempt10.mjs";
 import {
   mkdirSync,
   readdirSync,
@@ -24,7 +25,8 @@ import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 
 export async function install(input) {
-  if (process.env.NEXORA_B4_INTEGRATED === "6-B4") b4Budget("local-package", 72 * 1024 ** 2);
+  if (process.env.NEXORA_B4_INTEGRATED === "6-B4")
+    b4Budget("local-package", 72 * 1024 ** 2);
   assertStorageBudget(ROOT, "local-server-private-package", 1024 ** 3);
   if (
     !existsSync(PHP) ||
@@ -95,6 +97,7 @@ export async function install(input) {
     Object.entries(input.environment).filter(([k]) => allowed.includes(k)),
   );
   mkdirSync(root, { recursive: true });
+  if (process.env.NEXORA_B4_ATTEMPT === "10") registerAttempt10Resource(root);
   // Restrict only this new directory. No global accounts, services, or policy changes.
   execFileSync(
     "C:/Windows/System32/icacls.exe",
@@ -118,7 +121,8 @@ export async function install(input) {
       if (entry.isDirectory()) copy(source, dest);
       else {
         copyFileSync(source, dest);
-        if (process.env.NEXORA_B4_INTEGRATED === "6-B4" && ++copied % 64 === 0) b4Budget("local-package-copy");
+        if (process.env.NEXORA_B4_INTEGRATED === "6-B4" && ++copied % 64 === 0)
+          b4Budget("local-package-copy");
         manifest[relative(root, dest).replaceAll("\\", "/")] = createHash(
           "sha256",
         )

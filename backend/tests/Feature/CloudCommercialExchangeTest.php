@@ -52,7 +52,7 @@ final class CloudCommercialExchangeTest extends TestCase
             $admin->execute($r, 'enrollment.confirm', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'enrollment_uuid' => $proof['enrollment_uuid'], 'proof' => $proof['proof']]));
             $admin->execute($r, 'policy.configure', $owner->tenant_id, $this->command(['revision' => 0, 'window_seconds' => 86400, 'device_limit' => 2]));
             $budgets = $this->budgets(2);
-            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true)) {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9', '10'], true)) {
                 $budgets['device'] = 2;
             }
             $admin->execute($r, 'allocation.configure', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 1, 'policy_revision' => 1, 'commercial_revision' => 1, 'budgets' => $budgets]));
@@ -66,7 +66,7 @@ final class CloudCommercialExchangeTest extends TestCase
             $admin->execute($r, 'manifest.issue', $owner->tenant_id, $this->command(['installation_uuid' => $i['installation_uuid'], 'revision' => 3, 'commercial_revision' => 1]));
             $this->write($dir, 'license2', ['keys' => $admin->inspect($r), 'manifest' => $admin->manifest($r, $owner->tenant_id, $i['installation_uuid'], 2)]);
             $this->read($dir, 'revoke');
-            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true)) {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9', '10'], true)) {
                 // Ordinary commercial revocation can release capacity after
                 // acknowledgement/deadline. Compromised-key security_hold is
                 // separately covered and must never be cleared for this test.
@@ -120,7 +120,7 @@ final class CloudCommercialExchangeTest extends TestCase
             ]));
         }
         if (getenv('NEXORA_B4_REUSE_APPROVED_FILTERS') === '1') {
-            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['6', '7', '8', '9'], true)) {
+            if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['6', '7', '8', '9', '10'], true)) {
                 B4FilterEvidence::verify(realpath(base_path('..')), json_decode(file_get_contents(base_path('../.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json')), true, 32, JSON_THROW_ON_ERROR));
 
                 return;

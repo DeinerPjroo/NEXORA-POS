@@ -1,5 +1,11 @@
+import { supervision } from "../scripts/lib/b4-supervision.mjs";
 import { firefox } from "../frontend/node_modules/playwright/index.mjs";
-import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  appendFileSync,
+  mkdirSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { request } from "node:https";
@@ -14,7 +20,8 @@ const origin = `https://127.0.0.1:${p.network.port}`,
   ca = readFileSync(resolve(input.root, "tls/ca.pem"));
 const offline = process.argv.includes("--offline");
 const userId = input.user_id ?? input.owner_id;
-if ([7, 8, 9].includes(input.attempt)) assert.notEqual(input.owner_id, userId);
+if ([7, 8, 9, 10].includes(input.attempt))
+  assert.notEqual(input.owner_id, userId);
 const securityStage = (check, value = true) =>
   appendFileSync(
     resolve(input.root, "b4-security-stages.private.jsonl"),
@@ -153,7 +160,7 @@ if (!offline) {
   assert.equal((await call("/api/v1/auth/me")).status, 200);
   securityStage("initial_login_and_grant");
   let probe;
-  if ([7, 8, 9].includes(input.attempt)) {
+  if ([7, 8, 9, 10].includes(input.attempt)) {
     const invitation = control(
       "invite",
       { operation_uuid: crypto.randomUUID() },
@@ -256,7 +263,7 @@ if (!offline) {
   securityStage("operator_mfa_enabled");
   const stale = await call("/api/v1/orders");
   assert.equal(stale.status, 403);
-  if ([7, 8, 9].includes(input.attempt)) {
+  if ([7, 8, 9, 10].includes(input.attempt)) {
     assert.match(stale.data.message, /credenciales o permisos cambiaron/i);
     const main = await call("/api/v1/local-network/status", {
       id: f.get("invite"),
@@ -354,7 +361,7 @@ if (!offline) {
   );
   assert.equal((await call("/api/v1/auth/me")).status, 200);
   securityStage("mfa_challenge_accepted_and_session_loaded");
-  if ([7, 8, 9].includes(input.attempt)) {
+  if ([7, 8, 9, 10].includes(input.attempt)) {
     assert.equal((await call("/api/v1/local-network/whoami")).status, 200);
     const replay = control("confirm", {
       operation_uuid: proposal.operation_uuid,
@@ -409,8 +416,14 @@ const denied = await call("/api/v1/orders", {
 });
 assert.equal(denied.status, 403);
 assert.match(denied.data.message, /no production authority/i);
-const base = resolve(import.meta.dirname, "../.runtime/b4-final-20261226");
+const legacyBase = resolve(
+  import.meta.dirname,
+  "../.runtime/b4-final-20261226",
+);
+const base =
+  process.env.NEXORA_B4_ATTEMPT === "10" ? supervision().run_root : legacyBase;
 b4Budget("local-firefox", 30 * 1024 ** 2);
+mkdirSync(resolve(base, "browser/firefox/distribution"), { recursive: true });
 writeFileSync(
   resolve(base, "browser/firefox/distribution/policies.json"),
   JSON.stringify({
@@ -427,7 +440,7 @@ const context = await firefox.launchPersistentContext(
   // its independent profile; reuse avoids another complete Firefox profile.
   resolve(base, "profile-tls-check"),
   {
-    executablePath: resolve(base, "browser/firefox/firefox.exe"),
+    executablePath: resolve(legacyBase, "browser/firefox/firefox.exe"),
     env: {
       ...process.env,
       PLAYWRIGHT_FIREFOX_POLICIES_JSON: resolve(

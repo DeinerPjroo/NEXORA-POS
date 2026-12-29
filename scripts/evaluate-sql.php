@@ -55,6 +55,11 @@ if (($argv[1] ?? '') === '--migrate-stage') {
     exit($code);
 }
 
+if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+    require_once __DIR__.'/lib/B4Attempt10Fixtures.php';
+    exit(B4Attempt10Fixtures::execute($argv));
+}
+
 $option = $argv[1] ?? '';
 if (! preg_match('/\A--filter=([A-Za-z0-9_:|.]{1,500})\z/', $option, $matches) || (count($argv) !== 2 && ! (count($argv) === 3 && in_array($argv[2], ['--identity-sandbox', '--local-network', '--local-identity', '--local-commercial', '--local-financial'], true)))) {
     throw new LogicException('Usa --filter=casos dirigidos.');

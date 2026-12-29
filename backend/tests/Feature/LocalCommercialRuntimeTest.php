@@ -19,12 +19,23 @@ final class LocalCommercialRuntimeTest extends TestCase
         $root = realpath(base_path('..'));
         $node = 'C:/Program Files/nodejs/node.exe';
         PermissionCatalog::seed();
-        $pass = bin2hex(random_bytes(20));
-        $owner = app(RegisterCompany::class)->execute(['company_name' => 'SIMULADO B4 local', 'business_type' => 'restaurant', 'branch_name' => 'Lab', 'name' => 'Owner ficticio', 'email' => Str::uuid().'@example.test', 'password' => $pass]);
+        $prepared = null;
+        if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+            require_once $root.'/scripts/lib/B4Attempt10.php';
+            $scope = \B4Attempt10::assertRunning('local-test-prepared');
+            $prepared = json_decode(file_get_contents($scope['run_root'].'/package-ready.private.json'), true, 32, JSON_THROW_ON_ERROR);
+            $actor = json_decode(file_get_contents($scope['run_root'].'/local-owner.private.json'), true, 32, JSON_THROW_ON_ERROR);
+            $pass = $actor['password'];
+            $owner = User::findOrFail($actor['id']);
+            $this->assertSame(DB::getDatabaseName(), $prepared['database']);
+        } else {
+            $pass = bin2hex(random_bytes(20));
+            $owner = app(RegisterCompany::class)->execute(['company_name' => 'SIMULADO B4 local', 'business_type' => 'restaurant', 'branch_name' => 'Lab', 'name' => 'Owner ficticio', 'email' => Str::uuid().'@example.test', 'password' => $pass]);
+        }
         $branch = (int) DB::table('branches')->where('tenant_id', $owner->tenant_id)->value('id');
         $operator = $owner;
         $operatorPass = $pass;
-        if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true)) {
+        if (in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9', '10'], true)) {
             $operatorPass = bin2hex(random_bytes(20));
             $operator = new User;
             $operator->forceFill(['tenant_id' => $owner->tenant_id, 'role_id' => $owner->role_id, 'name' => 'SIMULADO operador MFA independiente', 'email' => Str::uuid().'@example.test', 'password' => $operatorPass, 'is_active' => true, 'all_branches' => true]);
@@ -42,6 +53,9 @@ final class LocalCommercialRuntimeTest extends TestCase
         $identity = (array) DB::selectOne('SELECT @@datadir datadir,@@version version,@@innodb_force_recovery recovery');
         $dir = $root.'/.runtime/b4-exchange-'.bin2hex(random_bytes(8));
         mkdir($dir, 0700);
+        if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+            \B4Attempt10::registerResource($dir);
+        }
         $sidProcess = new Process(['C:/Windows/System32/whoami.exe', '/user', '/fo', 'csv', '/nh']);
         $sidProcess->mustRun();
         preg_match('/S-1-5-[0-9-]+/', $sidProcess->getOutput(), $sidMatch);
@@ -56,7 +70,7 @@ final class LocalCommercialRuntimeTest extends TestCase
             if ($data !== null) {
                 $p->setInput(json_encode($data, JSON_THROW_ON_ERROR));
             }
-            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : (str_ends_with($args[0], 'lab-local-browser.mjs') && in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9'], true) ? 240 : 150))->run();
+            $p->setTimeout(str_ends_with($args[0], 'lab-financial.mjs') ? 720 : (str_ends_with($args[0], 'lab-local-browser.mjs') && in_array(getenv('NEXORA_B4_ATTEMPT'), ['7', '8', '9', '10'], true) ? 240 : 150))->run();
             if (! $success) {
                 $this->assertFalse($p->isSuccessful());
 
@@ -73,7 +87,10 @@ final class LocalCommercialRuntimeTest extends TestCase
         $loop = array_values(array_filter($nics, fn ($n) => $n['internal']))[0]['name'];
         $input = ['tenant' => $owner->tenant_id, 'branch' => $branch, 'mode' => 'isolated-test', 'identityExperiment' => true, 'commercialExperiment' => true, 'http' => 5218, 'backend' => 8038, 'control' => 5297, 'network' => ['version' => 1, 'interfaces' => [$loop], 'port' => 5468, 'discovery' => false], 'sql' => ['host' => '127.0.0.1', 'port' => 3322, 'database' => DB::getDatabaseName(), ...$identity], 'environment' => ['DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3322', 'DB_DATABASE' => DB::getDatabaseName(), 'DB_USERNAME' => $sql['username'], 'DB_PASSWORD' => $sql['password'], 'NEXORA_EVAL_RUN_TOKEN' => getenv('NEXORA_EVAL_RUN_TOKEN')]];
         file_put_contents($dir.'/install.private.json', json_encode($input));
-        $install = $run(['local-server/install.mjs', $dir.'/install.private.json'])['installation'];
+        $install = $prepared ? $prepared['installation'] : $run(['local-server/install.mjs', $dir.'/install.private.json'])['installation'];
+        if ($prepared) {
+            $this->assertSame($prepared['profile_sha256'], hash_file('sha256', $install.'/profile.private.json'));
+        }
         $profile = json_decode(file_get_contents($install.'/profile.private.json'), true);
         $supervisor = null;
         $cloud = null;

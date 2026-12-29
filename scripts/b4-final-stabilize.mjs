@@ -14,6 +14,11 @@ import {
   supervisionEnvironment,
   requestSupervisedStop,
 } from "./lib/b4-supervision.mjs";
+if (process.argv.length === 3 && process.argv[2] === "--attempt=10") {
+  const { runAttempt10 } = await import("./b4-attempt10-runner.mjs");
+  await runAttempt10();
+  process.exit(process.exitCode ?? 0);
+}
 const root = resolve(import.meta.dirname, "..");
 const dir = resolve(root, ".runtime/b4-final-20261226");
 if (process.argv.length !== 3 || process.argv[2] !== "--attempt=9")

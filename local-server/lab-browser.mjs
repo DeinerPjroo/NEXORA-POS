@@ -9,9 +9,19 @@ import assert from "node:assert/strict";
 import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 
 const input = JSON.parse(readFileSync(process.argv[2], "utf8"));
-const base = resolve(import.meta.dirname, "../.runtime/b4-final-20261226");
-const executablePath = resolve(base, "browser/firefox/firefox.exe");
-const distribution = resolve(base, "browser/firefox/distribution");
+const legacyBase = resolve(
+  import.meta.dirname,
+  "../.runtime/b4-final-20261226",
+);
+const base =
+  process.env.NEXORA_B4_ATTEMPT === "10" ? supervision().run_root : legacyBase;
+const executablePath = resolve(legacyBase, "browser/firefox/firefox.exe");
+const distribution = resolve(
+  base,
+  process.env.NEXORA_B4_ATTEMPT === "10"
+    ? "firefox-policy"
+    : "browser/firefox/distribution",
+);
 mkdirSync(distribution, { recursive: true });
 const ca = new X509Certificate(readFileSync(input.ca));
 assert(

@@ -54,6 +54,9 @@ try {
     $result = app(TenantContext::class)->run($u->tenant_id, fn () => app(OfflineRuntimeLicense::class)->withLaboratoryFinancialScope($u, function () use ($u, $key, $check) {
         $initial = app(OfflineRuntimeLicense::class)->status($u);
         $check($initial['status'] === 'active', 'valid real runtime license');
+        $remaining = $initial['claims']['expires_at'] - time();
+        $check($remaining > 0 && $remaining <= 600, 'remaining contractual validity before initial obligation');
+        file_put_contents($GLOBALS['root'].'/financial-validity.private.json', json_encode(['remaining_contract_seconds' => $remaining, 'process_limit_seconds' => 720, 'authority_limit_seconds' => 900]));
         $check(OfflineOperationalContext::financialAuthority(), 'ephemeral CLI authority');
         $category = Category::create(['name' => 'SIMULADO integración', 'color' => '#1769CB']);
         $product = Product::create(['name' => 'SIMULADO comida B4', 'sku' => 'B4-SIMULADO', 'category_id' => $category->id, 'sale_price' => '100.00', 'is_active' => true, 'is_available' => true])->refresh();

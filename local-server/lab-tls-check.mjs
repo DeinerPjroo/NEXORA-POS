@@ -1,5 +1,6 @@
+import { supervision } from "../scripts/lib/b4-supervision.mjs";
 import { firefox } from "../frontend/node_modules/playwright/index.mjs";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer, request } from "node:https";
 import { X509Certificate } from "node:crypto";
@@ -7,7 +8,11 @@ import assert from "node:assert/strict";
 import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 // No database, grant, runtime or business service is started by this probe.
 const dir = resolve(process.argv[2]),
-  base = resolve(import.meta.dirname, "../.runtime/b4-final-20261226");
+  legacyBase = resolve(import.meta.dirname, "../.runtime/b4-final-20261226"),
+  base =
+    process.env.NEXORA_B4_ATTEMPT === "10"
+      ? supervision().run_root
+      : legacyBase;
 const c = JSON.parse(
   readFileSync(resolve(dir, "cloud-http.private.json"), "utf8"),
 );
@@ -39,6 +44,7 @@ try {
       q.end();
     }),
   );
+  mkdirSync(resolve(base, "browser/firefox/distribution"), { recursive: true });
   const policies = resolve(base, "browser/firefox/distribution/policies.json");
   writeFileSync(
     policies,
@@ -49,9 +55,15 @@ try {
     }),
   );
   context = await firefox.launchPersistentContext(
-    resolve(base, "profile-tls-check"),
+    resolve(
+      base,
+      process.env.NEXORA_B4_ATTEMPT === "10" &&
+        process.argv.includes("--cloud-profile")
+        ? "profile-cloud"
+        : "profile-tls-check",
+    ),
     {
-      executablePath: resolve(base, "browser/firefox/firefox.exe"),
+      executablePath: resolve(legacyBase, "browser/firefox/firefox.exe"),
       env: { ...process.env, PLAYWRIGHT_FIREFOX_POLICIES_JSON: policies },
       headless: true,
       ignoreHTTPSErrors: false,
@@ -91,7 +103,13 @@ try {
     tls_validation_disabled: false,
   };
   writeFileSync(
-    resolve(base, "tls-directed-result.json"),
+    resolve(
+      base,
+      process.env.NEXORA_B4_ATTEMPT === "10" &&
+        process.argv.includes("--cloud-profile")
+        ? "tls-directed-cloud-result.json"
+        : "tls-directed-result.json",
+    ),
     JSON.stringify(result, null, 2),
   );
   console.log(JSON.stringify(result));

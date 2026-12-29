@@ -1,3 +1,4 @@
+import { attempt10Context, attempt10Running } from "./b4-attempt10.mjs";
 import { loginContext, loginGuard } from "./b4-login-supervision.mjs";
 import {
   readFileSync,
@@ -15,6 +16,7 @@ const BASE = resolve(ROOT, ".runtime/b4-final-20261226/supervision");
 const seen = new Set();
 const norm = (p) => resolve(p).toLowerCase();
 export function supervision(env = process.env) {
+  if (env.NEXORA_B4_ATTEMPT === "10") return attempt10Context(env);
   if (env.NEXORA_B4_DIAGNOSTIC) return loginContext(env);
   const id = env.NEXORA_B4_SUPERVISION_ID;
   if (
@@ -64,6 +66,7 @@ export function supervisionEnvironment(env = process.env) {
   };
 }
 export function assertSupervised(role, env = process.env) {
+  if (env.NEXORA_B4_ATTEMPT === "10") return attempt10Running(role, env);
   if (env.NEXORA_B4_DIAGNOSTIC) return loginGuard(role, env);
   const c = supervision(env);
   if (existsSync(c.stop_file)) {
@@ -102,7 +105,7 @@ export function requestSupervisedStop(reason, env = process.env) {
       c.stop_file,
       JSON.stringify({
         id: c.id,
-        attempt: 9,
+        attempt: c.attempt,
         reason,
         at: new Date().toISOString(),
       }),

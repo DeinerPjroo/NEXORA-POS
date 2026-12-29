@@ -1,0 +1,80 @@
+<?php
+
+final class B4Attempt10
+{
+    public static function context(): array
+    {
+        $root = dirname(__DIR__, 2);
+        $id = (string) getenv('NEXORA_B4_SUPERVISION_ID');
+        $norm = static fn ($p) => strtolower(str_replace('\\', '/', $p));
+        if (PHP_SAPI !== 'cli' || getenv('NEXORA_B4_ATTEMPT') !== '10' || getenv('NEXORA_B4_INTEGRATED') !== '6-B4' || getenv('NEXORA_B4_DIAGNOSTIC') || ! preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/', $id)) {
+            throw new RuntimeException('Invalid attempt10 identity');
+        }
+        $file = $root.'/.runtime/b4-final-20261226/supervision/attempt10-'.$id.'.json';
+        if ($norm((string) getenv('NEXORA_B4_SUPERVISION_FILE')) !== $norm($file)) {
+            throw new RuntimeException('Invalid attempt10 path');
+        }
+        for ($p = $file; $norm($p) !== $norm($root); $p = dirname($p)) {
+            if (is_link($p)) {
+                throw new RuntimeException('Redirected attempt10 path');
+            }
+        }
+        if (! is_file($file) || $norm((string) realpath($file)) !== $norm($file) || ! hash_equals((string) getenv('NEXORA_B4_SUPERVISION_SHA256'), hash_file('sha256', $file))) {
+            throw new RuntimeException('Changed attempt10 manifest');
+        }
+        $c = json_decode(file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+        if (($c['version'] ?? null) !== 1 || ($c['id'] ?? '') !== $id || ($c['attempt'] ?? null) !== 10 || ! in_array($c['kind'] ?? '', ['integrated', 'directed'], true) || ($c['authorization'] ?? '') !== '713aba44-integral10' || ($c['maximum_additional'] ?? 0) !== 209715200 || ($c['cumulative_maximum'] ?? 0) !== 2684354560 || ($c['historical_floor'] ?? 0) !== 1935421440 || $norm($c['stop_file'] ?? '') !== $norm(dirname($file).'/attempt10-'.$id.'.stop.json') || $norm($c['run_root'] ?? '') !== $norm($root.'/.runtime/b4-attempt10-'.$id)) {
+            throw new RuntimeException('Mismatched attempt10 manifest');
+        }
+
+        return $c;
+    }
+
+    public static function assertRunning(string $role): array
+    {
+        $c = self::context();
+        if (file_exists($c['stop_file'])) {
+            throw new RuntimeException('Attempt10 stopped');
+        }
+        file_put_contents($c['run_root'].'/supervision.jsonl', json_encode(['at' => gmdate('c'), 'id' => $c['id'], 'attempt' => 10, 'role' => $role, 'pid' => getmypid(), 'language' => 'php'], JSON_THROW_ON_ERROR)."\n", FILE_APPEND | LOCK_EX);
+
+        return $c;
+    }
+
+    public static function assertStorage(): void
+    {
+        $c = self::assertRunning('financial-storage');
+        $p = $c['run_root'].'/storage-latest.json';
+        $b = json_decode(file_get_contents($p), true, 32, JSON_THROW_ON_ERROR);
+        $free = (int) disk_free_space(dirname(__DIR__, 2));
+        if (($b['id'] ?? '') !== $c['id'] || ! is_int($b['conservative_additional'] ?? null)) {
+            throw new RuntimeException('Missing attempt10 storage checkpoint');
+        }
+        $additional = max($b['conservative_additional'], 0, $c['anchor_free'] - $free);
+        if ($free < 8589934592 || $additional > $c['maximum_additional'] || $c['cumulative_maximum'] < $c['historical_floor'] + $additional) {
+            throw new RuntimeException('Attempt10 storage limit');
+        }
+    }
+
+    public static function registerResource(string $path): void
+    {
+        $c = self::assertRunning('resource-register');
+        $root = dirname(__DIR__, 2);
+        $p = str_replace('\\', '/', $path);
+        if (! str_starts_with(strtolower($p), strtolower(str_replace('\\', '/', $root)).'/') || str_contains($p, '/../')) {
+            throw new RuntimeException('Outside attempt10 workspace');
+        }
+        $rel = substr($p, strlen(str_replace('\\', '/', $root)) + 1);
+        if (! preg_match('~\A\.runtime/(?:local-server/[a-f0-9-]{36}|b4-exchange-[a-f0-9]{16}|sql-eval6a2-11\.4\.14-3322/(?:data/nexora_test_[a-f0-9]{16}|runs/nexora_test_[a-f0-9]{16}\.[a-z.]+))\z~', $rel)) {
+            throw new RuntimeException('Invalid attempt10 resource');
+        }
+        $dir = $c['run_root'].'/resources';
+        if (! is_dir($dir)) {
+            mkdir($dir, 0700, true);
+        }$f = $dir.'/'.hash('sha256', $p).'.json';
+        if (! file_exists($f)) {
+            file_put_contents($f.'.pending', json_encode(['id' => $c['id'], 'path' => $p], JSON_THROW_ON_ERROR));
+            rename($f.'.pending', $f);
+        }
+    }
+}

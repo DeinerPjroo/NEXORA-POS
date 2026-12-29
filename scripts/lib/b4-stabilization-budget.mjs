@@ -1,9 +1,11 @@
+import { attempt10Budget } from "./b4-attempt10.mjs";
 import { assertSupervised } from "./b4-supervision.mjs";
 import { readFileSync, statfsSync, appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "../..");
 export function b4Budget(stage, forecast = 0) {
   const active = assertSupervised("budget:" + stage);
+  if (active.attempt === 10) return attempt10Budget(stage, forecast).free;
   const file = resolve(
     root,
     ".runtime/b4-final-20261226/budget-and-browser.json",

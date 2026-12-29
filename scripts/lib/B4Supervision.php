@@ -6,6 +6,11 @@ final class B4Supervision
 
     public static function context(): array
     {
+        if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+            require_once __DIR__.'/B4Attempt10.php';
+
+            return B4Attempt10::context();
+        }
         if (getenv('NEXORA_B4_DIAGNOSTIC')) {
             require_once __DIR__.'/B4LoginSupervision.php';
 
@@ -38,6 +43,11 @@ final class B4Supervision
 
     public static function assertRunning(string $role): array
     {
+        if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+            require_once __DIR__.'/B4Attempt10.php';
+
+            return B4Attempt10::assertRunning($role);
+        }
         if (getenv('NEXORA_B4_DIAGNOSTIC')) {
             require_once __DIR__.'/B4LoginSupervision.php';
 
@@ -78,6 +88,12 @@ final class B4Supervision
 
     public static function assertStorage(): void
     {
+        if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+            require_once __DIR__.'/B4Attempt10.php';
+            B4Attempt10::assertStorage();
+
+            return;
+        }
         self::assertRunning('financial-storage');
         $root = dirname(__DIR__, 2);
         $b = json_decode(file_get_contents($root.'/.runtime/b4-final-20261226/budget-and-browser.json'), true, 32, JSON_THROW_ON_ERROR);
