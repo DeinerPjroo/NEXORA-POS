@@ -1,3 +1,4 @@
+import { loginContext, loginGuard } from "./b4-login-supervision.mjs";
 import {
   readFileSync,
   realpathSync,
@@ -14,6 +15,7 @@ const BASE = resolve(ROOT, ".runtime/b4-final-20261226/supervision");
 const seen = new Set();
 const norm = (p) => resolve(p).toLowerCase();
 export function supervision(env = process.env) {
+  if (env.NEXORA_B4_DIAGNOSTIC) return loginContext(env);
   const id = env.NEXORA_B4_SUPERVISION_ID;
   if (
     env.NEXORA_B4_ATTEMPT !== "9" ||
@@ -51,14 +53,18 @@ export function supervision(env = process.env) {
 export function supervisionEnvironment(env = process.env) {
   const c = supervision(env);
   return {
-    NEXORA_B4_ATTEMPT: "9",
-    NEXORA_B4_INTEGRATED: "6-B4",
+    NEXORA_B4_ATTEMPT: String(c.attempt),
+    ...(c.attempt === "cloud-login"
+      ? { NEXORA_B4_DIAGNOSTIC: "cloud-login" }
+      : {}),
+    NEXORA_B4_INTEGRATED: c.attempt === "cloud-login" ? "" : "6-B4",
     NEXORA_B4_SUPERVISION_FILE: c.file,
     NEXORA_B4_SUPERVISION_ID: c.id,
     NEXORA_B4_SUPERVISION_SHA256: c.sha,
   };
 }
 export function assertSupervised(role, env = process.env) {
+  if (env.NEXORA_B4_DIAGNOSTIC) return loginGuard(role, env);
   const c = supervision(env);
   if (existsSync(c.stop_file)) {
     if (lstatSync(c.stop_file).isSymbolicLink())

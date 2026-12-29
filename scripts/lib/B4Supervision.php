@@ -6,6 +6,11 @@ final class B4Supervision
 
     public static function context(): array
     {
+        if (getenv('NEXORA_B4_DIAGNOSTIC')) {
+            require_once __DIR__.'/B4LoginSupervision.php';
+
+            return B4LoginSupervision::context();
+        }
         $root = dirname(__DIR__, 2);
         $id = (string) getenv('NEXORA_B4_SUPERVISION_ID');
         $file = $root.'/.runtime/b4-final-20261226/supervision/attempt9-'.$id.'.json';
@@ -33,6 +38,11 @@ final class B4Supervision
 
     public static function assertRunning(string $role): array
     {
+        if (getenv('NEXORA_B4_DIAGNOSTIC')) {
+            require_once __DIR__.'/B4LoginSupervision.php';
+
+            return B4LoginSupervision::assertRunning($role);
+        }
         $c = self::context();
         if (file_exists($c['stop_file'])) {
             if (is_link($c['stop_file'])) {

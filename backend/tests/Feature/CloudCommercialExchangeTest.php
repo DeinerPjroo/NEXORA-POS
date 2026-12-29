@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 use Tests\Support\B4FilterEvidence;
+use Tests\Support\CloudLoginDiagnostic;
 use Tests\Support\CloudOfflineFixture;
 use Tests\Support\MonotonicProcessDrain;
 use Tests\TestCase;
@@ -17,12 +18,18 @@ use Tests\TestCase;
 // Separate process, schema, credentials and APP_KEY. Exchanges public material only.
 final class CloudCommercialExchangeTest extends TestCase
 {
+    use CloudLoginDiagnostic;
     use CloudOfflineFixture;
 
     private ?\Closure $httpStop = null;
 
     public function test_cloud_side_of_separated_runtime_exchange(): void
     {
+        if (getenv('NEXORA_B4_DIAGNOSTIC')) {
+            $this->runCloudLoginDiagnostic();
+
+            return;
+        }
         $dir = realpath((string) getenv('NEXORA_B4_EXCHANGE'));
         if (! $dir || ! preg_match('/b4-exchange-[a-f0-9]{16}$/', $dir)) {
             $this->markTestSkipped('Private orchestrated exchange only.');

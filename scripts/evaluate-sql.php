@@ -11,10 +11,12 @@ require __DIR__.'/../backend/vendor/autoload.php';
 require __DIR__.'/lib/NexoraEvaluationDatabaseIdentity.php';
 require __DIR__.'/lib/NexoraStorageBudget.php';
 require __DIR__.'/lib/NexoraRetentionEvidence.php';
-if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
+if (getenv('NEXORA_B4_INTEGRATED') === '6-B4' || getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login') {
     require_once __DIR__.'/lib/B4Supervision.php';
     B4Supervision::assertRunning('sql-evaluator');
-    B4Supervision::assertStorage();
+    if (! getenv('NEXORA_B4_DIAGNOSTIC')) {
+        B4Supervision::assertStorage();
+    }
 }
 if (PHP_SAPI !== 'cli') {
     throw new LogicException('Solo consola.');
@@ -91,11 +93,26 @@ if (! $protectedScope) {
         fwrite(STDERR, "Retencion previa pendiente; fixtures no verificados se conservan.\n");
     }
 }
-NexoraStorageBudget::require($root, 'evaluation-schema-and-tests', 1024 ** 3);
+NexoraStorageBudget::require($root, 'evaluation-schema-and-tests', getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login' ? 67108864 : 1024 ** 3);
+if (getenv('NEXORA_B4_DIAGNOSTIC')) {
+    if (getenv('NEXORA_B4_DIAGNOSTIC') !== 'cloud-login' || $filter !== 'CloudCommercialExchangeTest' || ! $localCommercial || $localFinancial) {
+        throw new LogicException('Only authorized Cloud login diagnostic');
+    }
+    $diagnostic = B4Supervision::assertRunning('sql-before-fixture');
+    $once = fopen($diagnostic['directory'].'/fixture-consumed.json', 'x');
+    if (! $once) {
+        throw new LogicException('Diagnostic fixture already consumed');
+    }
+    fwrite($once, json_encode(['id' => $diagnostic['id'], 'at' => gmdate('c')]));
+    fclose($once);
+}
 if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
     B4Supervision::assertRunning('sql-before-fixture');
 }
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
+if (getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login') {
+    file_put_contents($diagnostic['directory'].'/fixture-identity.json', json_encode(['database' => $database], JSON_THROW_ON_ERROR));
+}
 $user = 'nx_eval_'.bin2hex(random_bytes(8));
 $password = bin2hex(random_bytes(24));
 $quotedUser = $admin->quote($user)."@'127.0.0.1'";
@@ -129,7 +146,8 @@ try {
     $admin->exec('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $admin->exec('CREATE USER '.$quotedUser.' IDENTIFIED BY '.$admin->quote($password));
     $createdUser = true;
-    $admin->exec('GRANT ALL PRIVILEGES ON `'.$database.'`.* TO '.$quotedUser);
+    $migrationPrivileges = getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login' ? 'SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP' : 'ALL PRIVILEGES';
+    $admin->exec('GRANT '.$migrationPrivileges.' ON `'.$database.'`.* TO '.$quotedUser);
     $base = [PHP_BINARY, '-d', 'sys_temp_dir='.$root.'/tmp', '-d', 'upload_tmp_dir='.$root.'/tmp'];
     if ($localCommercial) {
         $base = [...$base, '-d', 'extension=sodium'];
@@ -148,6 +166,12 @@ try {
     $manifest['migrations'] = (int) $run->query('SELECT COUNT(*) FROM migrations')->fetchColumn();
     if ($manifest['migrations'] !== count(glob(dirname(__DIR__).'/backend/database/migrations/*.php')) + ($identitySandbox ? 1 : 0) + ($localNetwork ? 1 : 0) + ($localIdentity ? count(glob(dirname(__DIR__).'/backend/database/sandbox/identity/*.php')) : 0) + ($localCommercial ? count(glob(dirname(__DIR__).'/backend/database/sandbox/commercial/*.php')) : 0)) {
         throw new RuntimeException('Migraciones incompletas.');
+    }
+    if (getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login') {
+        $admin->exec('REVOKE ALL PRIVILEGES ON `'.$database.'`.* FROM '.$quotedUser);
+        $admin->exec('GRANT SELECT, INSERT, UPDATE, DELETE ON `'.$database.'`.* TO '.$quotedUser);
+        $manifest['diagnostic_id'] = $diagnostic['id'];
+        $manifest['dml_only_after_migrations'] = true;
     }
     $manifest['phase'] = 'ready';
     file_put_contents($file, json_encode($manifest, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));

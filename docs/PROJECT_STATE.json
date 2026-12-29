@@ -8,7 +8,7 @@
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "B4 DIRECTED_CLOUD_LOGIN_DIAGNOSTICS_READY_NO_SQL; 8component cases passed; root HTTP/PHP cause pending minimum SQL authorization.",
+  "active_task": "B4 minimal Cloud login reproduction authorized/prepared; blocked by3322 process identity; obtain safe starter output from elevated PowerShell. No SQL reproduction/attempt10 executed.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -1243,7 +1243,7 @@
     }
   },
   "b4_integrated_stabilization": {
-    "status": "BLOCKED_CLOUD_LOGIN_SQL_DIAGNOSTIC_AUTHORIZATION",
+    "status": "BLOCKED_SQL3322_PROCESS_IDENTITY_MINIMAL_DIAGNOSTIC_AUTHORIZED",
     "first_attempt": "failed_firefox_unknown_issuer",
     "filter_assertions_passed": 14,
     "local_assertions_before_failure": 12,
@@ -1656,8 +1656,30 @@
     },
     "proposed_new_diagnostic_fixtures": 1,
     "proposed_diagnostic_peak_bytes": 67108864,
-    "sql_diagnostic_authorized": false,
+    "sql_diagnostic_authorized": true,
     "integration10_authorized": false,
     "integration10_executed": false
+  },
+  "minimal_cloud_login_reproduction": {
+    "base_commit": "7518fe1",
+    "status": "PREPARED_BLOCKED_SQL_PROCESS_IDENTITY",
+    "authorized": true,
+    "maximum_additional_bytes": 67108864,
+    "historical_conservative_floor_bytes": 1792176128,
+    "maximum_cumulative_bytes": 2147483648,
+    "remaining_before_diagnostic_bytes": 355307520,
+    "remaining_after_full_authorized_reservation_bytes": 288198656,
+    "new_context_checks_passed": 6,
+    "new_budget_checks_passed": 2,
+    "sql_connections": 0,
+    "sql_fixtures_created": 0,
+    "tls_generated": false,
+    "http_requests": 0,
+    "real_failure_reproduced": false,
+    "root_cause_confirmed": false,
+    "free_bytes_sample": 42193424384,
+    "operator_action": "Run scripts/evaluation-database.ps1 start in elevated PowerShell; provide verified identity; no ambiguous process intervention",
+    "integral_attempt10_executed": false,
+    "report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md"
   }
 }
