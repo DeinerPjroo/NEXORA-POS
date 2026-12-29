@@ -110,9 +110,6 @@ if (getenv('NEXORA_B4_INTEGRATED') === '6-B4') {
     B4Supervision::assertRunning('sql-before-fixture');
 }
 $database = 'nexora_test_'.bin2hex(random_bytes(8));
-if (getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login') {
-    file_put_contents($diagnostic['directory'].'/fixture-identity.json', json_encode(['database' => $database], JSON_THROW_ON_ERROR));
-}
 $user = 'nx_eval_'.bin2hex(random_bytes(8));
 $password = bin2hex(random_bytes(24));
 $quotedUser = $admin->quote($user)."@'127.0.0.1'";
@@ -144,6 +141,11 @@ $createdUser = false;
 $status = 1;
 try {
     $admin->exec('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    if (getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login') {
+        $marker = $diagnostic['directory'].'/fixture-identity.json';
+        file_put_contents($marker.'.pending', json_encode(['database' => $database], JSON_THROW_ON_ERROR));
+        rename($marker.'.pending', $marker);
+    }
     $admin->exec('CREATE USER '.$quotedUser.' IDENTIFIED BY '.$admin->quote($password));
     $createdUser = true;
     $migrationPrivileges = getenv('NEXORA_B4_DIAGNOSTIC') === 'cloud-login' ? 'SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP' : 'ALL PRIVILEGES';

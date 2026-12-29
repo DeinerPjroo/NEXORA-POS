@@ -8,7 +8,7 @@
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "B4 minimal Cloud login diagnostic stopped before HTTP by storage supervision; original monitor exception unavailable. One new3322 fixture retained/account revoked. No real retry authorized.",
+  "active_task": "B4 monitor allocation consistency corrected with native before/after evidence; single96MiB Cloud reproduction stopped before HTTP. Await fresh real reproduction authorization; no attempt10.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -1243,7 +1243,7 @@
     }
   },
   "b4_integrated_stabilization": {
-    "status": "BLOCKED_MINIMAL_DIAGNOSTIC_STOPPED_BEFORE_HTTP",
+    "status": "BLOCKED_96M_DIAGNOSTIC_STOPPED_BEFORE_HTTP_MONITOR_NATIVE_FIX_ONLY",
     "first_attempt": "failed_firefox_unknown_issuer",
     "filter_assertions_passed": 14,
     "local_assertions_before_failure": 12,
@@ -1259,7 +1259,7 @@
     "experimental_sales": 1,
     "experimental_payments": 1,
     "conservative_owned_bytes": 1769373696,
-    "maximum_additional_bytes": 2147483648,
+    "maximum_additional_bytes": 2684354560,
     "next_integrated_forecast_bytes": 176160768,
     "proposed_cap_gib": 1.375,
     "proposed_cap_authorized": true,
@@ -1270,15 +1270,15 @@
     "preflight_remaining_authorized_bytes": 498298880,
     "minimum_free_bytes": 8589934592,
     "conservative_owned_bytes_before_attempt3": 867569664,
-    "current_authorized_cap_gib": 2,
+    "current_authorized_cap_gib": 2.5,
     "real_cloud_mfa_and_panel": false,
     "local_panel_verified": false,
     "csrf_directed_cases_passed": 4,
     "csrf_production_middleware_modified": false,
     "runtime_source_refresh_executed": false,
     "light_prerequisites_passed": true,
-    "remaining_authorized_bytes": 355307520,
-    "free_bytes": 18327986176,
+    "remaining_authorized_bytes": 794857472,
+    "free_bytes": 41944813568,
     "real_cloud_administrative_write": false,
     "real_cloud_panel_all_criteria_met": false,
     "cloud_missing_csrf_rejected": true,
@@ -1427,15 +1427,15 @@
       "deeper_login_cause_confirmed": false,
       "supervision_closed_after_drain": true
     },
-    "current_authorized_cap_bytes": 2147483648,
-    "current_report": "docs/PHASE6_B4_SUPERVISION_ATTEMPT9_20261228.md",
+    "current_authorized_cap_bytes": 2684354560,
+    "current_report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md",
     "minimum_observed_attempt8_free_bytes": 10793660416,
     "current_conservative_consumed_including_monitor_bytes": 1771167744,
     "attempt10_authorized": false,
     "attempt10_executed": false,
     "last_verified_local_mfa_attempt": 8,
     "last_verified_real_cloud_mfa_attempt": 8,
-    "current_conservative_consumed_with_reserves_bytes": 1792176128
+    "current_conservative_consumed_with_reserves_bytes": 1889497088
   },
   "attempt7_final": {
     "status": "FAILED_STORAGE_STOPPED",
@@ -1708,5 +1708,68 @@
     "remaining_after_publication_reserve_bytes": 302960640,
     "sql_used": true,
     "sql_connection_count_instrumented": false
+  },
+  "minimal_cloud_login_reproduction_96m": {
+    "status": "STOPPED_BEFORE_HTTP",
+    "historical_floor": 1845706752,
+    "maximum_additional": 100663296,
+    "cumulative_maximum": 2684354560,
+    "new_fixture": "nexora_test_2ffaa24dfc5686e7",
+    "previous_fixtures_preserved": 18,
+    "new_fixture_count": 1,
+    "http_requests": 0,
+    "root_cause_cloud_confirmed": false,
+    "actual_stop": {
+      "reason": "storage_measurement_error",
+      "error_class": "Error",
+      "error_code": "MEASUREMENT_UNSTABLE",
+      "first_scan_exception": {
+        "reason": "storage_measurement_error",
+        "error_class": "Error",
+        "error_code": "ENOENT"
+      },
+      "at": "2026-12-29T06:46:10.930Z",
+      "last_successful_budget": {
+        "free": 41959821312,
+        "owned": 14258176,
+        "observed": 15785984,
+        "conservative_additional": 35229696,
+        "remaining": 803418112,
+        "measurement_scans": 6,
+        "first_measurement_error": null
+      }
+    },
+    "monitor_constant_allocation_bug_reproduced_and_corrected": true,
+    "fixed_allocation_before": ".runtime/b4-fixed-allocation-45376aba-f33b-4a86-bedd-54f05f0c6205/result.json",
+    "fixed_allocation_after": ".runtime/b4-fixed-allocation-5429dca7-d9c4-4d15-997d-b878fd31857d/result.json",
+    "regression_native_cases": 8,
+    "latest_budget": {
+      "free": 41944813568,
+      "owned": 22818816,
+      "observed": 30793728,
+      "conservative_additional": 43790336,
+      "remaining": 794857472,
+      "measurement_scans": 8,
+      "first_measurement_error": null
+    },
+    "cumulative_conservative_bytes": 1889497088,
+    "account_revoked": true,
+    "real_retries": 0,
+    "version": "0.48.0-alpha.5",
+    "execution_id": "0c7ab08a-b49b-4401-98b1-eca538a51a2a",
+    "authorized_execution_consumed": true,
+    "migrations": 125,
+    "migration_seconds": 72.385,
+    "test_seconds": 3.115,
+    "test_assertions": 0,
+    "test_errors": 1,
+    "native_prerequisite_cases": 8,
+    "context_prerequisite_cases": 6,
+    "native_regressions_after_fix": 8,
+    "fixed_allocation_case_before_after": true,
+    "post_fix_real_sql_http_validated": false,
+    "requires_new_real_authorization": true,
+    "report": "docs/PHASE6_B4_CLOUD_LOGIN_DIAGNOSTICS.md",
+    "publication_forecast_bytes": 1048576
   }
 }

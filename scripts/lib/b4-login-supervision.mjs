@@ -5,15 +5,18 @@ import {
   existsSync,
   appendFileSync,
   statfsSync,
-  statSync,
 } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { createHash } from "node:crypto";
-import { allocatedTreeBytes } from "./b4-storage-measurement.mjs";
+import {
+  consistentAllocatedBytes,
+  conservativeStorageSample,
+} from "./b4-storage-measurement.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const base = resolve(root, ".runtime/b4-final-20261226/supervision");
 const norm = (p) => resolve(p).toLowerCase();
+const previousSamples = new Map();
 const roles = new Set([
   "cloud-https",
   "cloud-https-request",
@@ -48,12 +51,19 @@ export function loginContext(env = process.env) {
     c = JSON.parse(bytes);
   if (
     sha !== env.NEXORA_B4_SUPERVISION_SHA256 ||
-    c.version !== 1 ||
+    !(
+      (c.version === 1 &&
+        c.maximum_bytes === 67108864 &&
+        c.historical_floor === 1792176128) ||
+      (c.version === 2 &&
+        c.authorization === "cloud-login-96-6ccbcb0" &&
+        c.maximum_bytes === 100663296 &&
+        c.historical_floor === 1845706752 &&
+        c.cumulative_maximum === 2684354560)
+    ) ||
     c.id !== id ||
     c.attempt !== "cloud-login" ||
     c.purpose !== "cloud-auth-only" ||
-    c.maximum_bytes !== 67108864 ||
-    c.historical_floor !== 1792176128 ||
     c.stop_file !== resolve(base, `cloud-login-${id}.stop.json`) ||
     norm(c.directory) !== norm(resolve(root, `.runtime/b4-login-${id}`))
   )
@@ -74,7 +84,12 @@ export function loginGuard(role, env = process.env) {
 export function loginBudget(c, initial = false) {
   const fs = statfsSync(root),
     free = fs.bavail * fs.bsize;
-  const size = allocatedTreeBytes;
+  const measures = [];
+  const size = (p) => {
+    const m = consistentAllocatedBytes(p);
+    measures.push(m);
+    return m.bytes;
+  };
   let sqlOwned = 0;
   const marker = resolve(c.directory, "fixture-identity.json");
   if (existsSync(marker)) {
@@ -93,25 +108,25 @@ export function loginBudget(c, initial = false) {
         ".runtime/sql-eval6a2-11.4.14-3322/runs",
         database + suffix,
       );
-      if (existsSync(p)) sqlOwned += Math.ceil(statSync(p).size / 4096) * 4096;
+      if (existsSync(p)) sqlOwned += size(p);
     }
   }
-  const owned = size(c.directory) + sqlOwned,
-    observed = Math.max(0, c.anchor_free - free);
-  // Retain20MiB inside the64MiB cap for source/evidence/publication and shared
-  // engine growth; never treat space released elsewhere as negative consumption.
-  const spent = Math.max(owned + 20971520, observed);
-  if (
-    free < (initial ? 9 : 8) * 1024 ** 3 ||
-    spent > c.maximum_bytes ||
-    c.historical_floor + spent > 2147483648
-  )
-    throw Error("Login diagnostic storage rejected");
-  return {
+  const owned = size(c.directory) + sqlOwned;
+  const sample = conservativeStorageSample({
     free,
+    anchorFree: c.anchor_free,
     owned,
-    observed,
-    conservative_additional: spent,
-    remaining: 2147483648 - c.historical_floor - spent,
+    previousAdditional: previousSamples.get(c.id) ?? 0,
+    maximum: c.maximum_bytes,
+    floor: c.historical_floor,
+    cumulativeMaximum: c.cumulative_maximum ?? 2147483648,
+    initial,
+  });
+  previousSamples.set(c.id, sample.conservative_additional);
+  return {
+    ...sample,
+    measurement_scans: measures.reduce((n, m) => n + m.scans, 0),
+    first_measurement_error:
+      measures.find((m) => m.first_error)?.first_error ?? null,
   };
 }

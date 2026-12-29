@@ -17,12 +17,14 @@ mkdirSync(directory);
 const fs = statfsSync(root),
   file = resolve(base, `cloud-login-${id}.json`);
 const c = {
-  version: 1,
+  version: 2,
+  authorization: "cloud-login-96-6ccbcb0",
+  cumulative_maximum: 2684354560,
   id,
   attempt: "cloud-login",
   purpose: "cloud-auth-only",
-  maximum_bytes: 67108864,
-  historical_floor: 1792176128,
+  maximum_bytes: 100663296,
+  historical_floor: 1845706752,
   anchor_free: fs.bavail * fs.bsize,
   directory,
   stop_file: resolve(base, `cloud-login-${id}.stop.json`),

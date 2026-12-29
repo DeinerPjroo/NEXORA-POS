@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { provisionTLS } from "../local-server/tls.mjs";
 import { loginBudget } from "./lib/b4-login-supervision.mjs";
-import { storageFailure } from "./lib/b4-storage-measurement.mjs";
+import { recordFirstStorageFault } from "./lib/b4-storage-measurement.mjs";
 
 const root = resolve(import.meta.dirname, ".."),
   base = resolve(root, ".runtime/b4-final-20261226/supervision");
@@ -25,10 +25,29 @@ const fs = statfsSync(root),
   free = fs.bavail * fs.bsize;
 if (
   free < 9 * 1024 ** 3 ||
-  free - 67108864 < 8 * 1024 ** 3 ||
-  1792176128 + 67108864 > 2147483648
+  free - 100663296 < 8 * 1024 ** 3 ||
+  1845706752 + 100663296 > 2684354560
 )
   throw Error("Diagnostic forecast exceeds storage limits");
+const prerequisites = JSON.parse(
+  readFileSync(resolve(base, "monitor96-prerequisites.json"), "utf8"),
+);
+if (
+  !prerequisites.passed ||
+  prerequisites.native_monitor_cases !== 8 ||
+  prerequisites.context_cases !== 6 ||
+  prerequisites.historical_floor !== 1845706752 ||
+  prerequisites.maximum_additional !== 100663296 ||
+  prerequisites.cumulative_maximum !== 2684354560
+)
+  throw Error("Unapproved96MiB diagnostic prerequisites");
+for (const [path, sha] of Object.entries(prerequisites.source_sha256))
+  if (
+    createHash("sha256")
+      .update(readFileSync(resolve(root, path)))
+      .digest("hex") !== sha
+  )
+    throw Error("Changed diagnostic prerequisite source");
 const transportTemplate = JSON.parse(
   readFileSync(
     resolve(root, ".runtime/b4-exchange-083de2d25cdbc93e/transport.json"),
@@ -42,7 +61,7 @@ if (
   !existsSync(transportTemplate.php)
 )
   throw Error("Unexpected native PHP transport");
-const once = resolve(base, "cloud-login-7518fe1-consumed.json");
+const once = resolve(base, "cloud-login-6ccbcb0-96m-consumed.json");
 if (existsSync(once))
   throw Error("Authorized diagnostic consumed; no automatic real retry");
 const available = createServer();
@@ -59,8 +78,8 @@ if (process.argv[2] === "--check") {
       fixture_created: false,
       port5470_free: true,
       free,
-      maximum_additional: 67108864,
-      historical_floor: 1792176128,
+      maximum_additional: 100663296,
+      historical_floor: 1845706752,
       requires_operator_confirmed_safe_3322_identity: true,
     }),
   );
@@ -100,12 +119,14 @@ execFileSync(
   { stdio: "pipe", windowsHide: true },
 );
 const c = {
-  version: 1,
+  version: 2,
+  authorization: "cloud-login-96-6ccbcb0",
+  cumulative_maximum: 2684354560,
   id,
   attempt: "cloud-login",
   purpose: "cloud-auth-only",
-  maximum_bytes: 67108864,
-  historical_floor: 1792176128,
+  maximum_bytes: 100663296,
+  historical_floor: 1845706752,
   anchor_free: free,
   directory,
   stop_file: resolve(base, `cloud-login-${id}.stop.json`),
@@ -118,7 +139,7 @@ writeFileSync(
   JSON.stringify({
     id,
     directory,
-    authorized_by: "user minimal reproduction after7518fe1",
+    authorized_by: "user single 96MiB reproduction after6ccbcb0",
     at: new Date().toISOString(),
   }),
   { flag: "wx" },
@@ -145,23 +166,12 @@ let child,
   failure = null;
 let lastBudget = null;
 function recordStorageFailure(error) {
-  const detail = storageFailure(error);
+  const detail = recordFirstStorageFault(
+    resolve(directory, "storage-failure.json"),
+    error,
+    lastBudget,
+  );
   failure ??= detail.reason;
-  const path = resolve(directory, "storage-failure.json");
-  try {
-    if (!existsSync(path))
-      writeFileSync(
-        path,
-        JSON.stringify({
-          ...detail,
-          at: new Date().toISOString(),
-          last_successful_budget: lastBudget,
-        }),
-        { flag: "wx" },
-      );
-  } catch {
-    /* Evidence errors must not replace the primary failure. */
-  }
   return detail;
 }
 try {
@@ -206,6 +216,13 @@ try {
     try {
       const b = loginBudget(c);
       lastBudget = b;
+      if (b.first_measurement_error) {
+        const first = resolve(directory, "first-measurement-exception.json");
+        if (!existsSync(first))
+          writeFileSync(first, JSON.stringify(b.first_measurement_error), {
+            flag: "wx",
+          });
+      }
       highest = Math.max(highest, b.conservative_additional);
       appendFileSync(
         resolve(directory, "storage-observations.jsonl"),
