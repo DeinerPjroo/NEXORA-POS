@@ -75,19 +75,19 @@ final class B4Attempt10Fixtures
         $m = ['source_digest_at_start' => NexoraRetentionEvidence::sources(), 'database' => $db, 'token' => $token, 'phase' => 'migrating', 'single_case' => '', 'filter' => $filter, 'created_at' => gmdate(DATE_ATOM), 'attempt10_id' => $c['id'], 'local_financial' => $slot === 'local', 'local_commercial' => true, 'local_identity' => true, 'local_network' => true, 'identity_sandbox' => false, 'account_revoked' => false];
         $s = ['context_id' => $c['id'], 'slot' => $slot, 'filter' => $filter, 'database' => $db, 'user' => $user, 'password' => $password, 'manifest' => $manifest, 'environment' => $env];
         file_put_contents($file, json_encode($s, JSON_THROW_ON_ERROR));
-        file_put_contents($manifest, json_encode($m, JSON_THROW_ON_ERROR));
         B4Attempt10::registerResource($manifest);
+        file_put_contents($manifest, json_encode($m, JSON_THROW_ON_ERROR));
         $q = $p->quote($user)."@'127.0.0.1'";
         $created = false;
         $log = $root.'/runs/'.$db.'.migration.log';
-        file_put_contents($log, '');
         B4Attempt10::registerResource($log);
+        file_put_contents($log, '');
         $channel = B4DdlClient::issue($c, 'provider', $slot, $db);
         $ddl = B4DdlClient::connect($channel, $p);
         try {
             $ddl->before('provider:create');
-            $p->exec('CREATE DATABASE `'.$db.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
             B4Attempt10::registerResource($root.'/data/'.$db);
+            $p->exec('CREATE DATABASE `'.$db.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
             $p->exec('CREATE USER '.$q.' IDENTIFIED BY '.$p->quote($password));
             $created = true;
             $p->exec('GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,REFERENCES,DROP ON `'.$db.'`.* TO '.$q);
@@ -227,8 +227,8 @@ final class B4Attempt10Fixtures
                 },
                 'evidence' => function () use (&$m, $s, $process, $p) {
                     if ($process) {
-                        NexoraRetentionEvidence::close($m, $s['manifest'], 'scripts/evaluate-sql.php', $process->getOutput().$process->getErrorOutput(), true, $p);
                         B4Attempt10::registerResource($s['manifest'].'.result.log');
+                        NexoraRetentionEvidence::close($m, $s['manifest'], 'scripts/evaluate-sql.php', $process->getOutput().$process->getErrorOutput(), true, $p);
                     }
                 },
             ], function ($name, Throwable $error) use ($c) {

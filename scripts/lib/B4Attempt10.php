@@ -23,13 +23,19 @@ final class B4Attempt10
             throw new RuntimeException('Changed attempt10 manifest');
         }
         $c = json_decode(file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
-        if (($c['version'] ?? null) !== 1 || ($c['id'] ?? '') !== $id || ($c['attempt'] ?? null) !== 10 || ! in_array($c['kind'] ?? '', ['integrated', 'directed'], true) || ! ((($c['authorization'] ?? '') === '713aba44-integral10' && ($c['historical_floor'] ?? 0) === 1935421440) || (($c['authorization'] ?? '') === '94845ae7-integral10' && ($c['historical_floor'] ?? 0) === 1979215872 && ($c['coordination_version'] ?? 0) === 1) || (($c['authorization'] ?? '') === '0878cfbd-integral10' && ($c['historical_floor'] ?? 0) === 2051854336 && ($c['coordination_version'] ?? 0) === 2) || (($c['authorization'] ?? '') === 'fa3ebd0b-integral10' && ($c['historical_floor'] ?? 0) === 2123702272 && ($c['coordination_version'] ?? 0) === 3)) || ($c['maximum_additional'] ?? 0) !== 209715200 || ($c['cumulative_maximum'] ?? 0) !== 2684354560 || $norm($c['stop_file'] ?? '') !== $norm(dirname($file).'/attempt10-'.$id.'.stop.json') || $norm($c['run_root'] ?? '') !== $norm($root.'/.runtime/b4-attempt10-'.$id)) {
+        $safePoint = ($c['authorization'] ?? '') === 'cb9db8bf-integral10' && ($c['historical_floor'] ?? 0) === 2199375872 && ($c['coordination_version'] ?? 0) === 3 && ($c['storage_policy_version'] ?? 0) === 2 && ($c['owned_inventory_complete'] ?? false) === true;
+        if (($c['version'] ?? null) !== 1 || ($c['id'] ?? '') !== $id || ($c['attempt'] ?? null) !== 10 || ! in_array($c['kind'] ?? '', ['integrated', 'directed'], true) || ! ($safePoint || (($c['authorization'] ?? '') === '713aba44-integral10' && ($c['historical_floor'] ?? 0) === 1935421440) || (($c['authorization'] ?? '') === '94845ae7-integral10' && ($c['historical_floor'] ?? 0) === 1979215872 && ($c['coordination_version'] ?? 0) === 1) || (($c['authorization'] ?? '') === '0878cfbd-integral10' && ($c['historical_floor'] ?? 0) === 2051854336 && ($c['coordination_version'] ?? 0) === 2) || (($c['authorization'] ?? '') === 'fa3ebd0b-integral10' && ($c['historical_floor'] ?? 0) === 2123702272 && ($c['coordination_version'] ?? 0) === 3)) || ($c['maximum_additional'] ?? 0) !== 209715200 || ($c['cumulative_maximum'] ?? 0) !== 2684354560 || $norm($c['stop_file'] ?? '') !== $norm(dirname($file).'/attempt10-'.$id.'.stop.json') || $norm($c['run_root'] ?? '') !== $norm($root.'/.runtime/b4-attempt10-'.$id)) {
             throw new RuntimeException('Mismatched attempt10 manifest');
         }
 
-        if (($c['storage_policy_version'] ?? 1) === 2) {
+        if (($c['storage_policy_version'] ?? 1) === 2 && ! $safePoint) {
             throw new RuntimeException('Owned policy2 real context blocked: Git coverage pending');
         }
+
+        if ($safePoint && ! hash_equals((string) ($c['inventory_descriptor_sha256'] ?? ''), hash_file('sha256', $c['run_root'].'/inventory-descriptor.json'))) {
+            throw new RuntimeException('Safe-point inventory descriptor changed');
+        }
+        $c['sha'] = hash_file('sha256', $file);
 
         return $c;
     }

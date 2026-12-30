@@ -384,7 +384,11 @@ try {
   };
   writeFileSync(resolve(root, "result.json"), JSON.stringify(report, null, 2));
   writeFileSync(
-    ".runtime/b4-final-20261226/flow-approved-fa3e.json",
+    process.argv.includes("--cb9-final")
+      ? ".runtime/b4-final-20261226/flow-approved-cb9-final.json"
+      : process.argv.includes("--cb9")
+        ? ".runtime/b4-final-20261226/flow-approved-cb9.json"
+        : ".runtime/b4-final-20261226/flow-approved-fa3e.json",
     JSON.stringify(report, null, 2),
     { flag: "wx" },
   );

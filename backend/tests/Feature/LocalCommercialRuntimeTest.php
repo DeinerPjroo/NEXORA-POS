@@ -52,10 +52,10 @@ final class LocalCommercialRuntimeTest extends TestCase
         $adminSql = null;
         $identity = (array) DB::selectOne('SELECT @@datadir datadir,@@version version,@@innodb_force_recovery recovery');
         $dir = $root.'/.runtime/b4-exchange-'.bin2hex(random_bytes(8));
-        mkdir($dir, 0700);
         if (getenv('NEXORA_B4_ATTEMPT') === '10') {
             \B4Attempt10::registerResource($dir);
         }
+        mkdir($dir, 0700);
         $sidProcess = new Process(['C:/Windows/System32/whoami.exe', '/user', '/fo', 'csv', '/nh']);
         $sidProcess->mustRun();
         preg_match('/S-1-5-[0-9-]+/', $sidProcess->getOutput(), $sidMatch);

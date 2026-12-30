@@ -8,6 +8,7 @@ import {
 import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
+import { SafePointSupervisor } from "./lib/b4-safe-point-supervisor.mjs";
 import {
   attempt10Context,
   attempt10Budget,
@@ -22,7 +23,7 @@ export async function runAttempt10() {
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, "attempt10-prepared-fa3e.json"), "utf8"),
+      readFileSync(resolve(base, "attempt10-prepared-cb9.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",
@@ -61,85 +62,102 @@ export async function runAttempt10() {
     NEXORA_KEEP_TEST_RUN: "1",
     NEXORA_B4_REUSE_APPROVED_FILTERS: "1",
   };
-  // These are read-only verification steps, not another migration or test run.
-  execFileSync(
-    "C:/xampp/php/php.exe",
-    ["scripts/evaluation-database.php", "status"],
-    { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
-  );
-  execFileSync(
-    "C:/xampp/php/php.exe",
-    ["scripts/b4-attempt10-prepare.php", "verify"],
-    { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
-  );
-  let last = attempt10Budget("attempt10-monitor", 40 * 1024 ** 2); // remaining UI/log growth, not a new package
-  writeFileSync(
-    once,
-    JSON.stringify({ id: c.id, attempt: 10, at: new Date().toISOString() }),
-    { flag: "wx" },
-  );
-  const output = resolve(c.run_root, "integrated-attempt10.private.log");
-  const child = spawn(
-    "C:/xampp/php/php.exe",
-    [
-      "-d",
-      "extension=sodium",
-      "scripts/evaluate-sql.php",
-      "--filter=LocalCommercialRuntimeTest",
-      "--local-financial",
-    ],
-    { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
-  );
-  for (const stream of [child.stdout, child.stderr])
-    stream.on("data", (b) => appendFileSync(output, b));
-  let reason = null;
-  const timer = setInterval(() => {
-    try {
-      last = attempt10Budget("attempt10-monitor");
-    } catch (e) {
-      reason ??= "storage_guard";
-      attempt10StorageFailure(e, c, last);
-      requestSupervisedStop(reason);
-    }
-  }, 500);
-  let code;
+  let inventoryFailure = null;
+  const inventory = new SafePointSupervisor(c, {
+    root,
+    descriptor: resolve(c.run_root, "inventory-descriptor.json"),
+    descriptorSha: c.inventory_descriptor_sha256,
+    checkContext: () => attempt10Context(),
+    fail: (e) => {
+      inventoryFailure ??= e;
+      requestSupervisedStop("inventory_guard");
+    },
+  });
+  inventory.start();
   try {
-    code = await new Promise((yes, no) => {
-      child.once("error", no);
-      child.once("close", yes);
-    });
-  } finally {
-    clearInterval(timer);
-  }
-  // Always revoke both owned accounts, even if one child failed before starting.
-  try {
+    await inventory.resume(ready.inventory_resume_sha256);
+    // These are read-only verification steps, not another migration or test run.
     execFileSync(
       "C:/xampp/php/php.exe",
-      ["scripts/b4-attempt10-prepare.php", "revoke"],
+      ["scripts/evaluation-database.php", "status"],
       { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
     );
-  } catch {
-    reason ??= "account_revocation_unconfirmed";
-  }
-  if (!reason && !existsSync(c.stop_file))
-    last = attempt10Budget("attempt10-monitor");
-  const result = {
-    id: c.id,
-    attempt: 10,
-    code,
-    reason,
-    state: code === 0 && !reason ? "segment_passed" : "failed",
-    budget: last,
-    finished: new Date().toISOString(),
-  };
-  writeFileSync(
-    resolve(c.run_root, "outcome.json"),
-    JSON.stringify(result, null, 2),
-  );
-  if (!existsSync(c.stop_file))
-    requestSupervisedStop(
-      code === 0 && !reason ? "integral_complete" : "integral_failed",
+    execFileSync(
+      "C:/xampp/php/php.exe",
+      ["scripts/b4-attempt10-prepare.php", "verify"],
+      { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
     );
-  console.log(JSON.stringify(result));
-  process.exitCode = code === 0 && !reason ? 0 : 1;
+    let last = attempt10Budget("attempt10-monitor", 40 * 1024 ** 2); // remaining UI/log growth, not a new package
+    writeFileSync(
+      once,
+      JSON.stringify({ id: c.id, attempt: 10, at: new Date().toISOString() }),
+      { flag: "wx" },
+    );
+    const output = resolve(c.run_root, "integrated-attempt10.private.log");
+    const child = spawn(
+      "C:/xampp/php/php.exe",
+      [
+        "-d",
+        "extension=sodium",
+        "scripts/evaluate-sql.php",
+        "--filter=LocalCommercialRuntimeTest",
+        "--local-financial",
+      ],
+      { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (b) => appendFileSync(output, b));
+    let reason = null;
+    const timer = setInterval(() => {
+      try {
+        last = attempt10Budget("attempt10-monitor");
+      } catch (e) {
+        reason ??= "storage_guard";
+        attempt10StorageFailure(e, c, last);
+        requestSupervisedStop(reason);
+      }
+    }, 500);
+    let code;
+    try {
+      code = await new Promise((yes, no) => {
+        child.once("error", no);
+        child.once("close", yes);
+      });
+    } finally {
+      clearInterval(timer);
+    }
+    // Always revoke both owned accounts, even if one child failed before starting.
+    try {
+      execFileSync(
+        "C:/xampp/php/php.exe",
+        ["scripts/b4-attempt10-prepare.php", "revoke"],
+        { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
+      );
+    } catch {
+      reason ??= "account_revocation_unconfirmed";
+    }
+    if (!reason && !existsSync(c.stop_file))
+      last = attempt10Budget("attempt10-monitor");
+    const result = {
+      id: c.id,
+      attempt: 10,
+      code,
+      reason,
+      state: code === 0 && !reason ? "segment_passed" : "failed",
+      budget: last,
+      finished: new Date().toISOString(),
+    };
+    writeFileSync(
+      resolve(c.run_root, "outcome.json"),
+      JSON.stringify(result, null, 2),
+    );
+    if (!existsSync(c.stop_file))
+      requestSupervisedStop(
+        code === 0 && !reason ? "integral_complete" : "integral_failed",
+      );
+    console.log(JSON.stringify(result));
+    process.exitCode = code === 0 && !reason ? 0 : 1;
+  } finally {
+    inventory.close();
+  }
 }

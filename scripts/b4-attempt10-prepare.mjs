@@ -25,11 +25,16 @@ import {
   preferredPreparationError,
 } from "./lib/b4-preparation-flow.mjs";
 import { loadTLS } from "../local-server/tls.mjs";
+import {
+  SafePointSupervisor,
+  safePointDescriptor,
+} from "./lib/b4-safe-point-supervisor.mjs";
+import { SafePointDdlCoordinator } from "./lib/b4-safe-point-ddl.mjs";
 
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-fa3e.json");
+  prepared = resolve(BASE, "attempt10-prepared-cb9.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -37,15 +42,32 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-fa3e-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-cb9-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
   free = fs.bavail * fs.bsize;
+const monitor = JSON.parse(
+  readFileSync(resolve(BASE, "monitor-approved-cb9.json")),
+);
+if (
+  !monitor.passed ||
+  monitor.authorization !== "cb9db8bf" ||
+  monitor.history !== 2199375872 ||
+  monitor.forecast > 209715200
+)
+  throw Error("Complete monitor prerequisites required");
+for (const [path, digest] of Object.entries(monitor.source_sha256))
+  if (
+    createHash("sha256")
+      .update(readFileSync(resolve(ROOT, path)))
+      .digest("hex") !== digest
+  )
+    throw Error("Monitor prerequisite source changed");
 if (
   free < 9 * 1024 ** 3 ||
   free - 209715200 < 8 * 1024 ** 3 ||
-  2123702272 + 209715200 > 2684354560
+  2199375872 + 209715200 > 2684354560
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -98,7 +120,7 @@ const native = JSON.parse(
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
 const coordination = JSON.parse(
-  readFileSync(resolve(BASE, "flow-approved-fa3e.json"), "utf8"),
+  readFileSync(resolve(BASE, "flow-approved-cb9-final.json"), "utf8"),
 );
 if (
   !coordination.passed ||
@@ -150,15 +172,23 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "fa3ebd0b-integral10",
-  historical_floor: 2123702272,
+  authorization: "cb9db8bf-integral10",
+  historical_floor: 2199375872,
   coordination_version: 3,
+  storage_policy_version: 2,
+  owned_inventory_complete: true,
   maximum_additional: 209715200,
   cumulative_maximum: 2684354560,
   anchor_free: free,
   run_root,
   stop_file: resolve(SUP, `attempt10-${id}.stop.json`),
 };
+const descriptorFile = resolve(run_root, "inventory-descriptor.json");
+const descriptor = safePointDescriptor(ROOT, c, monitor.artifact_roots);
+writeFileSync(descriptorFile, JSON.stringify(descriptor), { flag: "wx" });
+c.inventory_descriptor_sha256 = createHash("sha256")
+  .update(readFileSync(descriptorFile))
+  .digest("hex");
 const file = resolve(SUP, `attempt10-${id}.json`),
   bytes = JSON.stringify(c, null, 2),
   sha = createHash("sha256").update(bytes).digest("hex");
@@ -185,7 +215,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-fa3e-consumed.json"),
+  resolve(BASE, "attempt10-preparation-cb9-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -193,6 +223,7 @@ let timer = null,
   last = null,
   primary = null;
 let ddl = null;
+let inventory = null;
 function stopPreparation(error) {
   if (!primary) primary = error;
   attempt10StorageFailure(error, c, last);
@@ -246,7 +277,22 @@ async function command(name, args, input = null) {
   return Buffer.concat(out).toString("utf8");
 }
 try {
+  inventory = new SafePointSupervisor(
+    { ...c, sha },
+    {
+      root: ROOT,
+      checkContext: () => attempt10Context(),
+      fail: stopPreparation,
+      descriptor: descriptorFile,
+      descriptorSha: c.inventory_descriptor_sha256,
+    },
+  );
+  inventory.start();
+  await inventory.baseline();
   last = attempt10Budget("attempt10-initial");
+  // Full run forecast: 48 MiB SQL, 72 MiB package, 36 MiB browser/logs,
+  // 10 MiB code/checkpoints plus the existing 20 MiB reservation.
+  attempt10Budget("complete-run-forecast", 166 * 1024 ** 2);
   const sourceMap = {},
     sourcePaths = {};
   const admit = (unit, path) => {
@@ -269,7 +315,7 @@ try {
     ))
       admit("migration:" + f.slice(0, -4), dir + "/" + f);
   const control = initializeDdlControl({ ...c, sha }, sourceMap, sourcePaths);
-  ddl = new DdlCoordinator({ ...c, sha }, control, {
+  ddl = await new SafePointDdlCoordinator({ ...c, sha }, control, {
     checkContext: () => {
       attempt10Context();
       if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
@@ -277,6 +323,7 @@ try {
     measure: (forecast) =>
       (last = attempt10Budget("attempt10-monitor", forecast)),
     onStop: stopPreparation,
+    inventory,
   }).start();
   const phpStep = (name, action, sodium = false) =>
     command(name, [
@@ -320,15 +367,17 @@ try {
   await runPreparationFlow(
     {
       executionKind: "real",
-      guard: () => {
+      guard: async () => {
         if (primary) throw primary;
         attempt10Context();
         if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
+        await inventory.refresh(Date.now());
+        attempt10Budget("preparation-admission");
       },
       begin: async () => {},
       prepareSlot: (slot) => phpStep("prepare-" + slot, slot, true),
-      checkpoints: (slot) => {
-        ddl.requireHealthyIdle();
+      checkpoints: async (slot) => {
+        await ddl.requireHealthyIdle();
         const workers = readdirSync(resolve(run_root, "ddl/channels"))
           .map((id) =>
             JSON.parse(
@@ -402,7 +451,8 @@ try {
             resolve(run_root, "local-install.private.json"),
           ]),
         ),
-      resumeCopyWatch: () => {
+      resumeCopyWatch: async () => {
+        await inventory.refresh(Date.now());
         last = attempt10Budget("attempt10-monitor");
         watch();
       },
@@ -461,7 +511,7 @@ try {
           timeout: 20000,
         });
       },
-      seal: (receipt) => {
+      seal: async (receipt) => {
         const sources = [
           "scripts/b4-final-stabilize.mjs",
           "scripts/b4-attempt10-runner.mjs",
@@ -478,6 +528,10 @@ try {
           "scripts/lib/b4-ddl-coordinator.mjs",
           "scripts/lib/b4-stabilization-budget.mjs",
           "scripts/lib/b4-storage-measurement.mjs",
+          "scripts/lib/b4-safe-point-inventory.mjs",
+          "scripts/lib/b4-safe-point-supervisor.mjs",
+          "scripts/lib/b4-safe-point-ddl.mjs",
+          "scripts/lib/B4OwnedStoragePolicy.php",
           "scripts/evaluate-sql.php",
           "backend/tests/Feature/LocalCommercialRuntimeTest.php",
           "backend/tests/Feature/CloudCommercialExchangeTest.php",
@@ -491,6 +545,7 @@ try {
         const ready = {
           ...pointer,
           ...receipt,
+          inventory_resume_sha256: await inventory.save(),
           source_sha256: Object.fromEntries(
             sources.map((p) => [
               p,
@@ -514,6 +569,7 @@ try {
         ddl = null;
         clearInterval(timer);
         timer = null;
+        inventory?.close();
       },
     },
     "real",
@@ -542,6 +598,7 @@ try {
   console.log(JSON.stringify({ prepared: false, id, error: e.message }));
   process.exitCode = 1;
 } finally {
+  inventory?.close();
   ddl?.close();
   clearInterval(timer);
 }

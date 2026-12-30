@@ -1,4 +1,5 @@
 import { ownedStorageSample } from "./b4-owned-storage-policy.mjs";
+import { readSafePointBudget } from "./b4-safe-point-supervisor.mjs";
 import { persistStorageJournal } from "./b4-storage-journal.mjs";
 import {
   readFileSync,
@@ -59,7 +60,13 @@ export function attempt10Context(env = process.env) {
         c.coordination_version === 2) ||
       (c.authorization === "fa3ebd0b-integral10" &&
         c.historical_floor === 2123702272 &&
-        c.coordination_version === 3)
+        c.coordination_version === 3) ||
+      (c.authorization === "cb9db8bf-integral10" &&
+        c.historical_floor === 2199375872 &&
+        c.coordination_version === 3 &&
+        c.storage_policy_version === 2 &&
+        c.owned_inventory_complete === true &&
+        /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256 ?? ""))
     ) ||
     c.maximum_additional !== 209715200 ||
     c.cumulative_maximum !== 2684354560 ||
@@ -67,8 +74,18 @@ export function attempt10Context(env = process.env) {
     norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
   )
     throw Error("Changed attempt10 manifest");
-  if (c.storage_policy_version === 2)
+  if (
+    c.storage_policy_version === 2 &&
+    c.authorization !== "cb9db8bf-integral10"
+  )
     throw Error("Owned policy2 real context blocked: Git coverage pending");
+  if (
+    c.storage_policy_version === 2 &&
+    createHash("sha256")
+      .update(readFileSync(resolve(c.run_root, "inventory-descriptor.json")))
+      .digest("hex") !== c.inventory_descriptor_sha256
+  )
+    throw Error("Safe-point inventory descriptor changed");
   return { ...c, file, sha };
 }
 export function attempt10Running(role, env = process.env) {
@@ -112,8 +129,9 @@ export function registerAttempt10Resource(path, env = process.env) {
 }
 const peaks = new Map();
 export function attempt10Budget(stage, forecast = 0, env = process.env) {
-  const c = attempt10Running("budget:" + stage, env),
-    fs = statfsSync(ROOT),
+  const c = attempt10Running("budget:" + stage, env);
+  if (c.storage_policy_version === 2) return readSafePointBudget(c, forecast);
+  const fs = statfsSync(ROOT),
     free = fs.bavail * fs.bsize;
   const peakDir = resolve(c.run_root, "budget-peaks");
   mkdirSync(peakDir, { recursive: true });

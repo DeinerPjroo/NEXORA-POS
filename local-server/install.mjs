@@ -96,8 +96,8 @@ export async function install(input) {
   input.environment = Object.fromEntries(
     Object.entries(input.environment).filter(([k]) => allowed.includes(k)),
   );
-  mkdirSync(root, { recursive: true });
   if (process.env.NEXORA_B4_ATTEMPT === "10") registerAttempt10Resource(root);
+  mkdirSync(root, { recursive: true });
   // Restrict only this new directory. No global accounts, services, or policy changes.
   execFileSync(
     "C:/Windows/System32/icacls.exe",

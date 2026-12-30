@@ -1,0 +1,405 @@
+import {
+  fullInventory,
+  inventoryGrowth,
+  requireFreshInventory,
+} from "./b4-safe-point-inventory.mjs";
+import {
+  readFileSync,
+  readdirSync,
+  existsSync,
+  writeFileSync,
+  statfsSync,
+  lstatSync,
+} from "node:fs";
+import { resolve, relative, isAbsolute } from "node:path";
+import { createHash } from "node:crypto";
+import { persistStorageJournal } from "./b4-storage-journal.mjs";
+
+export const SAFE_HISTORY = 2199375872;
+export const SNAPSHOT_AGE_MS = 10000;
+export const SAFE_RESERVE = 20971520;
+const norm = (p) => resolve(p).toLowerCase();
+const hash = (b) => createHash("sha256").update(b).digest("hex");
+const inside = (parent, child) => {
+  const r = relative(norm(parent), norm(child));
+  return !r || (!r.startsWith("..") && !isAbsolute(r));
+};
+
+export function safePointGroups(root) {
+  root = resolve(root);
+  return [
+    { name: "git", roots: [resolve(root, ".git")] },
+    {
+      name: "repository",
+      roots: [root],
+      exclude: [
+        ".git",
+        ".runtime",
+        ".codex",
+        ".agents",
+        ".aws",
+        "frontend/node_modules",
+        "backend/vendor",
+      ].map((p) => resolve(root, p)),
+    },
+  ];
+}
+
+export function safePointDescriptor(root, c, extraRoots = []) {
+  const sql = resolve(root, ".runtime/sql-eval6a2-11.4.14-3322");
+  const shared = [sql, resolve(sql, "data"), resolve(sql, "runs")].flatMap(
+    (p) =>
+      readdirSync(p, { withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => resolve(p, e.name)),
+  );
+  if (existsSync(resolve(sql, "tmp"))) shared.push(resolve(sql, "tmp"));
+  return {
+    version: 2,
+    id: c.id,
+    history: SAFE_HISTORY,
+    reserve: SAFE_RESERVE,
+    preparation_allowance: 2097152,
+    baseline_groups: [
+      ...safePointGroups(root),
+      { name: "sql-shared", roots: shared },
+    ],
+    extra_roots: extraRoots,
+    watched_parents: [
+      ".runtime",
+      ".runtime/local-server",
+      ".runtime/sql-eval6a2-11.4.14-3322/data",
+      ".runtime/sql-eval6a2-11.4.14-3322/runs",
+    ].map((p) => ({
+      path: resolve(root, p),
+      entries: readdirSync(resolve(root, p)),
+    })),
+  };
+}
+
+// One complete inventory per safe point. The Git baseline is refreshed at
+// most every five seconds; its ten-second admission lease is covered by the
+// same explicit 20 MiB reserve. No filesystem event cache is used.
+export class SafePointSupervisor {
+  constructor(c, { root, checkContext, fail, descriptor, descriptorSha }) {
+    this.c = c;
+    this.root = resolve(root);
+    this.checkContext = checkContext;
+    this.fail = fail;
+    this.descriptor = descriptor;
+    this.descriptorSha = descriptorSha;
+    this.previous = new Map();
+    this.growth = 0;
+    this.high = 0;
+    this.last = null;
+    this.pending = null;
+    this.failure = null;
+    this.processes = new Set();
+    this.rootsSeen = new Set();
+  }
+  live() {
+    this.checkContext();
+    if (this.failure) throw this.failure;
+    if (existsSync(this.c.stop_file)) throw Error("Safe-point STOP");
+    const bytes = readFileSync(this.descriptor);
+    if (hash(bytes) !== this.descriptorSha)
+      throw Error("Inventory descriptor changed");
+    const s = statfsSync(this.root),
+      free = s.bavail * s.bsize;
+    if (free < 8589934592)
+      throw Object.assign(Error("Physical storage floor"), {
+        code: "PHYSICAL_LIMIT",
+      });
+    for (const pid of this.processes) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        throw Object.assign(Error("Supervised process lost"), {
+          code: "INVENTORY_COMMUNICATION",
+        });
+      }
+    }
+    return free;
+  }
+  async baseline() {
+    this.baselineReady = false;
+    const d = JSON.parse(readFileSync(this.descriptor));
+    if (
+      d.version !== 2 ||
+      d.id !== this.c.id ||
+      d.history !== SAFE_HISTORY ||
+      d.reserve !== SAFE_RESERVE
+    )
+      throw Error("Inventory descriptor mismatch");
+    this.d = d;
+    for (const group of d.baseline_groups) {
+      const snap = await fullInventory(group.roots, {
+        assertLive: () => this.scanLive(),
+        exclude: group.exclude ?? [],
+      });
+      this.previous.set(group.name, snap);
+      writeFileSync(
+        resolve(this.c.run_root, `inventory-baseline-${group.name}.json`),
+        JSON.stringify(snap),
+        { flag: "wx" },
+      );
+    }
+    const record = await this.refresh();
+    this.baselineReady = true;
+    return record;
+  }
+  start() {
+    this.fast = setInterval(() => {
+      try {
+        this.live();
+        if (this.last && !this.reserved)
+          requireFreshInventory(this.last, {
+            maxAgeMs: SNAPSHOT_AGE_MS,
+            reservation: SAFE_RESERVE,
+            requiredBytes: SAFE_RESERVE,
+          });
+      } catch (e) {
+        this.stop(e);
+      }
+    }, 100);
+    this.timer = setInterval(() => {
+      if (this.baselineReady && !this.reserved)
+        this.refresh().catch((e) => this.stop(e));
+    }, 500);
+    return this;
+  }
+  close() {
+    clearInterval(this.fast);
+    clearInterval(this.timer);
+  }
+  async save() {
+    const path = resolve(this.c.run_root, "inventory-resume.private.json");
+    const state = () =>
+      JSON.stringify({
+        id: this.c.id,
+        context_sha: this.c.sha,
+        growth: this.growth,
+        high: this.high,
+        previous: [...this.previous],
+        roots_seen: [...this.rootsSeen],
+      });
+    writeFileSync(path, state());
+    await this.refresh(Date.now());
+    writeFileSync(path, state());
+    return hash(readFileSync(path));
+  }
+  async resume(expectedSha) {
+    const bytes = readFileSync(
+      resolve(this.c.run_root, "inventory-resume.private.json"),
+    );
+    if (hash(bytes) !== expectedSha) throw Error("Inventory resume changed");
+    const s = JSON.parse(bytes);
+    if (
+      s.id !== this.c.id ||
+      s.context_sha !== this.c.sha ||
+      !Number.isSafeInteger(s.high) ||
+      s.high < SAFE_RESERVE
+    )
+      throw Error("Inventory resume identity rejected");
+    this.d = JSON.parse(readFileSync(this.descriptor));
+    this.growth = s.growth;
+    this.high = s.high;
+    this.previous = new Map(s.previous);
+    this.rootsSeen = new Set(s.roots_seen);
+    const record = await this.refresh(Date.now());
+    this.baselineReady = true;
+    return record;
+  }
+  stop(error) {
+    if (!this.failure) {
+      this.failure = error;
+      this.fail(error);
+    }
+  }
+  async refresh(after = 0) {
+    while (this.pending) {
+      const record = await this.pending;
+      if (record.measurement_started_at >= after) return record;
+    }
+    this.pending = this.measure().finally(() => {
+      this.pending = null;
+    });
+    return this.pending;
+  }
+  scanLive() {
+    if (!this.scanGuardAt || performance.now() - this.scanGuardAt >= 25) {
+      this.live();
+      this.scanGuardAt = performance.now();
+    }
+  }
+  async measure() {
+    const measurementStarted = Date.now(),
+      free = this.live(),
+      d = this.d;
+    const changes = [];
+    const take = async (name, roots, exclude = [], historical = false) => {
+      const old = this.previous.get(name);
+      for (const root of roots) {
+        for (
+          let p = resolve(root);
+          inside(this.root, p);
+          p = resolve(p, "..")
+        ) {
+          if (lstatSync(p).isSymbolicLink())
+            throw Error("Redirected inventory ancestor");
+          if (norm(p) === norm(this.root)) break;
+        }
+      }
+      const snap = await fullInventory(roots, {
+        assertLive: () => this.scanLive(),
+        exclude,
+      });
+      if (old) {
+        const delta = inventoryGrowth(old, snap);
+        this.growth += delta.growth;
+        changes.push({
+          name,
+          added: delta.added.length,
+          modified: delta.modified.length,
+          missing: delta.missing.length,
+          deletion_credit: 0,
+        });
+      } else if (!historical)
+        this.growth += (snap.observed_rows ?? snap.rows).reduce(
+          (n, r) => n + r.bytes,
+          0,
+        );
+      this.previous.set(name, snap);
+      return snap;
+    };
+    // Unchanged source and Git still require complete renewed inventories.
+    for (const group of d.baseline_groups) {
+      const old = this.previous.get(group.name);
+      if (!old || Date.now() - old.at >= 5000)
+        await take(group.name, group.roots, group.exclude ?? [], true);
+    }
+    const resources = [this.c.run_root, ...d.extra_roots];
+    const registry = resolve(this.c.run_root, "resources");
+    if (existsSync(registry))
+      for (const f of readdirSync(registry).filter((f) =>
+        f.endsWith(".json"),
+      )) {
+        const r = JSON.parse(readFileSync(resolve(registry, f)));
+        if (r.id !== this.c.id || typeof r.path !== "string")
+          throw Error("Foreign registered resource");
+        const rel = relative(this.root, resolve(r.path)).replaceAll("\\", "/");
+        if (
+          !/^\.runtime\/(?:local-server\/[a-f0-9-]{36}|b4-exchange-[a-f0-9]{16}|sql-eval6a2-11\.4\.14-3322\/(?:data\/nexora_test_[a-f0-9]{16}|runs\/nexora_test_[a-f0-9]{16}\.[a-z.]+))$/.test(
+            rel,
+          )
+        )
+          throw Error("Foreign inventory path");
+        if (existsSync(r.path)) {
+          resources.push(r.path);
+          this.rootsSeen.add(norm(r.path));
+        } else if (this.rootsSeen.has(norm(r.path)))
+          throw Error("Registered resource disappeared");
+      }
+    for (const watch of d.watched_parents)
+      for (const entry of readdirSync(watch.path)) {
+        if (watch.entries.includes(entry)) continue;
+        const p = resolve(watch.path, entry);
+        if (!resources.some((r) => inside(r, p)))
+          throw Object.assign(Error("Unknown inventory resource"), {
+            code: "OWNED_UNKNOWN",
+          });
+      }
+    await take("owned", resources);
+    this.live();
+    for (const group of d.baseline_groups)
+      requireFreshInventory(this.previous.get(group.name), {
+        maxAgeMs: SNAPSHOT_AGE_MS,
+        reservation: SAFE_RESERVE,
+        requiredBytes: SAFE_RESERVE,
+      });
+    this.high = Math.max(
+      this.high,
+      this.growth + SAFE_RESERVE + d.preparation_allowance,
+    );
+    if (
+      this.high > this.c.maximum_additional ||
+      SAFE_HISTORY + this.high > this.c.cumulative_maximum
+    )
+      throw Object.assign(Error("Owned storage budget exceeded"), {
+        code: "OWNED_LIMIT",
+      });
+    const record = {
+      id: this.c.id,
+      context_sha: this.c.sha,
+      policy_version: 2,
+      measurement_complete: true,
+      at: new Date().toISOString(),
+      measurement_started_at: measurementStarted,
+      inventory_at: Date.now(),
+      sequence: (this.last?.sequence ?? 0) + 1,
+      free: this.live(),
+      owned: this.growth,
+      reserve: SAFE_RESERVE,
+      conservative_additional: this.high,
+      cumulative_conservative: SAFE_HISTORY + this.high,
+      remaining: this.c.cumulative_maximum - SAFE_HISTORY - this.high,
+      global_variation_charged: false,
+      global_free_decrease_observation: Math.max(0, this.c.anchor_free - free),
+      changes,
+    };
+    persistStorageJournal(this.c.run_root, "attempt10-monitor", record, {
+      id: this.c.id,
+      latest: true,
+      assertLive: () => this.live(),
+      assertPhysical: () => this.live(),
+    });
+    this.last = { ...record, complete: true, at: record.inventory_at };
+    return record;
+  }
+}
+
+// Shared by synchronous Node consumers (including the installer). The parent
+// keeps measuring while those children run. Never fall back to policy1.
+export function readSafePointBudget(c, forecast = 0) {
+  if (lstatSync(resolve(c.run_root, "storage-latest.json")).isSymbolicLink())
+    throw Error("Redirected storage checkpoint");
+  const b = JSON.parse(
+    readFileSync(resolve(c.run_root, "storage-latest.json")),
+  );
+  const s = statfsSync(c.run_root),
+    free = s.bavail * s.bsize;
+  if (
+    c.storage_policy_version !== 2 ||
+    c.authorization !== "cb9db8bf-integral10" ||
+    c.historical_floor !== SAFE_HISTORY ||
+    b.id !== c.id ||
+    b.context_sha !== c.sha ||
+    b.policy_version !== 2 ||
+    b.global_variation_charged !== false
+  )
+    throw Error("Safe-point policy identity rejected");
+  requireFreshInventory(
+    { complete: b.measurement_complete, at: b.inventory_at },
+    {
+      maxAgeMs: SNAPSHOT_AGE_MS,
+      reservation: b.reserve,
+      requiredBytes: SAFE_RESERVE,
+    },
+  );
+  if (
+    !Number.isSafeInteger(b.conservative_additional) ||
+    !Number.isSafeInteger(b.owned) ||
+    b.owned < 0 ||
+    b.owned + SAFE_RESERVE > b.conservative_additional ||
+    b.cumulative_conservative !==
+      c.historical_floor + b.conservative_additional ||
+    !Number.isSafeInteger(forecast) ||
+    forecast < 0 ||
+    b.conservative_additional + forecast > c.maximum_additional ||
+    c.historical_floor + b.conservative_additional + forecast >
+      c.cumulative_maximum ||
+    free < 8589934592
+  )
+    throw Error("Safe-point budget rejected");
+  return { ...b, free, forecast };
+}

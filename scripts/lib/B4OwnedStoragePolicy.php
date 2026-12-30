@@ -10,7 +10,14 @@ final class B4OwnedStoragePolicy
             throw new RuntimeException('Owned storage snapshot identity rejected');
         }
         $additional = $snapshot['conservative_additional'] ?? null;
-        if (! is_int($additional) || $additional < 0 || ($context['historical_floor'] ?? 0) !== 2177335296 || ($context['maximum_additional'] ?? 0) !== 209715200 || ($context['cumulative_maximum'] ?? 0) !== 2684354560) {
+        $safePoint = ($context['authorization'] ?? '') === 'cb9db8bf-integral10';
+        if ($safePoint && (! is_int($snapshot['owned'] ?? null) || $snapshot['owned'] < 0 || $additional < $snapshot['owned'] + 20971520 || ($snapshot['cumulative_conservative'] ?? null) !== $context['historical_floor'] + $additional)) {
+            throw new RuntimeException('Safe-point checkpoint accounting rejected');
+        }
+        if ($safePoint && (($snapshot['context_sha'] ?? '') !== ($context['sha'] ?? '') || ! is_int($snapshot['inventory_at'] ?? null) || $snapshot['inventory_at'] > (int) floor(microtime(true) * 1000) || (int) floor(microtime(true) * 1000) - $snapshot['inventory_at'] > 10000 || ($snapshot['reserve'] ?? 0) !== 20971520)) {
+            throw new RuntimeException('Safe-point inventory stale or invalid');
+        }
+        if (! is_int($additional) || $additional < 0 || ($context['historical_floor'] ?? 0) !== ($safePoint ? 2199375872 : 2177335296) || ($context['maximum_additional'] ?? 0) !== 209715200 || ($context['cumulative_maximum'] ?? 0) !== 2684354560) {
             throw new RuntimeException('Owned storage policy mismatch');
         }
         if ($free < 8589934592 || $additional > $context['maximum_additional'] || $context['cumulative_maximum'] < $context['historical_floor'] + $additional) {
