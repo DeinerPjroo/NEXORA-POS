@@ -27,6 +27,10 @@ final class B4Attempt10
             throw new RuntimeException('Mismatched attempt10 manifest');
         }
 
+        if (($c['storage_policy_version'] ?? 1) === 2) {
+            throw new RuntimeException('Owned policy2 real context blocked: Git coverage pending');
+        }
+
         return $c;
     }
 
@@ -49,6 +53,12 @@ final class B4Attempt10
         $free = (int) disk_free_space(dirname(__DIR__, 2));
         if (($b['id'] ?? '') !== $c['id'] || ! is_int($b['conservative_additional'] ?? null)) {
             throw new RuntimeException('Missing attempt10 storage checkpoint');
+        }
+        if (($c['storage_policy_version'] ?? 1) === 2) {
+            require_once __DIR__.'/B4OwnedStoragePolicy.php';
+            B4OwnedStoragePolicy::validate($b, $c, $free);
+
+            return;
         }
         $additional = max($b['conservative_additional'], 0, $c['anchor_free'] - $free);
         if ($free < 8589934592 || $additional > $c['maximum_additional'] || $c['cumulative_maximum'] < $c['historical_floor'] + $additional) {

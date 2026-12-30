@@ -217,8 +217,12 @@ export class DdlCoordinator {
       known = this.lastApproved?.conservative_additional ?? 0;
     if (
       free < 8589934592 ||
-      observed > this.c.maximum_additional ||
-      this.c.historical_floor + Math.max(observed, known) >
+      (this.c.storage_policy_version !== 2 &&
+        observed > this.c.maximum_additional) ||
+      this.c.historical_floor +
+        (this.c.storage_policy_version === 2
+          ? known
+          : Math.max(observed, known)) >
         this.c.cumulative_maximum
     )
       throw Object.assign(Error("Login diagnostic storage rejected"), {
@@ -226,7 +230,7 @@ export class DdlCoordinator {
       });
     if (this.active) {
       const growth = Math.max(0, this.active.freeAtPermit - free);
-      if (growth > this.reservation)
+      if (this.c.storage_policy_version !== 2 && growth > this.reservation)
         throw Object.assign(Error("DDL reservation exceeded"), {
           code: "DDL_RESERVATION",
         });

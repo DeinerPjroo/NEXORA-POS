@@ -1,3 +1,5 @@
+import { ownedStorageSample } from "./b4-owned-storage-policy.mjs";
+import { persistStorageJournal } from "./b4-storage-journal.mjs";
 import {
   readFileSync,
   writeFileSync,
@@ -65,6 +67,8 @@ export function attempt10Context(env = process.env) {
     norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
   )
     throw Error("Changed attempt10 manifest");
+  if (c.storage_policy_version === 2)
+    throw Error("Owned policy2 real context blocked: Git coverage pending");
   return { ...c, file, sha };
 }
 export function attempt10Running(role, env = process.env) {
@@ -145,16 +149,34 @@ export function attempt10Budget(stage, forecast = 0, env = process.env) {
         throw Error("Foreign resource path");
       if (existsSync(r.path)) owned += size(r.path);
     }
-  const b = conservativeStorageSample({
-    free,
-    anchorFree: c.anchor_free,
-    owned,
-    previousAdditional: previous,
-    reserve: 20971520,
-    maximum: c.maximum_additional - forecast,
-    floor: c.historical_floor,
-    cumulativeMaximum: c.cumulative_maximum - forecast,
-  });
+  if (c.storage_policy_version === 2 && !c.owned_inventory_complete)
+    throw Error("Owned inventory coverage not authorized");
+  const b =
+    c.storage_policy_version === 2
+      ? ownedStorageSample({
+          free,
+          anchorFree: c.anchor_free,
+          owned,
+          previousAdditional: previous,
+          reserve: 20971520,
+          forecast,
+          history: c.historical_floor,
+          cap: c.maximum_additional,
+          globalCap: c.cumulative_maximum,
+          complete: samples.every((s) => s.complete),
+          identity: c.id,
+          expectedIdentity: c.id,
+        })
+      : conservativeStorageSample({
+          free,
+          anchorFree: c.anchor_free,
+          owned,
+          previousAdditional: previous,
+          reserve: 20971520,
+          maximum: c.maximum_additional - forecast,
+          floor: c.historical_floor,
+          cumulativeMaximum: c.cumulative_maximum - forecast,
+        });
   peaks.set(c.id, b.conservative_additional);
   const first = samples.find((s) => s.first_error)?.first_error ?? null;
   if (first) {
@@ -176,25 +198,29 @@ export function attempt10Budget(stage, forecast = 0, env = process.env) {
     forecast,
     first_measurement_error: first,
     measurement_scans: samples.reduce((n, s) => n + s.scans, 0),
+    measurement_complete: samples.every((s) => s.complete === true),
   };
-  const key = createHash("sha256").update(stage).digest("hex"),
-    target = resolve(peakDir, key + ".json"),
-    temp = target + "." + randomUUID() + ".pending";
-  writeFileSync(
-    temp,
-    JSON.stringify({ id: c.id, additional: b.conservative_additional }),
-  );
-  renameSync(temp, target);
-  appendFileSync(
-    resolve(c.run_root, "storage-observations.jsonl"),
-    JSON.stringify(record) + "\n",
-  );
-  if (stage === "attempt10-monitor" || stage === "attempt10-initial") {
-    const t = resolve(c.run_root, "storage-latest.json"),
-      tmp = t + ".pending";
-    writeFileSync(tmp, JSON.stringify(record));
-    renameSync(tmp, t);
-  }
+  persistStorageJournal(c.run_root, stage, record, {
+    id: c.id,
+    latest: stage === "attempt10-monitor" || stage === "attempt10-initial",
+    assertLive: () => {
+      attempt10Context(env);
+      if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
+    },
+    assertPhysical: () => {
+      const s = statfsSync(ROOT),
+        available = s.bavail * s.bsize;
+      if (
+        available < 8589934592 ||
+        Math.max(record.conservative_additional, c.anchor_free - available) >
+          c.maximum_additional ||
+        c.historical_floor +
+          Math.max(record.conservative_additional, c.anchor_free - available) >
+          c.cumulative_maximum
+      )
+        throw Error("Login diagnostic storage rejected");
+    },
+  });
   return record;
 }
 export function attempt10StorageFailure(error, c, last) {
