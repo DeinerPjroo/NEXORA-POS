@@ -30,11 +30,15 @@ import {
   safePointDescriptor,
 } from "./lib/b4-safe-point-supervisor.mjs";
 import { SafePointDdlCoordinator } from "./lib/b4-safe-point-ddl.mjs";
+import {
+  ContinuityLease,
+  createContinuityKey,
+} from "./lib/b4-continuity-lease.mjs";
 
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-cb9.json");
+  prepared = resolve(BASE, "attempt10-prepared-7b2.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -42,18 +46,18 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-cb9-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-7b2-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
   free = fs.bavail * fs.bsize;
 const monitor = JSON.parse(
-  readFileSync(resolve(BASE, "monitor-approved-cb9.json")),
+  readFileSync(resolve(BASE, "monitor-approved-7b2.json")),
 );
 if (
   !monitor.passed ||
-  monitor.authorization !== "cb9db8bf" ||
-  monitor.history !== 2199375872 ||
+  monitor.authorization !== "7b2e09e8" ||
+  monitor.history !== 2347565056 ||
   monitor.forecast > 209715200
 )
   throw Error("Complete monitor prerequisites required");
@@ -67,7 +71,7 @@ for (const [path, digest] of Object.entries(monitor.source_sha256))
 if (
   free < 9 * 1024 ** 3 ||
   free - 209715200 < 8 * 1024 ** 3 ||
-  2199375872 + 209715200 > 2684354560
+  2347565056 + 209715200 > 2684354560
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -120,7 +124,7 @@ const native = JSON.parse(
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
 const coordination = JSON.parse(
-  readFileSync(resolve(BASE, "flow-approved-cb9-final.json"), "utf8"),
+  readFileSync(resolve(BASE, "flow-approved-7b2-final.json"), "utf8"),
 );
 if (
   !coordination.passed ||
@@ -172,9 +176,11 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "cb9db8bf-integral10",
-  historical_floor: 2199375872,
-  coordination_version: 3,
+  authorization: "7b2e09e8-integral10",
+  historical_floor: 2347565056,
+  coordination_version: 4,
+  continuity_required: true,
+  continuity_key_sha256: createContinuityKey(run_root),
   storage_policy_version: 2,
   owned_inventory_complete: true,
   maximum_additional: 209715200,
@@ -215,7 +221,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-cb9-consumed.json"),
+  resolve(BASE, "attempt10-preparation-7b2-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -224,6 +230,8 @@ let timer = null,
   primary = null;
 let ddl = null;
 let inventory = null;
+let continuity = null;
+let packageBeforeOwned = null;
 function stopPreparation(error) {
   if (!primary) primary = error;
   attempt10StorageFailure(error, c, last);
@@ -261,10 +269,28 @@ async function command(name, args, input = null) {
   p.stderr.on("data", (b) => err.push(b));
   if (input) p.stdin.end(JSON.stringify(input));
   else p.stdin.end();
-  const code = await new Promise((yes, no) => {
-    p.once("error", no);
-    p.once("close", yes);
-  });
+  let stoppedAt = null;
+  // Preserve the original read-only filter check's 20-second bound while
+  // yielding the event loop to continuity supervision.
+  const deadline =
+    name === "filters" ? setTimeout(() => p.kill(), 20000) : null;
+  const drain = setInterval(() => {
+    if (primary) {
+      stoppedAt ??= performance.now();
+      if (performance.now() - stoppedAt > 25000 && p.exitCode === null)
+        p.kill();
+    }
+  }, 100);
+  let code;
+  try {
+    code = await new Promise((yes, no) => {
+      p.once("error", no);
+      p.once("close", yes);
+    });
+  } finally {
+    clearInterval(drain);
+    clearTimeout(deadline);
+  }
   writeFileSync(
     resolve(run_root, name + ".private.log"),
     Buffer.concat([...out, ...err]),
@@ -277,6 +303,11 @@ async function command(name, args, input = null) {
   return Buffer.concat(out).toString("utf8");
 }
 try {
+  continuity = new ContinuityLease({ ...c, file, sha }, "prepare", {
+    fail: stopPreparation,
+    requireAC: true,
+  });
+  await continuity.start();
   inventory = new SafePointSupervisor(
     { ...c, sha },
     {
@@ -425,13 +456,13 @@ try {
         JSON.parse(
           readFileSync(resolve(run_root, "local-install.private.json")),
         ),
-      interfaces: () =>
+      interfaces: async () =>
         JSON.parse(
-          execFileSync(
+          await command("interfaces", [
             process.execPath,
-            ["local-server/network.mjs", "--interfaces"],
-            { cwd: ROOT, env, encoding: "utf8", windowsHide: true },
-          ),
+            "local-server/network.mjs",
+            "--interfaces",
+          ]),
         ),
       localLease: () => slotData("local"),
       persistInput: (input) =>
@@ -439,7 +470,15 @@ try {
           resolve(run_root, "local-install.private.json"),
           JSON.stringify(input),
         ),
-      pauseCopyWatch: () => {
+      pauseCopyWatch: async () => {
+        const before = await inventory.refresh(Date.now());
+        attempt10Budget("package-reservation", 72 * 1024 ** 2);
+        packageBeforeOwned = before.owned;
+        inventory.reserved = true;
+        inventory.telemetry.record("operation_reserved", {
+          kind: "package",
+          reservation_bytes: 72 * 1024 ** 2,
+        });
         clearInterval(timer);
         timer = null;
       },
@@ -452,7 +491,16 @@ try {
           ]),
         ),
       resumeCopyWatch: async () => {
-        await inventory.refresh(Date.now());
+        inventory.reserved = false;
+        const after = await inventory.refresh(Date.now());
+        if (
+          packageBeforeOwned === null ||
+          after.owned - packageBeforeOwned > 72 * 1024 ** 2
+        )
+          throw Object.assign(Error("Package reservation exceeded"), {
+            code: "OWNED_LIMIT",
+          });
+        packageBeforeOwned = null;
         last = attempt10Budget("attempt10-monitor");
         watch();
       },
@@ -501,15 +549,9 @@ try {
             ...(profile === "cloud" ? ["--cloud-profile"] : []),
           ]),
         ),
-      filters: () => {
+      filters: async () => {
         const php = `require $argv[1].'/backend/vendor/autoload.php'; Tests\\Support\\B4FilterEvidence::verify($argv[1],json_decode(file_get_contents($argv[1].'/.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json'),true,32,JSON_THROW_ON_ERROR));echo 'verified';`;
-        execFileSync("C:/xampp/php/php.exe", ["-r", php, ROOT], {
-          cwd: ROOT,
-          env,
-          encoding: "utf8",
-          windowsHide: true,
-          timeout: 20000,
-        });
+        await command("filters", ["C:/xampp/php/php.exe", "-r", php, ROOT]);
       },
       seal: async (receipt) => {
         const sources = [
@@ -532,6 +574,11 @@ try {
           "scripts/lib/b4-safe-point-supervisor.mjs",
           "scripts/lib/b4-safe-point-ddl.mjs",
           "scripts/lib/B4OwnedStoragePolicy.php",
+          "scripts/lib/b4-continuity-lease.mjs",
+          "scripts/b4-continuity-lease.ps1",
+          "scripts/b4-continuity-launch.ps1",
+          "scripts/lib/B4ContinuityLease.php",
+          "scripts/lib/b4-supervisor-telemetry.mjs",
           "scripts/evaluate-sql.php",
           "backend/tests/Feature/LocalCommercialRuntimeTest.php",
           "backend/tests/Feature/CloudCommercialExchangeTest.php",
@@ -564,12 +611,13 @@ try {
           resolve(run_root, "preparation-secondary.jsonl"),
           JSON.stringify({ component, error_class: error.name }) + "\n",
         ),
-      close: () => {
+      close: async () => {
         ddl?.close();
         ddl = null;
         clearInterval(timer);
         timer = null;
-        inventory?.close();
+        await inventory?.drain();
+        await continuity?.close();
       },
     },
     "real",
@@ -598,7 +646,14 @@ try {
   console.log(JSON.stringify({ prepared: false, id, error: e.message }));
   process.exitCode = 1;
 } finally {
-  inventory?.close();
+  try {
+    await inventory?.drain();
+  } catch {}
+  try {
+    await continuity?.close();
+  } catch (e) {
+    if (!primary) throw e;
+  }
   ddl?.close();
   clearInterval(timer);
 }

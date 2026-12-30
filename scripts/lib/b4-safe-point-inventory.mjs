@@ -12,6 +12,7 @@ export async function fullInventory(
     maxScans = 8,
     onScan = () => {},
     exclude = [],
+    onOperation = () => {},
   } = {},
 ) {
   if (
@@ -46,6 +47,14 @@ export async function fullInventory(
     if (performance.now() - started >= deadlineMs)
       throw Object.assign(Error("Full inventory deadline"), {
         code: "INVENTORY_DEADLINE",
+        diagnostic: {
+          operation: "inventory",
+          started_mono_ms: started,
+          finished_mono_ms: performance.now(),
+          elapsed_ms: performance.now() - started,
+          deadline_ms: deadlineMs,
+          pid: process.pid,
+        },
       });
   };
   for (let scan = 1; scan <= maxScans; scan++) {
@@ -56,6 +65,7 @@ export async function fullInventory(
       while (pending.length) {
         live();
         const batch = pending.splice(0, 32);
+        onOperation("metadata_batch", batch.length);
         const records = await Promise.all(
           batch.map(async (p) => {
             live();
@@ -81,6 +91,7 @@ export async function fullInventory(
             };
           }),
         );
+        onOperation("metadata_batch_complete", 0);
         for (const r of records) {
           rows.push(r.row);
           pending.push(

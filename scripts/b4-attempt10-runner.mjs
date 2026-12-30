@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { SafePointSupervisor } from "./lib/b4-safe-point-supervisor.mjs";
+import { ContinuityLease } from "./lib/b4-continuity-lease.mjs";
 import {
   attempt10Context,
   attempt10Budget,
@@ -23,7 +24,7 @@ export async function runAttempt10() {
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, "attempt10-prepared-cb9.json"), "utf8"),
+      readFileSync(resolve(base, "attempt10-prepared-7b2.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",
@@ -73,20 +74,41 @@ export async function runAttempt10() {
       requestSupervisedStop("inventory_guard");
     },
   });
-  inventory.start();
+  const continuity = new ContinuityLease(c, "integral", {
+    requireAC: true,
+    fail: (e) => {
+      inventoryFailure ??= e;
+      requestSupervisedStop("supervisor_continuity");
+    },
+  });
+  const readOnly = async (args) => {
+    const p = spawn("C:/xampp/php/php.exe", args, {
+      cwd: root,
+      env,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const bytes = [];
+    p.stdout.on("data", (b) => bytes.push(b));
+    p.stderr.on("data", (b) => bytes.push(b));
+    const deadline = setTimeout(() => p.kill(), 20000);
+    try {
+      const code = await new Promise((yes, no) => {
+        p.once("error", no);
+        p.once("close", yes);
+      });
+      if (code !== 0) throw Error("Integral read-only prerequisite failed");
+    } finally {
+      clearTimeout(deadline);
+    }
+  };
   try {
+    await continuity.start();
+    inventory.start();
     await inventory.resume(ready.inventory_resume_sha256);
     // These are read-only verification steps, not another migration or test run.
-    execFileSync(
-      "C:/xampp/php/php.exe",
-      ["scripts/evaluation-database.php", "status"],
-      { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
-    );
-    execFileSync(
-      "C:/xampp/php/php.exe",
-      ["scripts/b4-attempt10-prepare.php", "verify"],
-      { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
-    );
+    await readOnly(["scripts/evaluation-database.php", "status"]);
+    await readOnly(["scripts/b4-attempt10-prepare.php", "verify"]);
     let last = attempt10Budget("attempt10-monitor", 40 * 1024 ** 2); // remaining UI/log growth, not a new package
     writeFileSync(
       once,
@@ -128,16 +150,15 @@ export async function runAttempt10() {
     }
     // Always revoke both owned accounts, even if one child failed before starting.
     try {
-      execFileSync(
-        "C:/xampp/php/php.exe",
-        ["scripts/b4-attempt10-prepare.php", "revoke"],
-        { cwd: root, env, stdio: "pipe", windowsHide: true, timeout: 20000 },
-      );
+      await readOnly(["scripts/b4-attempt10-prepare.php", "revoke"]);
     } catch {
       reason ??= "account_revocation_unconfirmed";
     }
     if (!reason && !existsSync(c.stop_file))
       last = attempt10Budget("attempt10-monitor");
+    if (inventoryFailure)
+      reason ??= inventoryFailure.code ?? "supervisor_guard";
+    await inventory.drain();
     const result = {
       id: c.id,
       attempt: 10,
@@ -158,6 +179,10 @@ export async function runAttempt10() {
     console.log(JSON.stringify(result));
     process.exitCode = code === 0 && !reason ? 0 : 1;
   } finally {
-    inventory.close();
+    try {
+      await inventory.drain();
+    } finally {
+      await continuity.close();
+    }
   }
 }

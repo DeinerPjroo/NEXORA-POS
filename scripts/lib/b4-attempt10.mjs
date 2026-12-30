@@ -1,5 +1,6 @@
 import { ownedStorageSample } from "./b4-owned-storage-policy.mjs";
 import { readSafePointBudget } from "./b4-safe-point-supervisor.mjs";
+import { assertContinuityLease } from "./b4-continuity-lease.mjs";
 import { persistStorageJournal } from "./b4-storage-journal.mjs";
 import {
   readFileSync,
@@ -66,6 +67,14 @@ export function attempt10Context(env = process.env) {
         c.coordination_version === 3 &&
         c.storage_policy_version === 2 &&
         c.owned_inventory_complete === true &&
+        /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256 ?? "")) ||
+      (c.authorization === "7b2e09e8-integral10" &&
+        c.historical_floor === 2347565056 &&
+        c.coordination_version === 4 &&
+        c.storage_policy_version === 2 &&
+        c.owned_inventory_complete === true &&
+        c.continuity_required === true &&
+        /^[a-f0-9]{64}$/.test(c.continuity_key_sha256 ?? "") &&
         /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256 ?? ""))
     ) ||
     c.maximum_additional !== 209715200 ||
@@ -76,7 +85,7 @@ export function attempt10Context(env = process.env) {
     throw Error("Changed attempt10 manifest");
   if (
     c.storage_policy_version === 2 &&
-    c.authorization !== "cb9db8bf-integral10"
+    !["cb9db8bf-integral10", "7b2e09e8-integral10"].includes(c.authorization)
   )
     throw Error("Owned policy2 real context blocked: Git coverage pending");
   if (
@@ -91,6 +100,7 @@ export function attempt10Context(env = process.env) {
 export function attempt10Running(role, env = process.env) {
   const c = attempt10Context(env);
   if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
+  assertContinuityLease(c);
   appendFileSync(
     resolve(c.run_root, "supervision.jsonl"),
     JSON.stringify({

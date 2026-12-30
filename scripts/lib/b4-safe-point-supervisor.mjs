@@ -14,8 +14,24 @@ import {
 import { resolve, relative, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
 import { persistStorageJournal } from "./b4-storage-journal.mjs";
+import { SupervisorTelemetry } from "./b4-supervisor-telemetry.mjs";
+import { assertContinuityLease } from "./b4-continuity-lease.mjs";
 
 export const SAFE_HISTORY = 2199375872;
+export const CONTINUITY_HISTORY = 2347565056;
+export function approvedHistory(c) {
+  if (
+    c.authorization === "7b2e09e8-integral10" &&
+    c.historical_floor === CONTINUITY_HISTORY
+  )
+    return CONTINUITY_HISTORY;
+  if (
+    c.authorization === "cb9db8bf-integral10" &&
+    c.historical_floor === SAFE_HISTORY
+  )
+    return SAFE_HISTORY;
+  throw Error("Approved storage history rejected");
+}
 export const SNAPSHOT_AGE_MS = 10000;
 export const SAFE_RESERVE = 20971520;
 const norm = (p) => resolve(p).toLowerCase();
@@ -57,7 +73,7 @@ export function safePointDescriptor(root, c, extraRoots = []) {
   return {
     version: 2,
     id: c.id,
-    history: SAFE_HISTORY,
+    history: approvedHistory(c),
     reserve: SAFE_RESERVE,
     preparation_allowance: 2097152,
     baseline_groups: [
@@ -96,9 +112,14 @@ export class SafePointSupervisor {
     this.failure = null;
     this.processes = new Set();
     this.rootsSeen = new Set();
+    this.telemetry = new SupervisorTelemetry(c.run_root, c.id, (e) =>
+      this.stop(e),
+    );
   }
   live() {
+    this.telemetry.assertContinuity();
     this.checkContext();
+    assertContinuityLease(this.c);
     if (this.failure) throw this.failure;
     if (existsSync(this.c.stop_file)) throw Error("Safe-point STOP");
     const bytes = readFileSync(this.descriptor);
@@ -127,16 +148,17 @@ export class SafePointSupervisor {
     if (
       d.version !== 2 ||
       d.id !== this.c.id ||
-      d.history !== SAFE_HISTORY ||
+      d.history !== approvedHistory(this.c) ||
       d.reserve !== SAFE_RESERVE
     )
       throw Error("Inventory descriptor mismatch");
     this.d = d;
     for (const group of d.baseline_groups) {
-      const snap = await fullInventory(group.roots, {
-        assertLive: () => this.scanLive(),
-        exclude: group.exclude ?? [],
-      });
+      const snap = await this.inventory(
+        group.name,
+        group.roots,
+        group.exclude ?? [],
+      );
       this.previous.set(group.name, snap);
       writeFileSync(
         resolve(this.c.run_root, `inventory-baseline-${group.name}.json`),
@@ -149,6 +171,7 @@ export class SafePointSupervisor {
     return record;
   }
   start() {
+    this.telemetry.start();
     this.fast = setInterval(() => {
       try {
         this.live();
@@ -169,8 +192,13 @@ export class SafePointSupervisor {
     return this;
   }
   close() {
+    this.telemetry.close();
     clearInterval(this.fast);
     clearInterval(this.timer);
+  }
+  async drain() {
+    this.close();
+    if (this.pending) await this.pending;
   }
   async save() {
     const path = resolve(this.c.run_root, "inventory-resume.private.json");
@@ -250,10 +278,7 @@ export class SafePointSupervisor {
           if (norm(p) === norm(this.root)) break;
         }
       }
-      const snap = await fullInventory(roots, {
-        assertLive: () => this.scanLive(),
-        exclude,
-      });
+      const snap = await this.inventory(name, roots, exclude);
       if (old) {
         const delta = inventoryGrowth(old, snap);
         this.growth += delta.growth;
@@ -323,7 +348,7 @@ export class SafePointSupervisor {
     );
     if (
       this.high > this.c.maximum_additional ||
-      SAFE_HISTORY + this.high > this.c.cumulative_maximum
+      this.c.historical_floor + this.high > this.c.cumulative_maximum
     )
       throw Object.assign(Error("Owned storage budget exceeded"), {
         code: "OWNED_LIMIT",
@@ -341,8 +366,9 @@ export class SafePointSupervisor {
       owned: this.growth,
       reserve: SAFE_RESERVE,
       conservative_additional: this.high,
-      cumulative_conservative: SAFE_HISTORY + this.high,
-      remaining: this.c.cumulative_maximum - SAFE_HISTORY - this.high,
+      cumulative_conservative: this.c.historical_floor + this.high,
+      remaining:
+        this.c.cumulative_maximum - this.c.historical_floor - this.high,
       global_variation_charged: false,
       global_free_decrease_observation: Math.max(0, this.c.anchor_free - free),
       changes,
@@ -355,6 +381,21 @@ export class SafePointSupervisor {
     });
     this.last = { ...record, complete: true, at: record.inventory_at };
     return record;
+  }
+  async inventory(name, roots, exclude) {
+    this.telemetry.begin(name, "full_inventory");
+    try {
+      const result = await fullInventory(roots, {
+        assertLive: () => this.scanLive(),
+        exclude,
+        onOperation: (op, n) => this.telemetry.io(op, n),
+      });
+      this.telemetry.end();
+      return result;
+    } catch (e) {
+      this.telemetry.end(e);
+      throw e;
+    }
   }
 }
 
@@ -370,8 +411,8 @@ export function readSafePointBudget(c, forecast = 0) {
     free = s.bavail * s.bsize;
   if (
     c.storage_policy_version !== 2 ||
-    c.authorization !== "cb9db8bf-integral10" ||
-    c.historical_floor !== SAFE_HISTORY ||
+    !["cb9db8bf-integral10", "7b2e09e8-integral10"].includes(c.authorization) ||
+    c.historical_floor !== approvedHistory(c) ||
     b.id !== c.id ||
     b.context_sha !== c.sha ||
     b.policy_version !== 2 ||

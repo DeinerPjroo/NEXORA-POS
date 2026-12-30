@@ -167,11 +167,22 @@ export class DdlCoordinator {
         at: new Date().toISOString(),
         reason: ["DDL_STORAGE_LIMIT", "DDL_RESERVATION"].includes(error.code)
           ? "storage_limit"
-          : error.code === "MEASUREMENT_UNSTABLE"
-            ? "storage_measurement_error"
-            : "ddl_coordination_error",
+          : ["SUPERVISOR_CONTINUITY_LOST", "SUPERVISOR_COMMUNICATION"].includes(
+                error.code,
+              )
+            ? error.code === "SUPERVISOR_COMMUNICATION"
+              ? "supervisor_communication_error"
+              : "supervisor_continuity_error"
+            : [
+                  "MEASUREMENT_UNSTABLE",
+                  "INVENTORY_DEADLINE",
+                  "INVENTORY_INCOMPLETE",
+                ].includes(error.code)
+              ? "storage_measurement_error"
+              : "ddl_coordination_error",
         error_class: error.name ?? "Error",
         error_code: error.code ?? "DDL_CONTROL",
+        supervisor_diagnostic: error.diagnostic ?? null,
         syscall: typeof error.syscall === "string" ? error.syscall : null,
         source_path: safePath(error.path),
         destination_path: safePath(error.dest),

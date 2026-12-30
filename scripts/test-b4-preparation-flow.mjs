@@ -384,11 +384,15 @@ try {
   };
   writeFileSync(resolve(root, "result.json"), JSON.stringify(report, null, 2));
   writeFileSync(
-    process.argv.includes("--cb9-final")
-      ? ".runtime/b4-final-20261226/flow-approved-cb9-final.json"
-      : process.argv.includes("--cb9")
-        ? ".runtime/b4-final-20261226/flow-approved-cb9.json"
-        : ".runtime/b4-final-20261226/flow-approved-fa3e.json",
+    process.argv.includes("--7b2-final")
+      ? ".runtime/b4-final-20261226/flow-approved-7b2-final.json"
+      : process.argv.includes("--7b2")
+        ? ".runtime/b4-final-20261226/flow-approved-7b2.json"
+        : process.argv.includes("--cb9-final")
+          ? ".runtime/b4-final-20261226/flow-approved-cb9-final.json"
+          : process.argv.includes("--cb9")
+            ? ".runtime/b4-final-20261226/flow-approved-cb9.json"
+            : ".runtime/b4-final-20261226/flow-approved-fa3e.json",
     JSON.stringify(report, null, 2),
     { flag: "wx" },
   );

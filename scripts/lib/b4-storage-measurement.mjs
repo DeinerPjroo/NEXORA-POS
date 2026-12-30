@@ -1,5 +1,6 @@
 import { readdirSync, statSync, lstatSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { latestApprovedBudget } from "./b4-supervisor-telemetry.mjs";
 
 // A disappearing DDL file must remain a failed measurement, never be counted
 // as zero or confused with a demonstrated capacity overrun.
@@ -19,7 +20,13 @@ export function allocatedTreeBytes(path, io = { readdirSync, statSync }) {
 export function storageFailure(error) {
   const limit = error?.message === "Login diagnostic storage rejected";
   return {
-    reason: limit ? "storage_limit" : "storage_measurement_error",
+    reason: limit
+      ? "storage_limit"
+      : error?.code === "SUPERVISOR_CONTINUITY_LOST"
+        ? "supervisor_continuity_error"
+        : error?.code === "SUPERVISOR_COMMUNICATION"
+          ? "supervisor_communication_error"
+          : "storage_measurement_error",
     error_class: /^[A-Za-z]+$/.test(error?.name ?? "") ? error.name : "Error",
     error_code: /^[A-Z0-9_]{1,40}$/.test(error?.code ?? "") ? error.code : null,
   };
@@ -34,7 +41,12 @@ export function recordFirstStorageFault(file, error, lastApproved) {
         ...detail,
         first_scan_exception: error.first_sanitized_error ?? null,
         at: new Date().toISOString(),
-        last_successful_budget: lastApproved,
+        last_successful_budget: latestApprovedBudget(
+          resolve(file, ".."),
+          lastApproved?.id,
+          lastApproved,
+        ),
+        supervisor_diagnostic: error.diagnostic ?? null,
       }),
       { flag: "wx" },
     );
