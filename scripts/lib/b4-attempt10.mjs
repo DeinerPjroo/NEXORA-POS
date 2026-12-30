@@ -54,7 +54,10 @@ export function attempt10Context(env = process.env) {
         c.coordination_version === 1) ||
       (c.authorization === "0878cfbd-integral10" &&
         c.historical_floor === 2051854336 &&
-        c.coordination_version === 2)
+        c.coordination_version === 2) ||
+      (c.authorization === "fa3ebd0b-integral10" &&
+        c.historical_floor === 2123702272 &&
+        c.coordination_version === 3)
     ) ||
     c.maximum_additional !== 209715200 ||
     c.cumulative_maximum !== 2684354560 ||

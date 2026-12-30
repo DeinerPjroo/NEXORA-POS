@@ -5,6 +5,7 @@ import {
   existsSync,
   statfsSync,
   readdirSync,
+  appendFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
@@ -19,13 +20,16 @@ import {
   DdlCoordinator,
   initializeDdlControl,
 } from "./lib/b4-ddl-coordinator.mjs";
-import { checkSlotInstallerInput } from "./lib/b4-preparation-contracts.mjs";
+import {
+  runPreparationFlow,
+  preferredPreparationError,
+} from "./lib/b4-preparation-flow.mjs";
 import { loadTLS } from "../local-server/tls.mjs";
 
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-0878.json");
+  prepared = resolve(BASE, "attempt10-prepared-fa3e.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -33,7 +37,7 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-0878-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-fa3e-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
@@ -41,7 +45,7 @@ const fs = statfsSync(ROOT),
 if (
   free < 9 * 1024 ** 3 ||
   free - 209715200 < 8 * 1024 ** 3 ||
-  2051854336 + 209715200 > 2684354560
+  2123702272 + 209715200 > 2684354560
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -94,12 +98,12 @@ const native = JSON.parse(
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
 const coordination = JSON.parse(
-  readFileSync(resolve(BASE, "contracts-approved-0878.json"), "utf8"),
+  readFileSync(resolve(BASE, "flow-approved-fa3e.json"), "utf8"),
 );
 if (
   !coordination.passed ||
   coordination.sql_fixtures !== 0 ||
-  coordination.contract_cases < 20
+  coordination.scenarios < 12
 )
   throw Error("Preparation contract prerequisites missing");
 for (const [path, sha] of Object.entries(coordination.source_sha256))
@@ -146,9 +150,9 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "0878cfbd-integral10",
-  historical_floor: 2051854336,
-  coordination_version: 2,
+  authorization: "fa3ebd0b-integral10",
+  historical_floor: 2123702272,
+  coordination_version: 3,
   maximum_additional: 209715200,
   cumulative_maximum: 2684354560,
   anchor_free: free,
@@ -181,7 +185,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-0878-consumed.json"),
+  resolve(BASE, "attempt10-preparation-fa3e-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -234,7 +238,11 @@ async function command(name, args, input = null) {
     resolve(run_root, name + ".private.log"),
     Buffer.concat([...out, ...err]),
   );
-  if (code !== 0) throw Error("Preparation step failed: " + name);
+  if (code !== 0)
+    throw preferredPreparationError(
+      primary,
+      Error("Preparation step failed: " + name),
+    );
   return Buffer.concat(out).toString("utf8");
 }
 try {
@@ -270,57 +278,20 @@ try {
       (last = attempt10Budget("attempt10-monitor", forecast)),
     onStop: stopPreparation,
   }).start();
-  for (const slot of ["local", "cloud"]) {
-    await command("prepare-" + slot, [
+  const phpStep = (name, action, sodium = false) =>
+    command(name, [
       "C:/xampp/php/php.exe",
-      "-d",
-      "extension=sodium",
+      ...(sodium ? ["-d", "extension=sodium"] : []),
       "scripts/b4-attempt10-prepare.php",
-      slot,
+      action,
     ]);
-    ddl.requireHealthyIdle();
-    const descriptorFiles = readdirSync(resolve(run_root, "ddl/channels"));
-    const workerIds = descriptorFiles.filter((id) => {
-      const cfg = JSON.parse(
-        Buffer.from(
-          JSON.parse(
-            readFileSync(
-              resolve(run_root, "ddl/channels", id, "descriptor.private.json"),
-            ),
-          ).payload,
-          "base64",
-        ),
-      );
-      return cfg.slot === slot && cfg.kind === "migrator";
-    });
-    const checkpoints = readFileSync(
-      resolve(run_root, "ddl/checkpoints.jsonl"),
-      "utf8",
-    )
-      .trim()
-      .split("\n")
-      .map(JSON.parse)
-      .filter((x) => workerIds.includes(x.worker_id) && x.approved);
-    if (
-      workerIds.length !== 1 ||
-      checkpoints.filter((x) => x.unit === "repository:install").length !== 1 ||
-      checkpoints.filter((x) => x.unit.startsWith("migration:")).length !== 125
-    )
-      throw Error(
-        "Repository and125 migration checkpoints required before next fixture",
-      );
-    await command("verify-" + slot, [
-      "C:/xampp/php/php.exe",
-      "scripts/b4-attempt10-prepare.php",
-      "verify-" + slot,
-    ]);
+  const slotData = (slot) => {
     const s = JSON.parse(
         readFileSync(resolve(run_root, "slot-" + slot + ".private.json")),
       ),
-      m = JSON.parse(readFileSync(s.manifest));
-    checkSlotInstallerInput(
-      slot,
-      {
+      manifest = JSON.parse(readFileSync(s.manifest));
+    return {
+      input: {
         tenant: 1,
         branch: 1,
         mode: "isolated-test",
@@ -341,153 +312,212 @@ try {
         },
         environment: s.environment,
       },
-      m,
-      randomUUID(),
-      sid,
-    );
-    writeFileSync(
-      resolve(run_root, "slot-" + slot + "-prerequisites.json"),
-      JSON.stringify({
-        repository_checkpoints: 1,
-        migration_checkpoints: 125,
-        dml_verified: true,
-        installer_contract:
-          slot === "local" ? "verified" : "not_applicable_cloud",
-      }),
-    );
-  }
-  ddl.close();
-  ddl = null;
-  watch();
-  await command("verify-fixtures", [
-    "C:/xampp/php/php.exe",
-    "scripts/b4-attempt10-prepare.php",
-    "verify",
-  ]);
-  await command("prepare-owner", [
-    "C:/xampp/php/php.exe",
-    "-d",
-    "extension=sodium",
-    "scripts/b4-attempt10-prepare.php",
-    "owner",
-  ]);
-  const input = JSON.parse(
-    readFileSync(resolve(run_root, "local-install.private.json"), "utf8"),
-  );
-  const nics = JSON.parse(
-    execFileSync(
-      process.execPath,
-      ["local-server/network.mjs", "--interfaces"],
-      { cwd: ROOT, env, encoding: "utf8", windowsHide: true },
-    ),
-  );
-  const loop = nics.find((n) => n.internal);
-  if (!loop) throw Error("Loopback interface required");
-  input.network.interfaces = [loop.name];
-  writeFileSync(
-    resolve(run_root, "local-install.private.json"),
-    JSON.stringify(input),
-  );
-  // The installer pauses copying and invokes the same complete monitor every64
-  // files. Avoid an independent traversal racing that continuous producer.
-  clearInterval(timer);
-  timer = null;
-  const pack = JSON.parse(
-    await command("package", [
-      process.execPath,
-      "local-server/install.mjs",
-      resolve(run_root, "local-install.private.json"),
-    ]),
-  );
-  last = attempt10Budget("attempt10-monitor");
-  watch();
-  const profileFile = resolve(pack.installation, "profile.private.json"),
-    profile = JSON.parse(readFileSync(profileFile, "utf8"));
-  writeFileSync(
-    resolve(run_root, "package-ready.private.json"),
-    JSON.stringify({
-      installation: pack.installation,
-      database: profile.sql.database,
-      profile_sha256: createHash("sha256")
-        .update(readFileSync(profileFile))
-        .digest("hex"),
-    }),
-  );
-  const tls = loadTLS(pack.installation);
-  writeFileSync(
-    resolve(run_root, "cloud-http.private.json"),
-    JSON.stringify({
-      tls: { key: tls.key.toString(), cert: tls.cert.toString() },
-    }),
-  );
-  writeFileSync(
-    resolve(run_root, "transport.json"),
-    JSON.stringify({ ca: resolve(pack.installation, "tls/ca.pem") }),
-  );
-  await command("firefox-ca", [
-    process.execPath,
-    "local-server/lab-tls-check.mjs",
-    run_root,
-  ]);
-  await command("firefox-ca-cloud", [
-    process.execPath,
-    "local-server/lab-tls-check.mjs",
-    run_root,
-    "--cloud-profile",
-  ]);
-  // Filter results are reused only through the existing strict hash verifier.
-  const php = `require $argv[1].'/backend/vendor/autoload.php'; Tests\\Support\\B4FilterEvidence::verify($argv[1],json_decode(file_get_contents($argv[1].'/.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json'),true,32,JSON_THROW_ON_ERROR));echo 'verified';`;
-  execFileSync("C:/xampp/php/php.exe", ["-r", php, ROOT], {
-    cwd: ROOT,
-    env,
-    encoding: "utf8",
-    windowsHide: true,
-    timeout: 20000,
-  });
-  const sources = [
-    "scripts/b4-final-stabilize.mjs",
-    "scripts/b4-attempt10-runner.mjs",
-    "scripts/b4-attempt10-prepare.mjs",
-    "scripts/lib/b4-supervision.mjs",
-    "scripts/lib/B4Supervision.php",
-    "scripts/lib/b4-attempt10.mjs",
-    "scripts/lib/B4Attempt10.php",
-    "scripts/lib/B4Attempt10Fixtures.php",
-    "scripts/lib/B4DdlClient.php",
-    "scripts/lib/B4MigrationPreparation.php",
-    "scripts/lib/b4-preparation-contracts.mjs",
-    "scripts/lib/b4-ddl-coordinator.mjs",
-    "scripts/lib/b4-stabilization-budget.mjs",
-    "scripts/lib/b4-storage-measurement.mjs",
-    "scripts/evaluate-sql.php",
-    "backend/tests/Feature/LocalCommercialRuntimeTest.php",
-    "backend/tests/Feature/CloudCommercialExchangeTest.php",
-    "local-server/lab-local-browser.mjs",
-    "local-server/lab-browser.mjs",
-    "local-server/lab-financial.php",
-    "local-server/lab-financial.mjs",
-    "local-server/lab-cloud-http.php",
-    "local-server/lab-cloud-server.mjs",
-  ];
-  const ready = {
-    ...pointer,
-    ready: true,
-    attempt: 10,
-    prepared_fixture_count: 2,
-    package_ready: true,
-    firefox_ca_verified: true,
-    filters_reused: true,
-    source_sha256: Object.fromEntries(
-      sources.map((p) => [
-        p,
-        createHash("sha256")
-          .update(readFileSync(resolve(ROOT, p)))
-          .digest("hex"),
-      ]),
-    ),
+      manifest,
+      installation: randomUUID(),
+      ownerSid: sid,
+    };
   };
-  last = attempt10Budget("attempt10-monitor");
-  writeFileSync(prepared, JSON.stringify(ready, null, 2), { flag: "wx" });
+  await runPreparationFlow(
+    {
+      executionKind: "real",
+      guard: () => {
+        if (primary) throw primary;
+        attempt10Context();
+        if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
+      },
+      begin: async () => {},
+      prepareSlot: (slot) => phpStep("prepare-" + slot, slot, true),
+      checkpoints: (slot) => {
+        ddl.requireHealthyIdle();
+        const workers = readdirSync(resolve(run_root, "ddl/channels"))
+          .map((id) =>
+            JSON.parse(
+              Buffer.from(
+                JSON.parse(
+                  readFileSync(
+                    resolve(
+                      run_root,
+                      "ddl/channels",
+                      id,
+                      "descriptor.private.json",
+                    ),
+                  ),
+                ).payload,
+                "base64",
+              ),
+            ),
+          )
+          .filter((x) => x.slot === slot)
+          .map((x) => ({ id: x.id, kind: x.kind }));
+        const checkpoints = readFileSync(
+          resolve(run_root, "ddl/checkpoints.jsonl"),
+          "utf8",
+        )
+          .trim()
+          .split("\n")
+          .map(JSON.parse);
+        return { workers, checkpoints };
+      },
+      verifySlot: (slot) => phpStep("verify-" + slot, "verify-" + slot),
+      slotInput: (slot) => slotData(slot),
+      recordSlot: (slot, proof) =>
+        writeFileSync(
+          resolve(run_root, "slot-" + slot + "-prerequisites.json"),
+          JSON.stringify(proof),
+        ),
+      endDdl: () => {
+        ddl.close();
+        ddl = null;
+        watch();
+      },
+      verifyFixtures: () => phpStep("verify-fixtures", "verify"),
+      prepareOwner: () => phpStep("prepare-owner", "owner", true),
+      installInput: () =>
+        JSON.parse(
+          readFileSync(resolve(run_root, "local-install.private.json")),
+        ),
+      interfaces: () =>
+        JSON.parse(
+          execFileSync(
+            process.execPath,
+            ["local-server/network.mjs", "--interfaces"],
+            { cwd: ROOT, env, encoding: "utf8", windowsHide: true },
+          ),
+        ),
+      localLease: () => slotData("local"),
+      persistInput: (input) =>
+        writeFileSync(
+          resolve(run_root, "local-install.private.json"),
+          JSON.stringify(input),
+        ),
+      pauseCopyWatch: () => {
+        clearInterval(timer);
+        timer = null;
+      },
+      package: async () =>
+        JSON.parse(
+          await command("package", [
+            process.execPath,
+            "local-server/install.mjs",
+            resolve(run_root, "local-install.private.json"),
+          ]),
+        ),
+      resumeCopyWatch: () => {
+        last = attempt10Budget("attempt10-monitor");
+        watch();
+      },
+      profile: (pack) => {
+        const f = resolve(pack.installation, "profile.private.json");
+        return {
+          profile: JSON.parse(readFileSync(f)),
+          environment: JSON.parse(
+            readFileSync(
+              resolve(pack.installation, "environment.private.json"),
+            ),
+          ),
+          profileSha: createHash("sha256")
+            .update(readFileSync(f))
+            .digest("hex"),
+        };
+      },
+      recordPackage: (pack, profile, profileSha) =>
+        writeFileSync(
+          resolve(run_root, "package-ready.private.json"),
+          JSON.stringify({
+            installation: pack.installation,
+            database: profile.sql.database,
+            profile_sha256: profileSha,
+          }),
+        ),
+      tls: (pack) => loadTLS(pack.installation),
+      persistTls: (pack, tls) => {
+        writeFileSync(
+          resolve(run_root, "cloud-http.private.json"),
+          JSON.stringify({
+            tls: { key: tls.key.toString(), cert: tls.cert.toString() },
+          }),
+        );
+        writeFileSync(
+          resolve(run_root, "transport.json"),
+          JSON.stringify({ ca: resolve(pack.installation, "tls/ca.pem") }),
+        );
+      },
+      firefox: async (profile) =>
+        JSON.parse(
+          await command("firefox-ca-" + profile, [
+            process.execPath,
+            "local-server/lab-tls-check.mjs",
+            run_root,
+            ...(profile === "cloud" ? ["--cloud-profile"] : []),
+          ]),
+        ),
+      filters: () => {
+        const php = `require $argv[1].'/backend/vendor/autoload.php'; Tests\\Support\\B4FilterEvidence::verify($argv[1],json_decode(file_get_contents($argv[1].'/.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json'),true,32,JSON_THROW_ON_ERROR));echo 'verified';`;
+        execFileSync("C:/xampp/php/php.exe", ["-r", php, ROOT], {
+          cwd: ROOT,
+          env,
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 20000,
+        });
+      },
+      seal: (receipt) => {
+        const sources = [
+          "scripts/b4-final-stabilize.mjs",
+          "scripts/b4-attempt10-runner.mjs",
+          "scripts/b4-attempt10-prepare.mjs",
+          "scripts/lib/b4-supervision.mjs",
+          "scripts/lib/B4Supervision.php",
+          "scripts/lib/b4-attempt10.mjs",
+          "scripts/lib/B4Attempt10.php",
+          "scripts/lib/B4Attempt10Fixtures.php",
+          "scripts/lib/B4DdlClient.php",
+          "scripts/lib/B4MigrationPreparation.php",
+          "scripts/lib/b4-preparation-contracts.mjs",
+          "scripts/lib/b4-preparation-flow.mjs",
+          "scripts/lib/b4-ddl-coordinator.mjs",
+          "scripts/lib/b4-stabilization-budget.mjs",
+          "scripts/lib/b4-storage-measurement.mjs",
+          "scripts/evaluate-sql.php",
+          "backend/tests/Feature/LocalCommercialRuntimeTest.php",
+          "backend/tests/Feature/CloudCommercialExchangeTest.php",
+          "local-server/lab-local-browser.mjs",
+          "local-server/lab-browser.mjs",
+          "local-server/lab-financial.php",
+          "local-server/lab-financial.mjs",
+          "local-server/lab-cloud-http.php",
+          "local-server/lab-cloud-server.mjs",
+        ];
+        const ready = {
+          ...pointer,
+          ...receipt,
+          source_sha256: Object.fromEntries(
+            sources.map((p) => [
+              p,
+              createHash("sha256")
+                .update(readFileSync(resolve(ROOT, p)))
+                .digest("hex"),
+            ]),
+          ),
+        };
+        last = attempt10Budget("attempt10-monitor");
+        writeFileSync(prepared, JSON.stringify(ready, null, 2), { flag: "wx" });
+      },
+      revoke: () => phpStep("revoke", "revoke"),
+      secondary: (component, error) =>
+        appendFileSync(
+          resolve(run_root, "preparation-secondary.jsonl"),
+          JSON.stringify({ component, error_class: error.name }) + "\n",
+        ),
+      close: () => {
+        ddl?.close();
+        ddl = null;
+        clearInterval(timer);
+        timer = null;
+      },
+    },
+    "real",
+  );
   console.log(
     JSON.stringify({
       prepared: true,
@@ -503,11 +533,7 @@ try {
     resolve(run_root, "preparation-failure.json"),
     JSON.stringify({ error_class: e.name, message: e.message }),
   );
-  await command("revoke", [
-    "C:/xampp/php/php.exe",
-    "scripts/b4-attempt10-prepare.php",
-    "revoke",
-  ]).catch(() => {});
+
   if (!existsSync(c.stop_file))
     writeFileSync(
       c.stop_file,

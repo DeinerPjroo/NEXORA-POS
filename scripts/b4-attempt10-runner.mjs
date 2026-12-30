@@ -22,7 +22,7 @@ export async function runAttempt10() {
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, "attempt10-prepared-0878.json"), "utf8"),
+      readFileSync(resolve(base, "attempt10-prepared-fa3e.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",
@@ -31,6 +31,8 @@ export async function runAttempt10() {
   const c = attempt10Context();
   if (
     !ready.ready ||
+    ready.execution_kind !== "real" ||
+    ready.checkpoints_verified !== 256 ||
     ready.id !== c.id ||
     ready.attempt !== 10 ||
     ready.prepared_fixture_count !== 2 ||

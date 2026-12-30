@@ -47,7 +47,19 @@ export function checkInstallerInput(input, manifest, installation, ownerSid) {
 // identity, DML grants and CloudCommercialExchangeTest lease are verified by
 // B4Attempt10Fixtures::verify('cloud'), not by the Local activation contract.
 export function checkSlotInstallerInput(slot, ...args) {
-  if (slot === "cloud") return { required: false };
+  if (slot === "cloud") {
+    const [input, manifest] = args;
+    validateEnvironment({ sql: input.sql }, input.environment);
+    if (
+      manifest.filter !== "CloudCommercialExchangeTest" ||
+      manifest.phase !== "ready" ||
+      manifest.account_revoked !== false ||
+      manifest.database !== input.sql.database ||
+      manifest.token !== input.environment.NEXORA_EVAL_RUN_TOKEN
+    )
+      throw Error("Cloud preparation lease rejected");
+    return { required: false };
+  }
   if (slot !== "local") throw Error("Unknown preparation slot");
   checkInstallerInput(...args);
   return { required: true };

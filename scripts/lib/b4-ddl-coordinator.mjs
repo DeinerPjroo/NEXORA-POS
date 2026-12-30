@@ -8,7 +8,7 @@ import {
   appendFileSync,
   statfsSync,
 } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, relative } from "node:path";
 import {
   randomUUID,
   randomBytes,
@@ -153,6 +153,16 @@ export class DdlCoordinator {
   }
   fail(error) {
     if (!this.firstFailure) {
+      const safePath = (p) => {
+        if (typeof p !== "string") return null;
+        const name = relative(this.c.run_root, p);
+        return {
+          role: name.startsWith("..")
+            ? "outside_run_root"
+            : name.replaceAll("\\", "/"),
+          sha256: createHash("sha256").update(p).digest("hex"),
+        };
+      };
       this.firstFailure = {
         at: new Date().toISOString(),
         reason: ["DDL_STORAGE_LIMIT", "DDL_RESERVATION"].includes(error.code)
@@ -162,6 +172,22 @@ export class DdlCoordinator {
             : "ddl_coordination_error",
         error_class: error.name ?? "Error",
         error_code: error.code ?? "DDL_CONTROL",
+        syscall: typeof error.syscall === "string" ? error.syscall : null,
+        source_path: safePath(error.path),
+        destination_path: safePath(error.dest),
+        coordinator_phase: this.diagnosticPhase ?? "unspecified",
+        stack_frames: String(error.stack ?? "")
+          .split("\n")
+          .filter((s) => /^\s+at /.test(s))
+          .slice(0, 6)
+          .map((s) =>
+            s
+              .replaceAll(resolve(this.c.run_root, "../.."), "<workspace>")
+              .replaceAll(
+                resolve(this.c.run_root, "../..").replaceAll("\\", "/"),
+                "<workspace>",
+              ),
+          ),
         active_unit: this.active?.unit ?? null,
         worker_id: this.active?.worker.cfg.id ?? null,
         pid: this.active?.worker.pid ?? null,
@@ -291,6 +317,7 @@ export class DdlCoordinator {
     }
   }
   respond(worker, request, digest, action, approved = false) {
+    this.diagnosticPhase = "authenticated_response_write";
     const response = {
       context_id: this.c.id,
       worker_id: worker.cfg.id,
@@ -378,6 +405,7 @@ export class DdlCoordinator {
           );
       }
       this.checkContext();
+      this.diagnosticPhase = "ddl_admission_budget";
       const b = this.measure(this.reservation);
       this.lastApproved = b;
       this.active = {
@@ -403,6 +431,7 @@ export class DdlCoordinator {
         );
       if (!this.stopped()) {
         this.checkContext();
+        this.diagnosticPhase = "ddl_completion_budget";
         const b = this.measure(0);
         if (b.owned - active.before.owned > this.reservation)
           throw Object.assign(Error("DDL allocation exceeded reservation"), {
@@ -449,21 +478,26 @@ export class DdlCoordinator {
     // A failed physical guard stops admission, but must still answer completion
     // messages so the current DDL can drain without authorizing its successor.
     try {
+      this.diagnosticPhase = "physical_watch";
       this.physicalWatch();
     } catch (error) {
       this.fail(error);
     }
     try {
+      this.diagnosticPhase = "context_check";
       if (!this.stopped()) this.checkContext();
+      this.diagnosticPhase = "worker_discovery";
       this.discover();
       for (const worker of this.workers.values()) {
         const f = resolve(worker.folder, "requests", `${worker.next}.json`);
         if (!existsSync(f)) continue;
+        this.diagnosticPhase = "request_read";
         const { value, digest } = decodeFrame(
           JSON.parse(readFileSync(f)),
           worker.cfg.secret,
         );
         try {
+          this.diagnosticPhase = "worker_request";
           this.handle(worker, value, digest);
         } catch (error) {
           this.fail(error);
@@ -481,6 +515,7 @@ export class DdlCoordinator {
         !this.stopped() &&
         performance.now() - this.lastIdle >= 500
       ) {
+        this.diagnosticPhase = "idle_budget";
         this.lastApproved = this.measure(0);
         this.lastIdle = performance.now();
       }
