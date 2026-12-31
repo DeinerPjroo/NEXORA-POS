@@ -11,8 +11,10 @@ import { fullInventory } from "./lib/b4-safe-point-inventory.mjs";
 const root = resolve("."),
   base = resolve(".runtime/b4-final-20261226");
 const hash = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
-const next = process.argv.includes("--7b2");
-const history = next ? 2347565056 : 2199375872;
+const current = process.argv.includes("--bd11");
+const next = current || process.argv.includes("--7b2");
+const history = current ? 2372235264 : next ? 2347565056 : 2199375872;
+const cap = current ? 272629760 : 209715200;
 const evidence = {
   inventory:
     ".runtime/b4-inventory-check-5de55780-50a7-4d0e-bf18-47acd739a382/result.json",
@@ -44,6 +46,8 @@ if (next)
     owner_exit:
       ".runtime/b4-owner-exit-11cc8278-e649-4006-be93-68e992a7ee3a/result.json",
   });
+if (current)
+  evidence.flow = ".runtime/b4-final-20261226/flow-approved-bd11.json";
 for (const [name, p] of Object.entries(evidence))
   if (JSON.parse(readFileSync(p)).passed !== true)
     throw Error("Unapproved evidence: " + name);
@@ -103,30 +107,33 @@ if (
   throw Error("Protected B2 changed");
 if (existsSync(resolve(base, "attempt10-execution.private.json")))
   throw Error("Integral marker consumed");
-const artifacts = readdirSync(".runtime")
-  .filter((n) =>
-    next
-      ? /^b4-(?:continuity-native|owner-exit|observability|supervisor-diagnosis-7b2)-[a-f0-9-]{36}$/.test(
-          n,
-        ) ||
-        [
-          "b4-attempt10-3bae7ef2-4fb9-400b-a98f-943405e08237",
-          "b4-attempt10-828c6ae4-e985-4bd9-af07-7b4fc6dfd472",
-          "b4-attempt10-a5883f85-d7ec-4224-ac13-c7d8e18d5cc0",
-          "b4-attempt10-510e3f02-c515-48b0-8499-6a8d48c52944",
-          "b4-inventory-check-3d318adb-4374-49b7-b6b2-6ae612c4635c",
-          "b4-supervisor-check-53c55a34-4a6e-44f4-8516-be54dc8524b5",
-          "b4-safe-ddl-ddb706a5-8de9-407a-914e-1918c36a0529",
-        ].includes(n) ||
-        resolve(".runtime", n) === resolve(flow.root)
-      : /^b4-(?:inventory-check|supervisor-check|safe-ddl|coverage)-[a-f0-9-]{36}$/.test(
-          n,
-        ) ||
-        n === "b4-flow-simulation-cd740f6b-2ce2-49da-b54d-ec14c111dd7b" ||
-        n === "b4-flow-simulation-69471d3a-b030-4809-b173-3d6ac300d78d" ||
-        resolve(".runtime", n) === resolve(flow.root),
-  )
-  .map((n) => resolve(".runtime", n));
+const artifacts = current
+  ? JSON.parse(readFileSync(resolve(base, "budget-profile-bd11.json")))
+      .artifact_roots
+  : readdirSync(".runtime")
+      .filter((n) =>
+        next
+          ? /^b4-(?:continuity-native|owner-exit|observability|supervisor-diagnosis-7b2)-[a-f0-9-]{36}$/.test(
+              n,
+            ) ||
+            [
+              "b4-attempt10-3bae7ef2-4fb9-400b-a98f-943405e08237",
+              "b4-attempt10-828c6ae4-e985-4bd9-af07-7b4fc6dfd472",
+              "b4-attempt10-a5883f85-d7ec-4224-ac13-c7d8e18d5cc0",
+              "b4-attempt10-510e3f02-c515-48b0-8499-6a8d48c52944",
+              "b4-inventory-check-3d318adb-4374-49b7-b6b2-6ae612c4635c",
+              "b4-supervisor-check-53c55a34-4a6e-44f4-8516-be54dc8524b5",
+              "b4-safe-ddl-ddb706a5-8de9-407a-914e-1918c36a0529",
+            ].includes(n) ||
+            resolve(".runtime", n) === resolve(flow.root)
+          : /^b4-(?:inventory-check|supervisor-check|safe-ddl|coverage)-[a-f0-9-]{36}$/.test(
+              n,
+            ) ||
+            n === "b4-flow-simulation-cd740f6b-2ce2-49da-b54d-ec14c111dd7b" ||
+            n === "b4-flow-simulation-69471d3a-b030-4809-b173-3d6ac300d78d" ||
+            resolve(".runtime", n) === resolve(flow.root),
+      )
+      .map((n) => resolve(".runtime", n));
 let guardAt = 0;
 const guard = () => {
   if (performance.now() - guardAt < 25) return;
@@ -153,17 +160,17 @@ const forecast =
   20971520 +
   allowance +
   sample.peak_bytes;
-if (!next && (forecast > 209715200 || history + forecast > 2684354560))
+if (!next && (forecast > cap || history + forecast > 2684354560))
   throw Error("Complete forecast exceeded");
 const fs = statfsSync(root),
   free = fs.bavail * fs.bsize;
 if (free < 9663676416 || free - forecast < 8589934592)
   throw Error("Physical forecast exceeded");
 const report = {
-  passed: forecast <= 209715200 && history + forecast <= 2684354560,
-  authorization: next ? "7b2e09e8" : "cb9db8bf",
+  passed: forecast <= cap && history + forecast <= 2684354560,
+  authorization: current ? "bd11b12e" : next ? "7b2e09e8" : "cb9db8bf",
   history,
-  cap: 209715200,
+  cap,
   global_cap: 2684354560,
   source_bytes_upper: sourceBytes,
   preparation_allowance: allowance,
@@ -172,8 +179,8 @@ const report = {
   checkpoint_publications_upper: maximumSamples,
   checkpoint_identity_growth_upper: checkpointUpper,
   new_control_logs_upper: controlUpper,
-  reason: forecast > 209715200 ? "TASK_FORECAST_EXCEEDED" : null,
-  blocked_before_sql: forecast > 209715200,
+  reason: forecast > cap ? "TASK_FORECAST_EXCEEDED" : null,
+  blocked_before_sql: forecast > cap,
   free,
   artifact_roots: artifacts,
   evidence: Object.fromEntries(
@@ -186,13 +193,17 @@ const report = {
 writeFileSync(
   resolve(
     base,
-    next
+    current
       ? report.passed
-        ? "monitor-approved-7b2.json"
-        : process.argv.includes("--final")
-          ? "monitor-blocked-7b2-final.json"
-          : "monitor-blocked-7b2.json"
-      : "monitor-approved-cb9.json",
+        ? "monitor-approved-bd11.json"
+        : "monitor-blocked-bd11.json"
+      : next
+        ? report.passed
+          ? "monitor-approved-7b2.json"
+          : process.argv.includes("--final")
+            ? "monitor-blocked-7b2-final.json"
+            : "monitor-blocked-7b2.json"
+        : "monitor-approved-cb9.json",
   ),
   JSON.stringify(report, null, 2),
   { flag: "wx" },
@@ -204,7 +215,7 @@ console.log(
     free,
     artifact_bytes: sample.peak_bytes,
     source_bytes_upper: sourceBytes,
-    additional_cap: 209715200,
+    additional_cap: cap,
     reason: report.reason,
   }),
 );

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "project": "Nexora POS",
-  "reference_date": "2026-12-30",
+  "reference_date": "2026-12-31",
   "recipe_editor_ui": "Modal ampliado con secciones, tarjetas de seleccion y producto seleccionado compacto; footer fijo, scroll interno sin desborde escritorio/movil y tokens de tema. Sin cambios API/DTO. Chromium2 flujos mas final dirigido1/27.8s, build/TS/Prettier y vista dirigidos aprobados; roadmap3.3-B2 conservado.",
   "terminal_release_fix": "Liberar mesa visible en mesas ocupadas autorizadas; motivo y confirmacion bloqueada si hay pedidos sin cobrar o deuda. Guardas servidor intactas. Backend dirigido1/58, Chromium1/55.9s, build/TS/Pint/Prettier aprobados; roadmap3.3 conservado.",
   "version": "0.48.0-alpha.5",
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "Historical supervisor gap characterized by Kernel-Power506/507, scenario310/boot198 and105.506356s sleep. Instrumentation and independent authenticated power/continuity watchdog implemented; native8+API/coverage8+observability5+owner-exit1 and affected11/12/3/26 passed, EPERM14 reused. New preparation blocked BEFORE SQL: conservative whole-task forecast249065472 exceeds authorized209715200. No new schema/preparation/integral10. Preserve historical96MiB reserve. alpha.5/B4 open; budget decision required.",
+  "active_task": "bd11 unique preparation recovered: Local125/128 and Cloud125/128 passed, owner prepared. STOP package INVENTORY_STALE at10s while copy inventory reserved. No retry/integral; both accounts revoked,0orders/sales/payments. alpha.5/B4 open; next authorization needed for bounded copy checkpoints.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -1428,14 +1428,14 @@
       "supervision_closed_after_drain": true
     },
     "current_authorized_cap_bytes": 2684354560,
-    "current_report": "docs/PHASE6_B4_SUPERVISOR_CONTINUITY_20261230.md",
+    "current_report": "docs/PHASE6_B4_BD11_PREPARATION.md",
     "minimum_observed_attempt8_free_bytes": 10793660416,
-    "current_conservative_consumed_including_monitor_bytes": 2372235264,
+    "current_conservative_consumed_including_monitor_bytes": 2546208768,
     "attempt10_authorized": false,
     "attempt10_executed": false,
     "last_verified_local_mfa_attempt": 8,
     "last_verified_real_cloud_mfa_attempt": 8,
-    "current_conservative_consumed_with_reserves_bytes": 2372235264
+    "current_conservative_consumed_with_reserves_bytes": 2546208768
   },
   "attempt7_final": {
     "status": "FAILED_STORAGE_STOPPED",
@@ -2236,7 +2236,11 @@
     "inventory_deadline_ms": 5000,
     "periodic_inventory_ms": 500,
     "heartbeat_max_age_ms": 5000,
-    "financial_windows_unchanged": [600,720,900],
+    "financial_windows_unchanged": [
+      600,
+      720,
+      900
+    ],
     "clock_tolerance_seconds": 5,
     "historical_floor_bytes": 2347565056,
     "historical_ddl_reservation_preserved_bytes": 100663296,
@@ -2316,5 +2320,30 @@
     "publication_scope": "EPERM correction and owned-policy core WIP; real integration not activated",
     "historical_boundary_cases": 3,
     "real_context_explicitly_blocked_node_php": true
+  },
+  "bd11_preparation": {
+    "status": "STOPPED_PACKAGE_INVENTORY_STALE",
+    "context_id": "34b8b1ea-edcb-4bb5-9403-f87ee7c07905",
+    "history": 2372235264,
+    "cap": 272629760,
+    "forecast": 247488512,
+    "local_migrations": 125,
+    "cloud_migrations": 125,
+    "approved_checkpoints": 256,
+    "temporary_accounts_remaining": 0,
+    "new_orders": 0,
+    "new_sales": 0,
+    "new_payments": 0,
+    "retained_schemas": 29,
+    "integral_executed": false,
+    "power_request_released": true,
+    "last_approved_additional": 98476032,
+    "package_reservation_retained": 75497472,
+    "conservative_additional": 173973504,
+    "cumulative_conservative": 2546208768,
+    "remaining_global": 138145792,
+    "remaining_task": 98656256,
+    "free": 40644317184,
+    "report": "docs/PHASE6_B4_BD11_PREPARATION.md"
   }
 }

@@ -38,7 +38,7 @@ import {
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-7b2.json");
+  prepared = resolve(BASE, "attempt10-prepared-bd11.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -46,19 +46,19 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-7b2-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-bd11-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
   free = fs.bavail * fs.bsize;
 const monitor = JSON.parse(
-  readFileSync(resolve(BASE, "monitor-approved-7b2.json")),
+  readFileSync(resolve(BASE, "monitor-approved-bd11.json")),
 );
 if (
   !monitor.passed ||
-  monitor.authorization !== "7b2e09e8" ||
-  monitor.history !== 2347565056 ||
-  monitor.forecast > 209715200
+  monitor.authorization !== "bd11b12e" ||
+  monitor.history !== 2372235264 ||
+  monitor.forecast > 272629760
 )
   throw Error("Complete monitor prerequisites required");
 for (const [path, digest] of Object.entries(monitor.source_sha256))
@@ -70,8 +70,8 @@ for (const [path, digest] of Object.entries(monitor.source_sha256))
     throw Error("Monitor prerequisite source changed");
 if (
   free < 9 * 1024 ** 3 ||
-  free - 209715200 < 8 * 1024 ** 3 ||
-  2347565056 + 209715200 > 2684354560
+  free - 272629760 < 8 * 1024 ** 3 ||
+  2372235264 + 272629760 > 2684354560
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -124,7 +124,7 @@ const native = JSON.parse(
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
 const coordination = JSON.parse(
-  readFileSync(resolve(BASE, "flow-approved-7b2-final.json"), "utf8"),
+  readFileSync(resolve(BASE, "flow-approved-bd11.json"), "utf8"),
 );
 if (
   !coordination.passed ||
@@ -145,7 +145,7 @@ if (process.argv[2] === "--check") {
       passed: true,
       sql_port: 3322,
       free,
-      forecast: 209715200,
+      forecast: 272629760,
       new_fixtures: 0,
       integral_marker_consumed: false,
     }),
@@ -176,14 +176,14 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "7b2e09e8-integral10",
-  historical_floor: 2347565056,
+  authorization: "bd11b12e-integral10",
+  historical_floor: 2372235264,
   coordination_version: 4,
   continuity_required: true,
   continuity_key_sha256: createContinuityKey(run_root),
   storage_policy_version: 2,
   owned_inventory_complete: true,
-  maximum_additional: 209715200,
+  maximum_additional: 272629760,
   cumulative_maximum: 2684354560,
   anchor_free: free,
   run_root,
@@ -221,7 +221,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-7b2-consumed.json"),
+  resolve(BASE, "attempt10-preparation-bd11-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
