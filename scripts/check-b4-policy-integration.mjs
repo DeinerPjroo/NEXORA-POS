@@ -11,10 +11,12 @@ import { fullInventory } from "./lib/b4-safe-point-inventory.mjs";
 const root = resolve("."),
   base = resolve(".runtime/b4-final-20261226");
 const hash = (p) => createHash("sha256").update(readFileSync(p)).digest("hex");
-const current = process.argv.includes("--bd11");
+const copy=process.argv.includes("--2c8");
+const current = copy || process.argv.includes("--bd11");
 const next = current || process.argv.includes("--7b2");
-const history = current ? 2372235264 : next ? 2347565056 : 2199375872;
-const cap = current ? 272629760 : 209715200;
+const globalCap=copy?3221225472:2684354560;
+const history = copy ? 2546208768 : current ? 2372235264 : next ? 2347565056 : 2199375872;
+const cap = copy ? 335544320 : current ? 272629760 : 209715200;
 const evidence = {
   inventory:
     ".runtime/b4-inventory-check-5de55780-50a7-4d0e-bf18-47acd739a382/result.json",
@@ -48,6 +50,11 @@ if (next)
   });
 if (current)
   evidence.flow = ".runtime/b4-final-20261226/flow-approved-bd11.json";
+if(copy){
+ evidence.flow=".runtime/b4-final-20261226/flow-approved-2c8.json";
+ evidence.copy=".runtime/b4-final-20261226/copy-approved-2c8.json";
+ evidence.ddl=".runtime/b4-final-20261226/ddl-approved-2c8.json";
+}
 for (const [name, p] of Object.entries(evidence))
   if (JSON.parse(readFileSync(p)).passed !== true)
     throw Error("Unapproved evidence: " + name);
@@ -75,6 +82,7 @@ if (next)
     "scripts/lib/b4-storage-measurement.mjs",
     "scripts/lib/b4-ddl-coordinator.mjs",
   );
+if(copy)sources.push("local-server/package-copy.mjs","scripts/test-b4-package-copy.mjs","scripts/test-b4-copy-budget.mjs");
 const flow = JSON.parse(readFileSync(evidence.flow));
 if (next) {
   const dir =
@@ -108,7 +116,7 @@ if (
 if (existsSync(resolve(base, "attempt10-execution.private.json")))
   throw Error("Integral marker consumed");
 const artifacts = current
-  ? JSON.parse(readFileSync(resolve(base, "budget-profile-bd11.json")))
+  ? JSON.parse(readFileSync(resolve(base, copy?"budget-profile-2c8.json":"budget-profile-bd11.json")))
       .artifact_roots
   : readdirSync(".runtime")
       .filter((n) =>
@@ -134,6 +142,13 @@ const artifacts = current
             resolve(".runtime", n) === resolve(flow.root),
       )
       .map((n) => resolve(".runtime", n));
+if(copy){
+ const result=JSON.parse(readFileSync(evidence.copy));
+ if(result.cases!==10||result.sql_connections!==0)throw Error("Real copy prerequisites missing");
+ for(const [p,sha] of Object.entries(result.source_sha256))if(hash(p)!==sha)throw Error("Copy evidence source changed: "+p);
+ artifacts.push(result.root);
+ artifacts.push(JSON.parse(readFileSync(evidence.ddl)).root);
+}
 let guardAt = 0;
 const guard = () => {
   if (performance.now() - guardAt < 25) return;
@@ -151,7 +166,8 @@ if (sourceBytes > allowance) throw Error("Preparation code allowance exceeded");
 const maximumSamples = next
   ? Math.ceil(900000 / 500) + Math.ceil(1500000 / 500) + 2 * 2 * 128 + 64
   : 0;
-const checkpointUpper = maximumSamples * 8192;
+const copyCheckpointUpper=copy?20*1024**2:0;
+const checkpointUpper = maximumSamples * 8192 + copyCheckpointUpper;
 const controlUpper = next ? 8 * 1024 ** 2 : 0;
 const forecast =
   (next
@@ -160,18 +176,18 @@ const forecast =
   20971520 +
   allowance +
   sample.peak_bytes;
-if (!next && (forecast > cap || history + forecast > 2684354560))
+if (!next && (forecast > cap || history + forecast > globalCap))
   throw Error("Complete forecast exceeded");
 const fs = statfsSync(root),
   free = fs.bavail * fs.bsize;
 if (free < 9663676416 || free - forecast < 8589934592)
   throw Error("Physical forecast exceeded");
 const report = {
-  passed: forecast <= cap && history + forecast <= 2684354560,
-  authorization: current ? "bd11b12e" : next ? "7b2e09e8" : "cb9db8bf",
+  passed: forecast <= cap && history + forecast <= globalCap,
+  authorization: copy ? "2c8c6a75" : current ? "bd11b12e" : next ? "7b2e09e8" : "cb9db8bf",
   history,
   cap,
-  global_cap: 2684354560,
+  global_cap: globalCap,
   source_bytes_upper: sourceBytes,
   preparation_allowance: allowance,
   artifact_bytes: sample.peak_bytes,
@@ -193,7 +209,7 @@ const report = {
 writeFileSync(
   resolve(
     base,
-    current
+    copy ? (report.passed?"monitor-approved-2c8.json":"monitor-blocked-2c8.json") : current
       ? report.passed
         ? "monitor-approved-bd11.json"
         : "monitor-blocked-bd11.json"

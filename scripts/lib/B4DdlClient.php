@@ -36,7 +36,7 @@ final class B4DdlClient
 
     public static function issue(array $c, string $kind, string $slot, string $database): string
     {
-        if (PHP_SAPI !== 'cli' || ! in_array($c['authorization'] ?? '', ['94845ae7-integral10', '0878cfbd-integral10', 'fa3ebd0b-integral10', 'cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10'], true) || ! in_array($kind, ['provider', 'migrator'], true)) {
+        if (PHP_SAPI !== 'cli' || ! in_array($c['authorization'] ?? '', ['94845ae7-integral10', '0878cfbd-integral10', 'fa3ebd0b-integral10', 'cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10', '2c8c6a75-integral10'], true) || ! in_array($kind, ['provider', 'migrator'], true)) {
             throw new LogicException('Coordinated DDL not authorized');
         }
         $control = json_decode(file_get_contents($c['run_root'].'/ddl/control.private.json'), true, 32, JSON_THROW_ON_ERROR);
@@ -48,7 +48,7 @@ final class B4DdlClient
         mkdir($dir, 0700);
         mkdir($dir.'/requests');
         mkdir($dir.'/responses');
-        $units = array_filter($control['source_map'], static fn ($name) => $kind === 'provider' ? str_starts_with($name, 'provider:') : ! str_starts_with($name, 'provider:'), ARRAY_FILTER_USE_KEY);
+        $units = array_filter($control['source_map'], static fn ($name) => $kind === 'provider' ? str_starts_with($name, 'provider:') : ($name === 'repository:install' || str_starts_with($name, 'migration:')), ARRAY_FILTER_USE_KEY);
         $cfg = ['version' => 1, 'id' => $id, 'context_id' => $c['id'], 'context_sha' => $control['context_sha'], 'kind' => $kind, 'slot' => $slot, 'database' => $database, 'binary' => PHP_BINARY, 'units' => $units, 'secret' => bin2hex(random_bytes(32))];
         self::write($dir.'/descriptor.private.json', self::frame($cfg, $control['secret']));
 

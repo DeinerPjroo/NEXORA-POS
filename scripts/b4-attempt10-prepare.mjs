@@ -19,6 +19,7 @@ import {
 import {
   DdlCoordinator,
   initializeDdlControl,
+  issueDdlChannel,
 } from "./lib/b4-ddl-coordinator.mjs";
 import {
   runPreparationFlow,
@@ -38,7 +39,7 @@ import {
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-bd11.json");
+  prepared = resolve(BASE, "attempt10-prepared-2c8.json");
 if (
   !["--check", "--prepare"].includes(process.argv[2]) ||
   process.argv.length !== 3
@@ -46,19 +47,19 @@ if (
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-bd11-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-2c8-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
   free = fs.bavail * fs.bsize;
 const monitor = JSON.parse(
-  readFileSync(resolve(BASE, "monitor-approved-bd11.json")),
+  readFileSync(resolve(BASE, "monitor-approved-2c8.json")),
 );
 if (
   !monitor.passed ||
-  monitor.authorization !== "bd11b12e" ||
-  monitor.history !== 2372235264 ||
-  monitor.forecast > 272629760
+  monitor.authorization !== "2c8c6a75" ||
+  monitor.history !== 2546208768 ||
+  monitor.forecast > 335544320
 )
   throw Error("Complete monitor prerequisites required");
 for (const [path, digest] of Object.entries(monitor.source_sha256))
@@ -70,8 +71,8 @@ for (const [path, digest] of Object.entries(monitor.source_sha256))
     throw Error("Monitor prerequisite source changed");
 if (
   free < 9 * 1024 ** 3 ||
-  free - 272629760 < 8 * 1024 ** 3 ||
-  2372235264 + 272629760 > 2684354560
+  free - 335544320 < 8 * 1024 ** 3 ||
+  2546208768 + 335544320 > 3221225472
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -124,7 +125,7 @@ const native = JSON.parse(
 if (!native.passed || native.cases !== 8)
   throw Error("Missing monitor evidence");
 const coordination = JSON.parse(
-  readFileSync(resolve(BASE, "flow-approved-bd11.json"), "utf8"),
+  readFileSync(resolve(BASE, "flow-approved-2c8.json"), "utf8"),
 );
 if (
   !coordination.passed ||
@@ -145,7 +146,7 @@ if (process.argv[2] === "--check") {
       passed: true,
       sql_port: 3322,
       free,
-      forecast: 272629760,
+      forecast: 335544320,
       new_fixtures: 0,
       integral_marker_consumed: false,
     }),
@@ -176,15 +177,15 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "bd11b12e-integral10",
-  historical_floor: 2372235264,
-  coordination_version: 4,
+  authorization: "2c8c6a75-integral10",
+  historical_floor: 2546208768,
+  coordination_version: 5,
   continuity_required: true,
   continuity_key_sha256: createContinuityKey(run_root),
   storage_policy_version: 2,
   owned_inventory_complete: true,
-  maximum_additional: 272629760,
-  cumulative_maximum: 2684354560,
+  maximum_additional: 335544320,
+  cumulative_maximum: 3221225472,
   anchor_free: free,
   run_root,
   stop_file: resolve(SUP, `attempt10-${id}.stop.json`),
@@ -221,7 +222,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-bd11-consumed.json"),
+  resolve(BASE, "attempt10-preparation-2c8-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -334,6 +335,7 @@ try {
   };
   for (const unit of ["provider:create", "provider:finalize"])
     admit(unit, "scripts/lib/B4Attempt10Fixtures.php");
+  admit("package:batch", "local-server/package-copy.mjs");
   admit("repository:install", "scripts/lib/B4MigrationPreparation.php");
   for (const dir of [
     "backend/database/migrations",
@@ -445,9 +447,8 @@ try {
           resolve(run_root, "slot-" + slot + "-prerequisites.json"),
           JSON.stringify(proof),
         ),
-      endDdl: () => {
-        ddl.close();
-        ddl = null;
+      endDdl: async () => {
+        await ddl.requireHealthyIdle();
         watch();
       },
       verifyFixtures: () => phpStep("verify-fixtures", "verify"),
@@ -474,7 +475,7 @@ try {
         const before = await inventory.refresh(Date.now());
         attempt10Budget("package-reservation", 72 * 1024 ** 2);
         packageBeforeOwned = before.owned;
-        inventory.reserved = true;
+
         inventory.telemetry.record("operation_reserved", {
           kind: "package",
           reservation_bytes: 72 * 1024 ** 2,
@@ -482,14 +483,21 @@ try {
         clearInterval(timer);
         timer = null;
       },
-      package: async () =>
-        JSON.parse(
-          await command("package", [
-            process.execPath,
-            "local-server/install.mjs",
-            resolve(run_root, "local-install.private.json"),
-          ]),
-        ),
+      package: async () => {
+        const {cfg}=issueDdlChannel({...c,sha},control,{
+          kind:"package",slot:"package",binary:process.execPath,
+          units:{"package:batch":sourceMap["package:batch"]},
+        });
+        env.NEXORA_B4_COPY_CHANNEL=cfg.id;
+        try {
+          const result=JSON.parse(await command("package",[
+            process.execPath,"local-server/install.mjs",
+            resolve(run_root,"local-install.private.json"),
+          ]));
+          await ddl.requireHealthyIdle();
+          return result;
+        } finally { delete env.NEXORA_B4_COPY_CHANNEL; }
+      },
       resumeCopyWatch: async () => {
         inventory.reserved = false;
         const after = await inventory.refresh(Date.now());
@@ -558,6 +566,7 @@ try {
           "scripts/b4-final-stabilize.mjs",
           "scripts/b4-attempt10-runner.mjs",
           "scripts/b4-attempt10-prepare.mjs",
+          "local-server/package-copy.mjs",
           "scripts/lib/b4-supervision.mjs",
           "scripts/lib/B4Supervision.php",
           "scripts/lib/b4-attempt10.mjs",

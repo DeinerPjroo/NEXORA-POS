@@ -222,6 +222,7 @@ export class DdlCoordinator {
   stopped() {
     return this.firstFailure !== null || existsSync(this.c.stop_file);
   }
+  reservationFor(worker){return worker.cfg.kind==='package'?75497472:this.reservation;}
   physicalWatch() {
     const free = this.physical();
     const observed = Math.max(0, this.c.anchor_free - free),
@@ -265,7 +266,7 @@ export class DdlCoordinator {
         mode: this.active ? "ddl_reserved" : "safe_point",
         free,
         observed,
-        reservation: this.active ? this.reservation : 0,
+        reservation: this.active ? this.reservationFor(this.active.worker) : 0,
         unit: this.active?.unit ?? null,
       }) + "\n",
     );
@@ -286,7 +287,7 @@ export class DdlCoordinator {
         cfg.id !== id ||
         cfg.context_id !== this.c.id ||
         cfg.context_sha !== this.control.context_sha ||
-        !["filesystem", "provider", "migrator"].includes(cfg.kind)
+        !["filesystem", "provider", "migrator", "package"].includes(cfg.kind)
       )
         throw Object.assign(Error("Foreign DDL descriptor"), {
           code: "DDL_IDENTITY",
@@ -295,7 +296,10 @@ export class DdlCoordinator {
         throw Object.assign(Error("No filesystem test in integral"), {
           code: "DDL_IDENTITY",
         });
-      if (cfg.kind !== "filesystem") {
+      if(cfg.kind==='package') {
+        if(this.c.coordination_version!==5||this.c.authorization!=='2c8c6a75-integral10'||cfg.slot!=='package'||cfg.database!==''||resolve(cfg.binary).toLowerCase()!==resolve(process.execPath).toLowerCase()||Object.keys(cfg.units).length!==1||cfg.units['package:batch']!==this.control.source_map['package:batch'])throw Error('Package channel not authorized');
+      }
+      if (!["filesystem","package"].includes(cfg.kind)) {
         if (
           this.c.kind !== "integrated" ||
           !["local", "cloud"].includes(cfg.slot) ||
@@ -341,7 +345,7 @@ export class DdlCoordinator {
       request_sha256: digest,
       action,
       checkpoint_approved: approved,
-      reservation_bytes: action === "permit" ? this.reservation : 0,
+      reservation_bytes: action === "permit" ? this.reservationFor(worker) : 0,
     };
     atomicJson(
       resolve(worker.folder, "responses", `${request.seq}.json`),
@@ -371,7 +375,7 @@ export class DdlCoordinator {
     if (request.phase === "hello") {
       if (request.seq !== 1 || worker.finished)
         throw Error("Invalid DDL hello");
-      if (worker.cfg.kind !== "filesystem") {
+      if (!["filesystem","package"].includes(worker.cfg.kind)) {
         const d = request.sql_identity ?? {},
           path = String(d.datadir ?? "")
             .replaceAll("\\", "/")
@@ -421,7 +425,8 @@ export class DdlCoordinator {
       }
       this.checkContext();
       this.diagnosticPhase = "ddl_admission_budget";
-      const b = this.measure(this.reservation);
+      const b = this.measure(this.reservationFor(worker));
+      if(worker.cfg.kind==='package')worker.packageStartOwned??=b.owned;
       this.lastApproved = b;
       this.active = {
         worker,
@@ -448,10 +453,12 @@ export class DdlCoordinator {
         this.checkContext();
         this.diagnosticPhase = "ddl_completion_budget";
         const b = this.measure(0);
-        if (b.owned - active.before.owned > this.reservation)
+        if (b.owned - active.before.owned > this.reservationFor(worker))
           throw Object.assign(Error("DDL allocation exceeded reservation"), {
             code: "DDL_RESERVATION",
           });
+        if(worker.cfg.kind==='package'&&b.owned-worker.packageStartOwned>75497472)
+          throw Object.assign(Error('Complete package allocation exceeded reservation'),{code:'DDL_RESERVATION'});
         this.lastApproved = b;
       }
       this.active = null;

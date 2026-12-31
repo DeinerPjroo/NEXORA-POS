@@ -1,4 +1,5 @@
-import { registerAttempt10Resource } from "../scripts/lib/b4-attempt10.mjs";
+import { registerAttempt10Resource,attempt10Context,attempt10Running } from "../scripts/lib/b4-attempt10.mjs";
+import { PackageCopier,PackageCopyChannel } from './package-copy.mjs';
 import {
   mkdirSync,
   readdirSync,
@@ -110,27 +111,13 @@ export async function install(input) {
     ],
     { stdio: "pipe" },
   );
-  const manifest = {};
-  let copied = 0;
-  function copy(from, to) {
-    mkdirSync(to, { recursive: true });
-    for (const entry of readdirSync(from, { withFileTypes: true })) {
-      if (entry.isSymbolicLink()) throw Error("Package links forbidden");
-      const source = resolve(from, entry.name),
-        dest = resolve(to, entry.name);
-      if (entry.isDirectory()) copy(source, dest);
-      else {
-        copyFileSync(source, dest);
-        if (process.env.NEXORA_B4_INTEGRATED === "6-B4" && ++copied % 64 === 0)
-          b4Budget("local-package-copy");
-        manifest[relative(root, dest).replaceAll("\\", "/")] = createHash(
-          "sha256",
-        )
-          .update(readFileSync(dest))
-          .digest("hex");
-      }
-    }
-  }
+  const guarded=process.env.NEXORA_B4_ATTEMPT==='10';
+  const assertLive=()=>{if(guarded)attempt10Running('package-copy');};
+  const channel=guarded?new PackageCopyChannel(attempt10Context(),process.env.NEXORA_B4_COPY_CHANNEL,assertLive):null;
+  const copier=new PackageCopier(root,{channel,assertLive});
+  const manifest=copier.manifest;
+  await copier.start();
+  try {
   for (const name of [
     "app",
     "bootstrap",
@@ -145,19 +132,21 @@ export async function install(input) {
       for (const file of readdirSync(resolve(ROOT, "backend/bootstrap")).filter(
         (f) => f.endsWith(".php"),
       ))
-        copyFileSync(
+        await copier.file(
           resolve(ROOT, "backend/bootstrap", file),
           resolve(root, "backend/bootstrap", file),
         );
-    } else copy(resolve(ROOT, "backend", name), resolve(root, "backend", name));
+    } else await copier.tree(resolve(ROOT, "backend", name), resolve(root, "backend", name));
   }
   for (const file of ["artisan", "composer.json", "composer.lock"])
-    copyFileSync(
+    await copier.file(
       resolve(ROOT, "backend", file),
       resolve(root, "backend", file),
     );
-  copy(resolve(ROOT, "scripts/lib"), resolve(root, "scripts/lib"));
-  copy(resolve(ROOT, "frontend/dist"), resolve(root, "site"));
+  await copier.tree(resolve(ROOT, "scripts/lib"), resolve(root, "scripts/lib"));
+  await copier.tree(resolve(ROOT, "frontend/dist"), resolve(root, "site"));
+  await copier.finish();
+  } catch(error){await copier.abort(error);throw error;}
   for (const name of [
     "framework/cache/data",
     "framework/sessions",

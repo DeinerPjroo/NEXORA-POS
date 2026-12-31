@@ -54,7 +54,7 @@ export class SafePointDdlCoordinator extends DdlCoordinator {
             // finite reservation, exactly as in the synchronous coordinator.
             if (
               value.phase === "before" &&
-              this.approved.conservative_additional + this.reservation >
+              this.approved.conservative_additional + this.reservationFor(worker) >
                 this.c.maximum_additional
             )
               throw Error("DDL reservation exceeds budget");

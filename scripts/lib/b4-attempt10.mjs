@@ -83,11 +83,12 @@ export function attempt10Context(env = process.env) {
         c.owned_inventory_complete === true &&
         c.continuity_required === true &&
         /^[a-f0-9]{64}$/.test(c.continuity_key_sha256 ?? "") &&
-        /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256 ?? ""))
+        /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256 ?? "")) ||
+      (c.authorization==='2c8c6a75-integral10' && c.historical_floor===2546208768 && c.coordination_version===5 && c.storage_policy_version===2 && c.owned_inventory_complete===true && c.continuity_required===true && /^[a-f0-9]{64}$/.test(c.continuity_key_sha256??'') && /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256??''))
     ) ||
     c.maximum_additional !==
-      (c.authorization === "bd11b12e-integral10" ? 272629760 : 209715200) ||
-    c.cumulative_maximum !== 2684354560 ||
+      (c.authorization==='2c8c6a75-integral10'?335544320:c.authorization === "bd11b12e-integral10" ? 272629760 : 209715200) ||
+    c.cumulative_maximum !== (c.authorization==='2c8c6a75-integral10'?3221225472:2684354560) ||
     c.stop_file !== resolve(BASE, `attempt10-${id}.stop.json`) ||
     norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
   )
@@ -98,6 +99,7 @@ export function attempt10Context(env = process.env) {
       "cb9db8bf-integral10",
       "7b2e09e8-integral10",
       "bd11b12e-integral10",
+      "2c8c6a75-integral10",
     ].includes(c.authorization)
   )
     throw Error("Owned policy2 real context blocked: Git coverage pending");
