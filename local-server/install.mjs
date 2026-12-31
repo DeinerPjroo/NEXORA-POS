@@ -1,5 +1,6 @@
 import { registerAttempt10Resource,attempt10Context,attempt10Check } from "../scripts/lib/b4-attempt10.mjs";
 import { PackageCopier,PackageCopyChannel,copyPackageSources } from './package-copy.mjs';
+import { activateCodeState, codeReuseApproval } from './activate-code.mjs';
 import {
   mkdirSync,
   readdirSync,
@@ -26,8 +27,9 @@ import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 
 export async function install(input) {
+  const reuse = process.env.NEXORA_B4_ATTEMPT==='10' && attempt10Context().authorization==='275db048-integral10';
   if (process.env.NEXORA_B4_INTEGRATED === "6-B4")
-    b4Budget("local-package", 72 * 1024 ** 2);
+    b4Budget("local-package", (reuse?8:72) * 1024 ** 2);
   assertStorageBudget(ROOT, "local-server-private-package", 1024 ** 3);
   if (
     !existsSync(PHP) ||
@@ -113,14 +115,17 @@ export async function install(input) {
   );
   const guarded=process.env.NEXORA_B4_ATTEMPT==='10';
   const assertLive=()=>{if(guarded)attempt10Check();};
-  const channel=guarded?new PackageCopyChannel(attempt10Context(),process.env.NEXORA_B4_COPY_CHANNEL,assertLive):null;
-  const copier=new PackageCopier(root,{channel,assertLive});
-  const manifest=copier.manifest;
-  await copier.start();
-  try {
-  await copyPackageSources(copier,ROOT,root);
-  await copier.finish();
-  } catch(error){await copier.abort(error);throw error;}
+  let manifest,approval=null;
+  if(reuse){
+    assertLive();approval=codeReuseApproval();const activated=activateCodeState(root);
+    p.codeArtifact=activated.reference;manifest=activated.files;
+  }else{
+    const channel=guarded?new PackageCopyChannel(attempt10Context(),process.env.NEXORA_B4_COPY_CHANNEL,assertLive):null;
+    const copier=new PackageCopier(root,{channel,assertLive});manifest=copier.manifest;
+    await copier.start();
+    try {await copyPackageSources(copier,ROOT,root);await copier.finish();}
+    catch(error){await copier.abort(error);throw error;}
+  }
   for (const name of [
     "framework/cache/data",
     "framework/sessions",
@@ -207,6 +212,7 @@ export async function install(input) {
         .version,
       phpSHA256: createHash("sha256").update(readFileSync(PHP)).digest("hex"),
       files: manifest,
+      ...(approval?{code_approval:approval,helper_sha256:createHash('sha256').update(readFileSync(resolve(ROOT,'local-server/application.php'))).digest('hex')}:{}),
     }),
   );
   writeFileSync(

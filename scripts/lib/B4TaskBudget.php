@@ -28,6 +28,10 @@ final class B4TaskBudget
         if (!preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/',$e['id']??'')) throw new RuntimeException('Budget operation id invalid');
         $id=$e['id'];$l=$s['leases'][$id]??null;$n=$e['amount'];
         if (!is_int($n)||$n<0) throw new RuntimeException('Budget integer invalid');
+        if ($e['action']==='amend_cap') {
+            if ($id!=='authorization-275db048'||$s['header']['floor']!==3179102208||$s['header']['global']!==3758096384||$s['header']['cap']!==367001600||$n!==440401920||($e['proof']??null)!=='22a98a4be4b7f403d40ec63c28f746870348d4874576091356fb562f19c6f7fd') throw new RuntimeException('Budget amendment not authorized');
+            $s['header']['cap']=$n;$s['cap_authorization']=['id'=>$id,'proof'=>$e['proof']];return;
+        }
         if ($e['action']==='reserve') {
             if ($l||$n===0||$s['committed']+$n>$s['header']['cap']||$s['header']['floor']+$s['committed']+$n>$s['header']['global']) throw new RuntimeException('Joint budget insufficient');
             $s['leases'][$id]=['maximum'=>$n,'observed'=>0,'closed'=>false];$s['committed']+=$n;
@@ -47,6 +51,7 @@ final class B4TaskBudget
         fwrite($lock,$token);fflush($lock);fsync($lock);
         try {
             $s=$this->read();$l=$s['leases'][$id]??null;
+            if ($action==='amend_cap'&&($s['cap_authorization']['id']??null)===$id) {if ($s['header']['cap']!==$amount||$s['cap_authorization']['proof']!==$proof) throw new RuntimeException('Amendment replay mismatch');return $s;}
             if ($action==='reserve'&&$l) {if ($l['maximum']!==$amount) throw new RuntimeException('Reservation replay mismatch');return $s;}
             if ($action==='observe'&&$l&&$amount===$l['observed']) return $s;
             if ($action==='settle'&&$l&&$l['closed']&&($l['closed_action']??'')==='settle'&&$l['observed']===$amount&&$l['proof']===$proof) return $s;

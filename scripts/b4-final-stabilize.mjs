@@ -14,9 +14,9 @@ import {
   supervisionEnvironment,
   requestSupervisedStop,
 } from "./lib/b4-supervision.mjs";
-if (process.argv.length === 3 && process.argv[2] === "--attempt=10") {
+if (process.argv.length === 3 && ["--attempt=10","--attempt=10-acl-final"].includes(process.argv[2])) {
   const { runAttempt10 } = await import("./b4-attempt10-runner.mjs");
-  await runAttempt10();
+  await runAttempt10({final:process.argv[2]==="--attempt=10-acl-final"});
   process.exit(process.exitCode ?? 0);
 }
 const root = resolve(import.meta.dirname, "..");

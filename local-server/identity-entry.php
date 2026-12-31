@@ -23,8 +23,8 @@ if (PHP_SAPI !== 'cli') {
 }
 $root = $argv[1];
 $action = $argv[2];
-require $root.'/backend/vendor/autoload.php';
-$app = require $root.'/backend/bootstrap/app.php';
+require_once __DIR__.'/application.php';
+$app = nexoraApplication($root);
 $app->make(Kernel::class)->bootstrap();
 $input = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
 try {

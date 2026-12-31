@@ -37,8 +37,8 @@ if ((B4Supervision::assertRunning('financial-php')['kind'] ?? '') !== 'integrate
 }
 B4Supervision::assertStorage();
 $root = realpath($argv[1]);
-require $root.'/backend/vendor/autoload.php';
-$app = require $root.'/backend/bootstrap/app.php';
+require_once __DIR__.'/application.php';
+$app = nexoraApplication($root);
 $app->make(Kernel::class)->bootstrap();
 RuntimeCommercialGuard::check();
 $u = User::where('tenant_id', config('local_server.tenant'))->findOrFail((int) $argv[2]);

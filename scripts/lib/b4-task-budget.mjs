@@ -30,6 +30,10 @@ export class TaskBudget {
  }
  static apply(s,e){
   if(!/^[a-zA-Z0-9_-]{1,100}$/.test(e.id??''))throw Error('Budget operation id invalid');
+  if(e.action==='amend_cap'){
+   if(e.id!=='authorization-275db048'||s.header.floor!==3179102208||s.header.global!==3758096384||s.header.cap!==367001600||e.amount!==440401920||e.proof!=='22a98a4be4b7f403d40ec63c28f746870348d4874576091356fb562f19c6f7fd')throw Error('Budget amendment not authorized');
+   s.header.cap=e.amount;s.cap_authorization={id:e.id,proof:e.proof};return;
+  }
   const l=s.leases[e.id];
   if(e.action==='reserve'){
    if(l||!integer(e.amount)||e.amount===0)throw Error('Duplicate/invalid reservation');
@@ -52,6 +56,7 @@ export class TaskBudget {
   try{fd=fs.openSync(lock,'wx');fs.writeFileSync(fd,token);fs.fsyncSync(fd);}catch(e){if(fd!==undefined)fs.closeSync(fd);throw Object.assign(Error('Budget lock unavailable; no stale-lock deletion'),{code:'TASK_BUDGET_LOCK'});}
   try{
    const s=this.read(),l=s.leases[id];
+   if(action==='amend_cap'&&s.cap_authorization?.id===id){if(s.header.cap!==amount||s.cap_authorization.proof!==proof)throw Error('Amendment replay mismatch');return s;}
    if(action==='reserve'&&l){if(l.maximum!==amount)throw Error('Reservation replay mismatch');return s;}
    if(action==='observe'&&l&&amount===l.observed)return s;
    if(action==='settle'&&l?.closed&&l.closed_action==='settle'&&l.observed===amount&&l.proof===proof)return s;

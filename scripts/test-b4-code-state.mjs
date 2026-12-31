@@ -1,0 +1,34 @@
+import fs from 'node:fs';
+import {resolve} from 'node:path';
+import {createHash, X509Certificate} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {TaskBudget} from './lib/b4-task-budget.mjs';
+import {artifact,codePath} from '../local-server/code-artifact.mjs';
+import {codeReuseApproval} from '../local-server/activate-code.mjs';
+const base=resolve('.runtime/b4-final-20261226');
+const pointer=JSON.parse(fs.readFileSync(resolve(base,'f4-budget.private.json')));
+const budget=new TaskBudget(pointer.root,pointer.header_sha256).read();
+const approval=codeReuseApproval(),a=artifact();
+const profile={codeArtifact:{root:a.root,manifest:a.manifest,sha:a.sha}};
+assert.equal(codePath('unused',profile,'backend/bootstrap/app.php'),resolve(a.root,'backend/bootstrap/app.php'));
+assert.throws(()=>codePath('unused',profile,'../outside'));
+assert.throws(()=>codePath('unused',{codeArtifact:{...profile.codeArtifact,root:resolve(a.root,'..')}},'site/index.html'));
+const c={id:'unit-owned-snapshot',sha:'a'.repeat(64),authorization:'275db048-integral10',historical_floor:3179102208,maximum_additional:262144000,cumulative_maximum:3758096384,storage_policy_version:2,task_budget_root:pointer.root,task_budget_sha256:pointer.header_sha256,task_budget_lease:'integration-final'};
+const snapshot={id:c.id,context_sha:c.sha,policy_version:2,measurement_complete:true,global_variation_charged:false,owned:4096,reserve:20971520,conservative_additional:41943040,cumulative_conservative:c.historical_floor+budget.committed,inventory_at:Date.now(),task_budget_header:pointer.header_sha256};
+const php=String.raw`require getcwd().'/scripts/lib/B4OwnedStoragePolicy.php';$i=json_decode(stream_get_contents(STDIN),true,32,JSON_THROW_ON_ERROR);try{$n=B4OwnedStoragePolicy::validate($i['snapshot'],$i['context'],$i['free']);echo json_encode(['accepted'=>true,'additional'=>$n]);}catch(Throwable $e){echo json_encode(['accepted'=>false,'exception'=>get_class($e)]);}`;
+const check=(s,context=c,free=12*1024**3)=>JSON.parse(execFileSync('C:/xampp/php/php.exe',['-r',php],{input:JSON.stringify({snapshot:s,context,free}),encoding:'utf8',windowsHide:true}));
+assert.equal(check(snapshot).accepted,true);
+for(const bad of [{...snapshot,measurement_complete:false},{...snapshot,inventory_at:Date.now()-11000},{...snapshot,task_budget_header:'0'.repeat(64)},{...snapshot,cumulative_conservative:snapshot.cumulative_conservative-1},{...snapshot,conservative_additional:262144001},{...snapshot,owned:41943040}])assert.equal(check(bad).accepted,false);
+assert.equal(check(snapshot,{...c,task_budget_lease:'native-validation-final'}).accepted,false);
+assert.equal(check(snapshot,c,8*1024**3-1).accepted,false);
+// TLS implementation and explicit-CA Firefox evidence are unchanged. This
+// reuses evidence only; no old key, profile, identity or trust is activated.
+execFileSync('git',['diff','--quiet','HEAD','--','local-server/tls.mjs','local-server/lab-tls-check.mjs','scripts/lib/b4-continuity-lease.mjs','scripts/lib/B4ContinuityLease.php','scripts/lib/b4-preparation-flow.mjs','scripts/lib/b4-preparation-contracts.mjs'],{windowsHide:true});
+const old=resolve('.runtime/b4-attempt10-cf9cc165-9865-4a6f-ae29-e7149f853c93'),tls=JSON.parse(fs.readFileSync(resolve(old,'tls-directed-result.json'))),ca=new X509Certificate(fs.readFileSync(resolve(old,'tls-validation/tls/ca.pem'))),cert=new X509Certificate(fs.readFileSync(resolve(old,'tls-validation/tls/server.pem')));
+assert(tls.passed&&tls.firefox_explicit_ca_verified&&!tls.tls_validation_disabled&&!tls.windows_trust_changed);
+assert.equal(ca.fingerprint256,tls.ca_sha256);assert(cert.verify(ca.publicKey)&&cert.checkIP('127.0.0.1')&&new Date(cert.validTo)>new Date());
+const sources=['local-server/application.php','local-server/code-artifact.mjs','local-server/activate-code.mjs','local-server/install.mjs','local-server/supervisor.mjs','local-server/identity-entry.php','local-server/lab-http.php','local-server/lab-financial.php','scripts/lib/B4OwnedStoragePolicy.php','scripts/lib/B4Attempt10.php','scripts/lib/b4-attempt10.mjs','scripts/lib/b4-safe-point-supervisor.mjs'];
+const report={passed:true,php_accounting_cases:9,path_cases:3,native_approval:approval,tls_evidence_reused:true,tls_fresh_identity_pending_preparation:true,sql_connections:0,runtime_activation:false,source_sha256:Object.fromEntries(sources.map(f=>[f,createHash('sha256').update(fs.readFileSync(f)).digest('hex')]))};
+fs.writeFileSync(resolve(pointer.root,'code-state-prerequisites-275db048.json'),JSON.stringify(report,null,2),{flag:'wx'});
+console.log(JSON.stringify({passed:true,php_accounting_cases:9,path_cases:3,tls_evidence_reused:true,sql_connections:0}));

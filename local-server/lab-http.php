@@ -15,8 +15,8 @@ $root = realpath($argv[1] ?? '');
 if (! $root || ! is_file($root.'/profile.private.json')) {
     exit(1);
 }
-require $root.'/backend/vendor/autoload.php';
-$app = require $root.'/backend/bootstrap/app.php';
+require_once __DIR__.'/application.php';
+$app = nexoraApplication($root);
 $kernel = $app->make(Kernel::class);
 $input = json_decode(stream_get_contents(STDIN, 1500000), true, 32, JSON_THROW_ON_ERROR);
 if (! in_array($input['method'] ?? '', ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'], true)

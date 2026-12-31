@@ -36,18 +36,23 @@ import {
   createContinuityKey,
 } from "./lib/b4-continuity-lease.mjs";
 
+import {TaskBudget} from './lib/b4-task-budget.mjs';
+import {requirePowerOnline} from './lib/b4-power-preflight.mjs';
+import {codeReuseApproval} from '../local-server/activate-code.mjs';
+const final=['--check-acl-final','--prepare-acl-final'].includes(process.argv[2]);
+const HISTORY=final?3179102208:2546208768, CAP=final?262144000:335544320, GLOBAL=final?3758096384:3221225472;
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, "attempt10-prepared-2c8.json");
+  prepared = resolve(BASE, final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json");
 if (
-  !["--check", "--prepare"].includes(process.argv[2]) ||
+  !["--check", "--prepare","--check-acl-final","--prepare-acl-final"].includes(process.argv[2]) ||
   process.argv.length !== 3
 )
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, "attempt10-preparation-2c8-consumed.json"))
+  existsSync(resolve(BASE, final?"attempt10-preparation-acl-final-consumed.json":"attempt10-preparation-2c8-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
@@ -55,14 +60,22 @@ const fs = statfsSync(ROOT),
 const monitor = JSON.parse(
   readFileSync(resolve(BASE, "monitor-approved-2c8.json")),
 );
-if (
+let task=null,ledger=null;
+if(final){
+ requirePowerOnline();codeReuseApproval();task=JSON.parse(readFileSync(resolve(BASE,'f4-budget.private.json')));ledger=new TaskBudget(task.root,task.header_sha256);ledger.admit('integration-final',0,CAP);
+ const ddlProof=JSON.parse(readFileSync(resolve(task.root,'ddl-authorization-prerequisites-275db048.json')));
+ if(!ddlProof.passed||ddlProof.cases!==6||ddlProof.source_sha256!==createHash('sha256').update(readFileSync(resolve(ROOT,'scripts/lib/B4DdlClient.php'))).digest('hex'))throw Error('DDL authorization prerequisites missing');
+ const proof=JSON.parse(readFileSync(resolve(task.root,'code-state-prerequisites-275db048.json')));
+ if(!proof.passed||proof.sql_connections!==0||proof.php_accounting_cases!==9||proof.path_cases!==3)throw Error('Code/state prerequisites missing');
+ for(const [path,hash]of Object.entries(proof.source_sha256))if(createHash('sha256').update(readFileSync(resolve(ROOT,path))).digest('hex')!==hash)throw Error('Code/state prerequisite changed: '+path);
+}else if (
   !monitor.passed ||
   monitor.authorization !== "2c8c6a75" ||
   monitor.history !== 2546208768 ||
   monitor.forecast > 335544320
 )
   throw Error("Complete monitor prerequisites required");
-for (const [path, digest] of Object.entries(monitor.source_sha256))
+for (const [path, digest] of Object.entries(final?{}:monitor.source_sha256))
   if (
     createHash("sha256")
       .update(readFileSync(resolve(ROOT, path)))
@@ -71,8 +84,8 @@ for (const [path, digest] of Object.entries(monitor.source_sha256))
     throw Error("Monitor prerequisite source changed");
 if (
   free < 9 * 1024 ** 3 ||
-  free - 335544320 < 8 * 1024 ** 3 ||
-  2546208768 + 335544320 > 3221225472
+  free - CAP < 8 * 1024 ** 3 ||
+  HISTORY + CAP > GLOBAL
 )
   throw Error("Attempt10 forecast rejected");
 for (const port of [5470, 5468, 5218, 8038, 5297]) {
@@ -83,18 +96,18 @@ for (const port of [5470, 5468, 5218, 8038, 5297]) {
   });
   await new Promise((yes) => s.close(yes));
 }
-const sql = JSON.parse(
+let sql = final?null:JSON.parse(
   execFileSync(
     "C:/xampp/php/php.exe",
     ["scripts/evaluation-database.php", "status"],
     { cwd: ROOT, encoding: "utf8", windowsHide: true, timeout: 20000 },
   ),
 );
-if (
+if (!final && (
   sql.port !== 3322 ||
   sql.version !== "11.4.14-MariaDB" ||
   Number(sql.recovery) !== 0
-)
+))
   throw Error("Unexpected3322 identity");
 const directed = JSON.parse(
   readFileSync(resolve(BASE, "attempt10-directed.json"), "utf8"),
@@ -133,20 +146,20 @@ if (
   coordination.scenarios < 12
 )
   throw Error("Preparation contract prerequisites missing");
-for (const [path, sha] of Object.entries(coordination.source_sha256))
+for (const [path, sha] of Object.entries(coordination.source_sha256).filter(([path])=>!final||['scripts/lib/b4-preparation-flow.mjs','scripts/lib/b4-preparation-contracts.mjs','scripts/lib/B4Attempt10Fixtures.php','scripts/lib/B4MigrationPreparation.php','scripts/evaluate-sql.php','local-server/contract.mjs','local-server/lab-tls-check.mjs'].includes(path)))
   if (
     createHash("sha256")
       .update(readFileSync(resolve(ROOT, path)))
       .digest("hex") !== sha
   )
     throw Error("Contract evidence source changed");
-if (process.argv[2] === "--check") {
+if (["--check","--check-acl-final"].includes(process.argv[2])) {
   console.log(
     JSON.stringify({
       passed: true,
       sql_port: 3322,
       free,
-      forecast: 335544320,
+      forecast: CAP,
       new_fixtures: 0,
       integral_marker_consumed: false,
     }),
@@ -177,21 +190,23 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: "2c8c6a75-integral10",
-  historical_floor: 2546208768,
-  coordination_version: 5,
+  authorization: final?'275db048-integral10':'2c8c6a75-integral10',
+  ...(final?{approval:'275db048',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'integration-final'}:{}),
+  historical_floor: HISTORY,
+  coordination_version: final?9:5,
   continuity_required: true,
   continuity_key_sha256: createContinuityKey(run_root),
   storage_policy_version: 2,
   owned_inventory_complete: true,
-  maximum_additional: 335544320,
-  cumulative_maximum: 3221225472,
+  maximum_additional: CAP,
+  cumulative_maximum: GLOBAL,
   anchor_free: free,
   run_root,
   stop_file: resolve(SUP, `attempt10-${id}.stop.json`),
 };
 const descriptorFile = resolve(run_root, "inventory-descriptor.json");
 const descriptor = safePointDescriptor(ROOT, c, monitor.artifact_roots);
+if(final){descriptor.baseline_groups.push({name:'task-ledger',roots:[task.root]});descriptor.continuity_phases=['prepare','integral'];}
 writeFileSync(descriptorFile, JSON.stringify(descriptor), { flag: "wx" });
 c.inventory_descriptor_sha256 = createHash("sha256")
   .update(readFileSync(descriptorFile))
@@ -222,7 +237,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, "attempt10-preparation-2c8-consumed.json"),
+  resolve(BASE, final?"attempt10-preparation-acl-final-consumed.json":"attempt10-preparation-2c8-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -407,7 +422,13 @@ try {
         await inventory.refresh(Date.now());
         attempt10Budget("preparation-admission");
       },
-      begin: async () => {},
+      begin: async () => {
+        if(final){
+          await command('php-budget-admission',['C:/xampp/php/php.exe','-r',"require getcwd().'/scripts/lib/B4Attempt10.php';B4Attempt10::assertStorage();echo 'admitted';"]);
+          sql=JSON.parse(await command('sql-identity',['C:/xampp/php/php.exe','scripts/evaluation-database.php','status']));
+          if(sql.port!==3322||sql.version!=='11.4.14-MariaDB'||Number(sql.recovery)!==0)throw Error('Unexpected3322 identity');
+        }
+      },
       prepareSlot: (slot) => phpStep("prepare-" + slot, slot, true),
       checkpoints: async (slot) => {
         await ddl.requireHealthyIdle();
@@ -473,17 +494,18 @@ try {
         ),
       pauseCopyWatch: async () => {
         const before = await inventory.refresh(Date.now());
-        attempt10Budget("package-reservation", 72 * 1024 ** 2);
+        attempt10Budget("package-reservation", (final?8:72) * 1024 ** 2);
         packageBeforeOwned = before.owned;
 
         inventory.telemetry.record("operation_reserved", {
           kind: "package",
-          reservation_bytes: 72 * 1024 ** 2,
+          reservation_bytes: (final?8:72) * 1024 ** 2,
         });
         clearInterval(timer);
         timer = null;
       },
       package: async () => {
+        if(final)return JSON.parse(await command('package',[process.execPath,'local-server/install.mjs',resolve(run_root,'local-install.private.json')]));
         const {cfg}=issueDdlChannel({...c,sha},control,{
           kind:"package",slot:"package",binary:process.execPath,
           units:{"package:batch":sourceMap["package:batch"]},
@@ -503,7 +525,7 @@ try {
         const after = await inventory.refresh(Date.now());
         if (
           packageBeforeOwned === null ||
-          after.owned - packageBeforeOwned > 72 * 1024 ** 2
+          after.owned - packageBeforeOwned > (final?8:72) * 1024 ** 2
         )
           throw Object.assign(Error("Package reservation exceeded"), {
             code: "OWNED_LIMIT",
@@ -571,6 +593,7 @@ try {
       },
       seal: async (receipt) => {
         const sources = [
+          "local-server/application.php","local-server/code-artifact.mjs","local-server/activate-code.mjs","local-server/install.mjs","local-server/supervisor.mjs","local-server/identity-entry.php","local-server/lab-http.php","scripts/lib/b4-task-budget.mjs","scripts/lib/B4TaskBudget.php",
           "scripts/b4-final-stabilize.mjs",
           "scripts/b4-attempt10-runner.mjs",
           "scripts/b4-attempt10-prepare.mjs",
@@ -622,7 +645,7 @@ try {
         last = attempt10Budget("attempt10-monitor");
         writeFileSync(prepared, JSON.stringify(ready, null, 2), { flag: "wx" });
       },
-      revoke: () => phpStep("revoke", "revoke"),
+      revoke: () => final&&!['local','cloud'].some(slot=>existsSync(resolve(run_root,'slot-'+slot+'.private.json')))?Promise.resolve():phpStep("revoke", "revoke"),
       secondary: (component, error) =>
         appendFileSync(
           resolve(run_root, "preparation-secondary.jsonl"),
@@ -633,8 +656,7 @@ try {
         ddl = null;
         clearInterval(timer);
         timer = null;
-        await inventory?.drain();
-        await continuity?.close();
+        try{await inventory?.drain();}finally{await continuity?.close();}
       },
     },
     "real",
@@ -673,4 +695,5 @@ try {
   }
   ddl?.close();
   clearInterval(timer);
+  if(final&&primary)ledger.retain('integration-final');
 }

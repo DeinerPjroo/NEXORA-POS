@@ -34,11 +34,17 @@ final class B4DdlClient
         }
     }
 
-    public static function issue(array $c, string $kind, string $slot, string $database): string
+    public static function assertAuthorized(array $c, string $kind): void
     {
-        if (PHP_SAPI !== 'cli' || ! in_array($c['authorization'] ?? '', ['94845ae7-integral10', '0878cfbd-integral10', 'fa3ebd0b-integral10', 'cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10', '2c8c6a75-integral10'], true) || ! in_array($kind, ['provider', 'migrator'], true)) {
+        if (PHP_SAPI !== 'cli' || ! in_array($c['authorization'] ?? '', ['94845ae7-integral10', '0878cfbd-integral10', 'fa3ebd0b-integral10', 'cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10', '2c8c6a75-integral10', '275db048-integral10'], true) || ! in_array($kind, ['provider', 'migrator'], true)) {
             throw new LogicException('Coordinated DDL not authorized');
         }
+        if (($c['authorization'] ?? '')==='275db048-integral10' && (($c['kind'] ?? '')!=='integrated'||($c['approval'] ?? '')!=='275db048'||($c['task_budget_lease'] ?? '')!=='integration-final')) throw new LogicException('DDL authorization scope rejected');
+    }
+
+    public static function issue(array $c, string $kind, string $slot, string $database): string
+    {
+        self::assertAuthorized($c,$kind);
         $control = json_decode(file_get_contents($c['run_root'].'/ddl/control.private.json'), true, 32, JSON_THROW_ON_ERROR);
         if ($control['context_id'] !== $c['id'] || ! hash_equals($control['context_sha'], (string) getenv('NEXORA_B4_SUPERVISION_SHA256'))) {
             throw new RuntimeException('DDL control context changed');

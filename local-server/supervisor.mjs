@@ -22,6 +22,9 @@ import {
 import { recoverBoot } from "./boot.mjs";
 import { gateway } from "./gateway.mjs";
 import { laboratoryHttp } from "./lab-http.mjs";
+import { sitePath, artifact } from './code-artifact.mjs';
+import { codeReuseApproval } from './activate-code.mjs';
+import { ROOT } from './contract.mjs';
 import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 
 export async function serve(path) {
@@ -85,6 +88,10 @@ export async function serve(path) {
   const pkg = JSON.parse(
     readFileSync(resolve(root, "package-manifest.private.json"), "utf8"),
   );
+  if(p.codeArtifact){
+    const approval=codeReuseApproval();artifact();
+    if(JSON.stringify(pkg.code_approval)!==JSON.stringify(approval)||pkg.helper_sha256!==createHash('sha256').update(readFileSync(resolve(ROOT,'local-server/application.php'))).digest('hex'))throw Error('Code activation approval changed');
+  }
   if (
     createHash("sha256").update(readFileSync(p.php)).digest("hex") !==
     pkg.phpSHA256
@@ -395,14 +402,14 @@ export async function serve(path) {
     }
     try {
       let file = contained(
-        resolve(root, "site"),
+        sitePath(root,p),
         path.replace(/^\//, "") || "index.html",
       );
       if (!existsSync(file) || !statSync(file).isFile())
-        file = resolve(root, "site/index.html");
+        file = resolve(sitePath(root,p), "index.html");
       if (
         !realpathSync(file).startsWith(
-          realpathSync(resolve(root, "site")) + "\\",
+          realpathSync(sitePath(root,p)) + "\\",
         )
       )
         throw Error();
