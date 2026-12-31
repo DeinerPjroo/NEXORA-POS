@@ -548,15 +548,23 @@ try {
           JSON.stringify({ ca: resolve(pack.installation, "tls/ca.pem") }),
         );
       },
-      firefox: async (profile) =>
-        JSON.parse(
+      firefox: async (profile) => {
+        const before=await inventory.refresh(Date.now());
+        attempt10Budget('firefox-reservation',48*1024**2);
+        inventory.reserved=true;
+        try{return JSON.parse(
           await command("firefox-ca-" + profile, [
             process.execPath,
             "local-server/lab-tls-check.mjs",
             run_root,
             ...(profile === "cloud" ? ["--cloud-profile"] : []),
           ]),
-        ),
+        );} finally {
+          inventory.reserved=false;
+          const after=await inventory.refresh(Date.now());
+          if(after.owned-before.owned>48*1024**2)throw Object.assign(Error('Firefox reservation exceeded'),{code:'OWNED_LIMIT'});
+        }
+      },
       filters: async () => {
         const php = `require $argv[1].'/backend/vendor/autoload.php'; Tests\\Support\\B4FilterEvidence::verify($argv[1],json_decode(file_get_contents($argv[1].'/.runtime/b4-final-20261226/derived-filter-evidence-attempt6.json'),true,32,JSON_THROW_ON_ERROR));echo 'verified';`;
         await command("filters", ["C:/xampp/php/php.exe", "-r", php, ROOT]);

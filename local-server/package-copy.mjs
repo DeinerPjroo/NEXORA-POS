@@ -5,6 +5,18 @@ import { createHash } from 'node:crypto';
 import { authenticatedFrame,decodeFrame,atomicJson } from '../scripts/lib/b4-ddl-coordinator.mjs';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
+export async function packageSourceEntries(root){
+ const entries=['app','config','routes','resources','public','vendor'].map(name=>({from:resolve(root,'backend',name),to:'backend/'+name,tree:true}));
+ for(const name of (await readdir(resolve(root,'backend/bootstrap'))).filter(n=>n.endsWith('.php')))entries.push({from:resolve(root,'backend/bootstrap',name),to:'backend/bootstrap/'+name});
+ for(const name of ['artisan','composer.json','composer.lock'])entries.push({from:resolve(root,'backend',name),to:'backend/'+name});
+ entries.push({from:resolve(root,'scripts/lib'),to:'scripts/lib',tree:true},{from:resolve(root,'frontend/dist'),to:'site',tree:true});
+ return entries;
+}
+export async function copyPackageSources(copier,source,destination){
+ for(const e of await packageSourceEntries(source)){if(e.tree)await copier.tree(e.from,resolve(destination,e.to));else await copier.file(e.from,resolve(destination,e.to));}
+ await copier.boundary();await mkdir(resolve(destination,'backend/bootstrap/cache'),{recursive:true});
+}
+
 // The installer and native tests share this actual copier and authenticated
 // coordinator protocol. No SQL, clock changes, or financial authority here.
 export class PackageCopyChannel {
@@ -26,7 +38,7 @@ export class PackageCopyChannel {
   return b;
  }
  async begin(){await this.exchange('hello');}
- async before(){const b=await this.exchange('before',{unit:'package:batch',source_sha256:this.cfg.units['package:batch']});if(b.action!=='permit'||!b.checkpoint_approved||b.reservation_bytes!==75497472)throw Error('Package reservation rejected');}
+ async before(){const b=await this.exchange('before',{unit:'package:batch',source_sha256:this.cfg.units['package:batch']});if(b.action!=='permit'||!b.checkpoint_approved||(this.c.authorization==='e2a1f721-no-sql'?(b.total_reservation_bytes!==150994944||!Number.isSafeInteger(b.reservation_bytes)||b.reservation_bytes<=0||b.reservation_bytes>150994944):b.reservation_bytes!==75497472))throw Error('Package reservation rejected');}
  async after(){const b=await this.exchange('after',{unit:'package:batch',success:true});if(b.action!=='checkpoint'||!b.checkpoint_approved)throw Error('Package inventory not approved');}
  async failure(error){await this.exchange('after',{unit:'package:batch',success:false,error_code:error.code??'PACKAGE_IO'});}
  async finish(){const b=await this.exchange('finished');if(b.action!=='finished')throw Error('Package completion rejected');}

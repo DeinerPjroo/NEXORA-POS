@@ -2,6 +2,19 @@ import { readdir, lstat } from "node:fs/promises";
 import { resolve, relative, isAbsolute } from "node:path";
 import { performance } from "node:perf_hooks";
 
+export function inventoryDifferences(before, after) {
+  const a=new Map(before.map(r=>[r.path,r])),b=new Map(after.map(r=>[r.path,r]));
+  const changes=[];let total=0;
+  const add=x=>{total++;if(changes.length<16)changes.push(x);};
+  for(const [path,r]of b){const p=a.get(path);if(!p){add({path,change:'appeared'});continue;}
+    if(p.identity!==r.identity||p.kind!==r.kind)add({path,change:'identity',before:p.identity,after:r.identity});
+    if(p.bytes!==r.bytes)add({path,change:'allocation',before:p.bytes,after:r.bytes});
+    if((p.observed_allocated_bytes??p.bytes)!==(r.observed_allocated_bytes??r.bytes))add({path,change:'observed_allocation',before:p.observed_allocated_bytes??p.bytes,after:r.observed_allocated_bytes??r.bytes});
+  }
+  for(const path of a.keys())if(!b.has(path))add({path,change:'disappeared'});
+  return {total,changes,truncated:total>changes.length};
+}
+
 // Full inventories have their own bounded window. Awaited metadata calls keep
 // STOP/physical supervision runnable; no caching or partial-snapshot acceptance.
 export async function fullInventory(
@@ -13,6 +26,7 @@ export async function fullInventory(
     onScan = () => {},
     exclude = [],
     onOperation = () => {},
+    activeAllocations = [],
   } = {},
 ) {
   if (
@@ -41,6 +55,12 @@ export async function fullInventory(
   let previous = null,
     first = null;
   const observed = new Map();
+  // Explicit finite upper bounds only for authenticated journals admitted by
+  // the supervisor. Every path/type/identity and observed allocation is still
+  // measured; the whole bound is charged from its first observation.
+  const bounds=new Map(activeAllocations.map(b=>[resolve(b.path),{...b}]));
+  if(bounds.size!==activeAllocations.length||[...bounds.values()].some(b=>!Number.isSafeInteger(b.bytes)||b.bytes<=0||b.bytes>4194304||b.bytes%4096))throw Error('Active allocation bounds rejected');
+  let previousRows=null;const differences=[];
   let peakBytes = 0;
   const live = () => {
     assertLive();
@@ -70,6 +90,12 @@ export async function fullInventory(
           batch.map(async (p) => {
             live();
             const s = await lstat(p, { bigint: true });
+            const bound=bounds.get(p),identity=String(s.dev)+':'+String(s.ino);
+            if(bound){
+              if(!s.isFile()||s.isSymbolicLink()||Number(s.size)>bound.bytes)throw Object.assign(Error('Active journal allocation exceeded'),{code:'INVENTORY_ACTIVE_BOUND'});
+              bound.identity??=identity;
+              if(bound.identity!==identity)throw Object.assign(Error('Active journal identity changed'),{code:'INVENTORY_ACTIVE_IDENTITY'});
+            }
             if (s.isSymbolicLink())
               throw Object.assign(Error("Redirected inventory resource"), {
                 code: "INVENTORY_PATH",
@@ -79,10 +105,11 @@ export async function fullInventory(
             return {
               row: {
                 path: p,
-                identity: String(s.dev) + ":" + String(s.ino),
+                identity,
                 kind: s.isDirectory() ? "directory" : "file",
                 logical: s.isFile() ? Number(s.size) : 0,
-                bytes: s.isFile() ? Math.ceil(Number(s.size) / 4096) * 4096 : 0,
+                bytes: bound?.bytes??(s.isFile() ? Math.ceil(Number(s.size) / 4096) * 4096 : 0),
+                ...(bound?{allocation_bound_bytes:bound.bytes,observed_allocated_bytes:Math.ceil(Number(s.size)/4096)*4096}:{}),
                 modified_ns: String(s.mtimeNs),
               },
               children: s.isDirectory()
@@ -102,6 +129,9 @@ export async function fullInventory(
           throw Error("Inventory resource bound exceeded");
       }
       rows.sort((a, b) => a.path.localeCompare(b.path));
+      for(const path of bounds.keys())if(!rows.some(r=>r.path===path))throw Object.assign(Error('Active journal missing from complete inventory'),{code:'INVENTORY_ACTIVE_MISSING'});
+      if(previousRows)differences.push({scan,...inventoryDifferences(previousRows,rows)});
+      previousRows=rows;
       peakBytes = Math.max(
         peakBytes,
         rows.reduce((n, r) => n + r.bytes, 0),
@@ -133,6 +163,7 @@ export async function fullInventory(
           peak_bytes: peakBytes,
           observed_rows: [...observed.values()],
           first_error: first,
+          scan_differences:differences,
           allocation_method:
             "4KiB conservative estimate; mtime recorded independently",
         };
@@ -143,12 +174,13 @@ export async function fullInventory(
         syscall: error.syscall ?? null,
       };
       previous = null;
-      if (!["ENOENT", "EPERM", "EBUSY"].includes(error.code)) throw error;
+      if (!["ENOENT", "EPERM", "EBUSY"].includes(error.code)){error.scan_differences??=differences;throw error;}
     }
   }
   throw Object.assign(Error("Complete inventory unavailable"), {
     code: "INVENTORY_INCOMPLETE",
     first_error: first,
+    scan_differences:differences,
   });
 }
 

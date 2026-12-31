@@ -1,5 +1,5 @@
-import { registerAttempt10Resource,attempt10Context,attempt10Running } from "../scripts/lib/b4-attempt10.mjs";
-import { PackageCopier,PackageCopyChannel } from './package-copy.mjs';
+import { registerAttempt10Resource,attempt10Context,attempt10Check } from "../scripts/lib/b4-attempt10.mjs";
+import { PackageCopier,PackageCopyChannel,copyPackageSources } from './package-copy.mjs';
 import {
   mkdirSync,
   readdirSync,
@@ -112,39 +112,13 @@ export async function install(input) {
     { stdio: "pipe" },
   );
   const guarded=process.env.NEXORA_B4_ATTEMPT==='10';
-  const assertLive=()=>{if(guarded)attempt10Running('package-copy');};
+  const assertLive=()=>{if(guarded)attempt10Check();};
   const channel=guarded?new PackageCopyChannel(attempt10Context(),process.env.NEXORA_B4_COPY_CHANNEL,assertLive):null;
   const copier=new PackageCopier(root,{channel,assertLive});
   const manifest=copier.manifest;
   await copier.start();
   try {
-  for (const name of [
-    "app",
-    "bootstrap",
-    "config",
-    "routes",
-    "resources",
-    "public",
-    "vendor",
-  ]) {
-    if (name === "bootstrap") {
-      mkdirSync(resolve(root, "backend/bootstrap/cache"), { recursive: true });
-      for (const file of readdirSync(resolve(ROOT, "backend/bootstrap")).filter(
-        (f) => f.endsWith(".php"),
-      ))
-        await copier.file(
-          resolve(ROOT, "backend/bootstrap", file),
-          resolve(root, "backend/bootstrap", file),
-        );
-    } else await copier.tree(resolve(ROOT, "backend", name), resolve(root, "backend", name));
-  }
-  for (const file of ["artisan", "composer.json", "composer.lock"])
-    await copier.file(
-      resolve(ROOT, "backend", file),
-      resolve(root, "backend", file),
-    );
-  await copier.tree(resolve(ROOT, "scripts/lib"), resolve(root, "scripts/lib"));
-  await copier.tree(resolve(ROOT, "frontend/dist"), resolve(root, "site"));
+  await copyPackageSources(copier,ROOT,root);
   await copier.finish();
   } catch(error){await copier.abort(error);throw error;}
   for (const name of [

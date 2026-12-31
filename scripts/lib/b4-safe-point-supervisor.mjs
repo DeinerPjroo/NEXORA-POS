@@ -1,3 +1,4 @@
+import {TaskBudget} from './b4-task-budget.mjs';
 import {
   fullInventory,
   inventoryGrowth,
@@ -21,6 +22,8 @@ export const SAFE_HISTORY = 2199375872;
 export const CONTINUITY_HISTORY = 2347565056;
 export const FINAL_HISTORY = 2372235264;
 export function approvedHistory(c) {
+  if(c.authorization==='e2a1f721-no-sql'&&c.kind==='directed'&&c.historical_floor===2788433920)return 2788433920;
+  if(c.authorization==='5f5122d5-no-sql' && c.kind==='directed' && c.historical_floor===2788433920)return 2788433920;
   if(c.authorization==='2c8c6a75-integral10' && c.historical_floor===2546208768)return 2546208768;
   if (
     c.authorization === "bd11b12e-integral10" &&
@@ -240,6 +243,7 @@ export class SafePointSupervisor {
     this.growth = s.growth;
     this.high = s.high;
     this.previous = new Map(s.previous);
+    this.activeBindings=new Map((this.previous.get('owned')?.rows??[]).filter(r=>r.allocation_bound_bytes).map(r=>[r.path,r.identity]));
     this.rootsSeen = new Set(s.roots_seen);
     const record = await this.refresh(Date.now());
     this.baselineReady = true;
@@ -360,6 +364,7 @@ export class SafePointSupervisor {
       throw Object.assign(Error("Owned storage budget exceeded"), {
         code: "OWNED_LIMIT",
       });
+    const joint=this.c.authorization==='e2a1f721-no-sql'?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256).observe(this.c.task_budget_lease,this.high):null;
     const record = {
       id: this.c.id,
       context_sha: this.c.sha,
@@ -373,7 +378,8 @@ export class SafePointSupervisor {
       owned: this.growth,
       reserve: SAFE_RESERVE,
       conservative_additional: this.high,
-      cumulative_conservative: this.c.historical_floor + this.high,
+      cumulative_conservative: joint?joint.header.floor+joint.committed:this.c.historical_floor+this.high,
+      ...(joint?{task_budget_header:this.c.task_budget_sha256,task_charged:joint.charged,task_committed:joint.committed,task_available:joint.header.cap-joint.committed}:{}),
       remaining:
         this.c.cumulative_maximum - this.c.historical_floor - this.high,
       global_variation_charged: false,
@@ -392,15 +398,25 @@ export class SafePointSupervisor {
   async inventory(name, roots, exclude) {
     this.telemetry.begin(name, "full_inventory");
     try {
+      const activeAllocations=[];
+      if(name==='owned'&&this.d.continuity_journals){
+        if(!['5f5122d5-no-sql','e2a1f721-no-sql'].includes(this.c.authorization)||this.c.kind!=='directed'||![6,7].includes(this.c.coordination_version)||!this.c.continuity_required||this.d.continuity_journals.length!==2)throw Error('Unapproved active journal scope');
+        this.activeBindings??=new Map();
+        const expected=['owner','worker'].map(role=>resolve(this.c.run_root,`continuity-prepare.${role}.json`));
+        for(const path of this.d.continuity_journals){if(!expected.includes(path))throw Error('Foreign active journal');activeAllocations.push({path,bytes:4194304,identity:this.activeBindings.get(path)});}
+        if(new Set(this.d.continuity_journals).size!==2)throw Error('Duplicate active journal');
+      }
       const result = await fullInventory(roots, {
         assertLive: () => this.scanLive(),
         exclude,
         onOperation: (op, n) => this.telemetry.io(op, n),
+        activeAllocations,
       });
-      this.telemetry.end();
+      for(const r of result.rows)if(r.allocation_bound_bytes)this.activeBindings.set(r.path,r.identity);
+      this.telemetry.end(null,result.scan_differences);
       return result;
     } catch (e) {
-      this.telemetry.end(e);
+      this.telemetry.end(e,e.scan_differences);
       throw e;
     }
   }
@@ -423,6 +439,8 @@ export function readSafePointBudget(c, forecast = 0) {
       "7b2e09e8-integral10",
       "bd11b12e-integral10",
       "2c8c6a75-integral10",
+      "5f5122d5-no-sql",
+      "e2a1f721-no-sql",
     ].includes(c.authorization) ||
     c.historical_floor !== approvedHistory(c) ||
     b.id !== c.id ||
@@ -444,8 +462,7 @@ export function readSafePointBudget(c, forecast = 0) {
     !Number.isSafeInteger(b.owned) ||
     b.owned < 0 ||
     b.owned + SAFE_RESERVE > b.conservative_additional ||
-    b.cumulative_conservative !==
-      c.historical_floor + b.conservative_additional ||
+    (c.authorization!=='e2a1f721-no-sql'&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
     !Number.isSafeInteger(forecast) ||
     forecast < 0 ||
     b.conservative_additional + forecast > c.maximum_additional ||
@@ -454,5 +471,6 @@ export function readSafePointBudget(c, forecast = 0) {
     free < 8589934592
   )
     throw Error("Safe-point budget rejected");
+  if(c.authorization==='e2a1f721-no-sql'){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
   return { ...b, free, forecast };
 }

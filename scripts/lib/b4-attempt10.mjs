@@ -84,11 +84,13 @@ export function attempt10Context(env = process.env) {
         c.continuity_required === true &&
         /^[a-f0-9]{64}$/.test(c.continuity_key_sha256 ?? "") &&
         /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256 ?? "")) ||
-      (c.authorization==='2c8c6a75-integral10' && c.historical_floor===2546208768 && c.coordination_version===5 && c.storage_policy_version===2 && c.owned_inventory_complete===true && c.continuity_required===true && /^[a-f0-9]{64}$/.test(c.continuity_key_sha256??'') && /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256??''))
+      (c.authorization==='2c8c6a75-integral10' && c.historical_floor===2546208768 && c.coordination_version===5 && c.storage_policy_version===2 && c.owned_inventory_complete===true && c.continuity_required===true && /^[a-f0-9]{64}$/.test(c.continuity_key_sha256??'') && /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256??'')) ||
+      (c.authorization==='5f5122d5-no-sql' && c.kind==='directed' && c.purpose==='preparation_validation_without_sql' && c.historical_floor===2788433920 && c.coordination_version===6 && c.storage_policy_version===2 && c.owned_inventory_complete===true && c.continuity_required===true && /^[a-f0-9]{64}$/.test(c.continuity_key_sha256??'') && /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256??'')) ||
+      (c.authorization==='e2a1f721-no-sql' && c.kind==='directed' && c.purpose==='preparation_validation_without_sql' && c.historical_floor===2788433920 && c.maximum_additional===218103808 && c.coordination_version===7 && c.storage_policy_version===2 && c.continuity_required===true && c.owned_inventory_complete===true && /^[a-f0-9]{64}$/.test(c.continuity_key_sha256??'') && /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256??'') && /^[a-f0-9]{64}$/.test(c.task_budget_sha256??'') && c.task_budget_lease==='complete-package')
     ) ||
     c.maximum_additional !==
-      (c.authorization==='2c8c6a75-integral10'?335544320:c.authorization === "bd11b12e-integral10" ? 272629760 : 209715200) ||
-    c.cumulative_maximum !== (c.authorization==='2c8c6a75-integral10'?3221225472:2684354560) ||
+      (c.authorization==='e2a1f721-no-sql'?218103808:c.authorization==='5f5122d5-no-sql'?134217728:c.authorization==='2c8c6a75-integral10'?335544320:c.authorization === "bd11b12e-integral10" ? 272629760 : 209715200) ||
+    c.cumulative_maximum !== (['e2a1f721-no-sql','5f5122d5-no-sql','2c8c6a75-integral10'].includes(c.authorization)?3221225472:2684354560) ||
     c.stop_file !== resolve(BASE, `attempt10-${id}.stop.json`) ||
     norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
   )
@@ -100,6 +102,8 @@ export function attempt10Context(env = process.env) {
       "7b2e09e8-integral10",
       "bd11b12e-integral10",
       "2c8c6a75-integral10",
+      "5f5122d5-no-sql",
+      "e2a1f721-no-sql",
     ].includes(c.authorization)
   )
     throw Error("Owned policy2 real context blocked: Git coverage pending");
@@ -112,10 +116,14 @@ export function attempt10Context(env = process.env) {
     throw Error("Safe-point inventory descriptor changed");
   return { ...c, file, sha };
 }
-export function attempt10Running(role, env = process.env) {
+export function attempt10Check(env = process.env) {
   const c = attempt10Context(env);
   if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
   assertContinuityLease(c);
+  return c;
+}
+export function attempt10Running(role, env = process.env) {
+  const c = attempt10Check(env);
   appendFileSync(
     resolve(c.run_root, "supervision.jsonl"),
     JSON.stringify({

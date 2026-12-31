@@ -15,6 +15,7 @@ export class SupervisorTelemetry {
     this.started = performance.now();
     this.lastRecord = 0;
     this.sequence = 0;
+    this.coalescedHeartbeats=0;
   }
   frame(action, extra = {}) {
     return {
@@ -59,7 +60,8 @@ export class SupervisorTelemetry {
         this.assertContinuity();
         this.previous = performance.now();
         if (this.previous - this.lastRecord >= 1000) {
-          this.record("heartbeat");
+          if(this.operation.group===null){this.record("heartbeat",{coalesced_heartbeats:this.coalescedHeartbeats});this.coalescedHeartbeats=0;}
+          else this.coalescedHeartbeats++;
           this.lastRecord = this.previous;
           this.delay.reset();
         }
@@ -83,11 +85,14 @@ export class SupervisorTelemetry {
     this.operation.operation = operation;
     this.operation.pending_io = pending;
   }
-  end(error = null) {
+  end(error = null, differences=[]) {
     this.record(error ? "inventory_failed" : "inventory_end", {
       duration_ms: performance.now() - this.operation.operation_started_mono_ms,
       error_code: error?.code ?? null,
+      coalesced_heartbeats:this.coalescedHeartbeats,
+      scan_differences:differences,
     });
+    this.coalescedHeartbeats=0;
     if (error) {
       error.diagnostic ??= this.frame("first_exception", {
         duration_ms:

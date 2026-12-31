@@ -222,7 +222,8 @@ export class DdlCoordinator {
   stopped() {
     return this.firstFailure !== null || existsSync(this.c.stop_file);
   }
-  reservationFor(worker){return worker.cfg.kind==='package'?75497472:this.reservation;}
+  packageMaximum(){return this.c.authorization==='e2a1f721-no-sql'?150994944:75497472;}
+  reservationFor(worker){if(worker.cfg.kind!=='package')return this.reservation;if(this.c.authorization!=='e2a1f721-no-sql')return 75497472;return Math.max(0,this.packageMaximum()-Math.max(0,(this.approved?.owned??this.lastApproved?.owned??0)-(worker.packageStartOwned??(this.approved?.owned??0))));}
   physicalWatch() {
     const free = this.physical();
     const observed = Math.max(0, this.c.anchor_free - free),
@@ -258,6 +259,12 @@ export class DdlCoordinator {
           code: "DDL_COMMUNICATION",
         });
     }
+    if(this.inventory?.pending){
+      const a=this.pendingPhysical??={samples:0,min_free:free,max_observed:observed};
+      a.samples++;a.min_free=Math.min(a.min_free,free);a.max_observed=Math.max(a.max_observed,observed);
+      return;
+    }
+    const coalesced=this.pendingPhysical??null;this.pendingPhysical=null;
     appendFileSync(
       resolve(this.c.run_root, "ddl/physical-watch.jsonl"),
       JSON.stringify({
@@ -268,6 +275,7 @@ export class DdlCoordinator {
         observed,
         reservation: this.active ? this.reservationFor(this.active.worker) : 0,
         unit: this.active?.unit ?? null,
+        coalesced,
       }) + "\n",
     );
   }
@@ -297,7 +305,8 @@ export class DdlCoordinator {
           code: "DDL_IDENTITY",
         });
       if(cfg.kind==='package') {
-        if(this.c.coordination_version!==5||this.c.authorization!=='2c8c6a75-integral10'||cfg.slot!=='package'||cfg.database!==''||resolve(cfg.binary).toLowerCase()!==resolve(process.execPath).toLowerCase()||Object.keys(cfg.units).length!==1||cfg.units['package:batch']!==this.control.source_map['package:batch'])throw Error('Package channel not authorized');
+        const approved=(this.c.coordination_version===7&&this.c.authorization==='e2a1f721-no-sql'&&this.c.kind==='directed'&&this.c.purpose==='preparation_validation_without_sql')||(this.c.coordination_version===5&&this.c.authorization==='2c8c6a75-integral10')||(this.c.coordination_version===6&&this.c.authorization==='5f5122d5-no-sql'&&this.c.kind==='directed'&&this.c.purpose==='preparation_validation_without_sql');
+        if(!approved||cfg.slot!=='package'||cfg.database!==''||resolve(cfg.binary).toLowerCase()!==resolve(process.execPath).toLowerCase()||Object.keys(cfg.units).length!==1||cfg.units['package:batch']!==this.control.source_map['package:batch'])throw Error('Package channel not authorized');
       }
       if (!["filesystem","package"].includes(cfg.kind)) {
         if (
@@ -346,6 +355,7 @@ export class DdlCoordinator {
       action,
       checkpoint_approved: approved,
       reservation_bytes: action === "permit" ? this.reservationFor(worker) : 0,
+      ...(worker.cfg.kind==='package'?{total_reservation_bytes:this.packageMaximum()}:{}),
     };
     atomicJson(
       resolve(worker.folder, "responses", `${request.seq}.json`),
@@ -434,6 +444,7 @@ export class DdlCoordinator {
         before: b,
         freeAtPermit: this.physical(),
         since: performance.now(),
+        reservation: this.reservationFor(worker),
       };
       return this.respond(worker, request, digest, "permit", true);
     }
@@ -453,11 +464,11 @@ export class DdlCoordinator {
         this.checkContext();
         this.diagnosticPhase = "ddl_completion_budget";
         const b = this.measure(0);
-        if (b.owned - active.before.owned > this.reservationFor(worker))
+        if (b.owned - active.before.owned > active.reservation)
           throw Object.assign(Error("DDL allocation exceeded reservation"), {
             code: "DDL_RESERVATION",
           });
-        if(worker.cfg.kind==='package'&&b.owned-worker.packageStartOwned>75497472)
+        if(worker.cfg.kind==='package'&&b.owned-worker.packageStartOwned>this.packageMaximum())
           throw Object.assign(Error('Complete package allocation exceeded reservation'),{code:'DDL_RESERVATION'});
         this.lastApproved = b;
       }
