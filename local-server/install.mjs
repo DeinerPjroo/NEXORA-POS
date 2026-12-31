@@ -27,7 +27,7 @@ import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 
 export async function install(input) {
-  const reuse = process.env.NEXORA_B4_ATTEMPT==='10' && attempt10Context().authorization==='275db048-integral10';
+  const reuse = process.env.NEXORA_B4_ATTEMPT==='10' && ['275db048-integral10','83547469-integral10'].includes(attempt10Context().authorization);
   if (process.env.NEXORA_B4_INTEGRATED === "6-B4")
     b4Budget("local-package", (reuse?8:72) * 1024 ** 2);
   assertStorageBudget(ROOT, "local-server-private-package", 1024 ** 3);

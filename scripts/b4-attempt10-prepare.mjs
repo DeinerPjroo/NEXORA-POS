@@ -39,20 +39,23 @@ import {
 import {TaskBudget} from './lib/b4-task-budget.mjs';
 import {requirePowerOnline} from './lib/b4-power-preflight.mjs';
 import {codeReuseApproval} from '../local-server/activate-code.mjs';
-const final=['--check-acl-final','--prepare-acl-final'].includes(process.argv[2]);
-const HISTORY=final?3179102208:2546208768, CAP=final?262144000:335544320, GLOBAL=final?3758096384:3221225472;
+const fresh=['--check-final-83547469','--prepare-final-83547469'].includes(process.argv[2]);
+const final=fresh||['--check-acl-final','--prepare-acl-final'].includes(process.argv[2]);
+const suffix=fresh?'83547469':final?'acl-final':'2c8';
+const lease=fresh?'integration-83547469':'integration-final';
+const HISTORY=fresh?3604447232:final?3179102208:2546208768, CAP=fresh?419430400:final?262144000:335544320, GLOBAL=fresh?4026531840:final?3758096384:3221225472;
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
-  prepared = resolve(BASE, final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json");
+  prepared = resolve(BASE, "attempt10-prepared-"+suffix+".json");
 if (
-  !["--check", "--prepare","--check-acl-final","--prepare-acl-final"].includes(process.argv[2]) ||
+  !["--check", "--prepare","--check-acl-final","--prepare-acl-final","--check-final-83547469","--prepare-final-83547469"].includes(process.argv[2]) ||
   process.argv.length !== 3
 )
   throw Error("Use --check or --prepare");
 if (
   existsSync(prepared) ||
-  existsSync(resolve(BASE, final?"attempt10-preparation-acl-final-consumed.json":"attempt10-preparation-2c8-consumed.json"))
+  existsSync(resolve(BASE, "attempt10-preparation-"+suffix+"-consumed.json"))
 )
   throw Error("Attempt10 preparation already registered");
 const fs = statfsSync(ROOT),
@@ -62,12 +65,18 @@ const monitor = JSON.parse(
 );
 let task=null,ledger=null;
 if(final){
- requirePowerOnline();codeReuseApproval();task=JSON.parse(readFileSync(resolve(BASE,'f4-budget.private.json')));ledger=new TaskBudget(task.root,task.header_sha256);ledger.admit('integration-final',0,CAP);
+ requirePowerOnline();codeReuseApproval();task=JSON.parse(readFileSync(resolve(BASE,fresh?'final-integration-budget-83547469.private.json':'f4-budget.private.json')));ledger=new TaskBudget(task.root,task.header_sha256);ledger.admit(lease,ledger.read().leases[lease].observed,CAP-ledger.read().leases[lease].observed);
+ if(fresh){
+  const proof=JSON.parse(readFileSync(resolve(task.root,'prerequisites-83547469-revision2.json')));
+  if(!proof.passed||proof.authorization!=='83547469'||proof.new_profile_cases<10||proof.sql_fixtures!==0||proof.cap!==CAP||proof.floor!==HISTORY||proof.global!==GLOBAL||proof.artifact_sha!==codeReuseApproval().artifact)throw Error('Fresh authorized prerequisites missing');
+  for(const [path,hash]of Object.entries(proof.source_sha256))if(createHash('sha256').update(readFileSync(resolve(ROOT,path))).digest('hex')!==hash)throw Error('Fresh source prerequisite changed: '+path);
+ }else{
  const ddlProof=JSON.parse(readFileSync(resolve(task.root,'ddl-authorization-prerequisites-275db048.json')));
  if(!ddlProof.passed||ddlProof.cases!==6||ddlProof.source_sha256!==createHash('sha256').update(readFileSync(resolve(ROOT,'scripts/lib/B4DdlClient.php'))).digest('hex'))throw Error('DDL authorization prerequisites missing');
  const proof=JSON.parse(readFileSync(resolve(task.root,'code-state-prerequisites-275db048.json')));
  if(!proof.passed||proof.sql_connections!==0||proof.php_accounting_cases!==9||proof.path_cases!==3)throw Error('Code/state prerequisites missing');
  for(const [path,hash]of Object.entries(proof.source_sha256))if(createHash('sha256').update(readFileSync(resolve(ROOT,path))).digest('hex')!==hash)throw Error('Code/state prerequisite changed: '+path);
+ }
 }else if (
   !monitor.passed ||
   monitor.authorization !== "2c8c6a75" ||
@@ -153,7 +162,7 @@ for (const [path, sha] of Object.entries(coordination.source_sha256).filter(([pa
       .digest("hex") !== sha
   )
     throw Error("Contract evidence source changed");
-if (["--check","--check-acl-final"].includes(process.argv[2])) {
+if (["--check","--check-acl-final","--check-final-83547469"].includes(process.argv[2])) {
   console.log(
     JSON.stringify({
       passed: true,
@@ -190,10 +199,10 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: final?'275db048-integral10':'2c8c6a75-integral10',
-  ...(final?{approval:'275db048',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'integration-final'}:{}),
+  authorization: fresh?'83547469-integral10':final?'275db048-integral10':'2c8c6a75-integral10',
+  ...(final?{approval:fresh?'83547469':'275db048',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:lease}:{}),
   historical_floor: HISTORY,
-  coordination_version: final?9:5,
+  coordination_version: fresh?10:final?9:5,
   continuity_required: true,
   continuity_key_sha256: createContinuityKey(run_root),
   storage_policy_version: 2,
@@ -237,7 +246,7 @@ const pointer = {
   ),
 };
 writeFileSync(
-  resolve(BASE, final?"attempt10-preparation-acl-final-consumed.json":"attempt10-preparation-2c8-consumed.json"),
+  resolve(BASE, "attempt10-preparation-"+suffix+"-consumed.json"),
   JSON.stringify(pointer),
   { flag: "wx" },
 );
@@ -339,7 +348,7 @@ try {
   last = attempt10Budget("attempt10-initial");
   // Full run forecast: 48 MiB SQL, 72 MiB package, 36 MiB browser/logs,
   // 10 MiB code/checkpoints plus the existing 20 MiB reservation.
-  attempt10Budget("complete-run-forecast", 166 * 1024 ** 2);
+  attempt10Budget("complete-run-forecast", (fresh?353:166) * 1024 ** 2);
   const sourceMap = {},
     sourcePaths = {};
   const admit = (unit, path) => {
@@ -695,5 +704,5 @@ try {
   }
   ddl?.close();
   clearInterval(timer);
-  if(final&&primary)ledger.retain('integration-final');
+  if(final&&primary)ledger.retain(lease);
 }
