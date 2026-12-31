@@ -62,16 +62,25 @@ final class B4Attempt10
     {
         $c = self::assertRunning('financial-storage');
         $p = $c['run_root'].'/storage-latest.json';
-        $b = json_decode(file_get_contents($p), true, 32, JSON_THROW_ON_ERROR);
         $free = (int) disk_free_space(dirname(__DIR__, 2));
-        if (($b['id'] ?? '') !== $c['id'] || ! is_int($b['conservative_additional'] ?? null)) {
-            throw new RuntimeException('Missing attempt10 storage checkpoint');
-        }
         if (($c['storage_policy_version'] ?? 1) === 2) {
             require_once __DIR__.'/B4OwnedStoragePolicy.php';
-            B4OwnedStoragePolicy::validate($b, $c, $free);
+            B4OwnedStoragePolicy::readAndValidate($c,$free,static function()use($c){
+                $current=self::context();
+                if($current['id']!==$c['id']||$current['sha']!==$c['sha'])throw new B4StorageReadException('STORAGE_IDENTITY',['condition'=>'context_revision_changed']);
+                B4ContinuityLease::assertRunning($current);
+            },static function(string $phase,array $record)use($c){
+                if(!in_array($phase,['accepted','retry','rejected'],true))return;
+                $file=$c['run_root'].'/budget-read-diagnostics.jsonl';clearstatcache(true,$file);
+                if(is_file($file)&&filesize($file)>262144)throw new RuntimeException('Budget read diagnostic bound');
+                if(file_put_contents($file,json_encode(['phase'=>$phase,...$record],JSON_THROW_ON_ERROR)."\n",FILE_APPEND|LOCK_EX)===false)throw new RuntimeException('Budget read diagnostic unavailable');
+            });
 
             return;
+        }
+        $b = json_decode(file_get_contents($p), true, 32, JSON_THROW_ON_ERROR);
+        if (($b['id'] ?? '') !== $c['id'] || ! is_int($b['conservative_additional'] ?? null)) {
+            throw new RuntimeException('Missing attempt10 storage checkpoint');
         }
         $additional = max($b['conservative_additional'], 0, $c['anchor_free'] - $free);
         if ($free < 8589934592 || $additional > $c['maximum_additional'] || $c['cumulative_maximum'] < $c['historical_floor'] + $additional) {

@@ -24,6 +24,20 @@ final class B4TaskBudget
         }
         return $s;
     }
+    public function verifySnapshot(array $snapshot): void {
+        if(!is_file($this->root.'/header.json')||!is_file($this->root.'/key.private'))throw new RuntimeException('Budget authentication files unavailable');
+        $header=file_get_contents($this->root.'/header.json');
+        if (!hash_equals($this->expected,hash('sha256',$header))) throw new RuntimeException('Budget header changed');
+        $h=json_decode($header,true,32,JSON_THROW_ON_ERROR);$key=file_get_contents($this->root.'/key.private');
+        if (!hash_equals($h['key_sha256'],hash('sha256',$key))) throw new RuntimeException('Budget key changed');
+        $frame=$snapshot['task_budget_frame']??null;
+        if (!is_array($frame)||!is_string($frame['payload']??null)||!is_string($frame['mac']??null)) throw new RuntimeException('Checkpoint MAC missing');
+        $raw=base64_decode($frame['payload'],true);
+        if ($raw===false||strlen($raw)>262144||!hash_equals(hash_hmac('sha256',$raw,$key),$frame['mac'])) throw new RuntimeException('Checkpoint MAC rejected');
+        $signed=json_decode($raw,true,32,JSON_THROW_ON_ERROR);unset($snapshot['task_budget_frame']);
+        if ($signed!==$snapshot) throw new RuntimeException('Checkpoint payload changed');
+    }
+
     private static function apply(array &$s,array $e): void {
         if (!preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/',$e['id']??'')) throw new RuntimeException('Budget operation id invalid');
         $id=$e['id'];$l=$s['leases'][$id]??null;$n=$e['amount'];

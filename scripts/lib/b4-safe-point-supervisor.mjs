@@ -367,8 +367,9 @@ export class SafePointSupervisor {
       throw Object.assign(Error("Owned storage budget exceeded"), {
         code: "OWNED_LIMIT",
       });
-    const joint=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256).observe(this.c.task_budget_lease,this.high):null;
-    const record = {
+    const jointBudget=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256):null;
+    const joint=jointBudget?.observe(this.c.task_budget_lease,this.high);
+    let record = {
       id: this.c.id,
       context_sha: this.c.sha,
       policy_version: 2,
@@ -389,6 +390,7 @@ export class SafePointSupervisor {
       global_free_decrease_observation: Math.max(0, this.c.anchor_free - free),
       changes,
     };
+    if(joint)record=jointBudget.sealSnapshot(record,joint);
     persistStorageJournal(this.c.run_root, "attempt10-monitor", record, {
       id: this.c.id,
       latest: true,

@@ -1,14 +1,23 @@
 import fs from 'node:fs';
-import {resolve} from 'node:path';
+import {resolve,dirname} from 'node:path';
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {authenticatedFrame,decodeFrame} from './b4-ddl-coordinator.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const integer=n=>Number.isSafeInteger(n)&&n>=0;
+function verifyPrivateInheritance(path){
+ if(fs.lstatSync(path).isSymbolicLink()||fs.realpathSync(path)!==resolve(path))throw Error('Redirected private parent');
+ const literal=path.replaceAll("'","''");
+ const ps=`$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';$a=Get-Acl -LiteralPath '${literal}';$s=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$r=@($a.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]));if($r.Count -ne 2){throw 'Unexpected ACL'};foreach($x in $r){if($x.IdentityReference.Value -notin @($s,'S-1-5-18') -or $x.AccessControlType -ne 'Allow' -or ($x.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -ne [System.Security.AccessControl.FileSystemRights]::FullControl -or ($x.InheritanceFlags -band [System.Security.AccessControl.InheritanceFlags]::ContainerInherit) -eq 0 -or ($x.InheritanceFlags -band [System.Security.AccessControl.InheritanceFlags]::ObjectInherit) -eq 0){throw 'Private inheritance rejected'}};'verified'`;
+ if(execFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-EncodedCommand',Buffer.from(ps,'utf16le').toString('base64')],{windowsHide:true,encoding:'utf8',timeout:10000,stdio:['ignore','pipe','pipe']}).trim()!=='verified')throw Error('Private inheritance unavailable');
+}
 export class TaskBudget {
- static create(root,header){
+ static create(root,header,options={}){
+  const inherit=options.inheritAclFrom!==undefined;
+  if(inherit){const parent=resolve(options.inheritAclFrom);if(process.platform!=='win32'||dirname(resolve(root))!==parent)throw Error('Private inheritance scope rejected');verifyPrivateInheritance(parent);}
   if(fs.existsSync(root))throw Error('Budget root already exists');fs.mkdirSync(root);
-  if(process.platform==='win32'){const sid=execFileSync('C:/Windows/System32/whoami.exe',['/user','/fo','csv','/nh'],{encoding:'utf8',windowsHide:true}).match(/S-1-5-[0-9-]+/)[0];execFileSync('C:/Windows/System32/icacls.exe',[root,'/inheritance:r','/grant:r',`*${sid}:(OI)(CI)F`,'*S-1-5-18:(OI)(CI)F'],{stdio:'pipe',windowsHide:true});}
+  if(inherit)verifyPrivateInheritance(resolve(root));
+  else if(process.platform==='win32'){const sid=execFileSync('C:/Windows/System32/whoami.exe',['/user','/fo','csv','/nh'],{encoding:'utf8',windowsHide:true}).match(/S-1-5-[0-9-]+/)[0];execFileSync('C:/Windows/System32/icacls.exe',[root,'/inheritance:r','/grant:r',`*${sid}:(OI)(CI)F`,'*S-1-5-18:(OI)(CI)F'],{stdio:'pipe',windowsHide:true});}
   const key=randomBytes(32).toString('hex');header={version:1,...header,key_sha256:sha(key)};
   if(!integer(header.floor)||!integer(header.cap)||!integer(header.pending)||!integer(header.global)||header.pending>header.cap||header.floor+header.cap>header.global)throw Error('Budget header invalid');
   fs.writeFileSync(resolve(root,'key.private'),key,{flag:'wx'});fs.writeFileSync(resolve(root,'header.json'),JSON.stringify(header),{flag:'wx'});fs.writeFileSync(resolve(root,'journal.jsonl'),'',{flag:'wx'});
@@ -71,5 +80,11 @@ export class TaskBudget {
  observe(id,amount){return this.transaction('observe',id,amount);}
  settle(id,amount,proof){return this.transaction('settle',id,amount,proof);}
  retain(id){return this.transaction('retain',id,this.read().leases[id]?.observed??0);}
+ sealSnapshot(record,state){
+  if(!Number.isSafeInteger(state.seq)||state.seq<0||!/^[a-f0-9]{64}$/.test(state.digest??'')||record.task_budget_header!==this.expected)throw Error('Snapshot budget revision rejected');
+  const key=fs.readFileSync(resolve(this.root,'key.private'),'utf8');if(sha(key)!==state.header.key_sha256)throw Error('Budget key changed');
+  const value={...record,task_budget_sequence:state.seq,task_budget_revision:state.digest};
+  return {...value,task_budget_frame:authenticatedFrame(value,key)};
+ }
  admit(id,measured,forecast=0){const s=this.read(),l=s.leases[id];if(!l||l.closed||!integer(forecast)||!integer(measured)||measured<l.observed||measured+forecast>l.maximum)throw Error('Joint reservation admission rejected');return s;}
 }
