@@ -1,3 +1,5 @@
+import {decodeFrame} from './b4-ddl-coordinator.mjs';
+import {continuityKey} from './b4-continuity-lease.mjs';
 import {TaskBudget} from './b4-task-budget.mjs';
 import {
   fullInventory,
@@ -22,6 +24,7 @@ export const SAFE_HISTORY = 2199375872;
 export const CONTINUITY_HISTORY = 2347565056;
 export const FINAL_HISTORY = 2372235264;
 export function approvedHistory(c) {
+  if(c.authorization.startsWith('f4ea93d6-')&&c.historical_floor===3179102208)return 3179102208;
   if(c.authorization==='e2a1f721-no-sql'&&c.kind==='directed'&&c.historical_floor===2788433920)return 2788433920;
   if(c.authorization==='5f5122d5-no-sql' && c.kind==='directed' && c.historical_floor===2788433920)return 2788433920;
   if(c.authorization==='2c8c6a75-integral10' && c.historical_floor===2546208768)return 2546208768;
@@ -364,7 +367,7 @@ export class SafePointSupervisor {
       throw Object.assign(Error("Owned storage budget exceeded"), {
         code: "OWNED_LIMIT",
       });
-    const joint=this.c.authorization==='e2a1f721-no-sql'?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256).observe(this.c.task_budget_lease,this.high):null;
+    const joint=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256).observe(this.c.task_budget_lease,this.high):null;
     const record = {
       id: this.c.id,
       context_sha: this.c.sha,
@@ -399,6 +402,12 @@ export class SafePointSupervisor {
     this.telemetry.begin(name, "full_inventory");
     try {
       const activeAllocations=[];
+      if(name==='owned'&&this.d.continuity_phases){
+        if(!this.c.authorization.startsWith('f4ea93d6-')||JSON.stringify(this.d.continuity_phases)!==JSON.stringify(['prepare','integral']))throw Error('Journal phase scope invalid');
+        const binding=decodeFrame(JSON.parse(readFileSync(resolve(this.c.run_root,'continuity-active.private.json'))),continuityKey(this.c)).value;
+        if(binding.id!==this.c.id||binding.context_sha!==this.c.sha||!this.d.continuity_phases.includes(binding.phase))throw Error('Journal phase identity rejected');
+        this.activeBindings??=new Map();for(const role of ['owner','worker']){const path=resolve(this.c.run_root,`continuity-${binding.phase}.${role}.json`);activeAllocations.push({path,bytes:4194304,identity:this.activeBindings.get(path)});}
+      }
       if(name==='owned'&&this.d.continuity_journals){
         if(!['5f5122d5-no-sql','e2a1f721-no-sql'].includes(this.c.authorization)||this.c.kind!=='directed'||![6,7].includes(this.c.coordination_version)||!this.c.continuity_required||this.d.continuity_journals.length!==2)throw Error('Unapproved active journal scope');
         this.activeBindings??=new Map();
@@ -441,6 +450,8 @@ export function readSafePointBudget(c, forecast = 0) {
       "2c8c6a75-integral10",
       "5f5122d5-no-sql",
       "e2a1f721-no-sql",
+      "f4ea93d6-validation",
+      "f4ea93d6-integral10",
     ].includes(c.authorization) ||
     c.historical_floor !== approvedHistory(c) ||
     b.id !== c.id ||
@@ -462,7 +473,7 @@ export function readSafePointBudget(c, forecast = 0) {
     !Number.isSafeInteger(b.owned) ||
     b.owned < 0 ||
     b.owned + SAFE_RESERVE > b.conservative_additional ||
-    (c.authorization!=='e2a1f721-no-sql'&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
+    (!['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10'].includes(c.authorization)&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
     !Number.isSafeInteger(forecast) ||
     forecast < 0 ||
     b.conservative_additional + forecast > c.maximum_additional ||
@@ -471,6 +482,6 @@ export function readSafePointBudget(c, forecast = 0) {
     free < 8589934592
   )
     throw Error("Safe-point budget rejected");
-  if(c.authorization==='e2a1f721-no-sql'){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
+  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10'].includes(c.authorization)){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
   return { ...b, free, forecast };
 }
