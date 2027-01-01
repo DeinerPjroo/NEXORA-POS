@@ -1,4 +1,5 @@
-import {decodeFrame} from './b4-ddl-coordinator.mjs';
+import {decodeFrame,authenticatedFrame} from './b4-ddl-coordinator.mjs';
+import {gzipSync,gunzipSync} from 'node:zlib';
 import {continuityKey} from './b4-continuity-lease.mjs';
 import {TaskBudget} from './b4-task-budget.mjs';
 import {
@@ -24,6 +25,7 @@ export const SAFE_HISTORY = 2199375872;
 export const CONTINUITY_HISTORY = 2347565056;
 export const FINAL_HISTORY = 2372235264;
 export function approvedHistory(c) {
+  if(c.authorization==='firefox-native-20270101-no-sql' && c.kind==='directed' && c.purpose==='native_firefox_inventory_without_sql' && c.no_sql===true && c.historical_floor===4135026688 && c.maximum_additional===125829120 && c.cumulative_maximum===4294967296 && c.task_budget_lease==='native-firefox')return 4135026688;
   if(c.authorization==='firefox-native-20261231-no-sql' && c.kind==='directed' && c.purpose==='native_firefox_inventory_without_sql' && c.no_sql===true && c.historical_floor===4051140608 && c.maximum_additional===83886080 && c.cumulative_maximum===4294967296 && c.task_budget_lease==='native-firefox')return 4051140608;
   // File-only regression scope; never accepted by attempt10Context/PHP/HTTP.
   if(c.authorization==='firefox-inventory-20261231-no-sql' && c.kind==='directed' && c.purpose==='reservation_coordination_without_sql' && c.id?.startsWith('unit-') && c.historical_floor===4023877632 && c.maximum_additional===33554432 && c.cumulative_maximum===4294967296)return 4023877632;
@@ -57,6 +59,38 @@ const inside = (parent, child) => {
   const r = relative(norm(parent), norm(child));
   return !r || (!r.startsWith("..") && !isAbsolute(r));
 };
+
+// Lossless laboratory evidence only. Full measured rows remain in memory and
+// every renewal still calls fullInventory; this archive is never a measurement.
+function compactScope(c) {
+  if(c.authorization!=='firefox-native-20270101-no-sql'||c.kind!=='directed'||c.purpose!=='native_firefox_inventory_without_sql'||c.no_sql!==true)throw Error('Compact baseline laboratory scope rejected');
+}
+export function writeCompactBaseline(c,descriptorSha,group,snapshot) {
+  compactScope(c);
+  if(!/^[a-zA-Z0-9_-]{1,40}$/.test(group.name)||!snapshot.complete)throw Error('Compact baseline input rejected');
+  const raw=Buffer.from(JSON.stringify(snapshot)),packed=gzipSync(raw);
+  const name=`inventory-baseline-${group.name}.json`,archive=name+'.gz';
+  const commitment={version:1,format:'gzip-json-v1',context_id:c.id,context_sha:c.sha,descriptor_sha:descriptorSha,group:group.name,scope_sha:hash(JSON.stringify({roots:group.roots,exclude:group.exclude??[]})),archive,raw_bytes:raw.length,compressed_bytes:packed.length,raw_sha:hash(raw),compressed_sha:hash(packed),rows:snapshot.rows.length,complete:true,at:snapshot.at,bytes:snapshot.bytes,scans:snapshot.scans};
+  writeFileSync(resolve(c.run_root,archive),packed,{flag:'wx'});
+  writeFileSync(resolve(c.run_root,name),JSON.stringify(authenticatedFrame(commitment,continuityKey(c))),{flag:'wx'});
+  return commitment;
+}
+export function readCompactBaseline(c,descriptorSha,group) {
+  compactScope(c);
+  if(!/^[a-zA-Z0-9_-]{1,40}$/.test(group.name))throw Error('Compact baseline group rejected');
+  const path=resolve(c.run_root,`inventory-baseline-${group.name}.json`);
+  if(lstatSync(path).isSymbolicLink()||lstatSync(path).size>16384)throw Error('Compact evidence redirected or oversized');
+  const m=decodeFrame(JSON.parse(readFileSync(path)),continuityKey(c)).value;
+  if(m.version!==1||m.format!=='gzip-json-v1'||m.context_id!==c.id||m.context_sha!==c.sha||m.descriptor_sha!==descriptorSha||m.group!==group.name||m.scope_sha!==hash(JSON.stringify({roots:group.roots,exclude:group.exclude??[]}))||m.archive!==`inventory-baseline-${group.name}.json.gz`||!Number.isSafeInteger(m.raw_bytes)||m.raw_bytes<=0||m.raw_bytes>64*1024**2)throw Error('Compact evidence identity rejected');
+  const archive=resolve(c.run_root,m.archive);
+  if(lstatSync(archive).isSymbolicLink()||lstatSync(archive).size!==m.compressed_bytes)throw Error('Compact archive size or path rejected');
+  const packed=readFileSync(archive);if(hash(packed)!==m.compressed_sha)throw Error('Compact archive digest rejected');
+  const raw=gunzipSync(packed,{maxOutputLength:64*1024**2});
+  if(raw.length!==m.raw_bytes||hash(raw)!==m.raw_sha)throw Error('Compact restored digest rejected');
+  const snapshot=JSON.parse(raw);
+  if(!snapshot.complete||snapshot.rows.length!==m.rows||snapshot.at!==m.at||snapshot.bytes!==m.bytes||snapshot.scans!==m.scans)throw Error('Compact restored facts rejected');
+  return {snapshot,commitment:m};
+}
 
 export function safePointGroups(root) {
   root = resolve(root);
@@ -184,11 +218,18 @@ export class SafePointSupervisor {
         group.exclude ?? [],
       );
       this.previous.set(group.name, snap);
-      writeFileSync(
-        resolve(this.c.run_root, `inventory-baseline-${group.name}.json`),
-        JSON.stringify(snap),
-        { flag: "wx" },
-      );
+      if(d.baseline_evidence){
+        if(d.baseline_evidence!=='gzip-json-v1')throw Error('Unknown baseline evidence format');
+        writeCompactBaseline(this.c,this.descriptorSha,group,snap);
+        const verified=readCompactBaseline(this.c,this.descriptorSha,group);
+        if(hash(JSON.stringify(verified.snapshot))!==hash(JSON.stringify(snap)))throw Error('Baseline archive roundtrip rejected');
+      }else{
+        writeFileSync(
+          resolve(this.c.run_root, `inventory-baseline-${group.name}.json`),
+          JSON.stringify(snap),
+          { flag: "wx" },
+        );
+      }
     }
     const record = await this.refresh();
     this.baselineReady = true;
@@ -412,7 +453,7 @@ export class SafePointSupervisor {
       throw Object.assign(Error("Owned storage budget exceeded"), {
         code: "OWNED_LIMIT",
       });
-    const jointBudget=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256):null;
+    const jointBudget=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256):null;
     const joint=jointBudget?.observe(this.c.task_budget_lease,this.high);
     let record = {
       id: this.c.id,
@@ -450,7 +491,7 @@ export class SafePointSupervisor {
     try {
       const activeAllocations=[];
       if(name==='owned'&&this.d.continuity_phases){
-        const native=this.c.authorization==='firefox-native-20261231-no-sql'&&this.c.kind==='directed'&&this.c.no_sql===true&&JSON.stringify(this.d.continuity_phases)===JSON.stringify(['directed']);
+        const native=['firefox-native-20261231-no-sql','firefox-native-20270101-no-sql'].includes(this.c.authorization)&&this.c.kind==='directed'&&this.c.no_sql===true&&JSON.stringify(this.d.continuity_phases)===JSON.stringify(['directed']);
         if(!native&&(!['f4ea93d6-','275db048-','83547469-'].some(prefix=>this.c.authorization.startsWith(prefix))||JSON.stringify(this.d.continuity_phases)!==JSON.stringify(['prepare','integral'])))throw Error('Journal phase scope invalid');
         const binding=decodeFrame(JSON.parse(readFileSync(resolve(this.c.run_root,'continuity-active.private.json'))),continuityKey(this.c)).value;
         if(binding.id!==this.c.id||binding.context_sha!==this.c.sha||!this.d.continuity_phases.includes(binding.phase))throw Error('Journal phase identity rejected');
@@ -504,6 +545,7 @@ export function readSafePointBudget(c, forecast = 0) {
       "275db048-integral10",
       "83547469-integral10",
       "firefox-native-20261231-no-sql",
+      "firefox-native-20270101-no-sql",
     ].includes(c.authorization) ||
     c.historical_floor !== approvedHistory(c) ||
     b.id !== c.id ||
@@ -525,7 +567,7 @@ export function readSafePointBudget(c, forecast = 0) {
     !Number.isSafeInteger(b.owned) ||
     b.owned < 0 ||
     b.owned + SAFE_RESERVE > b.conservative_additional ||
-    (!['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql'].includes(c.authorization)&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
+    (!['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql'].includes(c.authorization)&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
     !Number.isSafeInteger(forecast) ||
     forecast < 0 ||
     b.conservative_additional + forecast > c.maximum_additional ||
@@ -534,6 +576,6 @@ export function readSafePointBudget(c, forecast = 0) {
     free < 8589934592
   )
     throw Error("Safe-point budget rejected");
-  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql'].includes(c.authorization)){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
+  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql'].includes(c.authorization)){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
   return { ...b, free, forecast };
 }

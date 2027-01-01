@@ -1,0 +1,22 @@
+// New lossless laboratory evidence checks only; no SQL/browser/old grants.
+import fs from 'node:fs';
+import {resolve} from 'node:path';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {fullInventory} from './lib/b4-safe-point-inventory.mjs';
+import {writeCompactBaseline,readCompactBaseline} from './lib/b4-safe-point-supervisor.mjs';
+import {createContinuityKey} from './lib/b4-continuity-lease.mjs';
+import {TaskBudget} from './lib/b4-task-budget.mjs';
+const p=JSON.parse(fs.readFileSync('.runtime/b4-final-20261226/firefox-native-optimized-budget.private.json')),ledger=new TaskBudget(p.root,p.header_sha256);ledger.admit('native-firefox',0,8*1048576);ledger.observe('native-firefox',8*1048576);
+const root=resolve(p.root,'codec-check');fs.mkdirSync(root);fs.mkdirSync(resolve(root,'mutable'));for(let n=0;n<12;n++)fs.writeFileSync(resolve(root,'mutable','file-'+n),Buffer.alloc(4096+n,n));
+const c={id:'unit-'+randomUUID(),sha:randomBytes(32).toString('hex'),authorization:'firefox-native-20270101-no-sql',kind:'directed',purpose:'native_firefox_inventory_without_sql',no_sql:true,run_root:root};c.continuity_key_sha256=createContinuityKey(root);
+const group={name:'files',roots:[resolve(root,'mutable')]},descriptor=randomBytes(32).toString('hex');
+const snapshot=await fullInventory(group.roots,{assertLive:()=>{const s=fs.statfsSync('.');assert(s.bavail*s.bsize>=8*1024**3);}}),m=writeCompactBaseline(c,descriptor,group,snapshot),manifest=resolve(root,'inventory-baseline-files.json'),archive=manifest+'.gz',rawManifest=fs.readFileSync(manifest),rawArchive=fs.readFileSync(archive),results=[];
+assert.deepEqual(readCompactBaseline(c,descriptor,group).snapshot,snapshot);results.push('lossless_all_rows_identities_allocations_times_and_peak_observations');
+const changed=Buffer.from(rawArchive);changed[0]^=1;fs.writeFileSync(resolve(root,'tampered-archive-evidence.bin'),changed);fs.writeFileSync(archive,changed);assert.throws(()=>readCompactBaseline(c,descriptor,group),/digest rejected/);fs.writeFileSync(archive,rawArchive);results.push('compressed_tamper_rejected');
+const frame=JSON.parse(rawManifest);frame.mac='0'.repeat(64);fs.writeFileSync(resolve(root,'tampered-frame-evidence.json'),JSON.stringify(frame));fs.writeFileSync(manifest,JSON.stringify(frame));assert.throws(()=>readCompactBaseline(c,descriptor,group));fs.writeFileSync(manifest,rawManifest);results.push('HMAC_tamper_rejected');
+assert.throws(()=>readCompactBaseline({...c,id:'unit-'+randomUUID()},descriptor,group),/identity rejected/);results.push('foreign_context_rejected');
+assert.throws(()=>readCompactBaseline(c,'0'.repeat(64),group),/identity rejected/);results.push('foreign_descriptor_rejected');
+assert.throws(()=>writeCompactBaseline({...c,authorization:'unapproved'},descriptor,group,snapshot),/scope rejected/);results.push('nonlab_scope_rejected');
+assert.deepEqual(readCompactBaseline(c,descriptor,group).snapshot,snapshot);
+const sha=b=>createHash('sha256').update(b).digest('hex'),report={passed:true,cases:results.length,results,SQL:0,raw_bytes:m.raw_bytes,compressed_bytes:m.compressed_bytes,complete_rows:snapshot.rows.length,source_sha256:Object.fromEntries(['scripts/lib/b4-safe-point-supervisor.mjs','scripts/lib/b4-safe-point-inventory.mjs','scripts/test-b4-compact-baseline.mjs'].map(f=>[f,sha(fs.readFileSync(f))]))};fs.writeFileSync(resolve(root,'result.json'),JSON.stringify(report,null,2),{flag:'wx'});console.log(JSON.stringify(report));
