@@ -25,6 +25,8 @@ export const SAFE_HISTORY = 2199375872;
 export const CONTINUITY_HISTORY = 2347565056;
 export const FINAL_HISTORY = 2372235264;
 export function approvedHistory(c) {
+  if(c.authorization==='pairs-native-20270101-no-sql' && c.kind==='directed' && c.purpose==='native_firefox_inventory_without_sql' && c.no_sql===true && c.coordination_version===4 && c.historical_floor===4420239360 && c.maximum_additional===134217728 && c.cumulative_maximum===5368709120 && c.task_budget_lease==='native-firefox')return 4420239360;
+  if(c.authorization==='pairs-directed-20270101-no-sql' && c.kind==='directed' && c.purpose==='reservation_coordination_without_sql' && c.id?.startsWith('unit-') && c.historical_floor===4407656448 && c.maximum_additional===33554432 && c.cumulative_maximum===5368709120)return 4407656448;
   if(c.authorization==='cadence-native-20270101-no-sql' && c.kind==='directed' && c.purpose==='native_firefox_inventory_without_sql' && c.no_sql===true && c.coordination_version===3 && c.historical_floor===4273438720 && c.maximum_additional===134217728 && c.cumulative_maximum===5368709120 && c.task_budget_lease==='native-firefox')return 4273438720;
   if(c.authorization==='cadence-directed-20270101-no-sql' && c.kind==='directed' && c.purpose==='reservation_coordination_without_sql' && c.id?.startsWith('unit-') && c.historical_floor===4260855808 && c.maximum_additional===33554432 && c.cumulative_maximum===5368709120)return 4260855808;
   if(c.authorization==='firefox-native-20270101-no-sql' && c.kind==='directed' && c.purpose==='native_firefox_inventory_without_sql' && c.no_sql===true && c.historical_floor===4135026688 && c.maximum_additional===125829120 && c.cumulative_maximum===4294967296 && c.task_budget_lease==='native-firefox')return 4135026688;
@@ -65,7 +67,7 @@ const inside = (parent, child) => {
 // Lossless laboratory evidence only. Full measured rows remain in memory and
 // every renewal still calls fullInventory; this archive is never a measurement.
 function compactScope(c) {
-  if(!['firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'].includes(c.authorization)||c.kind!=='directed'||c.purpose!=='native_firefox_inventory_without_sql'||c.no_sql!==true)throw Error('Compact baseline laboratory scope rejected');
+  if(!['firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)||c.kind!=='directed'||c.purpose!=='native_firefox_inventory_without_sql'||c.no_sql!==true)throw Error('Compact baseline laboratory scope rejected');
 }
 export function writeCompactBaseline(c,descriptorSha,group,snapshot) {
   compactScope(c);
@@ -455,7 +457,7 @@ export class SafePointSupervisor {
       throw Object.assign(Error("Owned storage budget exceeded"), {
         code: "OWNED_LIMIT",
       });
-    const jointBudget=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256):null;
+    const jointBudget=['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(this.c.authorization)?new TaskBudget(this.c.task_budget_root,this.c.task_budget_sha256):null;
     const joint=jointBudget?.observe(this.c.task_budget_lease,this.high);
     let record = {
       id: this.c.id,
@@ -493,7 +495,7 @@ export class SafePointSupervisor {
     try {
       const activeAllocations=[];
       if(name==='owned'&&this.d.continuity_phases){
-        const native=['firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'].includes(this.c.authorization)&&this.c.kind==='directed'&&this.c.no_sql===true&&JSON.stringify(this.d.continuity_phases)===JSON.stringify(['directed']);
+        const native=['firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(this.c.authorization)&&this.c.kind==='directed'&&this.c.no_sql===true&&JSON.stringify(this.d.continuity_phases)===JSON.stringify(['directed']);
         if(!native&&(!['f4ea93d6-','275db048-','83547469-'].some(prefix=>this.c.authorization.startsWith(prefix))||JSON.stringify(this.d.continuity_phases)!==JSON.stringify(['prepare','integral'])))throw Error('Journal phase scope invalid');
         const binding=decodeFrame(JSON.parse(readFileSync(resolve(this.c.run_root,'continuity-active.private.json'))),continuityKey(this.c)).value;
         if(binding.id!==this.c.id||binding.context_sha!==this.c.sha||!this.d.continuity_phases.includes(binding.phase))throw Error('Journal phase identity rejected');
@@ -549,6 +551,7 @@ export function readSafePointBudget(c, forecast = 0) {
       "firefox-native-20261231-no-sql",
       "firefox-native-20270101-no-sql",
       "cadence-native-20270101-no-sql",
+      "pairs-native-20270101-no-sql",
     ].includes(c.authorization) ||
     c.historical_floor !== approvedHistory(c) ||
     b.id !== c.id ||
@@ -570,7 +573,7 @@ export function readSafePointBudget(c, forecast = 0) {
     !Number.isSafeInteger(b.owned) ||
     b.owned < 0 ||
     b.owned + SAFE_RESERVE > b.conservative_additional ||
-    (!['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'].includes(c.authorization)&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
+    (!['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
     !Number.isSafeInteger(forecast) ||
     forecast < 0 ||
     b.conservative_additional + forecast > c.maximum_additional ||
@@ -579,6 +582,6 @@ export function readSafePointBudget(c, forecast = 0) {
     free < 8589934592
   )
     throw Error("Safe-point budget rejected");
-  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'].includes(c.authorization)){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
+  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
   return { ...b, free, forecast };
 }

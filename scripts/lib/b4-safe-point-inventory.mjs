@@ -81,6 +81,9 @@ export async function fullInventory(
   let longestScanMs = 0, retryWaitMs = 0, retryWaits = 0;
   for (let scan = 1; scan <= maxScans; scan++) {
     live();
+    // A match must belong to this consecutive pair, never bridge a wait.
+    // Keep previousRows/observed intact for differences and high-water evidence.
+    if (scan % 2 === 1) previous = null;
     const scanStarted = performance.now();
     const rows = [];
     try {
@@ -155,7 +158,7 @@ export async function fullInventory(
           bytes,
         ]),
       );
-      if (signature === previous)
+      if (scan % 2 === 0 && signature === previous)
         return {
           complete: true,
           at: Date.now(),
@@ -169,6 +172,7 @@ export async function fullInventory(
           scan_differences:differences,
           retry_wait_ms: retryWaitMs,
           retry_waits: retryWaits,
+          complete_pairs: scan / 2,
           allocation_method:
             "4KiB conservative estimate; mtime recorded independently",
         };
@@ -182,13 +186,14 @@ export async function fullInventory(
       if (!["ENOENT", "EPERM", "EBUSY"].includes(error.code)){error.scan_differences??=differences;throw error;}
     }
     longestScanMs = Math.max(longestScanMs, performance.now() - scanStarted);
-    // Keep the initial stable pair fast. After instability, spread remaining
-    // complete attempts within the SAME deadline, reserving observed scan cost.
+    // No artificial wait inside a pair. Distribute only inter-pair waits within
+    // the SAME deadline, reserving observed cost for all remaining full scans.
     // The awaited slices leave the independent monitor and STOP runnable.
-    if (scan < maxScans && (scan >= 2 || first)) {
+    if (scan < maxScans && scan % 2 === 0) {
       const remaining = deadlineMs - (performance.now() - started);
       const scansLeft = maxScans - scan;
-      const delay = Math.max(0, Math.floor((remaining - longestScanMs * scansLeft) / (scansLeft + 1)));
+      const pairsLeft = Math.floor(scansLeft / 2);
+      const delay = pairsLeft > 0 ? Math.max(0, Math.floor((remaining - longestScanMs * scansLeft) / (pairsLeft + 1))) : 0;
       if (delay > 0) {
         const until = performance.now() + delay;
         retryWaits++;
