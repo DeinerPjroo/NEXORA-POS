@@ -24,6 +24,8 @@ export const SAFE_HISTORY = 2199375872;
 export const CONTINUITY_HISTORY = 2347565056;
 export const FINAL_HISTORY = 2372235264;
 export function approvedHistory(c) {
+  // File-only regression scope; never accepted by attempt10Context/PHP/HTTP.
+  if(c.authorization==='firefox-inventory-20261231-no-sql' && c.kind==='directed' && c.purpose==='reservation_coordination_without_sql' && c.id?.startsWith('unit-') && c.historical_floor===4023877632 && c.maximum_additional===33554432 && c.cumulative_maximum===4294967296)return 4023877632;
   if(c.authorization==='83547469-integral10'&&c.historical_floor===3604447232)return 3604447232;
   if(['f4ea93d6-','275db048-'].some(prefix=>c.authorization.startsWith(prefix))&&c.historical_floor===3179102208)return 3179102208;
   if(c.authorization==='e2a1f721-no-sql'&&c.kind==='directed'&&c.historical_floor===2788433920)return 2788433920;
@@ -124,6 +126,8 @@ export class SafePointSupervisor {
     this.last = null;
     this.pending = null;
     this.failure = null;
+    this.closed = false;
+    this.capacityOperation = null;
     this.processes = new Set();
     this.rootsSeen = new Set();
     this.telemetry = new SupervisorTelemetry(c.run_root, c.id, (e) =>
@@ -131,11 +135,16 @@ export class SafePointSupervisor {
     );
   }
   live() {
+    if(this.closed)throw Object.assign(Error('Inventory supervisor closed'),{code:'INVENTORY_CLOSED'});
     this.telemetry.assertContinuity();
     this.checkContext();
     assertContinuityLease(this.c);
     if (this.failure) throw this.failure;
     if (existsSync(this.c.stop_file)) throw Error("Safe-point STOP");
+    // Capacity reservations never renew or suspend temporal validity.
+    if(this.last)requireFreshInventory(this.last,{
+      maxAgeMs:SNAPSHOT_AGE_MS,reservation:SAFE_RESERVE,requiredBytes:SAFE_RESERVE,
+    });
     const bytes = readFileSync(this.descriptor);
     if (hash(bytes) !== this.descriptorSha)
       throw Error("Inventory descriptor changed");
@@ -185,34 +194,65 @@ export class SafePointSupervisor {
     return record;
   }
   start() {
+    if(this.closed)throw Error('Closed inventory cannot restart');
     this.telemetry.start();
     this.fast = setInterval(() => {
       try {
         this.live();
-        if (this.last && !this.reserved)
-          requireFreshInventory(this.last, {
-            maxAgeMs: SNAPSHOT_AGE_MS,
-            reservation: SAFE_RESERVE,
-            requiredBytes: SAFE_RESERVE,
-          });
       } catch (e) {
         this.stop(e);
       }
     }, 100);
     this.timer = setInterval(() => {
-      if (this.baselineReady && !this.reserved)
+      if (this.baselineReady)
         this.refresh().catch((e) => this.stop(e));
     }, 500);
     return this;
   }
   close() {
+    this.closed = true;
+    this.capacityOperation?.controller.abort(this.failure??Object.assign(Error('Inventory drained'),{code:'INVENTORY_CLOSED'}));
     this.telemetry.close();
     clearInterval(this.fast);
     clearInterval(this.timer);
   }
   async drain() {
+    const operation=this.capacityOperation;
     this.close();
-    if (this.pending) await this.pending;
+    try{if (this.pending) await this.pending;}
+    finally{if(operation)await operation.done;}
+  }
+  // Existing byte admission plus proactive refresh, not a temporal exemption.
+  // run must drain its external work when the signal is aborted.
+  async withCapacityReservation({name,bytes,admit},run) {
+    this.live();
+    if(!this.baselineReady||!this.fast||!this.timer)throw Error('Live periodic inventory required');
+    if(this.capacityOperation)throw Error('Capacity operation already active');
+    if(typeof name!=='string'||!name||!Number.isSafeInteger(bytes)||bytes<=0||bytes>this.c.maximum_additional||typeof admit!=='function'||typeof run!=='function')throw Error('Capacity reservation rejected');
+    const before=await this.refresh(Date.now());
+    this.live();
+    if(this.capacityOperation)throw Error('Capacity operation already active');
+    let finish,primary=null;
+    const operation={name,bytes,beforeOwned:before.owned,controller:new AbortController(),done:new Promise(resolve=>{finish=resolve;})};
+    this.capacityOperation=operation;
+    try{
+      await admit(before,bytes);
+      this.live();
+      const result=await run(operation.controller.signal);
+      this.live();
+      const after=await this.refresh(Date.now());
+      this.live();
+      if(after.owned-before.owned>bytes)throw Object.assign(Error('Capacity reservation exceeded'),{code:'OWNED_LIMIT'});
+      return result;
+    }catch(error){
+      primary=this.failure??error;
+      this.stop(primary);
+      throw primary;
+    }finally{
+      try{if(this.pending)await this.pending;}
+      catch(error){if(!primary){this.stop(error);throw error;}}
+      finally{this.capacityOperation=null;finish();}
+    }
   }
   async save() {
     const path = resolve(this.c.run_root, "inventory-resume.private.json");
@@ -256,6 +296,7 @@ export class SafePointSupervisor {
   stop(error) {
     if (!this.failure) {
       this.failure = error;
+      this.capacityOperation?.controller.abort(error);
       this.fail(error);
     }
   }
@@ -351,6 +392,8 @@ export class SafePointSupervisor {
       }
     await take("owned", resources);
     this.live();
+    if(this.capacityOperation&&this.growth-this.capacityOperation.beforeOwned>this.capacityOperation.bytes)
+      throw Object.assign(Error('Capacity reservation exceeded'),{code:'OWNED_LIMIT'});
     for (const group of d.baseline_groups)
       requireFreshInventory(this.previous.get(group.name), {
         maxAgeMs: SNAPSHOT_AGE_MS,

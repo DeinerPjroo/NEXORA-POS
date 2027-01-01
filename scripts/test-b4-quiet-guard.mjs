@@ -78,15 +78,10 @@ try{
  // The real installer also runs synchronous DPAPI in its child, leaving
  // the parent supervisor and authenticated power keeper continuously active.
  await child(['--input-type=module','-e',`import fs from 'node:fs';import{resolve}from 'node:path';import{randomUUID}from 'node:crypto';import{attempt10Check}from './scripts/lib/b4-attempt10.mjs';import{provisionTLS}from './local-server/tls.mjs';const c=attempt10Check(),r=c.run_root,d=resolve(r,'tls-validation');fs.mkdirSync(d);const t=await provisionTLS(d,{installation:randomUUID()},['127.0.0.1']);fs.writeFileSync(resolve(r,'cloud-http.private.json'),JSON.stringify({tls:{key:t.key.toString(),cert:t.cert.toString()}}));fs.writeFileSync(resolve(r,'transport.json'),JSON.stringify({ca:resolve(d,'tls/ca.pem')}));console.log(JSON.stringify({prepared:true,private_keys_printed:false}));`]);
- const browserBefore=await inventory.refresh(Date.now());readSafePointBudget(ctx,20*1024**2);
- inventory.reserved=true;
- let tlsProof;
- try{tlsProof=await child(['local-server/lab-tls-check.mjs',root]);}
- finally{
-  inventory.reserved=false;
-  const after=await inventory.refresh(Date.now());
-  if(after.owned-browserBefore.owned>20*1024**2)throw Object.assign(Error('Browser allocation exceeded reservation'),{code:'OWNED_LIMIT'});
- }
+ const tlsProof=await inventory.withCapacityReservation({
+  name:'directed-firefox',bytes:20*1024**2,
+  admit:()=>readSafePointBudget(ctx,20*1024**2),
+ },()=>child(['local-server/lab-tls-check.mjs',root]));
  assert(tlsProof.firefox_explicit_ca_verified);results.push({name:'real_tls_dpapi_firefox',passed:true,explicit_ca:true,browser_reservation:20971520});
  // Complete all measurements before the deliberate terminal STOP.
  await inventory.refresh(Date.now());const budget=readSafePointBudget(ctx);fs.writeFileSync(resolve(root,'budget-before-stop.json'),JSON.stringify(budget));

@@ -60,7 +60,8 @@ export class SafePointDdlCoordinator extends DdlCoordinator {
               throw Error("DDL reservation exceeds budget");
           }
           super.handle(worker, value, digest);
-          this.inventory.reserved = this.active !== null;
+          // this.active retains the finite DDL capacity reservation. It does
+          // not suspend complete inventories or extend checkpoint freshness.
         } catch (e) {
           this.fail(e);
           if (
