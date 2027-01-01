@@ -1,3 +1,5 @@
+31/12/2026 /83547469 resultado: alpha.5/B4abierto7/26. ACOnline+identidad3322 verificados. UNICA preparacionba9c46c2: Local125/128+DML/contrato,Cloud125/128+DML/contrato aprobados;5lecturasPHPgeneracion coherente(max173.4538ms),codigo reutilizado/estado nuevo yTLSFirefoxLocal aprobado. STOP INVENTORY_STALE:checkpoint682 02:30:25.938Z ->35.969Z,edad10031>10000ms; reserved=false durante refresco completo trasFirefox. Continuitylease rechazado secundario;no ajustar limites.2fixtures nuevos retenidos/34serie/0pedidosventaspagos/2cuentasSQLrevocadas confirmadas/PowerRequestreleased/procesospropios0/puertos cerrados. Integral10AUSENTE/NOejecutado,CloudFirefoxNOiniciado;sin reintento. Reserva400MiBfallida retenida integra;acumulado4023877632/global4026531840/saldo2654208;highwater117067776. B2usuariointacto/excluido,protegidosnointervenidos. Detener antesotra correccion/preparacion/integral;noalpha6/B5/merge. Ver docs/PHASE6_B4_FINAL_PREPARATION_83547469_RESULTS.md.
+
 # 6-B4: perfil final autorizado, pendiente de corriente
 
 31/12/2026, base `1d1c3b8`, rama `wip/offline-license-b4-0481`. Se mantiene **0.48.0-alpha.5**, B4 abierto, **7/26 (26,92 %)**.
