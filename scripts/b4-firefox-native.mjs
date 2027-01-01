@@ -1,0 +1,130 @@
+// One authorized Firefox-only run. No Laravel, SQL, package or old profiles.
+import fs from 'node:fs';
+import {resolve,relative} from 'node:path';
+import {randomUUID,createHash,X509Certificate} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {createServer,request} from 'node:https';
+import assert from 'node:assert/strict';
+import {firefox} from '../frontend/node_modules/playwright/index.mjs';
+import {TaskBudget} from './lib/b4-task-budget.mjs';
+import {decodeFrame} from './lib/b4-ddl-coordinator.mjs';
+import {SafePointSupervisor,safePointGroups,readSafePointBudget} from './lib/b4-safe-point-supervisor.mjs';
+import {inventoryGrowth} from './lib/b4-safe-point-inventory.mjs';
+import {ContinuityLease,createContinuityKey,assertContinuityLease} from './lib/b4-continuity-lease.mjs';
+import {requirePowerOnline} from './lib/b4-power-preflight.mjs';
+import {provisionTLS} from '../local-server/tls.mjs';
+import {artifact} from '../local-server/code-artifact.mjs';
+import {codeReuseApproval} from '../local-server/activate-code.mjs';
+
+const ROOT=resolve('.'),BASE=resolve('.runtime/b4-final-20261226');
+const task=JSON.parse(fs.readFileSync(resolve(BASE,'firefox-native-budget.private.json'))),ledger=new TaskBudget(task.root,task.header_sha256);
+const sha=b=>createHash('sha256').update(b).digest('hex'),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const marker=resolve(task.root,'native-consumed.json');
+assert(!fs.existsSync(marker),'Native run already consumed; no automatic repetition');
+const master=ledger.read();assert.equal(master.header.floor,4051140608);assert.equal(master.header.cap,83886080);assert.equal(master.header.global,4294967296);
+ledger.admit('native-firefox',master.leases['native-firefox'].observed,83886080-master.leases['native-firefox'].observed);
+requirePowerOnline();const physical=()=>{const s=fs.statfsSync(ROOT);return s.bavail*s.bsize;};assert(physical()>=9*1024**3&&physical()-83886080>=8*1024**3);
+const approved=artifact(),approval=codeReuseApproval();assert.equal(approved.sha,approval.artifact);
+const c={version:1,id:randomUUID(),kind:'directed',purpose:'native_firefox_inventory_without_sql',authorization:'firefox-native-20261231-no-sql',no_sql:true,coordination_version:1,historical_floor:4051140608,maximum_additional:83886080,cumulative_maximum:4294967296,storage_policy_version:2,owned_inventory_complete:true,continuity_required:true,run_root:task.root,stop_file:resolve(task.root,'STOP.json'),anchor_free:physical(),task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'native-firefox',installation:randomUUID()};
+fs.writeFileSync(marker,JSON.stringify({id:c.id,installation:c.installation,SQL:0,at:new Date().toISOString()}),{flag:'wx'});
+fs.mkdirSync(resolve(task.root,'native-tmp'));process.env.TMP=process.env.TEMP=resolve(task.root,'native-tmp');
+let primary=null,inventory,keeper,context,ageTimer,goodServer,badServer,goodOrigin,badOrigin,workerPid=null;
+const secondary=[];const failure=error=>{primary??=error;if(!fs.existsSync(c.stop_file))fs.writeFileSync(c.stop_file,JSON.stringify({id:c.id,reason:error.code??'NATIVE_FAILURE'}),{flag:'wx'});};
+const stats={complete_checkpoints:0,complete_inventories:0,max_inventory_ms:0,max_scans:0,max_age_ms:0,profile_added:0,profile_modified:0,profile_peak_bytes:0,profile_scans:0,PHP:[],Node_reads:0,requests:0,activity_cycles:0};
+const profilePath=resolve(task.root,'profile-new'),measurements=[],readings=[];let previousProfile=null;
+function sourceHashes(){return Object.fromEntries(['scripts/lib/b4-safe-point-supervisor.mjs','scripts/lib/B4OwnedStoragePolicy.php','scripts/lib/b4-safe-point-inventory.mjs','scripts/lib/b4-continuity-lease.mjs','scripts/lib/B4ContinuityLease.php','scripts/lib/b4-task-budget.mjs','scripts/lib/B4TaskBudget.php','scripts/b4-firefox-native-reader.php','scripts/b4-firefox-native.mjs','local-server/tls.mjs'].map(f=>[f,sha(fs.readFileSync(f))]));}
+let input;
+function live(){
+ const raw=fs.readFileSync(input.context_file);if(sha(raw)!==input.context_sha)throw Error('Native context changed');
+ if(fs.existsSync(c.stop_file))throw Error('Native STOP');assertContinuityLease(c);
+}
+function NodeRead(forecast=0){
+ live();const record=readSafePointBudget(c,forecast),state=ledger.read(),frame=decodeFrame(record.task_budget_frame,fs.readFileSync(resolve(task.root,'key.private'),'utf8')).value;
+ const payload={...record};delete payload.task_budget_frame;delete payload.forecast;
+ // readSafePointBudget replaces free with a live measurement; the signed
+ // original remains in the checkpoint file and must exactly match its frame.
+ const persisted=JSON.parse(fs.readFileSync(resolve(task.root,'storage-latest.json'))),signed={...persisted};delete signed.task_budget_frame;
+ assert.deepEqual(frame,signed);assert.equal(record.task_budget_sequence,state.seq);assert.equal(record.task_budget_revision,state.digest);assert.equal(record.conservative_additional,state.leases['native-firefox'].observed);
+ stats.Node_reads++;return record;
+}
+async function PHPRead(){
+ const child=spawn('C:/xampp/php/php.exe',['scripts/b4-firefox-native-reader.php'],{cwd:ROOT,windowsHide:true,stdio:['pipe','pipe','pipe']}),out=[],err=[];
+ child.stdout.on('data',b=>out.push(b));child.stderr.on('data',b=>err.push(b));child.stdin.end(JSON.stringify(input));
+ const deadline=setTimeout(()=>child.kill(),20000);
+ let code;try{code=await new Promise((yes,no)=>{child.once('close',yes);child.once('error',no);});}finally{clearTimeout(deadline);}
+ const value=JSON.parse(Buffer.concat(out).toString());stats.PHP.push(value);
+ if(code!==0||!value.passed)throw Object.assign(Error('Native PHP budget reader rejected'),{code:value.reason??'NATIVE_PHP_READ',diagnostic:{condition:value.condition}});
+ return value;
+}
+async function server(tls){
+ const s=createServer({key:tls.key,cert:tls.cert,minVersion:'TLSv1.2'},(_req,res)=>{stats.requests++;res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end('<!doctype html><title>Nexora native laboratory</title><h1>Firefox HTTPS laboratory</h1><p>Fictitious isolated test; no restaurant data.</p>');});
+ await new Promise((yes,no)=>{s.once('error',no);s.listen(0,'127.0.0.1',yes);});return s;
+}
+async function closeServer(s){if(s?.listening)await new Promise((yes,no)=>s.close(e=>e?no(e):yes()));}
+try{
+ // New DPAPI-protected keys/CA, before inventory supervision starts. No ACL
+ // change, root-store installation, old identity or private-key HTTP output.
+ const good=await provisionTLS(task.root,{installation:c.installation},['127.0.0.1']);
+ const badRoot=resolve(task.root,'untrusted-server');fs.mkdirSync(badRoot);const wrong=await provisionTLS(badRoot,{installation:randomUUID()},['127.0.0.1']);
+ c.continuity_key_sha256=createContinuityKey(task.root);
+ const descriptor=resolve(task.root,'inventory-descriptor.json'),descriptorBytes=JSON.stringify({version:2,id:c.id,history:c.historical_floor,reserve:20971520,preparation_allowance:2097152,baseline_groups:safePointGroups(ROOT),extra_roots:[],watched_parents:[],continuity_phases:['directed']});fs.writeFileSync(descriptor,descriptorBytes,{flag:'wx'});c.inventory_descriptor_sha256=sha(descriptorBytes);
+ c.file=resolve(task.root,'context.private.json');const contextBytes=JSON.stringify(c);fs.writeFileSync(c.file,contextBytes,{flag:'wx'});c.sha=sha(contextBytes);input={context_file:c.file,context_sha:c.sha};
+ keeper=new ContinuityLease(c,'directed',{requireAC:true,fail:failure});await keeper.start();workerPid=keeper.child.pid;
+ inventory=new SafePointSupervisor(c,{root:ROOT,checkContext:live,descriptor,descriptorSha:c.inventory_descriptor_sha256,fail:failure});
+ const nativeInventory=inventory.inventory.bind(inventory);inventory.inventory=async(name,paths,exclude)=>{
+  const r=await nativeInventory(name,paths,exclude);stats.complete_inventories++;stats.max_inventory_ms=Math.max(stats.max_inventory_ms,r.elapsed_ms);stats.max_scans=Math.max(stats.max_scans,r.scans);
+  if(name==='owned'){
+   const rows=r.rows.filter(x=>x.path===profilePath||x.path.startsWith(profilePath+'\\')||x.path.startsWith(profilePath+'/'));
+   const current={complete:true,rows};stats.profile_peak_bytes=Math.max(stats.profile_peak_bytes,rows.reduce((n,x)=>n+x.bytes,0));
+   if(previousProfile){const delta=inventoryGrowth(previousProfile,current);stats.profile_added+=delta.added.length;stats.profile_modified+=delta.modified.length;}
+   previousProfile=current;if(rows.length)stats.profile_scans++;
+  }
+  return r;
+ };
+ const nativeMeasure=inventory.measure.bind(inventory);inventory.measure=async()=>{const r=await nativeMeasure();stats.complete_checkpoints++;measurements.push({sequence:r.sequence,at:r.inventory_at,started:r.measurement_started_at,high:r.conservative_additional,owned:r.owned,changes:r.changes});return r;};
+ inventory.start();await inventory.baseline();NodeRead();await PHPRead();
+ goodServer=await server(good);badServer=await server(wrong);goodOrigin=`https://127.0.0.1:${goodServer.address().port}`;badOrigin=`https://127.0.0.1:${badServer.address().port}`;
+ const nodeUntrusted=await new Promise(yes=>{const q=request(goodOrigin,{agent:false},r=>{r.resume();yes(false)});q.once('error',()=>yes(true));q.end();});assert(nodeUntrusted);
+ const policies=resolve(task.root,'firefox-policy.json');fs.writeFileSync(policies,JSON.stringify({policies:{Certificates:{ImportEnterpriseRoots:false,Install:[resolve(task.root,'tls/ca.pem')]}}}),{flag:'wx'});
+ ageTimer=setInterval(()=>{if(inventory.last)stats.max_age_ms=Math.max(stats.max_age_ms,Date.now()-inventory.last.inventory_at);},100);
+ let browserVersion,negativeFirefox=false,activity_ms=0,browserClosed=false;
+ const beforeSequence=inventory.last.sequence;
+ await inventory.withCapacityReservation({name:'native-firefox',bytes:48*1048576,admit:()=>NodeRead(48*1048576)},async signal=>{
+  const abort=()=>{if(context)void context.close().catch(e=>secondary.push({phase:'browser_abort',class:e.name}));};signal.addEventListener('abort',abort,{once:true});
+  try{
+   context=await firefox.launchPersistentContext(profilePath,{executablePath:resolve(BASE,'browser/firefox/firefox.exe'),env:{...process.env,PLAYWRIGHT_FIREFOX_POLICIES_JSON:policies},headless:true,ignoreHTTPSErrors:false,firefoxUserPrefs:{'security.enterprise_roots.enabled':false,'browser.policies.alternatePath':policies}});
+   if(signal.aborted)throw signal.reason;browserVersion=context.browser()?.version();
+   const page=await context.newPage();
+   try{await page.goto(badOrigin);}catch(e){negativeFirefox=/SEC_ERROR_UNKNOWN_ISSUER|SEC_ERROR_UNTRUSTED_ISSUER|SSL_ERROR_BAD_CERT_DOMAIN/.test(e.message);}assert(negativeFirefox,'Firefox accepted CA not installed in its explicit policy');
+   let response;const until=Date.now()+15000;while(!response){live();try{response=await page.goto(goodOrigin);}catch(e){if(!e.message.includes('SEC_ERROR_UNKNOWN_ISSUER')||Date.now()>=until)throw e;await wait(500);}}
+   assert.equal(response.status(),200);assert.equal(await page.title(),'Nexora native laboratory');NodeRead();await PHPRead();
+   const start=performance.now();while(performance.now()-start<12000){
+    live();if(signal.aborted)throw signal.reason;
+    await page.evaluate(async n=>{localStorage.setItem('nexora-native-activity',String(n));await new Promise((yes,no)=>{const q=indexedDB.open('nexora-native-probe',1);q.onupgradeneeded=()=>q.result.createObjectStore('activity');q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('activity','readwrite');t.objectStore('activity').put(n,'counter');t.oncomplete=()=>{db.close();yes()};t.onerror=()=>{db.close();no(t.error)};};});},++stats.activity_cycles);
+    NodeRead();if(stats.activity_cycles%4===0){await inventory.refresh(Date.now());await PHPRead();}
+    await wait(900);
+   }
+   activity_ms=performance.now()-start;assert(activity_ms>10000);
+  }finally{signal.removeEventListener('abort',abort);if(context){await context.close();context=null;browserClosed=true;}}
+ });
+ const after=await inventory.refresh(Date.now());NodeRead();await PHPRead();
+ assert(!primary&&negativeFirefox&&browserClosed);assert(stats.profile_added>0&&stats.profile_modified>0);assert(stats.max_age_ms<=10000);assert(stats.max_inventory_ms<=5000);assert(after.sequence>beforeSequence);assert(stats.profile_scans>2);assert(!inventory.capacityOperation);
+ const result={passed:true,id:c.id,installation:c.installation,browserVersion,CA_fingerprint:new X509Certificate(good.ca).fingerprint256,Firefox_untrusted_rejected:negativeFirefox,Node_untrusted_rejected:nodeUntrusted,explicit_CA_HTTPS:true,windows_trust_changed:false,TLS_disabled:false,profile_new:true,profile_preferences:'same existing TLS probe; trust settings only; no growth reduction',activity_ms,browser_closed:browserClosed,capacity_released:true,post_refresh_sequence:after.sequence,high_water:after.conservative_additional,...stats,SQL:0,preparations:0,integral10:0,artifact_manifest:approved.sha,artifact_files_rehashed:0,source_sha256:sourceHashes()};
+ fs.writeFileSync(resolve(task.root,'native-result.json'),JSON.stringify(result,null,2),{flag:'wx'});
+ console.log(JSON.stringify({passed:true,id:c.id,activity_ms,max_age_ms:stats.max_age_ms,complete_checkpoints:stats.complete_checkpoints,profile_peak_bytes:stats.profile_peak_bytes,high_water:after.conservative_additional,PHP_reads:stats.PHP.length}));
+}catch(error){
+ failure(primary??error);const e=primary??error;fs.writeFileSync(resolve(task.root,'native-failure.json'),JSON.stringify({passed:false,id:c.id,class:e.name,code:e.code??null,message:e.message,diagnostic:e.diagnostic??null,stats,source_sha256:sourceHashes()},null,2),{flag:'wx'});console.log(JSON.stringify({passed:false,id:c.id,code:e.code??null,error:e.message}));process.exitCode=1;
+}finally{
+ clearInterval(ageTimer);
+ if(context)try{await context.close();context=null;}catch(e){secondary.push({phase:'browser_close',class:e.name});}
+ try{await inventory?.drain();}catch(e){if(!primary)failure(e);secondary.push({phase:'inventory_drain',code:e.code??null});}
+ let released=null;try{released=await keeper?.close();}catch(e){if(!primary)failure(e);secondary.push({phase:'power_drain',message:e.message});}
+ try{await closeServer(goodServer);await closeServer(badServer);}catch(e){if(!primary)failure(e);secondary.push({phase:'HTTPS_close',class:e.name});}
+ fs.writeFileSync(resolve(task.root,'measurements.json'),JSON.stringify(measurements),{flag:'wx'});
+ const cleanup={id:c.id,PowerRequest_released:released?.released===true,power_worker_state:released?.state,worker_pid:workerPid,main_pid:process.pid,browser_closed:context===null,capacity_released:!inventory?.capacityOperation,inventory_pending:!!inventory?.pending,HTTPS_closed:!goodServer?.listening&&!badServer?.listening,secondary,primary_code:primary?.code??null};
+ fs.writeFileSync(resolve(task.root,'native-cleanup.json'),JSON.stringify(cleanup,null,2),{flag:'wx'});
+ if(primary||secondary.length||!cleanup.PowerRequest_released){process.exitCode=1;ledger.retain('native-firefox');}
+ fs.writeFileSync(resolve(task.root,'overall-status.json'),JSON.stringify({passed:!process.exitCode&&fs.existsSync(resolve(task.root,'native-result.json')),primary_code:primary?.code??null,cleanup_confirmed:cleanup.PowerRequest_released&&cleanup.browser_closed&&cleanup.HTTPS_closed&&!cleanup.inventory_pending&&cleanup.capacity_released,secondary_count:secondary.length,SQL:0},null,2),{flag:'wx'});
+ if(!fs.existsSync(c.stop_file))fs.writeFileSync(c.stop_file,JSON.stringify({id:c.id,reason:process.exitCode?'native_failed':'native_closed'}),{flag:'wx'});
+ console.log(JSON.stringify({cleanup,SQL:0}));
+}
