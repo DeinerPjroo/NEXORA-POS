@@ -17,18 +17,19 @@ import {artifact} from '../local-server/code-artifact.mjs';
 import {codeReuseApproval} from '../local-server/activate-code.mjs';
 
 const ROOT=resolve('.'),BASE=resolve('.runtime/b4-final-20261226');
-const optimized=process.argv[2]==='--optimized-native-20270101';
+const cadence=process.argv[2]==='--cadence-native-20270101';
+const optimized=cadence||process.argv[2]==='--optimized-native-20270101';
 if(process.argv.length!== (optimized?3:2))throw Error('Invalid native mode');
-const FLOOR=optimized?4135026688:4051140608,CAP=optimized?125829120:83886080;
-const task=JSON.parse(fs.readFileSync(resolve(BASE,optimized?'firefox-native-optimized-budget.private.json':'firefox-native-budget.private.json'))),ledger=new TaskBudget(task.root,task.header_sha256);
+const FLOOR=cadence?4273438720:optimized?4135026688:4051140608,CAP=cadence?134217728:optimized?125829120:83886080,GLOBAL=cadence?5368709120:4294967296;
+const task=JSON.parse(fs.readFileSync(resolve(BASE,cadence?'cadence-stageB-budget.private.json':optimized?'firefox-native-optimized-budget.private.json':'firefox-native-budget.private.json'))),ledger=new TaskBudget(task.root,task.header_sha256);
 const sha=b=>createHash('sha256').update(b).digest('hex'),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const marker=resolve(task.root,'native-consumed.json');
 assert(!fs.existsSync(marker),'Native run already consumed; no automatic repetition');
-const master=ledger.read();assert.equal(master.header.floor,FLOOR);assert.equal(master.header.cap,CAP);assert.equal(master.header.global,4294967296);
+const master=ledger.read();assert.equal(master.header.floor,FLOOR);assert.equal(master.header.cap,CAP);assert.equal(master.header.global,GLOBAL);
 ledger.admit('native-firefox',master.leases['native-firefox'].observed,CAP-master.leases['native-firefox'].observed);
 requirePowerOnline();const physical=()=>{const s=fs.statfsSync(ROOT);return s.bavail*s.bsize;};assert(physical()>=9*1024**3&&physical()-CAP>=8*1024**3);
 const approved=artifact(),approval=codeReuseApproval();assert.equal(approved.sha,approval.artifact);
-const c={version:1,id:randomUUID(),kind:'directed',purpose:'native_firefox_inventory_without_sql',authorization:optimized?'firefox-native-20270101-no-sql':'firefox-native-20261231-no-sql',no_sql:true,coordination_version:optimized?2:1,historical_floor:FLOOR,maximum_additional:CAP,cumulative_maximum:4294967296,storage_policy_version:2,owned_inventory_complete:true,continuity_required:true,run_root:task.root,stop_file:resolve(task.root,'STOP.json'),anchor_free:physical(),task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'native-firefox',installation:randomUUID()};
+const c={version:1,id:randomUUID(),kind:'directed',purpose:'native_firefox_inventory_without_sql',authorization:cadence?'cadence-native-20270101-no-sql':optimized?'firefox-native-20270101-no-sql':'firefox-native-20261231-no-sql',no_sql:true,coordination_version:cadence?3:optimized?2:1,historical_floor:FLOOR,maximum_additional:CAP,cumulative_maximum:GLOBAL,storage_policy_version:2,owned_inventory_complete:true,continuity_required:true,run_root:task.root,stop_file:resolve(task.root,'STOP.json'),anchor_free:physical(),task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'native-firefox',installation:randomUUID()};
 fs.writeFileSync(marker,JSON.stringify({id:c.id,installation:c.installation,SQL:0,at:new Date().toISOString()}),{flag:'wx'});
 fs.mkdirSync(resolve(task.root,'native-tmp'));process.env.TMP=process.env.TEMP=resolve(task.root,'native-tmp');
 let primary=null,inventory,keeper,context=null,ageTimer,goodServer,badServer,goodOrigin,badOrigin,workerPid=null;
@@ -121,7 +122,7 @@ try{
  fs.writeFileSync(resolve(task.root,'native-result.json'),JSON.stringify(result,null,2),{flag:'wx'});
  console.log(JSON.stringify({passed:true,id:c.id,activity_ms,max_age_ms:stats.max_age_ms,complete_checkpoints:stats.complete_checkpoints,profile_peak_bytes:stats.profile_peak_bytes,high_water:after.conservative_additional,PHP_reads:stats.PHP.length}));
 }catch(error){
- failure(primary??error);const e=primary??error;fs.writeFileSync(resolve(task.root,'native-failure.json'),JSON.stringify({passed:false,id:c.id,class:e.name,code:e.code??null,message:e.message,diagnostic:e.diagnostic??null,stats,source_sha256:sourceHashes()},null,2),{flag:'wx'});console.log(JSON.stringify({passed:false,id:c.id,code:e.code??null,error:e.message}));process.exitCode=1;
+ failure(primary??error);const e=primary??error;fs.writeFileSync(resolve(task.root,'native-failure.json'),JSON.stringify({passed:false,id:c.id,class:e.name,code:e.code??null,message:e.message,first_IO_error:e.first_error??null,scan_differences:e.scan_differences??null,inventory_elapsed_ms:e.elapsed_ms??null,retry_wait_ms:e.retry_wait_ms??null,diagnostic:e.diagnostic??null,stats,source_sha256:sourceHashes()},null,2),{flag:'wx'});console.log(JSON.stringify({passed:false,id:c.id,code:e.code??null,error:e.message}));process.exitCode=1;
 }finally{
  clearInterval(ageTimer);
  if(context)try{await context.close();context=null;}catch(e){secondary.push({phase:'browser_close',class:e.name});}

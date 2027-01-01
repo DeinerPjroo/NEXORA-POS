@@ -1,6 +1,7 @@
 import { readdir, lstat } from "node:fs/promises";
 import { resolve, relative, isAbsolute } from "node:path";
 import { performance } from "node:perf_hooks";
+import { setTimeout as pause } from "node:timers/promises";
 
 export function inventoryDifferences(before, after) {
   const a=new Map(before.map(r=>[r.path,r])),b=new Map(after.map(r=>[r.path,r]));
@@ -77,8 +78,10 @@ export async function fullInventory(
         },
       });
   };
+  let longestScanMs = 0, retryWaitMs = 0, retryWaits = 0;
   for (let scan = 1; scan <= maxScans; scan++) {
     live();
+    const scanStarted = performance.now();
     const rows = [];
     try {
       const pending = [...paths];
@@ -164,6 +167,8 @@ export async function fullInventory(
           observed_rows: [...observed.values()],
           first_error: first,
           scan_differences:differences,
+          retry_wait_ms: retryWaitMs,
+          retry_waits: retryWaits,
           allocation_method:
             "4KiB conservative estimate; mtime recorded independently",
         };
@@ -176,11 +181,36 @@ export async function fullInventory(
       previous = null;
       if (!["ENOENT", "EPERM", "EBUSY"].includes(error.code)){error.scan_differences??=differences;throw error;}
     }
+    longestScanMs = Math.max(longestScanMs, performance.now() - scanStarted);
+    // Keep the initial stable pair fast. After instability, spread remaining
+    // complete attempts within the SAME deadline, reserving observed scan cost.
+    // The awaited slices leave the independent monitor and STOP runnable.
+    if (scan < maxScans && (scan >= 2 || first)) {
+      const remaining = deadlineMs - (performance.now() - started);
+      const scansLeft = maxScans - scan;
+      const delay = Math.max(0, Math.floor((remaining - longestScanMs * scansLeft) / (scansLeft + 1)));
+      if (delay > 0) {
+        const until = performance.now() + delay;
+        retryWaits++;
+        onOperation("retry_wait", delay);
+        const beforeWait = performance.now();
+        while (performance.now() < until) {
+          live();
+          await pause(Math.min(25, Math.max(1, until - performance.now())));
+        }
+        retryWaitMs += performance.now() - beforeWait;
+        live();
+        onOperation("retry_wait_complete", 0);
+      }
+    }
   }
   throw Object.assign(Error("Complete inventory unavailable"), {
     code: "INVENTORY_INCOMPLETE",
     first_error: first,
     scan_differences:differences,
+    elapsed_ms: performance.now() - started,
+    retry_wait_ms: retryWaitMs,
+    retry_waits: retryWaits,
   });
 }
 

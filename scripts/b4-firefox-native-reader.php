@@ -8,7 +8,7 @@ try {
     $bytes=file_get_contents($input['context_file']);
     if (!hash_equals($input['context_sha'],hash('sha256',$bytes))) throw new RuntimeException('Native context changed');
     $c=json_decode($bytes,true,32,JSON_THROW_ON_ERROR);
-    if (!in_array($c['authorization']??'',['firefox-native-20261231-no-sql','firefox-native-20270101-no-sql'],true)||($c['kind']??'')!=='directed'||($c['no_sql']??false)!==true||!preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/',$c['id']??'')) throw new RuntimeException('Native scope rejected');
+    if (!in_array($c['authorization']??'',['firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'],true)||($c['kind']??'')!=='directed'||($c['no_sql']??false)!==true||!preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/',$c['id']??'')) throw new RuntimeException('Native scope rejected');
     $c['sha']=$input['context_sha'];$accepted=null;
     $guard=static function()use($input,$c){
         if(!hash_equals($input['context_sha'],hash_file('sha256',$input['context_file'])))throw new RuntimeException('Native context changed');

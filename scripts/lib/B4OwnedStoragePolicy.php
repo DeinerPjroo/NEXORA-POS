@@ -91,7 +91,7 @@ final class B4OwnedStoragePolicy
             if(!$observer||$observerFailed)return;
             try{$observer($phase,$data);}catch(Throwable $e){$observerFailed=true;self::reject('STORAGE_COMMUNICATION','diagnostic_sink_unavailable',[],$context,[],$e);}
         };
-        if(!in_array($context['authorization']??'',['275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql'],true)){
+        if(!in_array($context['authorization']??'',['275db048-integral10','83547469-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql'],true)){
             self::guard($context,$live);[$s]=self::record($path,$context);return self::validate($s,$context,$free);
         }
         require_once __DIR__.'/B4TaskBudget.php';
@@ -149,13 +149,17 @@ final class B4OwnedStoragePolicy
         }
         $additional = $snapshot['conservative_additional'] ?? null;
         $optimized = ($context['authorization'] ?? '') === 'firefox-native-20270101-no-sql';
-        $native = $optimized || ($context['authorization'] ?? '') === 'firefox-native-20261231-no-sql';
+        $cadence = ($context['authorization'] ?? '') === 'cadence-native-20270101-no-sql';
+        $native = $cadence || $optimized || ($context['authorization'] ?? '') === 'firefox-native-20261231-no-sql';
+        $nativeHistory = $cadence ? 4273438720 : ($optimized ? 4135026688 : 4051140608);
+        $nativeCap = $cadence ? 134217728 : ($optimized ? 125829120 : 83886080);
+        $nativeGlobal = $cadence ? 5368709120 : 4294967296;
         $fresh = ($context['authorization'] ?? '') === '83547469-integral10';
         $joint = $native || $fresh || ($context['authorization'] ?? '') === '275db048-integral10';
         $copy = ($context['authorization'] ?? '') === '2c8c6a75-integral10';
         $final = ($context['authorization'] ?? '') === 'bd11b12e-integral10';
         $safePoint = $joint || in_array($context['authorization'] ?? '', ['cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10', '2c8c6a75-integral10'], true);
-        $history = $native ? ($optimized?4135026688:4051140608) : ($fresh ? 3604447232 : ($joint ? 3179102208 : ($copy ? 2546208768 : ($final ? 2372235264 : (($context['authorization'] ?? '') === '7b2e09e8-integral10' ? 2347565056 : 2199375872)))));
+        $history = $native ? $nativeHistory : ($fresh ? 3604447232 : ($joint ? 3179102208 : ($copy ? 2546208768 : ($final ? 2372235264 : (($context['authorization'] ?? '') === '7b2e09e8-integral10' ? 2347565056 : 2199375872)))));
         if(!is_int($additional)||$additional<0)self::reject('STORAGE_INTEGRITY','growth_not_nonnegative_integer',$snapshot,$context);
         $expectedCumulative = $context['historical_floor'] + $additional;
         if ($joint) {
@@ -163,8 +167,8 @@ final class B4OwnedStoragePolicy
             if (($snapshot['task_budget_header'] ?? '') !== ($context['task_budget_sha256'] ?? '')) self::reject('STORAGE_IDENTITY','budget_header_identity',$snapshot,$context);
             $ledger = $coherentLedger??(new B4TaskBudget($context['task_budget_root'], $context['task_budget_sha256']))->read();
             $lease = $ledger['leases'][$context['task_budget_lease']] ?? null;
-            if($ledger['header']['floor']!==($native?($optimized?4135026688:4051140608):($fresh?3604447232:3179102208))||$ledger['header']['global']!==($native?4294967296:($fresh?4026531840:3758096384))||$ledger['header']['cap']!==($native?($optimized?125829120:83886080):($fresh?419430400:440401920))||!$lease||($fresh&&(($context['approval']??'')!=='83547469'||($context['task_budget_lease']??'')!=='integration-83547469'||($context['coordination_version']??0)!==10)))self::reject('STORAGE_IDENTITY','joint_reservation_identity',$snapshot,$context,$ledger);
-            if($native&&(PHP_SAPI!=='cli'||($context['kind']??'')!=='directed'||($context['purpose']??'')!=='native_firefox_inventory_without_sql'||($context['no_sql']??false)!==true||($context['task_budget_lease']??'')!=='native-firefox'||($context['coordination_version']??0)!==($optimized?2:1)))self::reject('STORAGE_IDENTITY','native_no_sql_scope',$snapshot,$context,$ledger);
+            if($ledger['header']['floor']!==($native?$nativeHistory:($fresh?3604447232:3179102208))||$ledger['header']['global']!==($native?$nativeGlobal:($fresh?4026531840:3758096384))||$ledger['header']['cap']!==($native?$nativeCap:($fresh?419430400:440401920))||!$lease||($fresh&&(($context['approval']??'')!=='83547469'||($context['task_budget_lease']??'')!=='integration-83547469'||($context['coordination_version']??0)!==10)))self::reject('STORAGE_IDENTITY','joint_reservation_identity',$snapshot,$context,$ledger);
+            if($native&&(PHP_SAPI!=='cli'||($context['kind']??'')!=='directed'||($context['purpose']??'')!=='native_firefox_inventory_without_sql'||($context['no_sql']??false)!==true||($context['task_budget_lease']??'')!=='native-firefox'||($context['coordination_version']??0)!==($cadence?3:($optimized?2:1))))self::reject('STORAGE_IDENTITY','native_no_sql_scope',$snapshot,$context,$ledger);
             if($lease['closed'])self::reject('STORAGE_CONTEXT_CLOSED','lease_closed',$snapshot,$context,$ledger);
             if($additional>$lease['maximum'])self::reject('STORAGE_LIMIT','growth_exceeds_reservation',$snapshot,$context,$ledger);
             if($additional<$lease['observed'])self::reject('STORAGE_READ_INCONSISTENT','checkpoint_growth_lt_lease_observed',$snapshot,$context,$ledger);
@@ -176,7 +180,7 @@ final class B4OwnedStoragePolicy
         if ($safePoint && (($snapshot['context_sha'] ?? '') !== ($context['sha'] ?? '') || ! is_int($snapshot['inventory_at'] ?? null) || $snapshot['inventory_at'] > (int) floor(microtime(true) * 1000) || (int) floor(microtime(true) * 1000) - $snapshot['inventory_at'] > 10000 || ($snapshot['reserve'] ?? 0) !== 20971520)) {
             self::reject(($snapshot['context_sha']??'')!==($context['sha']??'')?'STORAGE_IDENTITY':'STORAGE_CHECKPOINT_EXPIRED','inventory_identity_or_freshness',$snapshot,$context,$coherentLedger??[]);
         }
-        if (! is_int($additional) || $additional < 0 || ($context['historical_floor'] ?? 0) !== ($safePoint ? $history : 2177335296) || ($context['maximum_additional'] ?? 0) !== ($native ? ($optimized?125829120:83886080) : ($fresh ? 419430400 : ($joint ? 262144000 : ($copy ? 335544320 : ($final ? 272629760 : 209715200))))) || ($context['cumulative_maximum'] ?? 0) !== ($native ? 4294967296 : ($fresh ? 4026531840 : ($joint ? 3758096384 : ($copy ? 3221225472 : 2684354560))))) {
+        if (! is_int($additional) || $additional < 0 || ($context['historical_floor'] ?? 0) !== ($safePoint ? $history : 2177335296) || ($context['maximum_additional'] ?? 0) !== ($native ? $nativeCap : ($fresh ? 419430400 : ($joint ? 262144000 : ($copy ? 335544320 : ($final ? 272629760 : 209715200))))) || ($context['cumulative_maximum'] ?? 0) !== ($native ? $nativeGlobal : ($fresh ? 4026531840 : ($joint ? 3758096384 : ($copy ? 3221225472 : 2684354560))))) {
             self::reject('STORAGE_IDENTITY','policy_scope',$snapshot,$context,$coherentLedger??[]);
         }
         if ($free < 8589934592 || $additional > $context['maximum_additional'] || $context['cumulative_maximum'] < $context['historical_floor'] + $additional) {
