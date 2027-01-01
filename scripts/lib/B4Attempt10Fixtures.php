@@ -96,7 +96,10 @@ final class B4Attempt10Fixtures
             $migrationChannel = B4DdlClient::issue($c, 'migrator', $slot, $db);
             $migration = new Process([PHP_BINARY, '-d', 'extension=sodium', dirname(__DIR__).'/evaluate-sql.php', '--migrate-stage'], dirname(__DIR__, 2).'/backend', [...$env, 'NEXORA_EVAL_STAGE' => 'migrate', 'NEXORA_B4_DDL_CHANNEL' => $migrationChannel]);
             $start = microtime(true);
-            $migration->setTimeout(240)->run();
+            require_once __DIR__.'/B4InfrastructureTime.php';
+            $migrationSeconds = B4InfrastructureTime::profile($c) ? 480 : 240;
+            B4InfrastructureTime::admit($c, $migrationSeconds * 1000 + 90000, 'migration-'.$slot);
+            $migration->setTimeout($migrationSeconds)->run();
             file_put_contents($log, $migration->getOutput().$migration->getErrorOutput());
             if (! $migration->isSuccessful()) {
                 throw new RuntimeException('Attempt10 preparation migration failed');
@@ -208,6 +211,11 @@ final class B4Attempt10Fixtures
         $process = null;
         $primary = null;
         try {
+            require_once __DIR__.'/B4InfrastructureTime.php';
+            if ($slot === 'local' && B4InfrastructureTime::profile($c)) {
+                B4InfrastructureTime::admit($c, 1650000, 'integral-child-and-drain');
+                B4InfrastructureTime::startChild($c);
+            }
             $process = new Process([PHP_BINARY, '-d', 'extension=sodium', 'vendor/bin/phpunit', '--testdox', '--filter='.$filter], dirname(__DIR__, 2).'/backend', [...$s['environment'], 'NEXORA_EVAL_STAGE' => 'test']);
             $start = microtime(true);
             $status = $process->setTimeout(1500)->run(fn ($type, $output) => print ($output));

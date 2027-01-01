@@ -67,6 +67,12 @@ final class LocalCommercialRuntimeTest extends TestCase
                 (new Process([$node, 'scripts/lib/b4-stabilization-budget.mjs', $args[0]], $root))->mustRun();
             }
             $p = new Process([$node, ...$args], $root);
+            if (getenv('NEXORA_B4_ATTEMPT') === '10') {
+                require_once $root.'/scripts/lib/B4InfrastructureTime.php';
+                $scope=\B4Attempt10::context();
+                $stepMs=str_ends_with($args[0], 'lab-financial.mjs')?720000:(str_ends_with($args[0], 'lab-local-browser.mjs')?240000:150000);
+                \B4InfrastructureTime::admit($scope,$stepMs+90000,'integral-step:'.basename($args[0]));
+            }
             if ($data !== null) {
                 $p->setInput(json_encode($data, JSON_THROW_ON_ERROR));
             }

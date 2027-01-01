@@ -1,4 +1,4 @@
-// Admission/evidence around the two existing ACL calls, only for f74bee37.
+// Admission/evidence around the existing, explicitly scoped laboratory ACL calls.
 // This module never changes ACL, creates directories or follows redirects.
 import fs from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -24,12 +24,13 @@ export function validateNewPrivatePath(kind,id,path,contextId){
  return {kind,id,context_id:contextId,path:expected,parent};
 }
 export function registerNewPrivateDirectory(kind,id,path,c){
- if(c.approval!=='f74bee37'||c.task_budget_lease!=='integration-f74bee37')throw Error('New directory ACL exception not authorized');
+ const temporal=c.approval==='080c1c51'&&c.task_budget_lease==='integration-080c';
+ if(!temporal&&(c.approval!=='f74bee37'||c.task_budget_lease!=='integration-f74bee37'))throw Error('New directory ACL exception not authorized');
  const ledger=new TaskBudget(c.task_budget_root,c.task_budget_sha256),s=ledger.read();
- if(s.header.floor!==4504125440||s.header.cap!==461373440||s.header.global!==5368709120||s.leases[c.task_budget_lease]?.closed!==false)throw Error('New directory budget binding rejected');
+ if(s.header.floor!==(temporal?4971790336:4504125440)||s.header.cap!==(temporal?478150656:461373440)||s.header.global!==(temporal?5637144576:5368709120)||s.leases[c.task_budget_lease]?.closed!==false)throw Error('New directory budget binding rejected');
  const plan=validateNewPrivatePath(kind,id,path,c.id);plan.parent_acl=acl(plan.parent);
  plan.registration=resolve(c.task_budget_root,'acl-registration-'+hash(plan.path)+'.json');
- fs.writeFileSync(plan.registration,JSON.stringify({...plan,approval:'f74bee37',stage:'before_creation'}),{flag:'wx'});
+ fs.writeFileSync(plan.registration,JSON.stringify({...plan,approval:c.approval,stage:'before_creation'}),{flag:'wx'});
  return plan;
 }
 export function markNewDirectoryCreated(plan){

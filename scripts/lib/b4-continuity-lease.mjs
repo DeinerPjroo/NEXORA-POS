@@ -12,6 +12,7 @@ import {
 import { resolve } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 import { spawn } from "node:child_process";
+import {timingProfile, infrastructurePolicySha, infrastructureLeaseMs, remainingInfrastructureMs, requireRemainingTime, childInfrastructureRemaining} from './b4-infrastructure-time.mjs';
 import {
   authenticatedFrame,
   decodeFrame,
@@ -80,7 +81,7 @@ export function assertContinuityLease(c) {
       hash(cfgBytes) !== binding.config_sha ||
       cfg.context_sha !== c.sha ||
       cfg.owner_pid !== binding.owner_pid ||
-      cfg.lease_ms !== (binding.phase === "integral" ? 1500000 : 900000) ||
+      cfg.lease_ms !== infrastructureLeaseMs(c, binding.phase) ||
       cfg.heartbeat_ms !== 5000
     )
       throw Error("configuration");
@@ -99,12 +100,20 @@ export function assertContinuityLease(c) {
     )
       throw Error("heartbeat");
     process.kill(b.pid, 0);
-    return b;
+    const remaining=remainingInfrastructureMs(c,cfg);
+    return remaining===null?b:{...b,infrastructure_remaining_ms:remaining};
   } catch (e) {
+    if (['INFRA_TIME_EXPIRED','INFRA_TIME_PROFILE'].includes(e.code)) throw e;
     throw Object.assign(Error("Continuity lease rejected"), {
       code: "SUPERVISOR_COMMUNICATION",
+      cause: e,
     });
   }
+}
+export function admitInfrastructureTime(c, requiredMs, label) {
+  if(!timingProfile(c))return null;
+  const b=assertContinuityLease(c),child=childInfrastructureRemaining(c,decodeFrame,continuityKey(c));
+  return requireRemainingTime(child===null?b.infrastructure_remaining_ms:Math.min(child,b.infrastructure_remaining_ms),requiredMs,label);
 }
 export class ContinuityLease {
   constructor(c, phase, { fail = () => {}, requireAC = false } = {}) {
@@ -147,9 +156,10 @@ export class ContinuityLease {
         context_sha: this.c.sha,
         owner_pid: process.pid,
         phase: this.phase,
-        // Integral lifecycle mirrors the evaluator's existing 1500s bound.
-        // This watchdog grants no financial authority (that remains 900s).
-        lease_ms: this.phase === "integral" ? 1500000 : 900000,
+        // Only the newly authorized profile has a longer infrastructure lease.
+        // The evaluator stays1500s and financial authority stays900s.
+        lease_ms: infrastructureLeaseMs(this.c, this.phase),
+        ...(timingProfile(this.c)?{time_policy_sha256:infrastructurePolicySha,started_mono_ns:ns().toString()}:{}),
         heartbeat_ms: 5000,
         require_ac: this.requireAC,
         launch_file: resolve(

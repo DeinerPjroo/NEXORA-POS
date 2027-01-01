@@ -1,0 +1,21 @@
+{
+  "profile": {
+    "authorization": "080c1c51-integral10",
+    "approval": "080c1c51",
+    "kind": "integrated",
+    "coordination_version": 12,
+    "historical_floor": 4971790336,
+    "maximum_additional": 461373440,
+    "cumulative_maximum": 5637144576,
+    "task_budget_lease": "integration-080c"
+  },
+  "migration_ms": 480000,
+  "prepare_ms": 1800000,
+  "integral_ms": 1800000,
+  "integral_child_ms": 1500000,
+  "prepare_drain_ms": 90000,
+  "integral_drain_ms": 150000,
+  "financial_authority_ms_unchanged": 900000,
+  "financial_helper_ms_unchanged": 720000,
+  "contract_ms_unchanged": 600000
+}

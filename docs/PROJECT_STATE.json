@@ -8,7 +8,7 @@
   "phase": 6,
   "module": "6-B4 integrated stabilization",
   "status": "IN_PROGRESS_6_B4",
-  "active_task": "B4 preparation performance diagnosis completed without SQL.240s migrator timeout confirmed; same78 units189.692s vs104.726s,88.61% added time in post-DDL acknowledgement.Proposed infrastructure durations480/1800/1800,not implemented.Next complete forecast440MiB requires64454656 more bytes than remaining396918784.Awaiting explicit authorization.alpha.5/B4open7of26.",
+  "active_task": "080c alternativeA WIP implemented: migration480s and infrastructure supervisors1800s;integral child1500 unchanged.19 pure profile tests passed,JS10/PHP7/PS syntax approved.NATIVE blocked by actual AC Offline;user reports electricity outage.No SQL/newfixtures/preparation/integral10 consumed.Resume same quota/checker after AC Online.Pure evidence preserved by source hashes.alpha.5/B4open7of26.",
   "last_completed_task": "6-B4-E",
   "selective_storage_cleanup": {
     "status": "COMPLETED_CONDITIONAL_SCOPE_7_DELETED_2_RETAINED",
@@ -63,7 +63,7 @@
     "Salones/ocupaciÃƒÂ³n/reservas2.4 completos0.25Ã¢â‚¬â€œ0.27"
   ],
   "blockers": [
-    "6-B4: performance diagnosis complete; no new SQL/preparation/integral10 authorized. Proposed complete440MiB forecast exceeds remaining396918784 by64454656 bytes. Infrastructure timing composition still requires authorized implementation."
+    "AC Offline confirmed by Windows;user has electricity outage.Native temporal lease checks and real preparation require AC Online.Pure checks retained;do not bypass guard or recreate quota."
   ],
   "external_pending": [
     "Credenciales/proveedores de pago",
@@ -670,10 +670,10 @@
   "cloud_stabilization_status": "COMPLETED_FUNCTIONAL_NOT_PRODUCTION_CERTIFIED",
   "cloud_stabilization_verification": "5-STAB COMPLETED funcional (0.40.1,16dic2026), no certificacion productiva. Consolidacion5-B/B3B/B3,D/D2E,E4C3C2 y padresE con evidencia hijos y verificacion integrada. BaseSQL3321:105/106 aprobados, fallo419 de gracia reproducido por sesion caducada/GC y corregido renovando SOLO sesion anonima al emitir CSRF; lote final4/83 aprobado, sin omitirCSRF ni rotar sesion autenticada. MFA empresarial/historial y consentimiento15/215 aprobados (primer escenario caducidad ocultaba carrera, luego corregido/reproducido); soporte15/30/60 en frontera exacta3/27, carreras17/219. UI integrada6/7 iniciales, fallo custodia por listaAPI aun pendiente corregido esperando respuesta real; final dirigido3/4.3min aprobado (custodia, identidad, CMS/prospectos/historial). Historial de prospectos paginado sobre CloudAuditLog, DTO sin recibos/PII ajena y lectura auditada. Build/TS/Pint/Prettier aprobados; sin migracion ni pruebas3318.152tablas/115migraciones/recovery0 y conteos principales intactos; instancias/runtime/respaldos/XAMPP conservados. Cloud usa password/sesion propia, NO afirmar MFA de plataforma: pendiente endurecimiento productivo. Publicacion real sigue pendiente de dominio/TLS/legales/canales/precios aprobados, motorSQL soportado/respaldos externos/carga/hardware. Evidencia docs/CLOUD_STABILIZATION.md. Siguiente6-DESIGN autorizado SOLO arquitectura/documentacion, detener tras propuesta para aprobacion; no implementar Desktop/Mobile/Sync ni cambiar DB.",
   "cloud_phase_status": "COMPLETED_FUNCTIONAL",
-  "phase6_authorization": "PERFORMANCE_DIAGNOSIS_ONLY_8MiB_COMPLETED;IMPLEMENTATION_OR_NEW_PREPARATION_REQUIRES_EXPLICIT_AUTHORIZATION;NO_INTEGRAL10_OR_B5",
+  "phase6_authorization": "080C1C51_TEMPORAL16MiB_AND_SINGLE_PREPARATION_INTEGRAL440MiB_AUTHORIZED;WAIT_AC_ONLINE_BEFORE_NATIVE;NO_B5_MAIN_MERGE",
   "phase6_design_verification": "6-DESIGN COMPLETED documental (0.40.1,16dic2026): propuesta de servidor Laravel/SQL independiente por sucursal, escritor financiero unico, Electron primero en PoC comparado con Tauri, React Native/Expo evaluados y Sync Outbox/Inbox sin repetir cobros. Autoridad/UUID/causalidad/fencing, licencias/permisos offline, TLS/pairing, Print/ESC-POS/impresion incierta, Mobile/Capture, claves/backup/restore e integraciones futuras documentados. Comparacion y riesgos sustentados en fuentes oficiales consultadas; sin benchmarks ni promesas de compatibilidad. docs/PHASE6_ARCHITECTURE.md y docs/PHASE6_ROADMAP.md contienen diagramas, protocolos,26 incrementos futuros/dependencias/aceptacion y plan de pruebas. No paquetes instalados, cambios de motor/infra ni Desktop/Mobile/Sync implementados. Cloud5-STAB cerrado funcionalmente en9998d8c, con limitaciones de produccion explicitas (incluido MFACloud aun no disponible). DETENER aqui segun apartado23 del prompt del usuario; esperar aprobacion antes de implementar fase6.",
   "phase6_design_status": "COMPLETED_DESIGN_ONLY",
-  "phase6_implementation_status": "6-A1..A4/B1/B2/B3 completed in validated scopes.B4 A/B/nativeFirefox evidence retained.C partial78/125 failed at240s; readonly performance diagnosis completed.No new preparation/integral10;35fixtures preserved.B4open7of26.",
+  "phase6_implementation_status": "6-A1..A4/B1/B2/B3 completed in validated scopes.B4 alternativeA experimental changes WIP,pure19 passed,native and real preparation pendingAC.No SQL/newfixture;35historical preserved.B4open7of26.",
   "phase6_documents": [
     "docs/PHASE6_ARCHITECTURE.md",
     "docs/PHASE6_ROADMAP.md",
@@ -1252,7 +1252,7 @@
     "current_stabilization_report": "docs/PHASE6_B4_PACKAGE_COPY_20261231.md"
   },
   "b4_integrated_stabilization": {
-    "status": "PERFORMANCE_DIAGNOSIS_COMPLETE_AWAITING_AUTHORIZATION_NO_SQL",
+    "status": "TEMPORAL_FIX_WIP_WAITING_AC_NATIVE_CHECKS",
     "first_attempt": "failed_firefox_unknown_issuer",
     "filter_assertions_passed": 14,
     "local_assertions_before_failure": 12,
@@ -1279,7 +1279,7 @@
     "preflight_remaining_authorized_bytes": 153649152,
     "minimum_free_bytes": 8589934592,
     "conservative_owned_bytes_before_attempt3": 867569664,
-    "current_authorized_cap_gib": 5,
+    "current_authorized_cap_gib": 5.25,
     "real_cloud_mfa_and_panel": false,
     "local_panel_verified": false,
     "csrf_directed_cases_passed": 4,
@@ -1478,17 +1478,17 @@
       "B2_preserved": true,
       "b4_closed": false
     },
-    "current_authorized_cap_bytes": 5368709120,
-    "current_report": "docs/PHASE6_B4_PREPARATION_PERFORMANCE_20270101.md",
+    "current_authorized_cap_bytes": 5637144576,
+    "current_report": "docs/PHASE6_B4_TEMPORAL_080C_20270101.md",
     "minimum_observed_attempt8_free_bytes": 10793660416,
-    "current_conservative_consumed_including_monitor_bytes": 4971790336,
-    "attempt10_authorized": false,
+    "current_conservative_consumed_including_monitor_bytes": 4980178944,
+    "attempt10_authorized": true,
     "attempt10_executed": false,
     "last_verified_local_mfa_attempt": 8,
     "last_verified_real_cloud_mfa_attempt": 8,
-    "current_conservative_consumed_with_reserves_bytes": 4971790336,
-    "current_task_cap_bytes": 8388608,
-    "current_task_remaining_bytes": 0,
+    "current_conservative_consumed_with_reserves_bytes": 4980178944,
+    "current_task_cap_bytes": 478150656,
+    "current_task_remaining_bytes": 469762048,
     "attempt10_prerequisites_met": false,
     "automatic_retry_authorized": false,
     "last_integral_attempt_result": {
@@ -1538,7 +1538,7 @@
       "deeper_login_cause_confirmed": false,
       "supervision_closed_after_drain": true
     },
-    "current_task_budget_closed": true,
+    "current_task_budget_closed": false,
     "future_global_cap_proposed_bytes": 4026531840,
     "future_global_cap_proposed_authorized": false,
     "last_valid_measured_high_water_bytes": 73351168,
@@ -3558,6 +3558,67 @@
     "timeouts_changed": false,
     "ACL_changes": 0,
     "Windows_changes": 0,
+    "B2_preserved": true,
+    "b4_closed": false
+  },
+  "b4_temporal_080c_20270101": {
+    "base_commit": "3c842e729623fddaa0b4683897a3647c4ed46c5a",
+    "report": "docs/PHASE6_B4_TEMPORAL_080C_20270101.md",
+    "status": "WIP_WAITING_AC_ONLINE",
+    "version": "0.48.0-alpha.5",
+    "implemented_infrastructure_seconds": {
+      "migration": 480,
+      "prepare_supervisor": 1800,
+      "integral_supervisor": 1800,
+      "integral_child": 1500
+    },
+    "unchanged_seconds": {
+      "DDL": 20,
+      "inventory": 5,
+      "freshness": 10,
+      "heartbeat": 5,
+      "clock_tolerance": 5,
+      "contract": 600,
+      "financial_helper": 720,
+      "financial_authority": 900
+    },
+    "pure_checks_passed": 19,
+    "native_checks_passed": false,
+    "power_reported": "Offline",
+    "power_guard": "SUPERVISOR_AC_REQUIRED",
+    "user_report": "Electricity outage; charged battery",
+    "syntax": {
+      "javascript": 10,
+      "PHP": 7,
+      "PowerShell_AST": true
+    },
+    "ordinary_migrator_unchanged": true,
+    "inventory_algorithm_unchanged": true,
+    "financial_rules_unchanged": true,
+    "preparation_started": false,
+    "preparation_marker_consumed": false,
+    "integral10_executed": false,
+    "historical_fixtures_preserved": 35,
+    "new_SQL_connections": 0,
+    "new_SQL_fixtures": 0,
+    "new_SQL_accounts": 0,
+    "Firefox_started": false,
+    "native_supervisor_started": false,
+    "ACL_changes": 0,
+    "Windows_changes": 0,
+    "historical_floor": 4971790336,
+    "global": 5637144576,
+    "total_task_cap": 478150656,
+    "correction_maximum": 16777216,
+    "correction_observed": 8388608,
+    "correction_closed": false,
+    "integration_reserved": 461373440,
+    "integration_observed": 0,
+    "integration_closed": false,
+    "cumulative_observed": 4980178944,
+    "global_remaining_vs_observed": 656965632,
+    "global_uncommitted": 187203584,
+    "physical_free": 38504833024,
     "B2_preserved": true,
     "b4_closed": false
   }

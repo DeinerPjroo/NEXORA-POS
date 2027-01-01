@@ -26,6 +26,14 @@ try {
   if((Sha $ctxRaw) -cne $cfg.context_sha){throw 'SUPERVISOR_COMMUNICATION'}
   $ctx=[Text.Encoding]::UTF8.GetString($ctxRaw) | ConvertFrom-Json
   $leaseMaximum=if($cfg.phase -eq 'integral'){1500000}else{900000}
+  $timingProfile=$ctx.authorization -ceq '080c1c51-integral10'
+  if($timingProfile){
+    $policyFile=Join-Path $PSScriptRoot 'lib/b4-infrastructure-time.json'
+    $policyRaw=[IO.File]::ReadAllBytes($policyFile);$policy=[Text.Encoding]::UTF8.GetString($policyRaw)|ConvertFrom-Json
+    foreach($item in $policy.profile.PSObject.Properties){if([string]$ctx.($item.Name) -cne [string]$item.Value){throw 'SUPERVISOR_CONTEXT_CLOSED'}}
+    if($ctx.infrastructure_time_sha256 -cne (Sha $policyRaw) -or $cfg.time_policy_sha256 -cne $ctx.infrastructure_time_sha256 -or [string]$cfg.started_mono_ns -notmatch '^[0-9]{1,20}$'){throw 'SUPERVISOR_CONTEXT_CLOSED'}
+    $leaseMaximum=if($cfg.phase -eq 'integral'){$policy.integral_ms}elseif($cfg.phase -eq 'prepare'){$policy.prepare_ms}else{throw 'SUPERVISOR_CONTEXT_CLOSED'}
+  }
   if($ctx.id -cne $cfg.id -or $cfg.lease_ms -ne $leaseMaximum -or $cfg.heartbeat_ms -ne 5000 -or [IO.File]::Exists($ctx.stop_file)){throw 'SUPERVISOR_CONTEXT_CLOSED'}
   $key=[IO.File]::ReadAllText((Join-Path $ctx.run_root 'continuity-key.private'))
   if((Sha ([Text.Encoding]::UTF8.GetBytes($key))) -cne $ctx.continuity_key_sha256){throw 'SUPERVISOR_COMMUNICATION'}
@@ -53,7 +61,8 @@ public static class NexoraLabPower {
   $power=[NexoraLabPower]::Begin()
   $owner=[Diagnostics.Process]::GetProcessById([int]$cfg.owner_pid)
   $ownerStart=$owner.StartTime.ToUniversalTime().Ticks
-  $last=[NexoraLabPower]::NowNs();$start=$last;$ownerSeq=0;$state='open';$published=0
+  $last=[NexoraLabPower]::NowNs();$start=if($timingProfile){[long]$cfg.started_mono_ns}else{$last};$ownerSeq=0;$state='open';$published=0
+  if($start -gt $last){throw 'SUPERVISOR_COMMUNICATION'}
   $stage='heartbeat'
   while($true) {
     $now=[NexoraLabPower]::NowNs()

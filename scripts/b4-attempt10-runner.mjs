@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { SafePointSupervisor } from "./lib/b4-safe-point-supervisor.mjs";
-import { ContinuityLease } from "./lib/b4-continuity-lease.mjs";
+import { ContinuityLease, admitInfrastructureTime } from "./lib/b4-continuity-lease.mjs";
 import {
   attempt10Context,
   attempt10Budget,
@@ -20,11 +20,11 @@ import {
   supervisionEnvironment,
 } from "./lib/b4-supervision.mjs";
 
-export async function runAttempt10({final=false,fresh=false,current=false}={}) {
+export async function runAttempt10({final=false,fresh=false,current=false,temporal=false}={}) {
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, current?"attempt10-prepared-f74bee37.json":fresh?"attempt10-prepared-83547469.json":final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json"), "utf8"),
+      readFileSync(resolve(base, temporal?"attempt10-prepared-080c.json":current?"attempt10-prepared-f74bee37.json":fresh?"attempt10-prepared-83547469.json":final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",
@@ -82,6 +82,7 @@ export async function runAttempt10({final=false,fresh=false,current=false}={}) {
     },
   });
   const readOnly = async (args) => {
+    if(temporal&&!args.includes('revoke'))admitInfrastructureTime(c,170000,'integral-read-only');
     const p = spawn("C:/xampp/php/php.exe", args, {
       cwd: root,
       env,
@@ -106,6 +107,7 @@ export async function runAttempt10({final=false,fresh=false,current=false}={}) {
     await continuity.start();
     inventory.start();
     await inventory.resume(ready.inventory_resume_sha256);
+    if(temporal)admitInfrastructureTime(c,1690000,'integral-admission-child-and-drain');
     // These are read-only verification steps, not another migration or test run.
     await readOnly(["scripts/evaluation-database.php", "status"]);
     await readOnly(["scripts/b4-attempt10-prepare.php", "verify"]);
@@ -116,6 +118,7 @@ export async function runAttempt10({final=false,fresh=false,current=false}={}) {
       { flag: "wx" },
     );
     const output = resolve(c.run_root, "integrated-attempt10.private.log");
+    if(temporal)admitInfrastructureTime(c,1650000,'integral-start-child');
     const child = spawn(
       "C:/xampp/php/php.exe",
       [

@@ -1,3 +1,5 @@
+import {infrastructurePolicySha} from './lib/b4-infrastructure-time.mjs';
+import {admitInfrastructureTime} from './lib/b4-continuity-lease.mjs';
 import {
   readFileSync,
   writeFileSync,
@@ -40,18 +42,19 @@ import {TaskBudget} from './lib/b4-task-budget.mjs';
 import {requirePowerOnline} from './lib/b4-power-preflight.mjs';
 import {codeReuseApproval} from '../local-server/activate-code.mjs';
 import {registerNewPrivateDirectory,markNewDirectoryCreated,verifyNewPrivateDirectory} from '../local-server/new-private-directory.mjs';
-const current=['--check-final-f74bee37','--prepare-final-f74bee37'].includes(process.argv[2]);
+const temporal=['--check-final-080c','--prepare-final-080c'].includes(process.argv[2]);
+const current=temporal||['--check-final-f74bee37','--prepare-final-f74bee37'].includes(process.argv[2]);
 const fresh=current||['--check-final-83547469','--prepare-final-83547469'].includes(process.argv[2]);
 const final=fresh||['--check-acl-final','--prepare-acl-final'].includes(process.argv[2]);
-const suffix=current?'f74bee37':fresh?'83547469':final?'acl-final':'2c8';
-const lease=current?'integration-f74bee37':fresh?'integration-83547469':'integration-final';
-const HISTORY=current?4504125440:fresh?3604447232:final?3179102208:2546208768, CAP=current?461373440:fresh?419430400:final?262144000:335544320, GLOBAL=current?5368709120:fresh?4026531840:final?3758096384:3221225472;
+const suffix=temporal?'080c':current?'f74bee37':fresh?'83547469':final?'acl-final':'2c8';
+const lease=temporal?'integration-080c':current?'integration-f74bee37':fresh?'integration-83547469':'integration-final';
+const HISTORY=temporal?4971790336:current?4504125440:fresh?3604447232:final?3179102208:2546208768, CAP=temporal?461373440:current?461373440:fresh?419430400:final?262144000:335544320, GLOBAL=temporal?5637144576:current?5368709120:fresh?4026531840:final?3758096384:3221225472;
 const ROOT = resolve(import.meta.dirname, ".."),
   BASE = resolve(ROOT, ".runtime/b4-final-20261226"),
   SUP = resolve(BASE, "supervision"),
   prepared = resolve(BASE, "attempt10-prepared-"+suffix+".json");
 if (
-  !["--check", "--prepare","--check-acl-final","--prepare-acl-final","--check-final-83547469","--prepare-final-83547469","--check-final-f74bee37","--prepare-final-f74bee37"].includes(process.argv[2]) ||
+  !["--check", "--prepare","--check-acl-final","--prepare-acl-final","--check-final-83547469","--prepare-final-83547469","--check-final-f74bee37","--prepare-final-f74bee37","--check-final-080c","--prepare-final-080c"].includes(process.argv[2]) ||
   process.argv.length !== 3
 )
   throw Error("Use --check or --prepare");
@@ -66,11 +69,13 @@ const monitor = JSON.parse(
   readFileSync(resolve(BASE, "monitor-approved-2c8.json")),
 );
 let task=null,ledger=null;
+let freshProof=null;
 if(final){
- requirePowerOnline();codeReuseApproval();task=JSON.parse(readFileSync(resolve(BASE,current?'final-integration-budget-f74bee37.private.json':fresh?'final-integration-budget-83547469.private.json':'f4-budget.private.json')));ledger=new TaskBudget(task.root,task.header_sha256);ledger.admit(lease,ledger.read().leases[lease].observed,CAP-ledger.read().leases[lease].observed);
+ requirePowerOnline();codeReuseApproval();task=JSON.parse(readFileSync(resolve(BASE,temporal?'temporal-080c-budget.private.json':current?'final-integration-budget-f74bee37.private.json':fresh?'final-integration-budget-83547469.private.json':'f4-budget.private.json')));ledger=new TaskBudget(task.root,task.header_sha256);ledger.admit(lease,ledger.read().leases[lease].observed,CAP-ledger.read().leases[lease].observed);
  if(fresh){
-  const proof=JSON.parse(readFileSync(resolve(task.root,current?'prerequisites-f74bee37.json':'prerequisites-83547469-revision2.json')));
-  if(!proof.passed||proof.authorization!==(current?'f74bee37':'83547469')||proof.new_profile_cases<10||proof.sql_fixtures!==0||proof.cap!==CAP||proof.floor!==HISTORY||proof.global!==GLOBAL||proof.artifact_sha!==codeReuseApproval().artifact)throw Error('Fresh authorized prerequisites missing');
+  const proof=JSON.parse(readFileSync(resolve(task.root,temporal?'prerequisites-080c.json':current?'prerequisites-f74bee37.json':'prerequisites-83547469-revision2.json')));
+  freshProof=proof;
+  if(!proof.passed||proof.authorization!==(temporal?'080c1c51':current?'f74bee37':'83547469')||proof.new_profile_cases<10||proof.sql_fixtures!==0||proof.cap!==CAP||proof.floor!==HISTORY||proof.global!==GLOBAL||proof.artifact_sha!==codeReuseApproval().artifact)throw Error('Fresh authorized prerequisites missing');
   for(const [path,hash]of Object.entries(proof.source_sha256))if(createHash('sha256').update(readFileSync(resolve(ROOT,path))).digest('hex')!==hash)throw Error('Fresh source prerequisite changed: '+path);
  }else{
  const ddlProof=JSON.parse(readFileSync(resolve(task.root,'ddl-authorization-prerequisites-275db048.json')));
@@ -161,10 +166,10 @@ for (const [path, sha] of Object.entries(coordination.source_sha256).filter(([pa
   if (
     createHash("sha256")
       .update(readFileSync(resolve(ROOT, path)))
-      .digest("hex") !== sha
+      .digest("hex") !== (temporal && path==='scripts/lib/B4Attempt10Fixtures.php' ? freshProof.source_sha256[path] : sha)
   )
     throw Error("Contract evidence source changed");
-if (["--check","--check-acl-final","--check-final-83547469","--check-final-f74bee37"].includes(process.argv[2])) {
+if (["--check","--check-acl-final","--check-final-83547469","--check-final-f74bee37","--check-final-080c"].includes(process.argv[2])) {
   console.log(
     JSON.stringify({
       passed: true,
@@ -179,7 +184,7 @@ if (["--check","--check-acl-final","--check-final-83547469","--check-final-f74be
 }
 const id = randomUUID(),
   run_root = resolve(ROOT, `.runtime/b4-attempt10-${id}`);
-const aclPlan=current?registerNewPrivateDirectory('context',id,run_root,{id,approval:'f74bee37',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:lease}):null;
+const aclPlan=current?registerNewPrivateDirectory('context',id,run_root,{id,approval:temporal?'080c1c51':'f74bee37',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:lease}):null;
 mkdirSync(run_root);
 if(aclPlan)markNewDirectoryCreated(aclPlan);
 const sid = execFileSync(
@@ -204,10 +209,11 @@ const c = {
   id,
   attempt: 10,
   kind: "integrated",
-  authorization: current?'f74bee37-integral10':fresh?'83547469-integral10':final?'275db048-integral10':'2c8c6a75-integral10',
-  ...(final?{approval:current?'f74bee37':fresh?'83547469':'275db048',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:lease}:{}),
+  authorization: temporal?'080c1c51-integral10':current?'f74bee37-integral10':fresh?'83547469-integral10':final?'275db048-integral10':'2c8c6a75-integral10',
+  ...(final?{approval:temporal?'080c1c51':current?'f74bee37':fresh?'83547469':'275db048',task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:lease}:{}),
   historical_floor: HISTORY,
-  coordination_version: current?11:fresh?10:final?9:5,
+  coordination_version: temporal?12:current?11:fresh?10:final?9:5,
+  ...(temporal?{infrastructure_time_sha256:infrastructurePolicySha}:{}),
   continuity_required: true,
   continuity_key_sha256: createContinuityKey(run_root),
   storage_policy_version: 2,
@@ -287,6 +293,9 @@ function watch() {
 }
 
 async function command(name, args, input = null) {
+  const componentStarted=performance.now();
+  const limit=temporal?(name.startsWith('prepare-')&&['prepare-local','prepare-cloud'].includes(name)?555000:name==='package'?180000:name.startsWith('firefox-ca-')?180000:name==='prepare-owner'?40000:20000):null;
+  if(temporal&&!primary)admitInfrastructureTime({...c,file,sha},limit+90000,name);
   const p = spawn(args[0], args.slice(1), {
     cwd: ROOT,
     env,
@@ -303,7 +312,7 @@ async function command(name, args, input = null) {
   // Preserve the original read-only filter check's 20-second bound while
   // yielding the event loop to continuity supervision.
   const deadline =
-    name === "filters" ? setTimeout(() => p.kill(), 20000) : null;
+    temporal ? setTimeout(()=>stopPreparation(Object.assign(Error('Infrastructure component deadline: '+name),{code:'INFRA_TIME_EXPIRED'})),limit) : name === "filters" ? setTimeout(() => p.kill(), 20000) : null;
   const drain = setInterval(() => {
     if (primary) {
       stoppedAt ??= performance.now();
@@ -325,6 +334,7 @@ async function command(name, args, input = null) {
     resolve(run_root, name + ".private.log"),
     Buffer.concat([...out, ...err]),
   );
+  if(temporal)appendFileSync(resolve(run_root,'component-timing.jsonl'),JSON.stringify({name,duration_ms:performance.now()-componentStarted,code})+'\n');
   if (code !== 0)
     throw preferredPreparationError(
       primary,
@@ -429,12 +439,17 @@ try {
   await runPreparationFlow(
     {
       executionKind: "real",
-      guard: async () => {
+      guard: async (name) => {
         if (primary) throw primary;
         attempt10Context();
         if (existsSync(c.stop_file)) throw Error("Attempt10 stopped");
         await inventory.refresh(Date.now());
         attempt10Budget("preparation-admission");
+        if(temporal){
+          const minimum={begin:1770000,'prepare-local':1740000,'prepare-cloud':1185000,package:660000,'firefox-local':480000,'firefox-cloud':300000,filters:120000,seal:90000}[name]??90000;
+          const proof=admitInfrastructureTime({...c,file,sha},minimum,name);
+          appendFileSync(resolve(run_root,'time-admissions.jsonl'),JSON.stringify(proof)+'\n');
+        }
       },
       begin: async () => {
         if(final){
@@ -628,6 +643,9 @@ try {
           "scripts/b4-continuity-lease.ps1",
           "scripts/b4-continuity-launch.ps1",
           "scripts/lib/B4ContinuityLease.php",
+          "scripts/lib/b4-infrastructure-time.json",
+          "scripts/lib/b4-infrastructure-time.mjs",
+          "scripts/lib/B4InfrastructureTime.php",
           "scripts/lib/b4-supervisor-telemetry.mjs",
           "scripts/evaluate-sql.php",
           "backend/tests/Feature/LocalCommercialRuntimeTest.php",

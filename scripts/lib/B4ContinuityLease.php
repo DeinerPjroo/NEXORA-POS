@@ -44,10 +44,10 @@ final class B4ContinuityLease
         return json_decode($payload, true, 16, JSON_THROW_ON_ERROR);
     }
 
-    public static function assertRunning(array $c): void
+    public static function assertRunning(array $c): array
     {
         if (! ($c['continuity_required'] ?? false)) {
-            return;
+            return [];
         }
         if (PHP_SAPI !== 'cli' || file_exists($c['stop_file'])) {
             throw new RuntimeException('Continuity context closed');
@@ -69,8 +69,11 @@ final class B4ContinuityLease
         $cfg = json_decode(file_get_contents($file), true, 16, JSON_THROW_ON_ERROR);
         $b = self::frame($cfg['worker_file'], $key, true);
         $age = (hrtime(true) - (int) ($b['mono_ns'] ?? 0)) / 1000000;
-        if (($cfg['lease_ms'] ?? 0) !== ($phase === 'integral' ? 1500000 : 900000) || ($cfg['heartbeat_ms'] ?? 0) !== 5000 || ($b['id'] ?? '') !== $c['id'] || ($b['context_sha'] ?? '') !== $c['sha'] || ($b['pid'] ?? 0) !== ($binding['worker_pid'] ?? null) || ($b['owner_pid'] ?? 0) !== ($binding['owner_pid'] ?? null) || ($b['phase'] ?? '') !== $phase || ($b['state'] ?? '') !== 'open' || ($b['power_request'] ?? false) !== true || $age < 0 || $age > 5000) {
+        require_once __DIR__.'/B4InfrastructureTime.php';
+        if (($cfg['lease_ms'] ?? 0) !== B4InfrastructureTime::leaseMs($c, $phase) || ($cfg['heartbeat_ms'] ?? 0) !== 5000 || ($b['id'] ?? '') !== $c['id'] || ($b['context_sha'] ?? '') !== $c['sha'] || ($b['pid'] ?? 0) !== ($binding['worker_pid'] ?? null) || ($b['owner_pid'] ?? 0) !== ($binding['owner_pid'] ?? null) || ($b['phase'] ?? '') !== $phase || ($b['state'] ?? '') !== 'open' || ($b['power_request'] ?? false) !== true || $age < 0 || $age > 5000) {
             throw new RuntimeException('Continuity lease rejected');
         }
+        $remaining = B4InfrastructureTime::remainingMs($c, $cfg);
+        return $remaining === null ? $b : [...$b, 'infrastructure_remaining_ms'=>$remaining];
     }
 }
