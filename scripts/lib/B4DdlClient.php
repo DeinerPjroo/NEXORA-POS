@@ -36,9 +36,10 @@ final class B4DdlClient
 
     public static function assertAuthorized(array $c, string $kind): void
     {
-        if (PHP_SAPI !== 'cli' || ! in_array($c['authorization'] ?? '', ['94845ae7-integral10', '0878cfbd-integral10', 'fa3ebd0b-integral10', 'cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10', '2c8c6a75-integral10', '275db048-integral10', '83547469-integral10'], true) || ! in_array($kind, ['provider', 'migrator'], true)) {
+        if (PHP_SAPI !== 'cli' || ! in_array($c['authorization'] ?? '', ['94845ae7-integral10', '0878cfbd-integral10', 'fa3ebd0b-integral10', 'cb9db8bf-integral10', '7b2e09e8-integral10', 'bd11b12e-integral10', '2c8c6a75-integral10', '275db048-integral10', '83547469-integral10', 'f74bee37-integral10'], true) || ! in_array($kind, ['provider', 'migrator'], true)) {
             throw new LogicException('Coordinated DDL not authorized');
         }
+        if (($c['authorization'] ?? '')==='f74bee37-integral10' && (($c['kind'] ?? '')!=='integrated'||($c['approval'] ?? '')!=='f74bee37'||($c['task_budget_lease'] ?? '')!=='integration-f74bee37'||($c['historical_floor']??0)!==4504125440||($c['maximum_additional']??0)!==461373440||($c['cumulative_maximum']??0)!==5368709120||($c['coordination_version']??0)!==11)) throw new LogicException('DDL authorization scope rejected');
         if (($c['authorization'] ?? '')==='83547469-integral10' && (($c['kind'] ?? '')!=='integrated'||($c['approval'] ?? '')!=='83547469'||($c['task_budget_lease'] ?? '')!=='integration-83547469'||($c['historical_floor']??0)!==3604447232||($c['maximum_additional']??0)!==419430400||($c['cumulative_maximum']??0)!==4026531840||($c['coordination_version']??0)!==10)) throw new LogicException('DDL authorization scope rejected');
         if (($c['authorization'] ?? '')==='275db048-integral10' && (($c['kind'] ?? '')!=='integrated'||($c['approval'] ?? '')!=='275db048'||($c['task_budget_lease'] ?? '')!=='integration-final')) throw new LogicException('DDL authorization scope rejected');
     }

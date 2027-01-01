@@ -1,6 +1,7 @@
 import { registerAttempt10Resource,attempt10Context,attempt10Check } from "../scripts/lib/b4-attempt10.mjs";
 import { PackageCopier,PackageCopyChannel,copyPackageSources } from './package-copy.mjs';
 import { activateCodeState, codeReuseApproval } from './activate-code.mjs';
+import {registerNewPrivateDirectory,markNewDirectoryCreated,verifyNewPrivateDirectory} from './new-private-directory.mjs';
 import {
   mkdirSync,
   readdirSync,
@@ -27,7 +28,8 @@ import { assertStorageBudget } from "../scripts/lib/storage-budget.mjs";
 import { b4Budget } from "../scripts/lib/b4-stabilization-budget.mjs";
 
 export async function install(input) {
-  const reuse = process.env.NEXORA_B4_ATTEMPT==='10' && ['275db048-integral10','83547469-integral10'].includes(attempt10Context().authorization);
+  const active=process.env.NEXORA_B4_ATTEMPT==='10'?attempt10Context():null;
+  const reuse = active && ['275db048-integral10','83547469-integral10','f74bee37-integral10'].includes(active.authorization);
   if (process.env.NEXORA_B4_INTEGRATED === "6-B4")
     b4Budget("local-package", (reuse?8:72) * 1024 ** 2);
   assertStorageBudget(ROOT, "local-server-private-package", 1024 ** 3);
@@ -100,7 +102,9 @@ export async function install(input) {
     Object.entries(input.environment).filter(([k]) => allowed.includes(k)),
   );
   if (process.env.NEXORA_B4_ATTEMPT === "10") registerAttempt10Resource(root);
-  mkdirSync(root, { recursive: true });
+  const aclPlan=active?.authorization==='f74bee37-integral10'?registerNewPrivateDirectory('local',id,root,active):null;
+  mkdirSync(root, { recursive: !aclPlan });
+  if(aclPlan)markNewDirectoryCreated(aclPlan);
   // Restrict only this new directory. No global accounts, services, or policy changes.
   execFileSync(
     "C:/Windows/System32/icacls.exe",
@@ -113,6 +117,7 @@ export async function install(input) {
     ],
     { stdio: "pipe" },
   );
+  if(aclPlan)verifyNewPrivateDirectory(aclPlan);
   const guarded=process.env.NEXORA_B4_ATTEMPT==='10';
   const assertLive=()=>{if(guarded)attempt10Check();};
   let manifest,approval=null;

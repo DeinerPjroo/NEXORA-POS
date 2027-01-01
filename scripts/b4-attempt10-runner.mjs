@@ -20,11 +20,11 @@ import {
   supervisionEnvironment,
 } from "./lib/b4-supervision.mjs";
 
-export async function runAttempt10({final=false,fresh=false}={}) {
+export async function runAttempt10({final=false,fresh=false,current=false}={}) {
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, fresh?"attempt10-prepared-83547469.json":final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json"), "utf8"),
+      readFileSync(resolve(base, current?"attempt10-prepared-f74bee37.json":fresh?"attempt10-prepared-83547469.json":final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",
