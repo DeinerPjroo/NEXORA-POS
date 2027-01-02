@@ -24,7 +24,7 @@ export async function runAttempt10({final=false,fresh=false,current=false,tempor
   const root = resolve(import.meta.dirname, ".."),
     base = resolve(root, ".runtime/b4-final-20261226"),
     ready = JSON.parse(
-      readFileSync(resolve(base, temporal?"attempt10-prepared-acceptance-86ca028.json":current?"attempt10-prepared-f74bee37.json":fresh?"attempt10-prepared-83547469.json":final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json"), "utf8"),
+      readFileSync(resolve(base, temporal?"attempt10-prepared-acceptance-d203cdd.json":current?"attempt10-prepared-f74bee37.json":fresh?"attempt10-prepared-83547469.json":final?"attempt10-prepared-acl-final.json":"attempt10-prepared-2c8.json"), "utf8"),
     );
   Object.assign(process.env, ready.env, {
     APP_ENV: "testing",

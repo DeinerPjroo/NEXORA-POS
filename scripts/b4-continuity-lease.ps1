@@ -26,7 +26,7 @@ try {
   if((Sha $ctxRaw) -cne $cfg.context_sha){throw 'SUPERVISOR_COMMUNICATION'}
   $ctx=[Text.Encoding]::UTF8.GetString($ctxRaw) | ConvertFrom-Json
   $leaseMaximum=if($cfg.phase -eq 'integral'){1500000}else{900000}
-  $timingProfile=$ctx.authorization -ceq 'acceptance-86ca028-integral10'
+  $timingProfile=$ctx.authorization -ceq 'acceptance-d203cdd-integral10'
   if($timingProfile){
     $policyFile=Join-Path $PSScriptRoot 'lib/b4-infrastructure-time.json'
     $policyRaw=[IO.File]::ReadAllBytes($policyFile);$policy=[Text.Encoding]::UTF8.GetString($policyRaw)|ConvertFrom-Json

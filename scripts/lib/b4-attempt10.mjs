@@ -94,8 +94,8 @@ export function attempt10Context(env = process.env) {
       (['f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10'].includes(c.authorization) && c.historical_floor===3179102208 && c.coordination_version===9 && c.storage_policy_version===2 && c.owned_inventory_complete===true && c.continuity_required===true && c.kind===(c.authorization.endsWith('-validation')?'directed':'integrated') && (c.authorization.startsWith('275db048-')?(c.approval==='275db048'&&c.task_budget_lease===(c.kind==='directed'?'native-validation-final':'integration-final')):(c.kind==='directed'?['native-validation','native-validation-2'].includes(c.task_budget_lease):c.task_budget_lease==='integration')) && /^[a-f0-9]{64}$/.test(c.task_budget_sha256??'') && /^[a-f0-9]{64}$/.test(c.continuity_key_sha256??'') && /^[a-f0-9]{64}$/.test(c.inventory_descriptor_sha256??''))
     ) ||
     c.maximum_additional !==
-      (c.authorization==='acceptance-86ca028-integral10'?461373440:c.authorization==='f74bee37-integral10'?461373440:c.authorization==='83547469-integral10'?419430400:c.authorization==='275db048-integral10'?262144000:['f4ea93d6-validation','275db048-validation'].includes(c.authorization)?50331648:c.authorization==='f4ea93d6-integral10'?293601280:c.authorization==='e2a1f721-no-sql'?218103808:c.authorization==='5f5122d5-no-sql'?134217728:c.authorization==='2c8c6a75-integral10'?335544320:c.authorization === "bd11b12e-integral10" ? 272629760 : 209715200) ||
-    c.cumulative_maximum !== (c.authorization==='acceptance-86ca028-integral10'?6442450944:c.authorization==='f74bee37-integral10'?5368709120:c.authorization==='83547469-integral10'?4026531840:['f4ea93d6-','275db048-'].some(prefix=>c.authorization.startsWith(prefix))?3758096384:['e2a1f721-no-sql','5f5122d5-no-sql','2c8c6a75-integral10'].includes(c.authorization)?3221225472:2684354560) ||
+      (c.authorization==='acceptance-d203cdd-integral10'?461373440:c.authorization==='f74bee37-integral10'?461373440:c.authorization==='83547469-integral10'?419430400:c.authorization==='275db048-integral10'?262144000:['f4ea93d6-validation','275db048-validation'].includes(c.authorization)?50331648:c.authorization==='f4ea93d6-integral10'?293601280:c.authorization==='e2a1f721-no-sql'?218103808:c.authorization==='5f5122d5-no-sql'?134217728:c.authorization==='2c8c6a75-integral10'?335544320:c.authorization === "bd11b12e-integral10" ? 272629760 : 209715200) ||
+    c.cumulative_maximum !== (c.authorization==='acceptance-d203cdd-integral10'?6494322688:c.authorization==='f74bee37-integral10'?5368709120:c.authorization==='83547469-integral10'?4026531840:['f4ea93d6-','275db048-'].some(prefix=>c.authorization.startsWith(prefix))?3758096384:['e2a1f721-no-sql','5f5122d5-no-sql','2c8c6a75-integral10'].includes(c.authorization)?3221225472:2684354560) ||
     c.stop_file !== resolve(BASE, `attempt10-${id}.stop.json`) ||
     norm(c.run_root) !== norm(resolve(ROOT, `.runtime/b4-attempt10-${id}`))
   )
@@ -114,7 +114,7 @@ export function attempt10Context(env = process.env) {
       "275db048-validation",
       "275db048-integral10",
       "83547469-integral10",
-      "acceptance-86ca028-integral10",
+      "acceptance-d203cdd-integral10",
       "f74bee37-integral10",
     ].includes(c.authorization)
   )
