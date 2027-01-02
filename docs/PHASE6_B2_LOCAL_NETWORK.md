@@ -182,3 +182,4 @@ contratos ni datos de Louis. No Sync/offline, Desktop/Mobile ni6-B3.
 Proteccion final:3323 recovery0,5174HTTP200/8001 disponible;2712ventas2921pagos conservados,11hashes operativos95200filas iguales.152tablas recuperadas646943filas y36tablas identidad iguales;412originales/SQL/ZIP/2archivosXAMPP SHA intactos. Espacio final~21.01GiB (inicio23.7GiB); paquetes/piloto/fallos retenidos, sin borrar instancias/respaldos.
 
 Piloto: apagado ordenado y reinicio aprobados, misma identidad/CA y ready en3322. Formato Pint/Prettier y sintaxis dirigidos aprobados. No se repitieron TS/build: solo cambio de version en frontend, sin cambios de componentes React.
+
