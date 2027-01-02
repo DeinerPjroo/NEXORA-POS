@@ -17,12 +17,13 @@ import {artifact} from '../local-server/code-artifact.mjs';
 import {codeReuseApproval} from '../local-server/activate-code.mjs';
 
 const ROOT=resolve('.'),BASE=resolve('.runtime/b4-final-20261226');
-const pairs=process.argv[2]==='--pairs-native-20270101';
+const owned=process.argv[2]==='--owned-native-20270102';
+const pairs=owned||process.argv[2]==='--pairs-native-20270101';
 const cadence=pairs||process.argv[2]==='--cadence-native-20270101';
 const optimized=cadence||process.argv[2]==='--optimized-native-20270101';
 if(process.argv.length!== (optimized?3:2))throw Error('Invalid native mode');
-const FLOOR=pairs?4420239360:cadence?4273438720:optimized?4135026688:4051140608,CAP=cadence?134217728:optimized?125829120:83886080,GLOBAL=cadence?5368709120:4294967296;
-const task=JSON.parse(fs.readFileSync(resolve(BASE,pairs?'pairs-stageB-budget.private.json':cadence?'cadence-stageB-budget.private.json':optimized?'firefox-native-optimized-budget.private.json':'firefox-native-budget.private.json'))),ledger=new TaskBudget(task.root,task.header_sha256);
+const FLOOR=owned?5932285952:pairs?4420239360:cadence?4273438720:optimized?4135026688:4051140608,CAP=owned?100663296:cadence?134217728:optimized?125829120:83886080,GLOBAL=owned?6494322688:cadence?5368709120:4294967296;
+const task=JSON.parse(fs.readFileSync(resolve(BASE,owned?'owned-native-20270102-budget.private.json':pairs?'pairs-stageB-budget.private.json':cadence?'cadence-stageB-budget.private.json':optimized?'firefox-native-optimized-budget.private.json':'firefox-native-budget.private.json'))),ledger=new TaskBudget(task.root,task.header_sha256);
 const sha=b=>createHash('sha256').update(b).digest('hex'),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const marker=resolve(task.root,'native-consumed.json');
 assert(!fs.existsSync(marker),'Native run already consumed; no automatic repetition');
@@ -30,7 +31,7 @@ const master=ledger.read();assert.equal(master.header.floor,FLOOR);assert.equal(
 ledger.admit('native-firefox',master.leases['native-firefox'].observed,CAP-master.leases['native-firefox'].observed);
 const AC=requirePowerOnline();const physical=()=>{const s=fs.statfsSync(ROOT);return s.bavail*s.bsize;};assert(physical()>=9*1024**3&&physical()-CAP>=8*1024**3);
 const approved=artifact(),approval=codeReuseApproval();assert.equal(approved.sha,approval.artifact);
-const c={version:1,id:randomUUID(),kind:'directed',purpose:'native_firefox_inventory_without_sql',authorization:pairs?'pairs-native-20270101-no-sql':cadence?'cadence-native-20270101-no-sql':optimized?'firefox-native-20270101-no-sql':'firefox-native-20261231-no-sql',no_sql:true,coordination_version:pairs?4:cadence?3:optimized?2:1,historical_floor:FLOOR,maximum_additional:CAP,cumulative_maximum:GLOBAL,storage_policy_version:2,owned_inventory_complete:true,continuity_required:true,run_root:task.root,stop_file:resolve(task.root,'STOP.json'),anchor_free:physical(),task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'native-firefox',installation:randomUUID()};
+const c={version:1,id:randomUUID(),kind:'directed',purpose:'native_firefox_inventory_without_sql',authorization:owned?'owned-native-20270102-no-sql':pairs?'pairs-native-20270101-no-sql':cadence?'cadence-native-20270101-no-sql':optimized?'firefox-native-20270101-no-sql':'firefox-native-20261231-no-sql',no_sql:true,coordination_version:owned?5:pairs?4:cadence?3:optimized?2:1,historical_floor:FLOOR,maximum_additional:CAP,cumulative_maximum:GLOBAL,storage_policy_version:2,owned_inventory_complete:true,continuity_required:true,run_root:task.root,stop_file:resolve(task.root,'STOP.json'),anchor_free:physical(),task_budget_root:task.root,task_budget_sha256:task.header_sha256,task_budget_lease:'native-firefox',installation:randomUUID()};
 fs.writeFileSync(marker,JSON.stringify({id:c.id,installation:c.installation,SQL:0,at:new Date().toISOString()}),{flag:'wx'});
 fs.mkdirSync(resolve(task.root,'native-tmp'));process.env.TMP=process.env.TEMP=resolve(task.root,'native-tmp');
 let primary=null,inventory,keeper,context=null,ageTimer,goodServer,badServer,goodOrigin,badOrigin,workerPid=null;
