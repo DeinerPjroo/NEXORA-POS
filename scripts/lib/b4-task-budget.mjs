@@ -86,5 +86,26 @@ export class TaskBudget {
   const value={...record,task_budget_sequence:state.seq,task_budget_revision:state.digest};
   return {...value,task_budget_frame:authenticatedFrame(value,key)};
  }
- admit(id,measured,forecast=0){const s=this.read(),l=s.leases[id];if(!l||l.closed||!integer(forecast)||!integer(measured)||measured<l.observed||measured+forecast>l.maximum)throw Error('Joint reservation admission rejected');return s;}
+ admit(id,measured,forecast=0){
+  const s=this.read(),l=s.leases[id];
+  // Same predicates and order as the original admission. Capture the rejected
+  // generation itself; another read would risk reporting different operands.
+  const predicate=!l?'lease_missing':l.closed?'lease_closed':!integer(forecast)?'forecast_invalid':!integer(measured)?'measurement_invalid':measured<l.observed?'measurement_below_high_water':measured+forecast>l.maximum?'lease_capacity_exceeded':null;
+  if(predicate){
+   const number=n=>Number.isSafeInteger(n)?n:null;
+   throw Object.assign(Error('Joint reservation admission rejected'),{
+    code:'TASK_BUDGET_ADMISSION',
+    diagnostic:{component:'TaskBudget.admit',predicate,
+     lease_id:typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id)?id:null,
+     measured:number(measured),requested:number(forecast),
+     observed:number(l?.observed),maximum:number(l?.maximum),
+     available_from_observed:number(l?l.maximum-l.observed:null),
+     available_from_measured:number(l&&integer(measured)?l.maximum-measured:null),
+     lease_closed:l?.closed??null,journal_sequence:s.seq,journal_digest:s.digest,
+     header_sha256:this.expected,floor:s.header.floor,cap:s.header.cap,
+     global:s.header.global,charged:s.charged,committed:s.committed},
+   });
+  }
+  return s;
+ }
 }

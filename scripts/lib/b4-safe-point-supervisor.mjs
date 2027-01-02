@@ -587,6 +587,21 @@ export function readSafePointBudget(c, forecast = 0) {
     free < 8589934592
   )
     throw Error("Safe-point budget rejected");
-  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','080c1c51-integral10','f74bee37-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)){if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
+  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','080c1c51-integral10','f74bee37-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)){
+    if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');
+    try{new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
+    catch(error){
+      if(error.code==='TASK_BUDGET_ADMISSION'){
+        const number=n=>Number.isSafeInteger(n)?n:null;
+        const digest=v=>/^[a-f0-9]{64}$/.test(v??'')?v:null;
+        error.diagnostic={...error.diagnostic,checkpoint:{
+          sequence:number(b.sequence),journal_sequence:number(b.task_budget_sequence),
+          journal_digest:digest(b.task_budget_revision),header_sha256:digest(b.task_budget_header),
+          age_ms:number(Date.now()-b.inventory_at),identity_matches:b.id===c.id&&b.context_sha===c.sha,
+        }};
+      }
+      throw error;
+    }
+  }
   return { ...b, free, forecast };
 }
