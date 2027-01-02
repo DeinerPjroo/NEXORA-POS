@@ -61,7 +61,8 @@ export async function fullInventory(
   // measured; the whole bound is charged from its first observation.
   const bounds=new Map(activeAllocations.map(b=>[resolve(b.path),{...b}]));
   if(bounds.size!==activeAllocations.length||[...bounds.values()].some(b=>!Number.isSafeInteger(b.bytes)||b.bytes<=0||b.bytes>4194304||b.bytes%4096))throw Error('Active allocation bounds rejected');
-  let previousRows=null;const differences=[];
+  let previousRows=null;const differences=[],scanOutcomes=[];
+  const metadataError=error=>error&&typeof error==='object'?error:Object.assign(Error('Metadata failure without error object'),{code:'INVENTORY_METADATA_FAILURE'});
   let peakBytes = 0;
   const live = () => {
     assertLive();
@@ -92,8 +93,13 @@ export async function fullInventory(
         live();
         const batch = pending.splice(0, 32);
         onOperation("metadata_batch", batch.length);
-        const records = await Promise.all(
+        let pendingMetadata=batch.length,firstBatchError=null,terminalBatchError=null;
+        // A rejected Promise.all used to leave sibling metadata reads running
+        // while the next scan began. Drain this batch before retrying. These are
+        // read-only operations; live/deadline checks still prohibit a late result.
+        const settled = await Promise.allSettled(
           batch.map(async (p) => {
+           try {
             live();
             const s = await lstat(p, { bigint: true });
             const bound=bounds.get(p),identity=String(s.dev)+':'+String(s.ino);
@@ -122,9 +128,24 @@ export async function fullInventory(
                 ? (await readdir(p)).sort().map((e) => resolve(p, e))
                 : [],
             };
+           } catch(error) {
+            error=metadataError(error);
+            firstBatchError??=error;
+            if(!['ENOENT','EPERM','EBUSY'].includes(error.code))terminalBatchError??=error;
+            throw error;
+           } finally {
+            pendingMetadata--;
+            try{onOperation('metadata_batch',pendingMetadata);}
+            catch(error){error=metadataError(error);firstBatchError??=error;terminalBatchError??=error;}
+           }
           }),
         );
-        onOperation("metadata_batch_complete", 0);
+        onOperation(firstBatchError?'metadata_batch_failed':'metadata_batch_complete',pendingMetadata);
+        if(firstBatchError)first??={code:firstBatchError.code??'IO_ERROR',syscall:firstBatchError.syscall??null,scan};
+        live();
+        if(terminalBatchError)throw terminalBatchError;
+        if(firstBatchError)throw firstBatchError;
+        const records=settled.map(r=>r.value);
         for (const r of records) {
           rows.push(r.row);
           pending.push(
@@ -138,6 +159,7 @@ export async function fullInventory(
       for(const path of bounds.keys())if(!rows.some(r=>r.path===path))throw Object.assign(Error('Active journal missing from complete inventory'),{code:'INVENTORY_ACTIVE_MISSING'});
       if(previousRows)differences.push({scan,...inventoryDifferences(previousRows,rows)});
       previousRows=rows;
+      scanOutcomes.push({scan,complete:true,rows:rows.length,pending_metadata:0});
       peakBytes = Math.max(
         peakBytes,
         rows.reduce((n, r) => n + r.bytes, 0),
@@ -170,6 +192,7 @@ export async function fullInventory(
           observed_rows: [...observed.values()],
           first_error: first,
           scan_differences:differences,
+          scan_outcomes:scanOutcomes,
           retry_wait_ms: retryWaitMs,
           retry_waits: retryWaits,
           complete_pairs: scan / 2,
@@ -178,12 +201,17 @@ export async function fullInventory(
         };
       previous = signature;
     } catch (error) {
-      first ??= {
+      const scanError={
         code: error.code ?? "IO_ERROR",
         syscall: error.syscall ?? null,
+        scan,
       };
+      first??=scanError;
+      if(scanOutcomes.at(-1)?.scan!==scan)scanOutcomes.push({scan,complete:false,error:scanError,pending_metadata:0});
       previous = null;
-      if (!["ENOENT", "EPERM", "EBUSY"].includes(error.code)){error.scan_differences??=differences;throw error;}
+      if (!["ENOENT", "EPERM", "EBUSY"].includes(error.code)){
+        error.scan_differences??=differences;error.scan_outcomes??=scanOutcomes;error.first_error??=first;throw error;
+      }
     }
     longestScanMs = Math.max(longestScanMs, performance.now() - scanStarted);
     // No artificial wait inside a pair. Distribute only inter-pair waits within
@@ -193,7 +221,12 @@ export async function fullInventory(
       const remaining = deadlineMs - (performance.now() - started);
       const scansLeft = maxScans - scan;
       const pairsLeft = Math.floor(scansLeft / 2);
-      const delay = pairsLeft > 0 ? Math.max(0, Math.floor((remaining - longestScanMs * scansLeft) / (pairsLeft + 1))) : 0;
+      // The final pair has no later pair to wait for. Use the remaining window,
+      // retaining measured scan cost and at least one existing 25ms wait slice
+      // as margin. Never move the deadline or compare across the inter-pair wait.
+      const delay = pairsLeft > 0 ? Math.max(0, Math.floor(pairsLeft===1
+        ? remaining-longestScanMs*scansLeft-Math.max(25,longestScanMs)
+        : (remaining-longestScanMs*scansLeft)/(pairsLeft+1))) : 0;
       if (delay > 0) {
         const until = performance.now() + delay;
         retryWaits++;
@@ -213,6 +246,7 @@ export async function fullInventory(
     code: "INVENTORY_INCOMPLETE",
     first_error: first,
     scan_differences:differences,
+    scan_outcomes:scanOutcomes,
     elapsed_ms: performance.now() - started,
     retry_wait_ms: retryWaitMs,
     retry_waits: retryWaits,

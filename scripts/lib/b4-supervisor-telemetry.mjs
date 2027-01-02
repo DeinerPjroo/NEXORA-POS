@@ -85,18 +85,22 @@ export class SupervisorTelemetry {
     this.operation.operation = operation;
     this.operation.pending_io = pending;
   }
-  end(error = null, differences=[]) {
+  end(error = null, differences=[], scanOutcomes=[]) {
     this.record(error ? "inventory_failed" : "inventory_end", {
       duration_ms: performance.now() - this.operation.operation_started_mono_ms,
       error_code: error?.code ?? null,
       coalesced_heartbeats:this.coalescedHeartbeats,
       scan_differences:differences,
+      scan_outcomes:scanOutcomes,
+      first_scan_error:error?.first_error??null,
     });
     this.coalescedHeartbeats=0;
     if (error) {
       error.diagnostic ??= this.frame("first_exception", {
         duration_ms:
           performance.now() - this.operation.operation_started_mono_ms,
+        first_scan_error:error.first_error??null,
+        scan_outcomes:scanOutcomes,
       });
     }
     this.operation = { group: null, operation: "idle", pending_io: 0 };

@@ -39,7 +39,7 @@ export function recordFirstStorageFault(file, error, lastApproved) {
       file,
       JSON.stringify({
         ...detail,
-        first_scan_exception: error.first_sanitized_error ?? null,
+        first_scan_exception: error.first_sanitized_error ?? error.first_error ?? null,
         at: new Date().toISOString(),
         last_successful_budget: latestApprovedBudget(
           resolve(file, ".."),

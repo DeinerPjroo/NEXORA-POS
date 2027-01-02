@@ -518,10 +518,10 @@ export class SafePointSupervisor {
         activeAllocations,
       });
       for(const r of result.rows)if(r.allocation_bound_bytes)this.activeBindings.set(r.path,r.identity);
-      this.telemetry.end(null,result.scan_differences);
+      this.telemetry.end(null,result.scan_differences,result.scan_outcomes);
       return result;
     } catch (e) {
-      this.telemetry.end(e,e.scan_differences);
+      this.telemetry.end(e,e.scan_differences,e.scan_outcomes);
       throw e;
     }
   }
