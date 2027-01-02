@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {resolve,dirname} from 'node:path';
-import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {randomBytes,randomUUID,createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {authenticatedFrame,decodeFrame} from './b4-ddl-coordinator.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -86,8 +86,96 @@ export class TaskBudget {
   const value={...record,task_budget_sequence:state.seq,task_budget_revision:state.digest};
   return {...value,task_budget_frame:authenticatedFrame(value,key)};
  }
- admit(id,measured,forecast=0){
-  const s=this.read(),l=s.leases[id];
+ verifySnapshot(snapshot,state){
+  const key=fs.readFileSync(resolve(this.root,'key.private'),'utf8');
+  if(sha(key)!==state.header.key_sha256)throw Error('Budget key changed');
+  const {task_budget_frame:frame,...record}=snapshot;
+  if(!frame||typeof frame.payload!=='string'||frame.payload.length>349528||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(frame.payload)||!/^[a-f0-9]{64}$/.test(frame.mac??''))throw Error('Checkpoint MAC missing or invalid');
+  const bytes=Buffer.from(frame.payload,'base64');
+  if(bytes.length>262144||!timingSafeEqual(createHmac('sha256',key).update(bytes).digest(),Buffer.from(frame.mac,'hex')))throw Error('Checkpoint MAC rejected');
+  if(JSON.stringify(JSON.parse(bytes))!==JSON.stringify(record))throw Error('Checkpoint payload changed');
+ }
+ // Explicit double collect, matching the PHP protocol. Only this method can
+ // pass a jointly authenticated generation to the private admission predicate.
+ admitCheckpoint(c,forecast,{live,validate,observer}={}){
+  const started=performance.now(),path=resolve(c.run_root,'storage-latest.json'),lockPath=resolve(this.root,'write.lock');
+  let first=null,snapshot={},after={},attempt=0,observerFailed=false;
+  const diagnostic=condition=>({component:'TaskBudget.admitCheckpoint',condition,
+   checkpoint_revision:integer(snapshot.sequence)?snapshot.sequence:null,
+   checkpoint_journal_revision:integer(snapshot.task_budget_sequence)?snapshot.task_budget_sequence:null,
+   journal_revision:integer(after.seq)?after.seq:null,
+   growth:integer(snapshot.conservative_additional)?snapshot.conservative_additional:null,
+   lease_observed:integer(after.leases?.[c.task_budget_lease]?.observed)?after.leases[c.task_budget_lease].observed:null});
+  const reject=(reason,condition)=>{throw Object.assign(Error(reason),{code:reason,diagnostic:diagnostic(condition)});};
+  const emit=(phase,data={})=>{if(observer&&!observerFailed)try{observer(phase,{attempt,...data});}catch{observerFailed=true;reject('STORAGE_COMMUNICATION','diagnostic_sink_unavailable');}};
+  const deadline=()=>{if(performance.now()-started>500)reject('STORAGE_READ_INCONSISTENT','read_deadline');};
+  const guard=()=>{
+   if(c.stop_file&&fs.existsSync(c.stop_file))reject('STORAGE_CONTEXT_CLOSED','stop_present');
+   try{live();}catch(e){if(e.code?.startsWith('STORAGE_'))throw e;reject(e.code==='SUPERVISOR_COMMUNICATION'?'STORAGE_COMMUNICATION':'STORAGE_IDENTITY','context_guard_unavailable');}
+   deadline();
+  };
+  const lock=()=>{
+   try{
+    const st=fs.lstatSync(lockPath);if(st.isSymbolicLink())reject('STORAGE_IDENTITY','redirected_budget_lock');
+    const raw=fs.readFileSync(lockPath);if(raw.length>4096)reject('STORAGE_INTEGRITY','budget_lock_bound');
+    return {identity:st.dev+':'+st.ino,token:sha(raw),size:raw.length};
+   }catch(e){if(e.code==='ENOENT')return null;if(e.code?.startsWith('STORAGE_'))throw e;reject('STORAGE_COMMUNICATION','lock_unavailable');}
+  };
+  const ledger=()=>{
+   try{return this.read();}catch(e){
+    const reason=e.message==='Incomplete budget journal'?'STORAGE_JOURNAL_INCOMPLETE':e instanceof SyntaxError||e.code==='DDL_AUTH'||/header changed|key changed|chain|Redirected/.test(e.message)?'STORAGE_INTEGRITY':'STORAGE_COMMUNICATION';
+    reject(reason,reason==='STORAGE_JOURNAL_INCOMPLETE'?'journal_incomplete':'journal_authentication_or_unavailable');
+   }
+  };
+  const checkpoint=()=>{
+   try{
+    if(fs.lstatSync(c.run_root).isSymbolicLink()||fs.lstatSync(path).isSymbolicLink())reject('STORAGE_IDENTITY','redirected_checkpoint');
+    const bytes=fs.readFileSync(path);if(bytes.length>524288)reject('STORAGE_INTEGRITY','checkpoint_bound');
+    const value=JSON.parse(bytes);if(!value||typeof value!=='object'||Array.isArray(value))reject('STORAGE_INTEGRITY','checkpoint_shape');
+    return {value,hash:sha(bytes)};
+   }catch(e){if(e.code?.startsWith('STORAGE_'))throw e;reject(e instanceof SyntaxError?'STORAGE_INTEGRITY':'STORAGE_COMMUNICATION',e instanceof SyntaxError?'checkpoint_incomplete':'checkpoint_unavailable');}
+  };
+  if(typeof live!=='function'||typeof validate!=='function'||resolve(c.task_budget_root)!==this.root||c.task_budget_sha256!==this.expected)reject('STORAGE_IDENTITY','reader_owner_binding');
+  for(attempt=1;attempt<=4;attempt++){
+   try{
+    guard();const initialLock=lock();
+    if(initialLock){
+     emit('writer_lock_seen');const next=lock();
+     if(next&&initialLock.identity===next.identity&&initialLock.size>0&&next.size>0&&initialLock.token!==next.token)reject('STORAGE_LOCK_LOST','writer_lock_owner_changed');
+     reject('STORAGE_LOCK_UNAVAILABLE','writer_lock_busy');
+    }
+    const before=ledger();emit('journal_before');deadline();
+    const record=checkpoint();snapshot=record.value;emit('checkpoint_before');deadline();
+    for(const key of ['sequence','task_budget_sequence','task_charged','task_committed','task_available'])if(!integer(snapshot[key]))reject('STORAGE_GENERATION_INVALID','checkpoint_generation_fields');
+    if(snapshot.sequence<1||!/^[a-f0-9]{64}$/.test(snapshot.task_budget_revision??''))reject('STORAGE_GENERATION_INVALID','checkpoint_generation_missing');
+    try{this.verifySnapshot(snapshot,before);}catch{reject('STORAGE_INTEGRITY','checkpoint_authentication');}
+    const again=checkpoint();after=ledger();emit('journal_after');guard();
+    if(lock()!==null)reject('STORAGE_READ_INCONSISTENT','writer_in_progress');
+    if(before.seq!==after.seq||before.digest!==after.digest||record.hash!==again.hash)reject('STORAGE_READ_INCONSISTENT','revision_changed_during_read');
+    if(snapshot.id!==c.id||snapshot.context_sha!==c.sha||snapshot.task_budget_header!==this.expected||after.header.floor!==c.historical_floor||after.header.global!==c.cumulative_maximum)reject('STORAGE_IDENTITY','checkpoint_or_ledger_identity');
+    const lease=after.leases[c.task_budget_lease];
+    if(!lease||lease.maximum!==c.maximum_additional)reject('STORAGE_IDENTITY','joint_reservation_owner');
+    if(lease.closed)reject('STORAGE_CONTEXT_CLOSED','lease_closed');
+    if(snapshot.task_budget_sequence>after.seq)reject('STORAGE_GENERATION_INVALID','checkpoint_ahead_of_journal');
+    if(snapshot.task_budget_sequence<after.seq)reject('STORAGE_READ_INCONSISTENT','journal_ahead_of_checkpoint');
+    if(snapshot.task_budget_revision!==after.digest)reject('STORAGE_GENERATION_INVALID','generation_digest_mismatch');
+    // Do not reread the ledger in admit: use exactly the authenticated pair.
+    this.#admitState(after,c.task_budget_lease,snapshot.conservative_additional,forecast);
+    if(snapshot.task_charged!==after.charged||snapshot.task_committed!==after.committed||snapshot.task_available!==after.header.cap-after.committed||snapshot.conservative_additional!==lease.observed||snapshot.cumulative_conservative!==after.header.floor+after.committed)reject('STORAGE_GENERATION_INVALID','generation_accounting_mismatch');
+    const result=validate(snapshot,after);guard();emit('accepted',{elapsed_ms:performance.now()-started});guard();return result;
+   }catch(e){
+    if(!e.code?.startsWith('STORAGE_')&&e.code!=='TASK_BUDGET_ADMISSION')throw e;
+    first??=e;const elapsed=performance.now()-started;
+    const retry=['STORAGE_READ_INCONSISTENT','STORAGE_LOCK_UNAVAILABLE'].includes(e.code)&&attempt<4&&elapsed+10<500;
+    emit(retry?'retry':'rejected',{condition:e.diagnostic?.condition??e.diagnostic?.predicate,first_condition:first.diagnostic?.condition??first.diagnostic?.predicate,elapsed_ms:elapsed});
+    if(!retry){e.diagnostic={...e.diagnostic,attempts:attempt,elapsed_ms:elapsed,first_condition:first.diagnostic?.condition??first.diagnostic?.predicate};throw e;}
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10);
+   }
+  }
+ }
+ admit(id,measured,forecast=0){return this.#admitState(this.read(),id,measured,forecast);}
+ #admitState(s,id,measured,forecast){
+  const l=s.leases[id];
   // Same predicates and order as the original admission. Capture the rejected
   // generation itself; another read would risk reporting different operands.
   const predicate=!l?'lease_missing':l.closed?'lease_closed':!integer(forecast)?'forecast_invalid':!integer(measured)?'measurement_invalid':measured<l.observed?'measurement_below_high_water':measured+forecast>l.maximum?'lease_capacity_exceeded':null;

@@ -529,14 +529,23 @@ export class SafePointSupervisor {
 
 // Shared by synchronous Node consumers (including the installer). The parent
 // keeps measuring while those children run. Never fall back to policy1.
-export function readSafePointBudget(c, forecast = 0) {
-  if (lstatSync(resolve(c.run_root, "storage-latest.json")).isSymbolicLink())
-    throw Error("Redirected storage checkpoint");
-  const b = JSON.parse(
-    readFileSync(resolve(c.run_root, "storage-latest.json")),
-  );
-  const s = statfsSync(c.run_root),
-    free = s.bavail * s.bsize;
+const jointReadAuthorizations = new Set(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','080c1c51-integral10','f74bee37-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql']);
+export function readSafePointBudget(c, forecast = 0, {observer} = {}) {
+  const live=()=>{
+    if(c.stop_file&&existsSync(c.stop_file))throw Object.assign(Error('Storage context stopped'),{code:'STORAGE_CONTEXT_CLOSED'});
+    if(c.file&&(lstatSync(c.file).isSymbolicLink()||hash(readFileSync(c.file))!==c.sha))throw Object.assign(Error('Storage context changed'),{code:'STORAGE_IDENTITY'});
+    assertContinuityLease(c);
+  };
+  const validate=(b,joint)=>{
+    const s=statfsSync(c.run_root),free=s.bavail*s.bsize;
+    return validateSafePointBudget(c,b,forecast,free,joint);
+  };
+  if(jointReadAuthorizations.has(c.authorization))return new TaskBudget(c.task_budget_root,c.task_budget_sha256).admitCheckpoint(c,forecast,{live,validate:b=>validate(b,true),observer});
+  live();
+  if(lstatSync(resolve(c.run_root,'storage-latest.json')).isSymbolicLink())throw Error('Redirected storage checkpoint');
+  return validate(JSON.parse(readFileSync(resolve(c.run_root,'storage-latest.json'))),false);
+}
+function validateSafePointBudget(c,b,forecast,free,joint) {
   if (
     c.storage_policy_version !== 2 ||
     ![
@@ -577,8 +586,9 @@ export function readSafePointBudget(c, forecast = 0) {
     !Number.isSafeInteger(b.conservative_additional) ||
     !Number.isSafeInteger(b.owned) ||
     b.owned < 0 ||
+    b.reserve !== SAFE_RESERVE ||
     b.owned + SAFE_RESERVE > b.conservative_additional ||
-    (!['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','080c1c51-integral10','f74bee37-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
+    (!joint&&b.cumulative_conservative !== c.historical_floor + b.conservative_additional) ||
     !Number.isSafeInteger(forecast) ||
     forecast < 0 ||
     b.conservative_additional + forecast > c.maximum_additional ||
@@ -587,21 +597,5 @@ export function readSafePointBudget(c, forecast = 0) {
     free < 8589934592
   )
     throw Error("Safe-point budget rejected");
-  if(['e2a1f721-no-sql','f4ea93d6-validation','f4ea93d6-integral10','275db048-validation','275db048-integral10','83547469-integral10','080c1c51-integral10','f74bee37-integral10','firefox-native-20261231-no-sql','firefox-native-20270101-no-sql','cadence-native-20270101-no-sql','pairs-native-20270101-no-sql'].includes(c.authorization)){
-    if(b.task_budget_header!==c.task_budget_sha256)throw Error('Joint checkpoint mismatch');
-    try{new TaskBudget(c.task_budget_root,c.task_budget_sha256).admit(c.task_budget_lease,b.conservative_additional,forecast);}
-    catch(error){
-      if(error.code==='TASK_BUDGET_ADMISSION'){
-        const number=n=>Number.isSafeInteger(n)?n:null;
-        const digest=v=>/^[a-f0-9]{64}$/.test(v??'')?v:null;
-        error.diagnostic={...error.diagnostic,checkpoint:{
-          sequence:number(b.sequence),journal_sequence:number(b.task_budget_sequence),
-          journal_digest:digest(b.task_budget_revision),header_sha256:digest(b.task_budget_header),
-          age_ms:number(Date.now()-b.inventory_at),identity_matches:b.id===c.id&&b.context_sha===c.sha,
-        }};
-      }
-      throw error;
-    }
-  }
   return { ...b, free, forecast };
 }
