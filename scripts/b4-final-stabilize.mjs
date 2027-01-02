@@ -14,9 +14,9 @@ import {
   supervisionEnvironment,
   requestSupervisedStop,
 } from "./lib/b4-supervision.mjs";
-if (process.argv.length === 3 && ["--attempt=10","--attempt=10-acl-final","--attempt=10-final-83547469","--attempt=10-final-f74bee37","--attempt=10-final-080c"].includes(process.argv[2])) {
+if (process.argv.length === 3 && ["--attempt=10","--attempt=10-acl-final","--attempt=10-final-83547469","--attempt=10-final-f74bee37","--attempt=10-final-acceptance-86ca028"].includes(process.argv[2])) {
   const { runAttempt10 } = await import("./b4-attempt10-runner.mjs");
-  await runAttempt10({final:process.argv[2]!=="--attempt=10",fresh:["--attempt=10-final-83547469","--attempt=10-final-f74bee37","--attempt=10-final-080c"].includes(process.argv[2]),current:process.argv[2]==="--attempt=10-final-f74bee37"||process.argv[2]==="--attempt=10-final-080c",temporal:process.argv[2]==="--attempt=10-final-080c"});
+  await runAttempt10({final:process.argv[2]!=="--attempt=10",fresh:["--attempt=10-final-83547469","--attempt=10-final-f74bee37","--attempt=10-final-acceptance-86ca028"].includes(process.argv[2]),current:process.argv[2]==="--attempt=10-final-f74bee37"||process.argv[2]==="--attempt=10-final-acceptance-86ca028",temporal:process.argv[2]==="--attempt=10-final-acceptance-86ca028"});
   process.exit(process.exitCode ?? 0);
 }
 const root = resolve(import.meta.dirname, "..");

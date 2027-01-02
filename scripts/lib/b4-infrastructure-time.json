@@ -1,13 +1,13 @@
 {
   "profile": {
-    "authorization": "080c1c51-integral10",
-    "approval": "080c1c51",
+    "authorization": "acceptance-86ca028-integral10",
+    "approval": "acceptance-86ca028",
     "kind": "integrated",
     "coordination_version": 12,
-    "historical_floor": 4971790336,
+    "historical_floor": 5462523904,
     "maximum_additional": 461373440,
-    "cumulative_maximum": 5637144576,
-    "task_budget_lease": "integration-080c"
+    "cumulative_maximum": 6442450944,
+    "task_budget_lease": "integration-acceptance-86ca028"
   },
   "migration_ms": 480000,
   "prepare_ms": 1800000,
